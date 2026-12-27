@@ -139,7 +139,36 @@ final class DevShotSteps {
         }, () -> {
         }));
         // Projects with levels: with none done, some, and all.
-        for (int level : new int[] {0, 3, 11}) {
+        for (int age = 1; age <= 5; age++) {
+            // The name of each age where the buttons are, on the lab's screen and in the menu.
+            int named = age;
+            STEPS.put("levels_age_" + age, new Step((player, pos) -> levels(player, pos, 3, false), DevShots::use, () -> {
+                labScreen(ResearchNode.WORK_APEX, null, false, false, false);
+                if (net.minecraft.client.Minecraft.getInstance().screen instanceof ResearchLabScreen screen) {
+                    ageUnderButton(screen.map(), named, screen.width / 2.0 - 190, screen.height / 2.0 + 80);
+                }
+            }));
+            STEPS.put("levels_menuage_" + age, new Step((player, pos) -> levels(player, pos, 3, false), () -> menuPage("research"), () -> {
+                if (net.minecraft.client.Minecraft.getInstance().screen instanceof MenuFrame frame && frame.page() instanceof ResearchPage page) {
+                    page.map().open(ResearchNode.WORK_APEX, 0, true);
+                    ageUnderButton(page.map(), named, 70, 200);
+                }
+            }));
+        }
+        STEPS.put("levels_price", new Step((player, pos) -> {
+            levels(player, pos, 3, false);
+            charge(player, pos, 143_000);
+        }, DevShots::use, () -> labScreen(ResearchNode.WORK_APEX, null, false, false, false)));
+        STEPS.put("levels_chalk_scout", new Step((player, pos) -> desk(player, net.minecraft.core.Direction.SOUTH, ResearchNode.WORK_SCOUT, 0, 5), () -> {
+        }, () -> {
+        }));
+        for (int level : new int[] {0, 1}) {
+            STEPS.put("levels_chalk_ranger_" + level, new Step((player, pos) -> desk(player, net.minecraft.core.Direction.SOUTH, ResearchNode.WORK_RANGER, level, 5), () -> {
+            }, () -> {
+            }));
+        }
+        for (int level : new int[] {0, 3, 4, 10, 11}) {
+            STEPS.put("levels_beams_" + level, new Step((player, pos) -> levels(player, pos, level, false), DevShots::use, () -> labScreen(ResearchNode.STRONGER_BEAMS, null, false, false, false)));
             STEPS.put("levels_card_" + level, new Step((player, pos) -> levels(player, pos, level, false), DevShots::use, () -> labScreen(ResearchNode.WORK_APEX, null, false, false, false)));
             STEPS.put("levels_map_" + level, new Step((player, pos) -> levels(player, pos, level, false), DevShots::use, () -> labScreen(null, ResearchNode.Branch.WRIGHTS, false, false, false)));
             STEPS.put("levels_power_" + level, new Step((player, pos) -> levels(player, pos, level, false), DevShots::use, () -> labScreen(ResearchNode.STRONGER_OVERDRIVE, null, false, false, false)));
@@ -1196,15 +1225,28 @@ final class DevShotSteps {
         }
     }
 
+    /** Drags the map until the name of that age lies there. */
+    private static void ageUnderButton(ResearchMap map, int age, double x, double y) {
+        map.drag(x - map.ageX(age, 0), y - map.ageY(age, 0));
+    }
+
     /** A Basic Research Lab turned that way, seen from its front, with that project about two thirds done. */
     private static void desk(ServerPlayer player, net.minecraft.core.Direction facing, ResearchNode node, int samples) {
+        desk(player, facing, node, 0, samples);
+    }
+
+    /** @param level how many levels of it are done already */
+    private static void desk(ServerPlayer player, net.minecraft.core.Direction facing, ResearchNode node, int level, int samples) {
         bay(player, null, 0);
         ResearchLedger ledger = ResearchLedger.get(player.getServer());
         for (ResearchNode need : node == null ? java.util.List.<ResearchNode>of() : node.needs()) {
             ledger.finish(player.getUUID(), need);
         }
-        for (int i = 0; node != null && i < Research.cost(node, 1) * 2 / 3; i++) {
-            ledger.add(player.getUUID(), node, Research.cost(node, 1));
+        if (level > 0) {
+            ledger.finish(player.getUUID(), node, level);
+        }
+        for (int i = 0; node != null && i < Research.cost(node, level + 1) * 2 / 3; i++) {
+            ledger.add(player.getUUID(), node, Research.cost(node, level + 1));
         }
         BlockPos at = bayLab(player);
         player.serverLevel().setBlockAndUpdate(at, ModBlocks.BASIC_RESEARCH_LAB.get().defaultBlockState()

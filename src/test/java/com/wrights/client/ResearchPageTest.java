@@ -42,6 +42,36 @@ class ResearchPageTest {
         }
     }
 
+    /** Text on the map is left out where something lies over it, so the map has to know of every button. */
+    @Test
+    void theMapKnowsWhatLiesOverIt() {
+        for (boolean whole : new boolean[] {true, false}) {
+            page.map().showAll(true);
+            if (!whole) {
+                parts(page);
+                page.show(ResearchNode.MINING);
+                page.map().tick(100);
+            }
+            List<Area> over = ResearchPage.overMap(whole, !whole);
+            for (MenuParts.Part part : parts(page).all()) {
+                Area at = part.area();
+                boolean onMap = at.x() < ResearchPage.MAP.x() + ResearchPage.MAP.w() && at.x() + at.w() > ResearchPage.MAP.x() && at.y() < ResearchPage.MAP.y() + ResearchPage.MAP.h() && at.y() + at.h() > ResearchPage.MAP.y();
+                boolean onCard = !whole && at.x() >= ResearchPage.CARD.x() && at.y() >= ResearchPage.CARD.y();
+                assertTrue(part.id().equals("map") || !onMap || onCard || over.contains(at), part.id() + " lies over the map");
+            }
+        }
+    }
+
+    @Test
+    void textIsCoveredWhenAnyOfItIs() {
+        List<Area> over = List.of(new Area(24, 200, 76, 17));
+        assertTrue(ResearchMap.covered(over, new ResearchMapLayout.Box(90, 210, 40, 9)));
+        assertTrue(ResearchMap.covered(over, new ResearchMapLayout.Box(30, 192, 40, 9)));
+        assertFalse(ResearchMap.covered(over, new ResearchMapLayout.Box(100, 200, 40, 9)), "beside it");
+        assertFalse(ResearchMap.covered(over, new ResearchMapLayout.Box(30, 191, 40, 9)), "over it");
+        assertFalse(ResearchMap.covered(List.of(), new ResearchMapLayout.Box(30, 200, 40, 9)));
+    }
+
     @Test
     void aSliceOpensAndClosesFromItsName() {
         for (Branch branch : ResearchNode.slices()) {

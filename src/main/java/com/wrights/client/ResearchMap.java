@@ -42,6 +42,7 @@ final class ResearchMap {
 
     private static final int SPACE = 0xFF060C13;
     private static final int GRID = 0xFF0F2A35;
+    private static final String DRAG = "screen.wrights.lab_drag";
     static final int OUTLINE = 0xC0040810;
     private static final int WARNING = 0xFFFFA62B;
     private static final int READY = 0xFFF4FBFF;
@@ -79,6 +80,8 @@ final class ResearchMap {
     private final MapView view = new MapView();
     private final float[] lights = new float[Branch.values().length];
     private Area area = new Area(0, 0, 1, 1);
+    /** What lies over the map now: its buttons, the card and the like. Text that would come out from under them is left out. */
+    private List<Area> covers = List.of();
 
     ResearchMap() {
         Arrays.fill(lights, 1F);
@@ -233,6 +236,10 @@ final class ResearchMap {
         return new Area(map.x() + (map.w() - width) / 2, map.y() + map.h() - (map.w() < 404 ? 41 : 19), width, 15);
     }
 
+    private Area hintArea() {
+        return hint(area, Math.min(140, net.minecraft.client.Minecraft.getInstance().font.width(Component.translatable(DRAG))) + 12);
+    }
+
     /** A slice is open that goes on outside the window, and the player has never moved the map. */
     private boolean hint() {
         return more && slice != null && !WrightsClientConfig.mapMoved();
@@ -347,6 +354,15 @@ final class ResearchMap {
 
     // ------------------------------------------------------------------ drawing
 
+    /** What the screen draws over the map after it. Told before each {@link #draw}. */
+    void under(List<Area> covers) {
+        this.covers = hint() ? java.util.stream.Stream.concat(covers.stream(), java.util.stream.Stream.of(hintArea())).toList() : covers;
+    }
+
+    static boolean covered(List<Area> covers, Box text) {
+        return covers.stream().anyMatch(at -> text.left() < at.x() + at.w() && text.right() > at.x() && text.top() < at.y() + at.h() && text.bottom() > at.y());
+    }
+
     /** @param fresh projects that just opened, to point out */
     void draw(HoloDraw draw, Host screen, ResearchMapRules rules, ItemStack lab, @Nullable ResearchNode selected,
             @Nullable ResearchNode over, @Nullable Branch overSlice, List<ResearchNode> fresh, long now) {
@@ -414,7 +430,7 @@ final class ResearchMap {
         ageNames(draw, rules, x, y, zoom, near);
         if (names > 0F) {
             draw.fade = names;
-            label(draw, lab.getHoverName(), x, y + 15 * zoom, 84, 1F, HoloStyle.LIGHT_CYAN);
+            onMap(draw, lab.getHoverName(), x, y + 15 * zoom, 84, 1F, HoloStyle.LIGHT_CYAN);
             for (ResearchNode node : NODES) {
                 if (rules.shown(node) && rules.look(node) != Look.UNKNOWN) {
                     draw.fade = names * light(node.branch());
@@ -424,8 +440,8 @@ final class ResearchMap {
             draw.fade = 1F;
         }
         if (hint()) {
-            Component text = Component.translatable("screen.wrights.lab_drag");
-            Area at = hint(area, Math.min(140, draw.font.width(text)) + 12);
+            Component text = Component.translatable(DRAG);
+            Area at = hintArea();
             // Solid, so a name under it does not shine through.
             draw.framed(at.x(), at.y(), at.w(), at.h(), 3, 0xFF0B1622, 0xFF0B1622, HoloStyle.TEXT);
             draw.graphics.flush();
@@ -521,6 +537,9 @@ final class ResearchMap {
         float h = (float) MapMarks.SIZE * zoom;
         float left = x + (toX - x) * part - w / 2;
         float top = y + (toY - y) * part - h / 2;
+        if (covered(covers, new Box(left, top, w, h))) {
+            return;
+        }
         draw.fade = light(node.branch()) * near;
         boolean met = node.met(need, rules.mask());
         draw.graphics.flush();
@@ -589,11 +608,14 @@ final class ResearchMap {
         return Component.literal(level + "/" + node.levels());
     }
 
-    private static void level(HoloDraw draw, ResearchMapRules rules, ResearchNode node) {
+    private void level(HoloDraw draw, ResearchMapRules rules, ResearchNode node) {
         if (!node.leveled()) {
             return;
         }
         Component text = levels(node, rules.level(node));
+        if (covered(covers, MapMarks.level(sx(node), sy(node), view.zoom(), draw.font.width(text)))) {
+            return;
+        }
         Box at = MapMarks.level(0, 0, 1, draw.font.width(text));
         boolean all = node.done(rules.mask());
         draw.framed((float) at.left(), (float) at.top(), (float) at.w(), (float) at.h(), 2, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID,
@@ -602,7 +624,7 @@ final class ResearchMap {
         draw.text(text, (float) at.left() + 3, (float) at.top() + 2, 60, MapMarks.LEVEL_SCALE, all ? AgePage.GOOD : HoloStyle.TEXT);
     }
 
-    private static void marks(HoloDraw draw, ResearchMapRules rules, ResearchNode node, Look look) {
+    private void marks(HoloDraw draw, ResearchMapRules rules, ResearchNode node, Look look) {
         level(draw, rules, node);
         if (look == Look.FOUND || look == Look.LATER) {
             Box at = MapMarks.state(0, 0, 1);
@@ -630,6 +652,10 @@ final class ResearchMap {
         Component name = Research.name(node);
         Look look = rules.look(node);
         Box at = MapMarks.name(sx(node), sy(node), zoom, view.pixel(), draw.font.width(name));
+        if (covered(covers, at)) {
+            // Half a name is no use. Pointing at the project tells it, and so does moving the map.
+            return;
+        }
         float left = (float) at.left();
         float top = (float) at.top();
         float side = (float) MapMarks.SIDE;
@@ -649,16 +675,24 @@ final class ResearchMap {
             int color = HoloDraw.alpha(Ages.color(age), age <= rules.age() ? 1F : 0.65F);
             float row = (float) places.row(age) * zoom;
             draw.fade = 1F;
-            label(draw, Component.translatable(WrightTier.nameKey(age)), x, y + row * (float) ResearchMapLayout.FLAT - 2.5F, 2 * ageHalf(places, zoom) - 6, 0.6F, color);
+            onMap(draw, Component.translatable(WrightTier.nameKey(age)), x, y + row * (float) ResearchMapLayout.FLAT - 2.5F, 2 * ageHalf(places, zoom) - 6, 0.6F, color);
             if (near > 0F) {
                 draw.fade = near;
-                for (double side : places.named()) {
-                    label(draw, Component.translatable(Ages.nameKey(age)), x + (float) Math.cos(side) * row,
-                            y + (float) (Math.sin(side) * ResearchMapLayout.FLAT) * row - 3F, 60 * zoom, 0.75F, color);
+                for (int side = 0; side < places.named().size(); side++) {
+                    onMap(draw, Component.translatable(Ages.nameKey(age)), ageX(age, side), ageY(age, side) - 3F, 60 * zoom, 0.75F, color);
                 }
             }
         }
         draw.fade = 1F;
+    }
+
+    /** Where the name of an age stands close up, on that one of {@link ResearchMapLayout#named}. */
+    float ageX(int age, int side) {
+        return (float) (view.toScreenX(0) + Math.cos(places.named().get(side)) * places.row(age) * view.zoom());
+    }
+
+    float ageY(int age, int side) {
+        return (float) (view.toScreenY(0) + Math.sin(places.named().get(side)) * ResearchMapLayout.FLAT * places.row(age) * view.zoom());
     }
 
     /** Half the width of an age's name down the middle of the whole map. In a small window the names are smaller. */
@@ -666,10 +700,23 @@ final class ResearchMap {
         return (float) Math.min(ResearchMapLayout.AGE_HALF, places.column() * zoom - ResearchMapLayout.AGE_ASIDE);
     }
 
+    /** A label of the map itself, or nothing when a button or the card lies over some of it. */
+    private void onMap(HoloDraw draw, Component text, float x, float y, float room, float scale, int color) {
+        if (!covered(covers, strip(draw.font.width(text), x, y, room, scale))) {
+            label(draw, text, x, y, room, scale, color);
+        }
+    }
+
+    /** The dark strip of {@link #label}. {@code width}: of the text at scale 1. */
+    static Box strip(int width, float x, float y, float room, float scale) {
+        float w = Math.min(room, width * scale);
+        return new Box(x - w / 2 - 3, y - 1.5F, w + 6, 8 * scale + 3);
+    }
+
     /** Text on a dark strip, with its middle at x. */
     static void label(HoloDraw draw, Component text, float x, float y, float room, float scale, int color) {
-        float width = Math.min(room, draw.font.width(text) * scale);
-        draw.box(x - width / 2 - 3, y - 1.5F, width + 6, 8 * scale + 3, 2, OUTLINE, OUTLINE);
+        Box at = strip(draw.font.width(text), x, y, room, scale);
+        draw.box((float) at.left(), (float) at.top(), (float) at.w(), (float) at.h(), 2, OUTLINE, OUTLINE);
         draw.graphics.flush();
         draw.centered(text, x, y, room, scale, color);
     }

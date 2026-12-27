@@ -27,6 +27,9 @@ import com.wrights.sound.ModSounds;
 final class ResearchPage implements MenuPage, ResearchMap.Host {
     static final Area MAP = new Area(18, 34, 444, 188);
     static final Area CARD = new Area(296, 40, 160, 176);
+    private static final Area ALL = new Area(24, 200, 76, 17);
+    private static final Area OUT = new Area(104, 200, 17, 17);
+    private static final Area IN = new Area(124, 200, 17, 17);
     private static final float OVER_MAP = 140;
     private static final int PLATE_W = 96;
     private static final int PLATE_H = 24;
@@ -130,6 +133,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
                 lab = new ItemStack(ModBlocks.RESEARCH_LAB.get());
             }
             draw.graphics.flush();
+            map.under(overMap(map.whole(), selected != null));
             map.draw(draw, this, rules, lab, selected, hover ? over : null, hover ? slice : null, List.of(), time);
         }).drag((x, y, start) -> {
             if (start) {
@@ -153,18 +157,27 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
             slice(parts, rules, branch);
         }
         if (!map.whole()) {
-            parts.button("all", new Area(24, 200, 76, 17), text("all_slices"), false, () -> {
+            parts.button("all", ALL, text("all_slices"), false, () -> {
                 selected = null;
                 map.showAll(false);
             }).onTop();
             double x = MAP.x() + MAP.w() / 2.0;
             double y = MAP.y() + MAP.h() / 2.0;
-            parts.button("out", new Area(104, 200, 17, 17), Component.literal("-"), false, () -> zoom(false, x, y)).onTop();
-            parts.button("in", new Area(124, 200, 17, 17), Component.literal("+"), false, () -> zoom(true, x, y)).onTop();
+            parts.button("out", OUT, Component.literal("-"), false, () -> zoom(false, x, y)).onTop();
+            parts.button("in", IN, Component.literal("+"), false, () -> zoom(true, x, y)).onTop();
         }
         if (selected != null) {
             card(parts, rules, selected);
         }
+    }
+
+    /** What lies over the map: the names of the slices in its corners or its buttons, and the card. */
+    static List<Area> overMap(boolean whole, boolean card) {
+        List<Area> over = new java.util.ArrayList<>(whole ? ResearchNode.slices().stream().map(branch -> plate(branch, ResearchMapLayout.today())).toList() : List.of(ALL, OUT, IN));
+        if (card) {
+            over.add(CARD);
+        }
+        return over;
     }
 
     /** In the corner its slice lies in. Slices that share a corner have their names over each other. */
@@ -250,7 +263,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
             Component foot = look == Look.FOUND ? text("found") : look == Look.LATER ? text("later_age", Component.translatable(Ages.nameKey(node.age())))
                     : !unknown && !rules.missing(node).isEmpty() ? needsFirst(rules, node) : text("go_lab");
             draw.framed(x, at.y() + 151, w, 18, 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, look == Look.FOUND ? MenuParts.GOOD : HoloStyle.INNER_EDGE);
-            draw.centered(foot, x + w / 2F, at.y() + 156, w - 8, 0.9F, look == Look.FOUND ? MenuParts.GOOD : HoloStyle.LIGHT_CYAN);
+            ResearchLabScreen.foot(draw, foot, x + w / 2F, at.y() + 156, w - 8, look == Look.FOUND ? MenuParts.GOOD : HoloStyle.LIGHT_CYAN);
         })).click(() -> {
         }).onTop();
         parts.button("close", new Area(CARD.x() + CARD.w() - 18, CARD.y() + 4, 14, 14), Component.literal("x"), false, () -> selected = null).onTop();

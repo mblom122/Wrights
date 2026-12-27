@@ -202,6 +202,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         }
         topBar(draw, mouseX, mouseY);
         ResearchNode over = nodeAt(mouseX, mouseY);
+        map.under(overMap(now));
         map.draw(draw, this, rules, labItem, selected, over, overSlice(mouseX, mouseY), now < freshUntil ? fresh : List.of(), now);
         bottomBar(draw, mouseX, mouseY, now);
         graphics.pose().pushPose();
@@ -301,6 +302,33 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     }
 
     /** The small things on the map's window: the names of the slices, the way back, zoom, whose lab it is, what is new. */
+    /** Where all of that lies, and the card and lists over it. */
+    private List<Area> overMap(long now) {
+        List<Area> over = new ArrayList<>();
+        if (map.whole()) {
+            over.addAll(layout.plates());
+        } else {
+            over.addAll(List.of(layout.zoomIn(), layout.zoomOut(), layout.back()));
+            if (map.slice() != null && selected == null && !samplesOpen) {
+                over.add(layout.open());
+            }
+        }
+        if (samplesOpen) {
+            over.add(layout.samplePanel());
+        } else if (selected != null) {
+            over.add(layout.card());
+        }
+        if (queueOpen) {
+            over.add(layout.queueList().panel());
+        }
+        Area window = layout.map();
+        if (!rules.mine() || now < freshUntil) {
+            // The line that says whose lab it is, or that there is something new.
+            over.add(new Area(window.x() + 95, window.y(), window.w() - 190, now < freshUntil ? 35 : 17));
+        }
+        return over;
+    }
+
     private void overMap(HoloDraw draw, int mouseX, int mouseY, long now) {
         Area window = layout.map();
         if (map.whole()) {
@@ -632,13 +660,31 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             if (found) {
                 draw.tick(button.x() + 8, button.y() + 6, AgePage.GOOD);
             }
-            draw.centered(why(node), middle + (found ? 6 : 0), button.y() + 6, button.w() - (found ? 34 : 10), 0.9F, found ? AgePage.GOOD : HoloStyle.MUTED);
+            // What to research first stands over it already.
+            Component why = unknown && rules.why(node) == Why.NEEDS ? text("needs_more") : why(node);
+            foot(draw, why, middle + (found ? 6 : 0), button.y() + 6, button.w() - (found ? 34 : 10), found ? AgePage.GOOD : HoloStyle.MUTED);
         } else if (act == Act.RESEARCH || act == Act.QUEUE) {
             draw.bright(button.x(), button.y(), button.w(), button.h(), button.has(mouseX, mouseY));
             draw.centered(text(act == Act.RESEARCH ? "research" : "add"), middle, button.y() + 6, button.w() - 10, 1F, HoloStyle.DARK_TEXT);
         } else {
             draw.button(button.x(), button.y(), button.w(), button.h(), false, button.has(mouseX, mouseY));
             draw.centered(text(act == Act.STOP ? "stop_button" : "remove"), middle, button.y() + 6, button.w() - 10, 1F, HoloStyle.TEXT);
+        }
+    }
+
+    /** Words on a wide button that cannot be pressed: on two lines when one would make them too small to read. {@code y}: of one line. */
+    static void foot(HoloDraw draw, Component text, float x, float y, float room, int color) {
+        if (draw.font.width(text) * 0.8F <= room) {
+            draw.centered(text, x, y, room, 0.9F, color);
+            return;
+        }
+        List<FormattedCharSequence> lines = draw.font.split(text, (int) (room / 0.75F));
+        if (lines.size() > 2) {
+            foot(draw, text("needs_more"), x, y, room, color);
+            return;
+        }
+        for (int i = 0; i < lines.size(); i++) {
+            draw.line(lines.get(i), x - draw.font.width(lines.get(i)) * 0.75F / 2, y - 3.5F + i * 8, 0.75F, color);
         }
     }
 
@@ -1286,6 +1332,10 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     }
 
     // ------------------------------------------------------------------ for development pictures
+
+    ResearchMap map() {
+        return map;
+    }
 
     /** Opens the screen the way a picture of it needs (see {@link DevShotSteps}). */
     void pose(@Nullable ResearchNode node, @Nullable Branch slice, boolean samples, boolean ages, boolean queue) {
