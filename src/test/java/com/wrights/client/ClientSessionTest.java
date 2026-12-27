@@ -106,6 +106,20 @@ class ClientSessionTest {
         });
     }
 
+    /** Past Shape and on to Storage: the server's answer about Shape comes after that. */
+    @Test
+    void aLateAnswerDoesNotBringBuildBack() {
+        for (WrightsClientState.Mode mode : List.of(WrightsClientState.Mode.STORAGE, WrightsClientState.Mode.MINE, WrightsClientState.Mode.LINK,
+                WrightsClientState.Mode.JOBS, WrightsClientState.Mode.INFO, WrightsClientState.Mode.CARRY)) {
+            assertTrue(WrightsClientState.keepsTask(mode, WrightsClientState.Mode.BUILD), mode.name());
+            assertTrue(WrightsClientState.keepsTask(mode, WrightsClientState.Mode.NONE), mode.name());
+        }
+        assertTrue(WrightsClientState.keepsTask(WrightsClientState.Mode.BUILD, WrightsClientState.Mode.NONE));
+        for (WrightsClientState.Mode mode : List.of(WrightsClientState.Mode.NONE, WrightsClientState.Mode.CAPTURE, WrightsClientState.Mode.SAVING)) {
+            assertFalse(WrightsClientState.keepsTask(mode, WrightsClientState.Mode.BUILD), "A saved copy goes on to Build: " + mode);
+        }
+    }
+
     @Test
     void theStorageRoleIsWrittenDown() {
         com.wrights.TestConfigs.fresh();

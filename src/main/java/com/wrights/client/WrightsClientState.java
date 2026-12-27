@@ -1559,6 +1559,18 @@ public final class WrightsClientState {
         library = List.copyOf(next);
     }
 
+    /**
+     * Whether the player keeps the tool in hand when the server says it is another. The server is not told of the tools
+     * outside Build, so its answer to a tool passed a moment ago, or anything it sends later, would bring Build back.
+     */
+    static boolean keepsTask(Mode has, Mode incoming) {
+        boolean outsideBuild = switch (has) {
+            case JOBS, MANAGE, INFO, LINK, MINE, STORAGE, CARRY -> true;
+            default -> false;
+        };
+        return incoming == Mode.NONE ? outsideBuild || has == Mode.BUILD : incoming == Mode.BUILD && outsideBuild;
+    }
+
     public static void applyCapture(BlueprintPayloads.CaptureSync payload) {
         Mode previous = mode;
         int previousGeneration = generation;
@@ -1582,13 +1594,7 @@ public final class WrightsClientState {
                 cornerB = null;
                 boxDragging = false;
             }
-            // Client tasks (and Build) must not be wiped to Ready by a late CaptureCancel NONE sync.
-            boolean keepTask = previous == Mode.JOBS || previous == Mode.MANAGE
-                    || previous == Mode.INFO || previous == Mode.LINK
-                    || previous == Mode.MINE || previous == Mode.STORAGE
-                    || previous == Mode.CARRY
-                    || previous == Mode.BUILD;
-            if (incoming == Mode.NONE && keepTask) {
+            if (keepsTask(previous, incoming)) {
                 cornerA = null;
                 cornerB = null;
                 editingId = null;
@@ -1675,6 +1681,10 @@ public final class WrightsClientState {
                     bit.stateId()));
         }
         if (PlanPictures.received(payload, parsed)) {
+            return;
+        }
+        if (payload.forBuild() && keepsTask(mode, Mode.BUILD)) {
+            // The player went on to another tool before the blueprint came. Build asks for it again.
             return;
         }
         editGhosts = parsed;
