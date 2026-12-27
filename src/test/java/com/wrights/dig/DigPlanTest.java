@@ -18,7 +18,7 @@ class DigPlanTest {
     }
 
     private static DigPlan plan(DigMode mode, long blocks, int limit, Digger... free) {
-        return DigPlan.of(mode, blocks, List.of(free), limit, WrightsConfig::digEnergy);
+        return DigPlan.of(mode, blocks, null, List.of(free), limit, WrightsConfig::digEnergy, tier -> WrightTier.actions(tier, 0));
     }
 
     @Test
@@ -31,7 +31,8 @@ class DigPlanTest {
 
     @Test
     void vanishingTakesNoTimeForTheBlockItself() {
-        assertTrue(plan(DigMode.VOID, STONE, 4, digger("A", WrightTier.SCOUT, 0, 0)).ticks() < plan(DigMode.KEEP, STONE, 4, digger("A", WrightTier.SCOUT, 0, 0)).ticks() / 10);
+        assertTrue(plan(DigMode.VOID, STONE, 4, digger("A", WrightTier.RANGER, 0, 0)).ticks() < plan(DigMode.KEEP, STONE, 4, digger("A", WrightTier.RANGER, 0, 0)).ticks() / 7);
+        assertEquals(300 * WrightTier.restTicks(WrightTier.SCOUT), plan(DigMode.VOID, 300, 4, digger("A", WrightTier.SCOUT, 0, 0)).ticks(), "A Scout rests between two blocks");
     }
 
     @Test

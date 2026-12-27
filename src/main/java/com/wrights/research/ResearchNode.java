@@ -47,6 +47,18 @@ public enum ResearchNode {
     FABRICATOR_TEMPEST("fabricator_tempest", Branch.WRIGHTS, 4, Group.FABRICATOR, 4, 16, FABRICATOR_VECTOR),
     FABRICATOR_APEX("fabricator_apex", Branch.WRIGHTS, 5, Group.FABRICATOR, 5, 24, FABRICATOR_TEMPEST),
 
+    /** How many blocks a wright of each tier does at a time ({@code WorkLevels}). */
+    WORK_SCOUT_1("work_scout_1", Branch.WRIGHTS, 1, Group.WORK, 1, 6),
+    WORK_RANGER_1("work_ranger_1", Branch.WRIGHTS, 2, Group.WORK, 2, 6, FABRICATOR_RANGER),
+    WORK_RANGER_2("work_ranger_2", Branch.WRIGHTS, 2, Group.WORK, 2, 10, WORK_RANGER_1),
+    WORK_VECTOR_1("work_vector_1", Branch.WRIGHTS, 3, Group.WORK, 3, 10, FABRICATOR_VECTOR),
+    WORK_VECTOR_2("work_vector_2", Branch.WRIGHTS, 3, Group.WORK, 3, 14, WORK_VECTOR_1),
+    WORK_TEMPEST_1("work_tempest_1", Branch.WRIGHTS, 4, Group.WORK, 4, 16, FABRICATOR_TEMPEST),
+    WORK_TEMPEST_2("work_tempest_2", Branch.WRIGHTS, 4, Group.WORK, 4, 24, WORK_TEMPEST_1),
+    WORK_APEX_1("work_apex_1", Branch.WRIGHTS, 5, Group.WORK, 5, 24, FABRICATOR_APEX),
+    WORK_APEX_2("work_apex_2", Branch.WRIGHTS, 5, Group.WORK, 5, 32, WORK_APEX_1),
+    WORK_APEX_3("work_apex_3", Branch.WRIGHTS, 5, Group.WORK, 5, 48, WORK_APEX_2),
+
     CORE_RANGER("core_ranger", Branch.WRIGHTS, 2, Group.CORE, 2, 6),
     CORE_VECTOR("core_vector", Branch.WRIGHTS, 3, Group.CORE, 3, 10, CORE_RANGER),
     CORE_TEMPEST("core_tempest", Branch.WRIGHTS, 4, Group.CORE, 4, 16, CORE_VECTOR),
@@ -152,7 +164,7 @@ public enum ResearchNode {
 
     /** A row of the tree on the lab's screen. */
     public enum Group {
-        BUILDING, TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE, GENERATOR, SOLAR_PANEL, STORAGE, CHEST_SPACE, STACK_UPGRADE;
+        BUILDING, TOOLS, CHASSIS, ROTOR, FABRICATOR, WORK, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE, GENERATOR, SOLAR_PANEL, STORAGE, CHEST_SPACE, STACK_UPGRADE;
 
         /** The projects in this row, in tree order. */
         public List<ResearchNode> nodes() {
@@ -255,7 +267,7 @@ public enum ResearchNode {
         return age;
     }
 
-    /** The part tier it unlocks (2 = Ranger), the upgrade level (1 to 3), or 0 when it unlocks neither. */
+    /** The part tier it unlocks or adds to (2 = Ranger), the upgrade level (1 to 3), or 0 when it unlocks neither. */
     public int tier() {
         return tier;
     }

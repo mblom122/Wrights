@@ -39,6 +39,7 @@ import com.wrights.logistics.HaulPlanner;
 import com.wrights.network.OrePayloads;
 import com.wrights.network.RoutinePayloads;
 import com.wrights.item.FreeWork;
+import com.wrights.research.WorkLevels;
 import com.wrights.util.Messages;
 
 /** The server's side of the ore map page. A player sees and uses only their own ports and their own map. */
@@ -224,7 +225,7 @@ public final class OreBoard {
         }
         DigMode mode = DigRules.allowed(player, wanted);
         List<DigPlan.Digger> powered = diggers(player, at, mode, true);
-        DigPlan plan = DigPlan.of(mode, blocks, powered, Integer.MAX_VALUE, WrightsConfig::digEnergy);
+        DigPlan plan = DigPlan.of(mode, blocks, null, powered, Integer.MAX_VALUE, WrightsConfig::digEnergy, tier -> WorkLevels.atOnce(player, tier));
         int crew = Math.max(1, powered.size());
         boolean flat = plan.energy() < 0 && DigPlan.of(mode, blocks, diggers(player, at, mode, false), Integer.MAX_VALUE, WrightsConfig::digEnergy).energy() >= 0;
         return new OrePayloads.Plan(blocks, veins, flat ? OrePayloads.Plan.NO_POWER : plan.energy(), plan.ticks() < 0 ? -1 : plan.ticks() + (long) veins * VEIN_TICKS / crew);

@@ -51,10 +51,10 @@ record PortView(Kind kind, int target, boolean whole, Stats now, @Nullable Stats
         READY
     }
 
-    /** @param speed blocks a second, @param work blocks a tick, @param energy for one block */
+    /** @param speed blocks a second, @param work blocks at a time, @param energy for one block */
     record Stats(String speed, int work, int energy) {
         static Stats of(Loadout parts) {
-            return new Stats(WrightTier.flyRateLabel(parts.rotor()), WrightTier.actionsPerTick(parts.fabricator()),
+            return new Stats(WrightTier.flyRateLabel(parts.rotor()), DigCards.atOnce(parts.fabricator()),
                     WrightTier.energyCost(WrightsConfig.placementEnergy(), parts.rotor(), parts.fabricator(), parts.core()));
         }
     }

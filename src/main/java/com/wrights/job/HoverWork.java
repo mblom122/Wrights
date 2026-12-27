@@ -12,6 +12,7 @@ import com.wrights.blueprint.Shapes;
 import com.wrights.blueprint.SmallBoxStands;
 import com.wrights.drone.WrightTier;
 import com.wrights.entity.DroneEntity;
+import com.wrights.research.WorkLevels;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -121,7 +122,7 @@ public final class HoverWork {
      * When remaining owned work fits in a ≤3³ box, stand on the predefined stamp that still
      * covers an open cell. {@code null} leaves the seed cell as the stand.
      */
-    private static BlockPos smallPasteStand(
+    static BlockPos smallPasteStand(
             ServerLevel level,
             ServerPlayer player,
             Schematic schematic,
@@ -268,18 +269,12 @@ public final class HoverWork {
         if (level == null || job == null || drone == null) {
             return Result.DONE;
         }
-        int budget = hand != null
-                ? CellPlacement.actionBudget(hand)
-                : Math.max(1, WrightTier.actionsPerTick(drone.fabricator()));
+        int budget = hand != null ? CellPlacement.actionBudget(hand) : WorkLevels.atOnce(player, drone.fabricator());
         int removed = 0;
+        int at = job.refundCount();
         for (int n = 0; n < budget; n++) {
-            int at = hand == null
-                    ? nearestRefund(job, drone.position())
-                    : WorkPicker.refundIndex(level, job, hand);
+            at = hand == null ? nearestRefund(job, drone.position()) : UndoStops.next(job, hand, stand, at);
             if (at < 0) {
-                if (hand != null) {
-                    hand.idle = true;
-                }
                 break;
             }
             BuildJob.Refund refund = job.refunds().get(at);
@@ -288,7 +283,7 @@ public final class HoverWork {
                 if (drone.distanceToSqr(Vec3.atCenterOf(pos)) > JobManager.PLACE_NEAR_SQR) {
                     break;
                 }
-            } else if (!ShapeJobs.inOperationReachFromHover(drone.position(), pos, ShapeJobs.handFabricator(hand))) {
+            } else if (!ShapeJobs.inOperationReachFromHover(drone.position(), pos, drone.fabricator())) {
                 break;
             }
             job.takeRefund(at);
@@ -306,8 +301,10 @@ public final class HoverWork {
             removed++;
         }
         if (removed > 0 && hand != null) {
+            hand.rest(level.getGameTime());
             countOp(job, hand, stand);
         } else if (removed > 0) {
+            job.soloWorked(level.getGameTime());
             job.operationOne();
         }
         return Result.DONE;

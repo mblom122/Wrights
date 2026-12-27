@@ -2,6 +2,7 @@ package com.wrights.dig;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.IntUnaryOperator;
 import java.util.function.ToIntBiFunction;
 
 import org.jetbrains.annotations.Nullable;
@@ -45,11 +46,15 @@ public record DigPlan(DigMode mode, List<Digger> crew, int each, long energy, lo
      * @param price  Forge Energy for a block by the way of digging and the level, before the wright's parts count
      */
     public static DigPlan of(DigMode mode, long blocks, List<Digger> free, int limit, ToIntBiFunction<DigMode, Integer> price) {
-        return of(mode, blocks, null, free, limit, price);
+        return of(mode, blocks, null, free, limit, price, WrightTier::actionsPerTick);
     }
 
-    /** @param size how far it goes each way, or null when that is not known */
-    public static DigPlan of(DigMode mode, long blocks, @Nullable int[] size, List<Digger> free, int limit, ToIntBiFunction<DigMode, Integer> price) {
+    /**
+     * @param size   how far it goes each way, or null when that is not known
+     * @param atOnce how many blocks a build head of that tier does at a time now
+     */
+    public static DigPlan of(DigMode mode, long blocks, @Nullable int[] size, List<Digger> free, int limit, ToIntBiFunction<DigMode, Integer> price,
+            IntUnaryOperator atOnce) {
         List<Digger> can = free.stream().filter(digger -> digger.level(mode) > 0)
                 .sorted(Comparator.comparing((Digger digger) -> !digger.chosen()).thenComparing(digger -> -digger.fabricator()).thenComparing(digger -> -digger.rotor())).toList();
         List<Digger> crew = blocks <= 0 ? can.stream().limit(limit).toList()
@@ -62,7 +67,7 @@ public record DigPlan(DigMode mode, List<Digger> crew, int each, long energy, lo
         double speed = 0;
         double paid = 0;
         for (Digger digger : crew) {
-            double mine = WrightTier.actionsPerTick(WrightTier.clamp(digger.fabricator())) / (double) Math.max(1, DigSpeed.ticks(hardness, digger.fabricator()));
+            double mine = atOnce.applyAsInt(WrightTier.clamp(digger.fabricator())) / (double) DigSpeed.pace(hardness, digger.fabricator());
             int cost = digger.free() ? 0 : WrightTier.energyCost(price.applyAsInt(mode, digger.level(mode)), digger.rotor(), digger.fabricator(), digger.core());
             speed += mine;
             paid += mine * cost;
@@ -70,6 +75,6 @@ public record DigPlan(DigMode mode, List<Digger> crew, int each, long energy, lo
         double each = paid / speed;
         int known = (int) Math.min(blocks, Integer.MAX_VALUE);
         return new DigPlan(mode, crew, (int) Math.round(each), known < 0 ? -1 : Math.round(each * known),
-                known < 0 ? -1 : DigSpeed.jobTicks(known, hardness, crew.stream().mapToInt(Digger::fabricator).toArray()), speed * 20);
+                known < 0 ? -1 : DigSpeed.jobTicks(known, hardness, crew.stream().mapToInt(Digger::fabricator).toArray(), atOnce), speed * 20);
     }
 }

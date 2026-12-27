@@ -51,6 +51,8 @@ public final class BuildJob {
     private int total;
     private final List<Schematic.Entry> partial = new ArrayList<>();
     private final List<Refund> refunds = new ArrayList<>();
+    /** When a wright without a crew last did something. Not saved. */
+    private long soloWorked = -100;
     /** Local cells whose ghost is done. Placed cells also live in {@link #refunds}. */
     private final Set<Long> settledGhosts = new HashSet<>();
     /** The shape cursor counts cells, but a crew can finish them in any order. */
@@ -1654,6 +1656,15 @@ public final class BuildJob {
         return !refunds.isEmpty();
     }
 
+    /** Whether the one wright of a job without a crew is ready for its next operation. */
+    boolean soloRested(long now, int fabricator) {
+        return now - soloWorked >= com.wrights.drone.WrightTier.restTicks(fabricator) || now < soloWorked;
+    }
+
+    void soloWorked(long now) {
+        soloWorked = now;
+    }
+
     public BlockPos lastRefundPos() {
         Refund refund = refunds.get(refunds.size() - 1);
         return min.offset(refund.x(), refund.y(), refund.z());
@@ -2456,8 +2467,21 @@ public final class BuildJob {
          * Helpers skip indexes already aimed at so the crew does not pile onto one block.
          */
         public int aim = -1;
-        /** The block a digging wright hangs over until nothing is left within its reach. Not saved. */
+        /** The block a wright hangs over until nothing is left to do within its reach. Not saved. */
         public BlockPos digStand;
+        /** Blocks it does in one operation, by the research of the job's owner. Worked out each tick, not saved. */
+        public int atOnce;
+        /** When it can start its next operation. Not saved. */
+        public long nextOp;
+
+        /** Ready for its next operation. It flies there meanwhile. */
+        boolean rested(long now) {
+            return now >= nextOp || nextOp > now + com.wrights.drone.WrightTier.restTicks(fabricator);
+        }
+
+        void rest(long now) {
+            nextOp = now + com.wrights.drone.WrightTier.restTicks(fabricator);
+        }
         /** Hover index that already counted as one build operation. Not saved. */
         public int opStand = Integer.MIN_VALUE;
         public UUID entityId;

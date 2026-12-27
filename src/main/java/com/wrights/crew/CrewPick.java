@@ -157,7 +157,7 @@ public final class CrewPick {
         double fly = WrightTier.flyClose(hand.rotor);
         long there = (long) Math.ceil(hand.away / fly);
         long hop = (long) Math.ceil(STEP / fly);
-        long stop = Math.max(1, DigSpeed.ticks(work.hardness, hand.fabricator));
+        long stop = DigSpeed.pace(work.hardness, hand.fabricator);
         return ticks < there + stop ? 0 : (ticks - there + hop) / (stop + hop) * perStop(hand, work);
     }
 }

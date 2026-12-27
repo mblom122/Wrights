@@ -31,6 +31,7 @@ import com.wrights.crew.CrewChoice;
 import com.wrights.crew.CrewNeed;
 import com.wrights.crew.JobType;
 import com.wrights.research.ResearchNode;
+import com.wrights.research.WorkLevels;
 
 /** The four ways to dig as cards, and under them the energy and the wrights the chosen one takes. */
 final class DigCards {
@@ -228,12 +229,19 @@ final class DigCards {
         WrightHomes.Nearby ports = ports();
         DigMode chosen = chosen(harvest);
         for (DigMode mode : DigMode.values()) {
-            DigPlan plan = DigPlan.of(mode, blocks, size, team.free, WrightsClientConfig.droneCountFor(false), WrightsConfig::digEnergy);
+            DigPlan plan = DigPlan.of(mode, blocks, size, team.free, WrightsClientConfig.droneCountFor(false), WrightsConfig::digEnergy,
+                    DigCards::atOnce);
             card(parts, plan, mode == chosen, ports.energy(), harvest, team);
             if (mode == chosen) {
                 below(parts, plan, ports, team, harvest);
             }
         }
+    }
+
+    /** How many blocks a build head of that tier does at a time for this player. */
+    static int atOnce(int tier) {
+        Minecraft game = Minecraft.getInstance();
+        return WorkLevels.atOnce(game == null ? null : game.player, tier);
     }
 
     private static void card(MenuParts parts, DigPlan plan, boolean on, long stored, boolean harvest, Team team) {

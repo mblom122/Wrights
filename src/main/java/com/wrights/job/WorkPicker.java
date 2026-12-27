@@ -26,7 +26,7 @@ public final class WorkPicker {
     }
 
     /** The upper half of a door or bed cannot go down until the block under it is there. */
-    private static boolean secondaryWaiting(ServerLevel level, BuildJob job, Schematic.Entry entry) {
+    static boolean secondaryWaiting(ServerLevel level, BuildJob job, Schematic.Entry entry) {
         BlockPos pos = job.min().offset(entry.x(), entry.y(), entry.z());
         if (!level.isLoaded(pos.below())) {
             return true;
@@ -711,7 +711,7 @@ public final class WorkPicker {
         return -1;
     }
 
-    private static boolean canPay(ServerPlayer player, ServerLevel level, BuildJob job, BuildJob.Hand hand, Schematic.Entry entry) {
+    static boolean canPay(ServerPlayer player, ServerLevel level, BuildJob job, BuildJob.Hand hand, Schematic.Entry entry) {
         if (job.mining() || entry.secondary() || CellPlacement.freePlace(player)) {
             return true;
         }
@@ -1075,7 +1075,7 @@ public final class WorkPicker {
         return near >= 0 ? near : closest;
     }
 
-    private static boolean ownsRefund(BuildJob.Hand hand, BuildJob job, BuildJob.Refund refund) {
+    static boolean ownsRefund(BuildJob.Hand hand, BuildJob job, BuildJob.Refund refund) {
         if (hand.slices.isEmpty()) {
             return CrewSplit.lane(refund.x(), refund.y(), refund.z(), hand.lanes, job.spanX(), job.spanY(), job.spanZ()) == hand.lane;
         }

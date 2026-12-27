@@ -4,7 +4,7 @@ import java.util.function.DoubleUnaryOperator;
 import java.util.function.ToDoubleFunction;
 
 /**
- * Where a wright hangs while it digs. Plain numbers only, no world: the same rule for every tier, every shape and
+ * Where a wright hangs while it digs or builds. Plain numbers only, no world: the same rule for every tier, every shape and
  * every size. The best stop is the one that takes the most blocks per tick, with the flight to it counted in, so a
  * wright uses its whole reach and does not nibble along an edge. It still works its way along: a stop is never far from
  * the nearest block that is left, and one further off has to be clearly better.
@@ -54,15 +54,20 @@ public final class DigStops {
      * @param atOnce how many blocks it works on at a time
      * @param away   how many blocks it is to a stop, or -1 when it cannot hang there
      * @param flight how many ticks it takes to fly that many blocks
-     * @return the best stop that takes at least one block of its own share, or null when there is none
+     * @return the best stop that takes at least one block of its own share, or null when there is none. Of equal ones the highest, for digging
      */
     public static Step best(Field field, int reach, int atOnce, ToDoubleFunction<Step> away, DoubleUnaryOperator flight) {
+        return best(field, reach, atOnce, away, flight, false);
+    }
+
+    /** @param up of equal ones the lowest, for building */
+    public static Step best(Field field, int reach, int atOnce, ToDoubleFunction<Step> away, DoubleUnaryOperator flight, boolean up) {
         int full = reach <= 0 ? 1 : reach == 1 ? 7 : 19;
         int round = Math.max(atOnce, Math.ceilDiv(full, ROUNDS));
         Step best = null;
         double bestRate = 0;
         int bestCount = 0;
-        for (int y = RADIUS; y >= -RADIUS; y--) {
+        for (int layer = 0, y = up ? -RADIUS : RADIUS; layer <= 2 * RADIUS; layer++, y += up ? 1 : -1) {
             for (int x = -RADIUS; x <= RADIUS; x++) {
                 for (int z = -RADIUS; z <= RADIUS; z++) {
                     int count = 0;

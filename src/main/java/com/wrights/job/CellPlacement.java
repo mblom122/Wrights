@@ -28,6 +28,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.drone.WrightTier;
 import com.wrights.entity.DroneEntity;
+import com.wrights.research.WorkLevels;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.BlockFilters;
@@ -39,11 +40,17 @@ public final class CellPlacement {
     }
 
     /**
-     * Actions/tick for this hand's fabricator. Shared for every job kind —
-     * Apex is 19. Do not clamp to {@code blocksPerTick}.
+     * Blocks this hand does in one operation. Shared for every job kind. Do not clamp to {@code blocksPerTick}.
      */
     static int actionBudget(BuildJob.Hand hand) {
-        return Math.max(1, WrightTier.actionsPerTick(ShapeJobs.handFabricator(hand)));
+        return hand != null && hand.atOnce > 0 ? hand.atOnce : WrightTier.actions(ShapeJobs.handFabricator(hand), 0);
+    }
+
+    /** Looks up how much each wright of the job does at a time. */
+    static void fitWork(ServerPlayer owner, BuildJob job) {
+        for (BuildJob.Hand hand : job.hands()) {
+            hand.atOnce = WorkLevels.atOnce(owner, hand.fabricator);
+        }
     }
 
     static double flyStep(int speed, double distanceSqr) {

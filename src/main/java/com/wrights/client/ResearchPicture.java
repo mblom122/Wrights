@@ -56,6 +56,8 @@ record ResearchPicture(String tool, String item) {
             case CHASSIS_RANGER, CHASSIS_VECTOR, CHASSIS_TEMPEST, CHASSIS_APEX -> item("chassis_mk" + node.tier());
             case ROTOR_RANGER, ROTOR_VECTOR, ROTOR_TEMPEST, ROTOR_APEX -> item("rotor_mk" + node.tier());
             case FABRICATOR_RANGER, FABRICATOR_VECTOR, FABRICATOR_TEMPEST, FABRICATOR_APEX -> item("fabricator_mk" + node.tier());
+            case WORK_SCOUT_1, WORK_RANGER_1, WORK_RANGER_2, WORK_VECTOR_1, WORK_VECTOR_2, WORK_TEMPEST_1, WORK_TEMPEST_2, WORK_APEX_1, WORK_APEX_2, WORK_APEX_3 ->
+                    item("fabricator_mk" + node.tier());
             case CORE_RANGER, CORE_VECTOR, CORE_TEMPEST, CORE_APEX -> item("core_mk" + node.tier());
         };
     }

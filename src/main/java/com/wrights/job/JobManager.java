@@ -47,6 +47,7 @@ import com.wrights.drone.CrewSplit;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.ControllerData;
 import com.wrights.item.ControllerItem;
+import com.wrights.research.WorkLevels;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.sound.ModSounds;
@@ -1629,8 +1630,11 @@ public final class JobManager {
             return;
         }
         drone.setWorkStatus(soloShow, ItemStack.EMPTY, DroneEntity.WAIT_NONE);
-        // Same actions/tick budget as crew (place / mine / void) — do not clamp to blocksPerTick.
-        int budget = Math.max(1, WrightTier.actionsPerTick(drone.fabricator()));
+        if (!job.soloRested(level.getGameTime(), drone.fabricator())) {
+            return;
+        }
+        // As much at a time as a crew (place / mine / void) — do not clamp to blocksPerTick.
+        int budget = WorkLevels.atOnce(player, drone.fabricator());
         int burst = 0;
         for (int i = 0; i < budget; i++) {
             int index = i == 0 ? at : WorkPicker.nextSolo(level, player, schematic, job);
@@ -1698,6 +1702,7 @@ public final class JobManager {
             burst++;
         }
         if (burst > 0) {
+            job.soloWorked(level.getGameTime());
             job.operationOne();
         }
         if (job.waitKind() != BuildJob.WAIT_ITEMS && job.waitKind() != BuildJob.WAIT_FLOOR) {
@@ -1710,7 +1715,7 @@ public final class JobManager {
         }
     }
 
-    private static void tickUndo(MinecraftServer server, SchematicLibrary library, BuildJob job) {
+    static void tickUndo(MinecraftServer server, SchematicLibrary library, BuildJob job) {
         ServerLevel level = server.getLevel(job.dimension());
         ServerPlayer player = server.getPlayerList().getPlayer(job.owner());
         if (level == null) {
@@ -1773,6 +1778,9 @@ public final class JobManager {
             return;
         }
         if (HoverWork.approachStand(drone, null, stand, job)) {
+            return;
+        }
+        if (!job.soloRested(level.getGameTime(), drone.fabricator())) {
             return;
         }
         HoverWork.Result result = HoverWork.burstRemove(level, player, library, job, null, drone, stand);
@@ -2334,6 +2342,8 @@ public final class JobManager {
         boolean waitingChunk = false;
         boolean waitingItems = false;
         int[] skipBudget = {CREW_SKIP_BUDGET};
+        CellPlacement.fitWork(player, job);
+        long now = level.getGameTime();
         for (BuildJob.Hand hand : job.hands()) {
             if (hand.sheltering) {
                 working = true;
@@ -2417,15 +2427,15 @@ public final class JobManager {
             int handStatus = job.paused() ? DroneEntity.WAIT_PAUSED : DroneEntity.WAIT_NONE;
             Schematic.Entry next = schematic.entry(index);
             BlockPos nextPos = job.min().offset(next.x(), next.y(), next.z());
-            boolean digs = DigStands.applies(job);
-            BlockPos stand = digs ? DigStands.stand(level, schematic, job, hand, index)
+            boolean stops = DigStands.applies(job);
+            BlockPos stand = stops ? DigStands.stand(level, player, schematic, job, hand, index)
                     : HoverWork.pasteStand(level, player, schematic, job, hand, index);
             if (stand == null) {
                 stand = nextPos;
             }
-            if (digs) {
-                // What it was sent to may lie further off than its stop reaches. It is dug from another one.
-                int near = DigStands.next(level, schematic, job, hand);
+            if (stops) {
+                // What it was sent to may lie further off than its stop reaches. It is done from another one.
+                int near = DigStands.next(level, player, schematic, job, hand);
                 index = near >= 0 ? near : index;
                 WorkPicker.claimAim(job, hand, index);
             }
@@ -2455,11 +2465,19 @@ public final class JobManager {
                 publishHandStatus(level, player, schematic, job, hand, dug == PlaceResult.WAIT ? DroneEntity.WAIT_ITEMS : handStatus);
                 continue;
             }
+            if (!hand.rested(now)) {
+                publishHandStatus(level, player, schematic, job, hand, handStatus);
+                continue;
+            }
             int budget = CellPlacement.actionBudget(hand);
             int burst = 0;
             for (int n = 0; n < budget; n++) {
-                int at = digs ? DigStands.next(level, schematic, job, hand) : WorkPicker.nextWork(level, player, schematic, job, hand, skipBudget);
-                if (digs && at < 0) {
+                int at = stops ? DigStands.next(level, player, schematic, job, hand) : WorkPicker.nextWork(level, player, schematic, job, hand, skipBudget);
+                if (stops && at < 0 && n == 0 && !job.mining()) {
+                    // As when its place is not loaded: what to wait for is found out below.
+                    at = index;
+                }
+                if (stops && at < 0) {
                     // Nothing more to take from here. It picks its next stop in the next tick.
                     hand.aim = -1;
                     break;
@@ -2554,6 +2572,7 @@ public final class JobManager {
                 burst++;
             }
             if (burst > 0) {
+                hand.rest(now);
                 HoverWork.countOp(job, hand, stand);
             }
             publishHandStatus(level, player, schematic, job, hand, handStatus);
@@ -2650,6 +2669,7 @@ public final class JobManager {
             return;
         }
         boolean working = false;
+        CellPlacement.fitWork(player, job);
         for (BuildJob.Hand hand : job.hands()) {
             if (hand.sheltering) {
                 working = true;
@@ -2659,15 +2679,13 @@ public final class JobManager {
                 working = true;
                 continue;
             }
-            int index = WorkPicker.refundIndex(level, job, hand);
-            if (index < 0) {
+            BlockPos stand = UndoStops.stand(level, job, hand);
+            if (stand == null) {
                 hand.idle = true;
                 continue;
             }
             hand.idle = false;
             working = true;
-            BuildJob.Refund peek = job.refunds().get(index);
-            BlockPos stand = job.min().offset(peek.x(), peek.y(), peek.z());
             DroneEntity drone = DroneFleet.ensureHand(level, player, job, hand, stand);
             if (drone != null) {
                 drone.setParts(hand.parts());
@@ -2675,7 +2693,7 @@ public final class JobManager {
             if (drone == null) {
                 continue;
             }
-            if (HoverWork.approachStand(drone, hand, stand)) {
+            if (HoverWork.approachStand(drone, hand, stand) || !hand.rested(level.getGameTime())) {
                 continue;
             }
             HoverWork.Result result = HoverWork.burstRemove(level, player, library, job, hand, drone, stand);

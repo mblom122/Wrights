@@ -72,17 +72,40 @@ public final class WrightTier {
     }
 
     /**
-     * Cell actions one wright may do in a tick (place, mine, void, exchange, or undo).
-     * A Scout does one and Apex 19, its full reach. Each tier between gains a little more than the one before it.
+     * Blocks one wright does in one operation (place, mine, void, exchange, or undo), Basic to Apex: at the start, and
+     * after each project that adds to it ({@code WorkLevels}). A Scout begins with one block, and an Apex ends with 19, all it reaches.
      */
+    private static final int[][] ACTIONS = {
+            {1},
+            {1, 2},
+            {2, 3, 4},
+            {4, 6, 8},
+            {7, 10, 13},
+            {13, 15, 17, 19},
+    };
+
+    /** Blocks in one operation after that many of the tier's projects. */
+    public static int actions(int tier, int level) {
+        int[] steps = ACTIONS[clamp(tier)];
+        return steps[Math.clamp(level, 0, steps.length - 1)];
+    }
+
+    /** How many projects of the tier add to {@link #actions}. */
+    public static int actionLevels(int tier) {
+        return ACTIONS[clamp(tier)].length - 1;
+    }
+
+    /** Blocks in one operation when all of the tier's projects are done. */
     public static int actionsPerTick(int tier) {
-        return switch (clamp(tier)) {
-            case BASIC, SCOUT -> 1;
-            case RANGER -> 4;
-            case VECTOR -> 8;
-            case TEMPEST -> 13;
-            default -> 19;
-        };
+        return actions(tier, actionLevels(tier));
+    }
+
+    /**
+     * Ticks from one operation to the next. A Scout takes a fifth of a second for each, so that every block it
+     * does is seen by itself. The others go on in the next tick.
+     */
+    public static int restTicks(int tier) {
+        return clamp(tier) <= SCOUT ? 4 : 1;
     }
 
     /**

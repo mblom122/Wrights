@@ -27,6 +27,7 @@ import com.wrights.network.BlueprintPayloads;
 import com.wrights.drone.WrightTier;
 import com.wrights.drone.WrightHomes;
 import com.wrights.entity.DroneEntity;
+import com.wrights.research.WorkLevels;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.BlockFilters;
@@ -1030,6 +1031,11 @@ public final class ShapeJobs {
                     library.setDirty();
                     return;
                 }
+                // As much at a time as in a crew.
+                tickLimit = WorkLevels.atOnce(player, drone.fabricator());
+                if (placed >= tickLimit || placed == 0 && !job.soloRested(level.getGameTime(), drone.fabricator())) {
+                    break;
+                }
             }
             int dx = pos.getX() - job.min().getX();
             int dy = pos.getY() - job.min().getY();
@@ -1066,6 +1072,7 @@ public final class ShapeJobs {
             statusWait = DroneEntity.WAIT_NONE;
         }
         if (placed > 0) {
+            job.soloWorked(level.getGameTime());
             job.operationOne();
         }
         if (job.waitKind() != BuildJob.WAIT_ITEMS && job.waitKind() != BuildJob.WAIT_CHUNK) {
@@ -1125,6 +1132,8 @@ public final class ShapeJobs {
         boolean waitingChunk = false;
         int scanCap = Math.max(64, WrightsConfig.COPY_POSITIONS_PER_TICK.getAsInt());
         ensureShapeShares(job);
+        CellPlacement.fitWork(player, job);
+        long now = level.getGameTime();
         // At most one strip split per tick — many idle hands used to halve the same share every tick.
         boolean splitThisTick = false;
         for (BuildJob.Hand hand : job.hands()) {
@@ -1214,13 +1223,22 @@ public final class ShapeJobs {
                 setShapeHandStatus(level, hand, state, DroneEntity.WAIT_CHUNK);
                 continue;
             }
-            // Stand on the stamp (small box) or the aim cell, then AOE from there — same as paste/undo.
+            // Stand on the stamp (small box) or where it does the most from, as for a blueprint, a dig and undo.
             BlockPos fly = smallBoxStand(level, player, job, hand, shapeKind, shapePinLocal);
             if (fly == null) {
-                fly = pos;
+                fly = workStand(level, player, job, hand, at, shapeKind, shapePinLocal);
+            }
+            int near = nextInReach(level, player, job, hand, fly, shapeKind, shapePinLocal);
+            if (near >= 0) {
+                // The cell it was sent to may lie further off than its stop reaches. It is done from another one.
+                at = near;
+                WorkPicker.claimAim(job, hand, at);
             }
             if (HoverWork.approachStand(drone, hand, fly)) {
                 drone.setWorkStatus(BlockFilters.icon(state), ItemStack.EMPTY, DroneEntity.WAIT_NONE);
+                continue;
+            }
+            if (!hand.rested(now)) {
                 continue;
             }
             int budget = CellPlacement.actionBudget(hand);
@@ -1234,15 +1252,10 @@ public final class ShapeJobs {
                     index = at;
                     usedAnchor = true;
                 } else {
-                    // Fill this hover's whole reach first, even across a share border, then look further.
-                    index = nextInReach(level, player, job, hand, drone, shapeKind, shapePinLocal);
-                    if (index < 0) {
-                        index = nextShapeIndex(
-                                level, player, job, hand, usable, shapeKind, shapePinLocal, true, scanCap);
-                    }
-                    if (index < 0) {
-                        index = nextShapeIndex(
-                                level, player, job, hand, usable, shapeKind, shapePinLocal, false, scanCap);
+                    // This hover's whole reach, even across a share border. It picks its next stop in the next tick.
+                    index = nextInReach(level, player, job, hand, fly, shapeKind, shapePinLocal);
+                    if (index < 0 && job.cursor() < job.total() && !handCanPayOwed(player, level, job, hand)) {
+                        index = JobManager.NEED_ITEMS;
                     }
                 }
                 if (index < 0 || index == JobManager.NEED_ITEMS) {
@@ -1332,6 +1345,7 @@ public final class ShapeJobs {
                 scanned++;
             }
             if (placed > 0) {
+                hand.rest(now);
                 HoverWork.countOp(job, hand, fly);
             }
             // Per wright: another hand running dry must not park one whose own supply still pays.
@@ -1536,8 +1550,46 @@ public final class ShapeJobs {
         return -1;
     }
 
+    /** The stop this wright works from, near the cell it was sent to. It keeps the one it has until nothing is left to do there. */
+    private static BlockPos workStand(
+            ServerLevel level,
+            ServerPlayer player,
+            BuildJob job,
+            BuildJob.Hand hand,
+            int sent,
+            com.wrights.blueprint.Shapes.Kind shapeKind,
+            BlockPos shapePinLocal) {
+        if (hand.digStand != null && nextInReach(level, player, job, hand, hand.digStand, shapeKind, shapePinLocal) >= 0) {
+            return hand.digStand;
+        }
+        BlockPos middle = job.scanPosAt(sent);
+        boolean helping = !ownsShapeCell(job, hand, middle);
+        com.wrights.dig.DigStops.Field field = new com.wrights.dig.DigStops.Field();
+        int edge = com.wrights.dig.DigStops.EDGE;
+        for (int y = -edge; y <= edge; y++) {
+            for (int x = -edge; x <= edge; x++) {
+                for (int z = -edge; z <= edge; z++) {
+                    BlockPos pos = middle.offset(x, y, z);
+                    int index = job.scanIndex(pos);
+                    if (index < 0 || job.isShapeResolved(index) || WorkPicker.aimedByOther(job, hand, index)
+                            || DigStands.takenFromAnotherStop(job, hand, pos)
+                            || classifyShapeCell(level, player, job, hand, index, shapeKind, shapePinLocal, false) != ShapeCell.READY) {
+                        continue;
+                    }
+                    field.open(x, y, z, DigStands.slow(hand), helping || ownsShapeCell(job, hand, pos));
+                }
+            }
+        }
+        hand.digStand = DigStands.best(level, job, hand, middle, field, at -> job.scanIndex(at) >= 0);
+        return hand.digStand;
+    }
+
+    private static boolean ownsShapeCell(BuildJob job, BuildJob.Hand hand, BlockPos pos) {
+        return ownsShapeCell(job, hand, pos.getX() - job.min().getX(), pos.getY() - job.min().getY(), pos.getZ() - job.min().getZ());
+    }
+
     /**
-     * Open, unclaimed cell inside this wright's reach from where it hovers now, owned or not.
+     * Open, unclaimed cell inside this wright's reach from that stop, owned or not.
      * Without this a hover at the edge of a thin share only placed the share's own cells and left
      * the rest of its reach for the neighbour, so full crews built one-block-wide lines.
      * Another wright's aim is still respected, so nobody piles onto a claimed cell. Returns -1 when none.
@@ -1547,14 +1599,13 @@ public final class ShapeJobs {
             ServerPlayer player,
             BuildJob job,
             BuildJob.Hand hand,
-            DroneEntity drone,
+            BlockPos foot,
             com.wrights.blueprint.Shapes.Kind shapeKind,
             BlockPos shapePinLocal) {
-        if (drone == null || job.min() == null) {
+        if (foot == null || job.min() == null) {
             return -1;
         }
         int reach = WrightTier.operationReachSqr(handFabricator(hand));
-        BlockPos foot = BlockPos.containing(drone.getX(), drone.getY() - 0.85D, drone.getZ());
         int best = -1;
         int bestScore = Integer.MAX_VALUE;
         for (int dy = -1; dy <= 1; dy++) {
@@ -1573,9 +1624,7 @@ public final class ShapeJobs {
                             != ShapeCell.READY) {
                         continue;
                     }
-                    boolean owned = ownsShapeCell(
-                            job, hand, pos.getX() - job.min().getX(), pos.getY() - job.min().getY(),
-                            pos.getZ() - job.min().getZ());
+                    boolean owned = ownsShapeCell(job, hand, pos);
                     // Nearest first; at equal distance the wright's own cells go before a neighbour's.
                     int score = dist * 2 + (owned ? 0 : 1);
                     if (score < bestScore || (score == bestScore && index < best)) {
@@ -1730,6 +1779,9 @@ public final class ShapeJobs {
             drone.setWorkStatus(BlockFilters.icon(state), ItemStack.EMPTY, DroneEntity.WAIT_NONE);
             return JobManager.PATTERN_DONE;
         }
+        if (!hand.rested(level.getGameTime())) {
+            return JobManager.PATTERN_DONE;
+        }
         int budget = CellPlacement.actionBudget(hand);
         int placed = 0;
         int tries = 0;
@@ -1805,6 +1857,7 @@ public final class ShapeJobs {
             placed++;
         }
         if (placed > 0) {
+            hand.rest(level.getGameTime());
             HoverWork.countOp(job, hand, anchor);
         }
         if (anchor >= 0 && smallStandHasReady(

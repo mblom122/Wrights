@@ -14,6 +14,7 @@ import com.wrights.drone.AssemblyText;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.energy.PortEnergy;
+import com.wrights.research.WorkLevels;
 
 /**
  * One drone part, or a chassis. A chassis above Scout is an upgrade kit: it needs a finished wright of the tier below. Fitted into its {@link PartSlot} on a wright, from Manage or by right-clicking it
@@ -63,11 +64,14 @@ public class WrightPartItem extends Item {
                         WrightTier.flyRateLabel(tier), WrightTier.rotorDraw(tier)));
             }
             case FABRICATOR -> {
-                // Energy is paid once per cell action — Apex 19 actions/tick = up to 19 charges that tick.
+                // Energy is paid once per cell action — 19 blocks at a time = up to 19 charges.
                 // Matching rotors and core cancel each other, leaving just the head's draw.
                 int base = WrightsConfig.placementEnergy();
                 int perAction = WrightTier.energyCost(base, WrightTier.SCOUT, tier, WrightTier.SCOUT);
-                lines.add(Component.translatable("item.wrights.fabricator.actions", WrightTier.actionsPerTick(tier)));
+                int now = WorkLevels.known(tier);
+                int most = WrightTier.actionsPerTick(tier);
+                lines.add(now < most ? Component.translatable("item.wrights.fabricator.actions_more", now, most)
+                        : Component.translatable("item.wrights.fabricator.actions", now));
                 lines.add(Component.translatable("item.wrights.fabricator.energy", PortEnergy.fe(perAction)));
                 lines.add(Component.translatable(reachKey(tier)));
             }

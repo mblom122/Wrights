@@ -1,5 +1,7 @@
 package com.wrights.dig;
 
+import java.util.function.IntUnaryOperator;
+
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
@@ -45,6 +47,11 @@ public final class DigSpeed {
         return speed == 0 || hardness <= 0F ? 0 : Math.min(most(tier), (int) Math.ceil(hardness * 30.0 / speed - 1e-4));
     }
 
+    /** Ticks from one operation to the next, the rest a Scout takes counted in. */
+    public static int pace(float hardness, int tier) {
+        return Math.max(WrightTier.restTicks(tier(tier)), ticks(hardness, tier));
+    }
+
     /** That many ticks in seconds, as short as it can be written: "0.6", "0.25". */
     public static String seconds(int ticks) {
         return new java.math.BigDecimal(ticks).divide(new java.math.BigDecimal(20)).stripTrailingZeros().toPlainString();
@@ -55,17 +62,18 @@ public final class DigSpeed {
      * Without the flight between them. -1 when nobody digs.
      *
      * @param tiers the build head of each wright
+     * @param atOnce how many blocks a build head of that tier does at a time
      */
-    public static long jobTicks(int blocks, float hardness, int[] tiers) {
+    public static long jobTicks(int blocks, float hardness, int[] tiers, IntUnaryOperator atOnce) {
         if (blocks <= 0) {
             return 0;
         }
         double perTick = 0;
         for (int tier : tiers) {
-            perTick += WrightTier.actionsPerTick(tier(tier)) / (double) Math.max(1, ticks(hardness, tier));
+            perTick += atOnce.applyAsInt(tier(tier)) / (double) pace(hardness, tier);
         }
         if (tiers.length == 1) {
-            return (long) Math.ceilDiv(blocks, WrightTier.actionsPerTick(tier(tiers[0]))) * Math.max(1, ticks(hardness, tiers[0]));
+            return (long) Math.ceilDiv(blocks, atOnce.applyAsInt(tier(tiers[0]))) * pace(hardness, tiers[0]);
         }
         return perTick == 0 ? -1 : (long) Math.ceil(blocks / perTick);
     }

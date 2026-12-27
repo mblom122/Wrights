@@ -78,7 +78,7 @@ final class DigLevelsPage implements MenuPage {
                     draw.centered(Component.translatable(WrightTier.nameKey(level)), middle, at.y() + 79, at.w() - 8, 1F, open ? Ages.color(level) : HoloStyle.MUTED);
                     draw.centered(time, middle, at.y() + 111, at.w() - 8, 0.85F, HoloStyle.TEXT);
                     draw.centered(obsidian(level), middle, at.y() + 121, at.w() - 8, 0.85F, HoloStyle.TEXT);
-                    draw.centered(Component.translatable("menu.wrights.dig_at_once", WrightTier.actionsPerTick(level)), middle, at.y() + 131, at.w() - 8, 0.85F, HoloStyle.LIGHT_CYAN);
+                    draw.centered(Component.translatable("menu.wrights.dig_at_once", DigCards.atOnce(level)), middle, at.y() + 131, at.w() - 8, 0.85F, HoloStyle.LIGHT_CYAN);
                     if (open) {
                         draw.centered(Component.translatable(here ? "menu.wrights.dig_level_here" : "menu.wrights.dig_level_found"), middle, at.y() + 144, at.w() - 8, 0.85F, here ? HoloStyle.CYAN : MenuParts.GOOD);
                     } else {

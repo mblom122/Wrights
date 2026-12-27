@@ -67,11 +67,11 @@ record BlockNeed<T>(Map<T, Long> counts, long blocks, boolean any) {
     }
 
     /** About how long the job takes, or -1 when that cannot be told. {@code perTick} is what one wright places each tick. */
-    static int seconds(long blocks, int wrights, int perTick) {
+    static int seconds(long blocks, int wrights, double perTick) {
         if (blocks < 0 || wrights <= 0) {
             return -1;
         }
         // The flight there and home counts too, whatever the size of the job.
-        return 2 + (int) Math.min(359_999, Math.ceil(blocks / (20.0 * wrights * Math.max(1, perTick))));
+        return 2 + (int) Math.min(359_999, Math.ceil(blocks / (20.0 * wrights * Math.max(0.05, perTick))));
     }
 }

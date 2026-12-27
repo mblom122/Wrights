@@ -29,6 +29,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightModules;
 import com.wrights.drone.WrightTier;
 import com.wrights.energy.PortEnergy;
+import com.wrights.research.WorkLevels;
 
 /**
  * A wright stored as an item. It keeps its fitted parts ({@link Loadout}) and its name, so it comes back out
@@ -200,7 +201,7 @@ public class WrightItem extends Item {
     public static Component energyLine(Loadout parts) {
         int base = WrightsConfig.placementEnergy();
         int perAction = WrightTier.energyCost(base, parts.rotor(), parts.fabricator(), parts.core());
-        int fullTick = perAction * WrightTier.actionsPerTick(parts.fabricator());
+        int fullTick = perAction * WorkLevels.known(parts.fabricator());
         return Component.translatable(
                 "item.wrights.wright.energy",
                 PortEnergy.fe(perAction),

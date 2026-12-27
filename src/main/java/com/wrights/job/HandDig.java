@@ -86,7 +86,7 @@ final class HandDig {
         }
         if (room > 0) {
             for (int index : inReach(job, schematic, hand, stand)) {
-                if (start(level, player, job, schematic, hand, index, now) && --room <= 0) {
+                if (start(level, player, job, schematic, hand, DigStands.topmost(level, player, schematic, job, hand, index), now) && --room <= 0) {
                     break;
                 }
             }
@@ -136,8 +136,13 @@ final class HandDig {
             return false;
         }
         BlockState state = level.getBlockState(pos);
-        hand.digs.start(level, index, pos, state, DigSpeed.ticks(state.getDestroySpeed(level, pos), hand.fabricator));
+        hand.digs.start(level, index, pos, state, ticks(state.getDestroySpeed(level, pos), hand));
         return true;
+    }
+
+    /** How long that wright takes over a block. Also what breaks at a touch takes a slow wright a moment. */
+    static int ticks(float hardness, BuildJob.Hand hand) {
+        return Math.max(DigStands.slow(hand), DigSpeed.ticks(hardness, hand.fabricator));
     }
 
     /** Blocks of the job it can reach from there and no other wright is on, its own share first and then the nearest. */
@@ -146,7 +151,8 @@ final class HandDig {
         List<Integer> others = new ArrayList<>();
         int reach = WrightTier.operationReachSqr(ShapeJobs.handFabricator(hand));
         for (int far = 0; far <= reach; far++) {
-            for (int dy = 1; dy >= -1; dy--) {
+            for (int row = 1; row >= -1; row--) {
+                int dy = job.mining() ? row : -row;
                 for (int dx = -1; dx <= 1; dx++) {
                     for (int dz = -1; dz <= 1; dz++) {
                         if (dx * dx + dy * dy + dz * dz != far) {
