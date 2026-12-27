@@ -3485,6 +3485,7 @@
   "menu.wrights.front_settings": "Settings",
   "menu.wrights.front_link_tip": "The menu closes. Right-click a chest, a storage controller or a Beam Link. You can link several in a row.",
   "menu.wrights.tool_more": "More settings",
+  "menu.wrights.tool_nobody": "No wright is ready now",
   "menu.wrights.tool_simple": "< Simple",
   "menu.wrights.tool_more_shapes": "More",
   "menu.wrights.tool_all_shapes": "All shapes",
