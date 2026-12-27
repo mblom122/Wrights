@@ -94,7 +94,8 @@ public final class BlueprintNetwork {
         // 36: Routes between chests, what goes on by itself paused and who does it, and a chest that waits because of that.
         // 37: Seven messages that no screen sent any more are gone.
         // 39: Middle-click in Link mode clears the links of a block, and the label of a Beam Link is sent what it sends on; an unsaved copy is saved with a name from the editor; the screen of a port is told of a job that waits for a change of work.
-        PayloadRegistrar registrar = event.registrar("39");
+        // 40: A block with sides has a tag for each: sent with the tags near a player, changed by one new message, and named by the changes to rules, fuels and request lines.
+        PayloadRegistrar registrar = event.registrar("40");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
@@ -195,6 +196,8 @@ public final class BlueprintNetwork {
         change(registrar, UpgradePayloads.WrightsTake.TYPE, UpgradePayloads.WrightsTake.STREAM_CODEC, BlueprintNetwork::wrightsTake);
         registrar.playToServer(StoragePayloads.SetRole.TYPE, StoragePayloads.SetRole.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageEdits.setRole((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.SideEdit.TYPE, StoragePayloads.SideEdit.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageEdits.side((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.SetFilter.TYPE, StoragePayloads.SetFilter.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageEdits.setFilter((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.SetWant.TYPE, StoragePayloads.SetWant.STREAM_CODEC,

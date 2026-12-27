@@ -145,7 +145,7 @@ public final class StorageIndex {
             StorageWaits.forget(pos);
             return chest;
         }
-        ItemAccess access = ItemAccess.at(level, pos.pos());
+        ItemAccess access = ItemAccess.anySide(level, pos.pos());
         if (access == null) {
             return missing(server, ledger, level, chest);
         }

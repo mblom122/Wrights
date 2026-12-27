@@ -30,7 +30,8 @@ final class StorageHud {
         }
 
         float headTop() {
-            return head - 20;
+            // Room for a line for each button.
+            return head - 30;
         }
 
         float headBottom() {
@@ -46,7 +47,7 @@ final class StorageHud {
         float head = row - (ROW_Y - HEAD_Y);
         // The head goes over what is aimed at, not on it.
         float aim = HoldMenuLayout.HEIGHT - guiH / 2F / scale;
-        if (head - 20 < aim + 8 && head + 24 > aim - 8) {
+        if (head - 30 < aim + 8 && head + 24 > aim - 8) {
             head = aim - 8 - 24;
         }
         return new Places(scale, row, head);
@@ -75,45 +76,61 @@ final class StorageHud {
         // What wrights do with a chest of the picked role, in one sentence, over what the buttons do now.
         Component tip = pick.role() == null ? null : Component.translatable("hud.wrights.storage_role_tip_" + pick.role().id());
         boolean machine = StorageTool.machine(minecraft.level, pos);
-        head(draw, middle, places.head(), block, tag, fixed != null, tip, hint(pick, aim, block, machine, com.wrights.logistics.MachineAccess.brews(minecraft.level, pos)));
-        ChestRole[] roles = StorageTool.ROLES;
+        // On a block with sides a click is for the side looked at, and the lines say which.
+        StorageSides.Aim side = fixed != null ? null : StorageSides.aim(minecraft, pos);
+        java.util.List<Component> hints = side == null ? null : StorageSides.hints(minecraft.level, side, pick, aim.opens());
+        if (side != null && side.use(pick.role()) != null) {
+            tip = Component.translatable("hud.wrights.side_tip_" + pick.role().id());
+        }
+        head(draw, middle, places.head(), block, tag, fixed != null, fixed != null && tag != null ? Component.translatable("hud.wrights.storage_role_tip_" + fixed.id()) : tip,
+                hints != null ? hints : lines(hint(pick, aim, block, machine, com.wrights.logistics.MachineAccess.brews(minecraft.level, pos))));
+        // One of the mod's own chests shows its one role: there is nothing to scroll to.
+        ChestRole[] roles = fixed != null ? new ChestRole[] {fixed} : StorageTool.ROLES;
         for (int i = 0; i < roles.length; i++) {
             float x = middle + (i - (roles.length - 1) / 2F) * STEP;
-            boolean selected = i == StorageTool.picked();
+            boolean selected = fixed != null || i == StorageTool.picked();
             ChestRole role = roles[i];
-            // The roles a chest of the mod's own cannot have are dimmed, not locked: there is nothing to unlock.
-            // Machine is dimmed the same way on a block that is none: a chest has no sides to feed.
-            boolean dimmed = fixed != null && role != fixed || role == ChestRole.MACHINE && !machine;
+            // Machine is dimmed on a block that is none, and not locked: there is nothing to unlock.
+            boolean dimmed = role == ChestRole.MACHINE && !machine;
             draw.platform(x, places.row(), RADIUS, selected && !dimmed, dimmed);
             draw.hologram(StorageTool.icon(role), x, places.row(), 0.55F, selected && !dimmed, dimmed, i);
             float nameY = places.row() + RADIUS * HoldMenuLayout.SQUASH + 7;
             draw.centered(Component.translatable(StorageTool.nameKey(role)), x, nameY, STEP - 4, 1F,
                     dimmed ? HoloStyle.MUTED : selected ? HoloStyle.TEXT : StorageTool.color(role));
-            // A line under the role the chest has now.
-            if (tag == null ? role == null : tag.role() == role) {
+            // A line under the role the chest has now, or the roles of its tags.
+            if (tag == null ? role == null : tag.tags().stream().anyMatch(one -> one.role() == role)) {
                 draw.rect(x - 14, nameY + 10, 28, 1, StorageTool.color(role));
             }
         }
-        hints(draw);
+        hints(draw, fixed == null);
         graphics.pose().popPose();
         graphics.flush();
         return true;
     }
 
     /** "Looking at: Chest", and under it what the chest is tagged as. */
-    private static void head(HoloDraw draw, float middle, float y, Component block, StoragePayloads.TagView tag, boolean builtIn, @javax.annotation.Nullable Component tip, Component hint) {
+    private static void head(HoloDraw draw, float middle, float y, Component block, StoragePayloads.TagView tag, boolean builtIn, @javax.annotation.Nullable Component tip, java.util.List<Component> hints) {
         Component looking = Component.translatable("hud.wrights.storage_looking", block);
         MutableComponent now = Component.translatable(StorageTool.nameKey(tag == null ? null : tag.role()));
-        Component summary = tag == null ? null : StorageTool.summary(tag);
+        Component summary = tag == null || tag.sided() ? null : StorageTool.summary(tag);
+        if (tag != null && tag.sided()) {
+            now = Component.empty();
+            for (com.wrights.logistics.SideTag part : tag.tags()) {
+                now.append(now.getSiblings().isEmpty() ? "" : " · ").append(StorageSides.title(Minecraft.getInstance().level, tag.pos(), part));
+            }
+        }
         if (summary != null) {
             now.append(": ").append(summary);
         }
         if (builtIn) {
             now.append(" · ").append(Component.translatable("hud.wrights.storage_role_built_in"));
         }
-        float width = Math.min(440F, Math.max(tip == null ? 0 : draw.font.width(tip), Math.max(draw.font.width(hint), Math.max(draw.font.width(looking), draw.font.width(now)))) + 16F);
+        float width = Math.min(440F, Math.max(tip == null ? 0 : draw.font.width(tip), Math.max(hints.stream().mapToInt(draw.font::width).max().orElse(0), Math.max(draw.font.width(looking), draw.font.width(now)))) + 16F);
+        // The last line stays where it is, and those over it move up.
+        float more = 10F * (hints.size() - 1);
+        y -= more;
         float lift = tip == null ? 0F : 10F;
-        draw.framed(middle - width / 2, y - 10 - lift, width, 34 + lift, 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.CYAN);
+        draw.framed(middle - width / 2, y - 10 - lift, width, 34 + lift + more, 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.CYAN);
         draw.graphics.flush();
         draw.centered(looking, middle, y - 7 - lift, width - 10, 1F, HoloStyle.TEXT);
         draw.centered(now, middle, y + 3 - lift, width - 10, 1F, StorageTool.color(tag == null ? null : tag.role()));
@@ -121,7 +138,14 @@ final class StorageHud {
             draw.centered(tip, middle, y + 3, width - 10, 1F, HoloStyle.LIGHT_CYAN);
         }
         // What the buttons do right now.
-        draw.centered(hint, middle, y + 13, width - 10, 1F, HoloStyle.TEXT);
+        for (int i = 0; i < hints.size(); i++) {
+            draw.centered(hints.get(i), middle, y + 13 + 10F * i, width - 10, 1F, HoloStyle.TEXT);
+        }
+    }
+
+    /** What the right button does, and under it what the left one does. */
+    private static java.util.List<Component> lines(Component hint) {
+        return java.util.Arrays.stream(hint.getString().split("\n")).<Component>map(Component::literal).toList();
     }
 
     /** The line that names the buttons for what is picked and looked at. */
@@ -141,9 +165,9 @@ final class StorageHud {
     }
 
     /** The keys and what they do, in the corner where the Shift menu has them. */
-    private static void hints(HoloDraw draw) {
-        float y = 268F - 12F * HINTS.length;
-        for (int i = 0; i < HINTS.length; i++) {
+    private static void hints(HoloDraw draw, boolean scrolls) {
+        float y = 268F - 12F * (scrolls ? HINTS.length : 1);
+        for (int i = scrolls ? 0 : 1; i < HINTS.length; i++) {
             Component key = Component.translatable(HINTS[i][0]);
             int width = draw.font.width(key) + 6;
             draw.rect(8, y, width, 11, i == 0 ? HoloStyle.CYAN : HoloStyle.KEY);

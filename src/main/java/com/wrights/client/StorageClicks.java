@@ -56,7 +56,7 @@ final class StorageClicks {
         if (aim.fixed() != null) {
             // One of the mod's own chests: its role cannot change, so there is nothing to set but a lost tag.
             if (aim.tagged() == null) {
-                return pick.role() != null ? Do.TAG : aim.opens() ? Do.OPEN : Do.NOTHING;
+                return Do.TAG;
             }
             return aim.opens() ? Do.OPEN : Do.SETTINGS;
         }

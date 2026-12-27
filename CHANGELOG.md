@@ -34,6 +34,14 @@
 - **A port tells you about a job its wrights could take.** When a job near it waits only because no wright there is set to that kind of work, its screen says so in yellow. Click it to change the work. Nothing changes by itself. Network version 39: the server and every player need this version.
 - **A house button on every menu page** takes you back to the front page.
 - **Remember last page** in the settings now goes to the very page you closed, also one inside another, and Back still goes the normal way. When that page is gone, such as a job that is over, the one before it opens. It is off until you turn it on.
+- **Tags for the sides of a block.** A furnace, or another block with different sides, can have up to 8 tags, also of the same role. Each has its own sides and its own items.
+  - Hold the Controller, pick Storage and a role, and right-click a side. Right-click another side to add it to the tag. Left-click a side to take it away. The last one removes the tag. Nothing is broken.
+  - The sides a tag uses light up in its colour while you hold the tool, and two lines say what right-click and left-click will do.
+  - Shift + right-click opens the settings, with a list of the block's tags, "+ Add tag", and a button for each side.
+  - Example: Request on the top and one side of a furnace asks for ore and coal. Dump on it carries the iron from the bottom to your storage. It works the same with machines from other mods.
+  - Chests still have one tag for the whole chest. Tags from before work as they did.
+  - Network version 40: the server and every player need this version.
+- **The wheel no longer scrolls roles on a Dump Chest or another special chest.** Its role is built in, so only that role is shown.
 - **Open a port from the menu.** Pick a port under Ports, in the list or on the map, and press **Open this port**. Its whole screen opens, also for the Personal Wrightport you carry. The button is grey, and says why, when the port is too far away or in another dimension. The screen closes when the port is broken or you go too far away.
 - **Link in the main menu.** The last button at the bottom of the B menu closes the menu and sets the controller to Link. It stays there, so you can link several things in a row.
 - **Stats of a wright.** Click a wright under Wrights to see its speed, work, reach, bag, energy, modules, home and job.

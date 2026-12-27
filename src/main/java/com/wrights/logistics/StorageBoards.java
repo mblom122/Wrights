@@ -492,6 +492,9 @@ public final class StorageBoards {
         if (StorageNets.fixedRole(level, tag.pos().pos())) {
             return Result.of(Outcome.ROLE_FIXED);
         }
+        if (tag.sided()) {
+            return Result.of(Outcome.HAS_SIDES);
+        }
         if (ItemAccess.at(level, tag.pos().pos()) == null) {
             return Result.of(Outcome.NOT_STORAGE);
         }
@@ -522,13 +525,28 @@ public final class StorageBoards {
         return held;
     }
 
+    /** The tag of the block an edit is about, as a tag of its own. Null when the block has no such tag, or has several and the edit names none. */
+    @javax.annotation.Nullable
+    private static ChestTag one(ChestTag block, int part) {
+        if (part == 0) {
+            return block.sided() ? null : block;
+        }
+        SideTag side = block.part(part);
+        return side == null ? null : block.view(side);
+    }
+
+    /** Whether the tag goes by rules: a Storage chest, a machine, and what a Dump or Supply tag for some sides of a block gives. */
+    private static boolean ruled(ChestTag tag, int part) {
+        return tag.role() == ChestRole.STORAGE || tag.role() == ChestRole.MACHINE || part != 0 && tag.role() != ChestRole.REQUEST;
+    }
+
     public static Result toggle(ServerPlayer player, StoragePayloads.PageToggle ask) {
         Result found = mine(player, ask.pos());
         if (!found.ok()) {
             return done(player, found);
         }
-        ChestTag tag = found.tag();
-        if (tag.role() != ChestRole.STORAGE && tag.role() != ChestRole.MACHINE || tag.filter().mode() != ChestFilter.Mode.PICK || BuiltInRegistries.ITEM.get(ask.item()) == Items.AIR) {
+        ChestTag tag = one(found.tag(), ask.part());
+        if (tag == null || !ruled(tag, ask.part()) || tag.filter().mode() != ChestFilter.Mode.PICK || BuiltInRegistries.ITEM.get(ask.item()) == Items.AIR) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
         // A rule for the item, whichever way it decides, is taken away; without one a "Take" rule goes to the bottom.
@@ -540,7 +558,8 @@ public final class StorageBoards {
                 at = i;
             }
         }
-        return done(player, put(player, tag.withFilter(ChestFilter.rules(at >= 0 ? FilterRules.remove(rules, at) : FilterRules.add(rules, take)))));
+        ChestFilter next = ChestFilter.rules(at >= 0 ? FilterRules.remove(rules, at) : FilterRules.add(rules, take));
+        return done(player, put(player, found.tag().edit(ask.part(), old -> old.withFilter(next))));
     }
 
     /**
@@ -552,8 +571,8 @@ public final class StorageBoards {
         if (!found.ok()) {
             return done(player, found);
         }
-        ChestTag tag = found.tag();
-        if (tag.role() != ChestRole.MACHINE) {
+        ChestTag tag = one(found.tag(), ask.part());
+        if (tag == null || tag.role() != ChestRole.MACHINE) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
         List<ResourceLocation> fuels = new ArrayList<>(tag.fuels());
@@ -571,7 +590,7 @@ public final class StorageBoards {
         if (!changed) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
-        return done(player, put(player, tag.withFuel(ask.action() == StoragePayloads.FuelEdit.USUAL ? null : fuels)));
+        return done(player, put(player, found.tag().edit(ask.part(), old -> old.withFuel(ask.action() == StoragePayloads.FuelEdit.USUAL ? null : fuels))));
     }
 
     /** One change to the rules of a storage chest's picked filter. */
@@ -580,8 +599,8 @@ public final class StorageBoards {
         if (!found.ok()) {
             return done(player, found);
         }
-        ChestTag tag = found.tag();
-        if (tag.role() != ChestRole.STORAGE && tag.role() != ChestRole.MACHINE || !tag.filter().ruled()) {
+        ChestTag tag = one(found.tag(), ask.part());
+        if (tag == null || !ruled(tag, ask.part()) || !tag.filter().ruled()) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
         List<ChestFilter.Rule> rules = tag.filter().rules();
@@ -601,7 +620,7 @@ public final class StorageBoards {
         if (next == rules) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
-        return done(player, put(player, tag.withFilter(ChestFilter.rules(next))));
+        return done(player, put(player, found.tag().edit(ask.part(), old -> old.withFilter(ChestFilter.rules(next)))));
     }
 
     /** Sorts one of the player's tagged chests, or changes the way it sorts. Nothing in it is added, lost or changed. */

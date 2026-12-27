@@ -41,6 +41,9 @@ public final class StorageTool {
     /** A second left-click within this long takes away a tag that carries settings. */
     private static final long WARN_MILLIS = 3000L;
     private static BlockPos warnedAt;
+    private static int warnedTag;
+    @Nullable
+    private static net.minecraft.core.Direction askedFace;
     private static long warnedWhen;
     private static long askedWhen;
 
@@ -201,7 +204,11 @@ public final class StorageTool {
     }
 
     static boolean holdsItems(Level level, BlockPos pos) {
-        return SelectionRenderer.isSupplyContainer(level, pos) || level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null) != null;
+        if (SelectionRenderer.isSupplyContainer(level, pos) || level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null) != null) {
+            return true;
+        }
+        // Some machines show their items only to one side or another.
+        return level.getBlockEntity(pos) != null && java.util.Arrays.stream(net.minecraft.core.Direction.values()).anyMatch(side -> com.wrights.logistics.MachineAccess.open(level, pos, side));
     }
 
     /** The chest the player looks at while the task is on, or null. */
@@ -217,8 +224,13 @@ public final class StorageTool {
 
     /** Plain scroll over a chest moves along the row of roles. False when the scroll is not for this. */
     static boolean scroll(Minecraft minecraft, int direction) {
-        if (aimed(minecraft) == null) {
+        BlockPos pos = aimed(minecraft);
+        if (pos == null) {
             return false;
+        }
+        if (fixedRole(minecraft.level, pos) != null) {
+            // Its role is built in. The scroll is taken, so that it does not move the hotbar instead, and changes nothing.
+            return true;
         }
         picked = Math.floorMod(picked + direction, ROLES.length);
         UiSounds.play(ModSounds.UI_SELECT);
@@ -268,6 +280,10 @@ public final class StorageTool {
             return false;
         }
         long now = net.minecraft.Util.getMillis();
+        StorageSides.Aim side = fixedRole(minecraft.level, pos) != null ? null : StorageSides.aim(minecraft, pos);
+        if (side != null && !side.tags().isEmpty()) {
+            return back(minecraft, side, now);
+        }
         boolean warned = pos.equals(warnedAt) && now - warnedWhen < WARN_MILLIS;
         if (warned && now - warnedWhen < REPEAT_MILLIS) {
             // The same press, or a double click that was one click in the player's mind.
@@ -290,6 +306,38 @@ public final class StorageTool {
         return true;
     }
 
+    /** A left-click on a block with sides: takes the side off a tag, or the tag away, after a warning when it was told something. */
+    private static boolean back(Minecraft minecraft, StorageSides.Aim aim, long now) {
+        com.wrights.logistics.SideClicks.Step step = aim.attack(pick().role());
+        com.wrights.logistics.SideTag tag = aim.tag(step.tag());
+        if (tag == null) {
+            say(minecraft, Component.translatable("hud.wrights.side_none", StorageSides.names(minecraft.level, aim.pos(), com.wrights.logistics.SideTag.bit(aim.face()))));
+            return true;
+        }
+        if (aim.pos().equals(askedAt) && aim.face() == askedFace && now - askedWhen < REPEAT_MILLIS) {
+            askedWhen = now;
+            return true;
+        }
+        boolean warned = aim.pos().equals(warnedAt) && step.tag() == warnedTag && now - warnedWhen < WARN_MILLIS;
+        if (warned && now - warnedWhen < REPEAT_MILLIS) {
+            return true;
+        }
+        StoragePayloads.TagView whole = tagAt(aim.pos());
+        boolean last = aim.tags().size() == 1 && whole != null && (whole.priority() != 0 || !whole.name().isEmpty() || whole.more());
+        if (step.what() == com.wrights.logistics.SideClicks.Do.REMOVE && !warned && (tag.told() || last)) {
+            warnedAt = aim.pos();
+            warnedTag = step.tag();
+            warnedWhen = now;
+            say(minecraft, Component.translatable("hud.wrights.storage_remove_warn"));
+            return true;
+        }
+        warnedAt = null;
+        asked(aim.pos(), aim.face());
+        PacketDistributor.sendToServer(step.what() == com.wrights.logistics.SideClicks.Do.REMOVE ? StoragePayloads.SideEdit.remove(aim.pos(), step.tag())
+                : StoragePayloads.SideEdit.less(aim.pos(), step.tag(), step.sides()));
+        return true;
+    }
+
     /**
      * A right-click on a block with the Storage task on: does the next thing for the container there, see
      * {@link StorageClicks}: tags it, changes its role, or leaves the click alone so that the chest opens. Says so
@@ -306,13 +354,31 @@ public final class StorageTool {
             say(minecraft, Component.translatable("commands.wrights.storage.not_storage"));
             return true;
         }
-        if (pos.equals(askedAt) && net.minecraft.Util.getMillis() - askedWhen < REPEAT_MILLIS) {
+        StorageSides.Aim side = fixedRole(minecraft.level, pos) != null ? null : StorageSides.aim(minecraft, pos);
+        if (pos.equals(askedAt) && (side == null ? null : side.face()) == askedFace && net.minecraft.Util.getMillis() - askedWhen < REPEAT_MILLIS) {
             // The button is still down from the click that set the tag: it does not go on to open the chest.
             askedWhen = net.minecraft.Util.getMillis();
             return true;
         }
         StorageClicks.Aim aim = aim(minecraft.level, pos);
         StorageClicks.Pick pick = pick();
+        com.wrights.logistics.SideClicks.Step step = side == null ? null : side.use(pick.role());
+        if (step != null || side != null && side.several()) {
+            if (step == null && pick.role() != null) {
+                say(minecraft, Component.translatable(pick.role() == ChestRole.STORAGE ? "commands.wrights.storage.has_sides" : "commands.wrights.storage.not_machine"));
+                return true;
+            }
+            if (step == null || step.what() == com.wrights.logistics.SideClicks.Do.HAS) {
+                if (aim.opens()) {
+                    return false;
+                }
+                settings(pos);
+                return true;
+            }
+            asked(pos, side.face());
+            PacketDistributor.sendToServer(StoragePayloads.SideEdit.click(pos, pick.role(), side.face()));
+            return true;
+        }
         switch (StorageClicks.use(pick, aim)) {
             case OPEN -> {
                 return false;
@@ -398,10 +464,16 @@ public final class StorageTool {
 
     /** Asks the server for a role, or with null to take the tag away. The server answers in the action bar. */
     private static void ask(BlockPos pos, @Nullable ChestRole role) {
+        asked(pos, null);
+        PacketDistributor.sendToServer(new StoragePayloads.SetRole(pos, role));
+    }
+
+    /** @param face the side it was asked for, or null for the whole block. A click on another side is another click */
+    private static void asked(BlockPos pos, @Nullable net.minecraft.core.Direction face) {
         askedAt = pos.immutable();
+        askedFace = face;
         askedWhen = net.minecraft.Util.getMillis();
         UiSounds.play(ModSounds.UI_CLICK);
-        PacketDistributor.sendToServer(new StoragePayloads.SetRole(pos, role));
     }
 
     /** Whether the block is a machine, which alone can have the Machine role: it has sides of its own for what goes in and comes out. */

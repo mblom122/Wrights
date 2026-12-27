@@ -67,6 +67,23 @@ class StoragePayloadsTest {
     }
 
     @Test
+    void theTagsForTheSidesOfABlockArriveAndSoDoesEveryChangeToThem() {
+        var parts = List.of(new com.wrights.logistics.SideTag(1, 2, ChestRole.REQUEST, ChestFilter.request(Map.of(IRON, 64)), null, null, null),
+                new com.wrights.logistics.SideTag(3, 1, ChestRole.DUMP), new com.wrights.logistics.SideTag(4, 63, ChestRole.MACHINE, null, null, null, List.of(IRON)));
+        var tag = new StoragePayloads.TagView(POS, Optional.empty(), ChestRole.MACHINE, ChestFilter.rules(List.of()), 2, "Smelter", false, List.of(COAL), parts);
+        var back = sent(StoragePayloads.Tags.STREAM_CODEC, new StoragePayloads.Tags(List.of(tag))).tags().getFirst();
+        assertEquals(parts, back.parts());
+        assertEquals("Smelter", back.name());
+        for (var ask : List.of(StoragePayloads.SideEdit.click(POS, ChestRole.DUMP, net.minecraft.core.Direction.DOWN), StoragePayloads.SideEdit.less(POS, 3, 1),
+                StoragePayloads.SideEdit.add(POS, ChestRole.REQUEST, 63), StoragePayloads.SideEdit.sides(POS, 1, 48), StoragePayloads.SideEdit.remove(POS, 8),
+                StoragePayloads.SideEdit.role(POS, 2, ChestRole.SUPPLY))) {
+            assertEquals(ask, sent(StoragePayloads.SideEdit.STREAM_CODEC, ask));
+        }
+        assertEquals(3, sent(StoragePayloads.SetWant.STREAM_CODEC, new StoragePayloads.SetWant(POS, IRON, 5, 3)).part());
+        assertEquals(3, sent(StoragePayloads.RuleEdit.STREAM_CODEC, StoragePayloads.RuleEdit.remove(at(1), 0).on(3)).part());
+    }
+
+    @Test
     void theLabelOfAnOpenChestArrives() {
         var label = new StoragePayloads.OpenLabel(7, at(3), ChestRole.SUPPLY, "Tools", false, 4, Optional.of(IRON), Optional.of(COAL));
         assertEquals(label, sent(StoragePayloads.OpenLabel.STREAM_CODEC, label));

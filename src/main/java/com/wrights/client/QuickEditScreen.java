@@ -403,6 +403,24 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         rows.add(row);
     }
 
+    /** Switches side by side, each lit while it is on. They share the lines of the row as evenly as they can. */
+    void switches(int columns, List<Option> options) {
+        int lines = (options.size() + columns - 1) / columns;
+        Row row = new Row(lines * (ROW + TILE_GAP) - TILE_GAP);
+        for (Option option : options) {
+            QuickButton button = new QuickButton(Component.translatable(option.labelKey()), Look.CHOICE, option.pick());
+            button.on = option.on();
+            row.buttons.add(button);
+        }
+        row.place = area -> {
+            for (int i = 0; i < options.size(); i++) {
+                Area line = new Area(area.x(), area.y() + i / columns * (ROW + TILE_GAP), area.w(), ROW);
+                row.buttons.get(i).at(QuickEditLayout.split(line, columns, TILE_GAP).get(i % columns));
+            }
+        };
+        rows.add(row);
+    }
+
     void buttons(Action... actions) {
         Row row = new Row(ROW);
         for (Action action : actions) {

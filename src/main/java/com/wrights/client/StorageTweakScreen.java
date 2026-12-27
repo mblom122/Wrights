@@ -20,6 +20,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.ChestRole;
+import com.wrights.logistics.MachineAccess;
+import com.wrights.logistics.SideClicks;
+import com.wrights.logistics.SideTag;
 import com.wrights.network.StoragePayloads;
 
 /**
@@ -29,6 +32,15 @@ import com.wrights.network.StoragePayloads;
 public class StorageTweakScreen extends QuickEditScreen {
     private static final int MOST_WANTED = 27 * 64;
     private final BlockPos pos;
+    /** The number of the tag that is shown, of a block with tags for its sides. 0 for the one tag of a whole block. */
+    private int shown;
+    /** The side that was looked at when the screen opened: a new tag is for that one. */
+    private final net.minecraft.core.Direction face;
+    /** The roles are shown to pick what a new tag is. */
+    private boolean adding;
+    /** The numbers of the tags when a new one was asked for: the one that comes is shown at once. */
+    @javax.annotation.Nullable
+    private Set<Integer> before;
     /** A click on a carried item makes a "Not" rule at the top, not a "Take" rule at the bottom. */
     private boolean notting;
     /** A click on a carried item marks it as a fuel of the machine, not as something it is fed. */
@@ -40,6 +52,90 @@ public class StorageTweakScreen extends QuickEditScreen {
     StorageTweakScreen(BlockPos pos) {
         super("screen.wrights.storage_tweak_title", "screen.wrights.storage_tweak_hint");
         this.pos = pos.immutable();
+        Minecraft game = Minecraft.getInstance();
+        this.face = game != null && game.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit && hit.getBlockPos().equals(pos) ? hit.getDirection() : net.minecraft.core.Direction.UP;
+        StorageSides.Aim aim = game == null || game.level == null || StorageTool.fixedRole(game.level, pos) != null ? null : StorageSides.aim(game, pos);
+        if (aim != null) {
+            // The tag of the picked role on the side looked at, else the one that is there.
+            this.shown = aim.attack(StorageTool.pick().role()).tag();
+        }
+    }
+
+    /** The tag of the whole block, or of its sides the one that is shown. */
+    private StoragePayloads.TagView tag() {
+        StoragePayloads.TagView tag = StorageTool.tagAt(pos);
+        SideTag part = tag == null || !tag.sided() ? null : part(tag);
+        return part == null ? tag : tag.view(part);
+    }
+
+    private SideTag part(StoragePayloads.TagView tag) {
+        return tag.tags().stream().filter(part -> part.id() == shown).findFirst().orElse(tag.tags().getFirst());
+    }
+
+    /** The list of the block's tags, and the sides of the one that is shown. Only on a block with sides, as a furnace has. */
+    private void sides(@javax.annotation.Nullable StoragePayloads.TagView whole, boolean machine) {
+        List<SideTag> tags = whole == null || whole.role() == ChestRole.STORAGE ? List.of() : whole.tags();
+        if (before != null && tags.size() > before.size()) {
+            tags.stream().filter(part -> !before.contains(part.id())).findFirst().ifPresent(part -> shown = part.id());
+            before = null;
+        }
+        if (whole != null && !tags.isEmpty()) {
+            SideTag now = part(whole);
+            shown = now.id();
+            info(Component.translatable("menu.wrights.side_tags"), null, null);
+            for (SideTag part : tags) {
+                boolean on = part.id() == shown;
+                Component title = StorageSides.title(this.minecraft.level, pos, part);
+                Component told = StorageTool.summary(whole.view(part));
+                info(Component.literal(on ? "\u25B6 " : "   ").append(title).append(told == null || !part.told() ? Component.empty() : Component.literal(" (").append(told).append(")")),
+                        on ? null : "menu.wrights.side_switch_tip", on ? null : () -> {
+                            shown = part.id();
+                            adding = false;
+                            changed();
+                        });
+            }
+            buttons(new Action("menu.wrights.side_add", tags.size() < SideTag.MOST, "menu.wrights.side_add_tip", () -> {
+                adding = !adding;
+                changed();
+            }), new Action("menu.wrights.side_remove", true, null, () -> send(StoragePayloads.SideEdit.remove(pos, now.id()))));
+            if (adding) {
+                info(Component.translatable("menu.wrights.side_pick_new"), null, null);
+                tiles(ofSides(machine, role -> false, role -> {
+                    before = tags.stream().map(SideTag::id).collect(java.util.stream.Collectors.toSet());
+                    adding = false;
+                    boolean open = MachineAccess.open(this.minecraft.level, pos, face);
+                    send(StoragePayloads.SideEdit.add(pos, role, SideClicks.sides(role, face, MachineAccess.known(this.minecraft.level, pos), open)));
+                }));
+                return;
+            }
+            info(Component.translatable("menu.wrights.side_uses", Component.translatable(StorageTool.nameKey(now.role()))), null, null);
+            List<Option> options = new ArrayList<>();
+            options.add(new Option("menu.wrights.side_face_all", now.everySide(), () -> send(StoragePayloads.SideEdit.sides(pos, now.id(), now.everySide() ? SideTag.bit(face) : SideTag.ALL))));
+            var block = this.minecraft.level.getBlockState(pos);
+            for (net.minecraft.core.Direction side : com.wrights.logistics.StorageEdits.SIDE_ORDER) {
+                options.add(new Option(com.wrights.logistics.StorageEdits.sideKey(block, side).replace("hud.wrights.side_", "menu.wrights.side_face_"), now.on(side), () -> {
+                    int next = now.sides() ^ SideTag.bit(side);
+                    if (next == 0) {
+                        // A tag is taken away with its own button, not by its last side here.
+                        this.minecraft.player.displayClientMessage(Component.translatable("menu.wrights.side_last"), true);
+                    } else {
+                        send(StoragePayloads.SideEdit.sides(pos, now.id(), next));
+                    }
+                }));
+            }
+            switches(4, options);
+        }
+    }
+
+    /** The roles a tag for some of a block's sides can have. */
+    private List<Tile> ofSides(boolean machine, java.util.function.Predicate<ChestRole> on, java.util.function.Consumer<ChestRole> pick) {
+        List<Tile> tiles = new ArrayList<>();
+        for (ChestRole role : StorageClicks.roles(null, machine)) {
+            if (role != ChestRole.STORAGE) {
+                tiles.add(new Tile(StorageTool.nameKey(role), StorageTool.icon(role), on.test(role), null, () -> pick.accept(role)));
+            }
+        }
+        return tiles;
     }
 
     /** The server sent the tags again. A chest that lost its tag has nothing left to set. */
@@ -49,14 +145,29 @@ public class StorageTweakScreen extends QuickEditScreen {
 
     @Override
     void addRows() {
-        StoragePayloads.TagView tag = StorageTool.tagAt(pos);
+        StoragePayloads.TagView whole = StorageTool.tagAt(pos);
         // One of the mod's own chests has its role built in, and shows that one role: the others are not locked, they are not there.
         ChestRole own = this.minecraft == null ? null : StorageTool.fixedRole(this.minecraft.level, pos);
         boolean fixed = own != null;
-        List<Tile> roles = new ArrayList<>();
         boolean machine = this.minecraft != null && StorageTool.machine(this.minecraft.level, pos);
-        for (ChestRole role : StorageClicks.roles(own, machine)) {
-            roles.add(new Tile(StorageTool.nameKey(role), StorageTool.icon(role), tag != null && tag.role() == role, null, () -> send(new StoragePayloads.SetRole(pos, role))));
+        boolean sides = !fixed && this.minecraft != null && MachineAccess.sided(this.minecraft.level, pos);
+        if (sides) {
+            sides(whole, machine);
+            if (adding && whole != null) {
+                return;
+            }
+        }
+        StoragePayloads.TagView tag = tag();
+        List<Tile> roles = new ArrayList<>();
+        if (sides && whole != null && whole.sided()) {
+            roles.addAll(ofSides(machine, role -> tag.role() == role, role -> send(StoragePayloads.SideEdit.role(pos, shown, role))));
+        } else {
+            for (ChestRole role : StorageClicks.roles(own, machine)) {
+                // Storage is always the whole block, and a machine knows its sides. The others are for the side that was looked at.
+                boolean bySide = sides && tag == null && role != ChestRole.STORAGE && role != ChestRole.MACHINE;
+                roles.add(new Tile(StorageTool.nameKey(role), StorageTool.icon(role), tag != null && tag.role() == role, null,
+                        () -> send(bySide ? StoragePayloads.SideEdit.click(pos, role, face) : new StoragePayloads.SetRole(pos, role))));
+            }
         }
         tiles(roles);
         if (tag == null) {
@@ -67,7 +178,8 @@ public class StorageTweakScreen extends QuickEditScreen {
             }
             return;
         }
-        info(Component.translatable("hud.wrights.storage_role_tip_" + tag.role().id()), null, null);
+        int part = whole.sided() ? shown : 0;
+        info(Component.translatable((part == 0 ? "hud.wrights.storage_role_tip_" : "hud.wrights.side_tip_") + tag.role().id()), null, null);
         if (fixed) {
             info(Component.translatable("commands.wrights.storage.role_fixed_named", this.minecraft.level.getBlockState(pos).getBlock().getName()), null, null);
         }
@@ -102,10 +214,10 @@ public class StorageTweakScreen extends QuickEditScreen {
             GlobalPos at = GlobalPos.of(this.minecraft.level.dimension(), pos);
             for (ResourceLocation fuel : tag.fuel()) {
                 info(Component.translatable("menu.wrights.fuel_line", StorageTool.itemName(fuel)), "menu.wrights.fuel_remove_tip",
-                        () -> send(new StoragePayloads.FuelEdit(at, StoragePayloads.FuelEdit.REMOVE, java.util.Optional.of(fuel))));
+                        () -> send(new StoragePayloads.FuelEdit(at, StoragePayloads.FuelEdit.REMOVE, java.util.Optional.of(fuel), part)));
             }
             if (!tag.fuel().equals(com.wrights.logistics.ChestTag.DEFAULT_FUEL)) {
-                info(Component.translatable("menu.wrights.fuel_usual"), null, () -> send(new StoragePayloads.FuelEdit(at, StoragePayloads.FuelEdit.USUAL, java.util.Optional.empty())));
+                info(Component.translatable("menu.wrights.fuel_usual"), null, () -> send(new StoragePayloads.FuelEdit(at, StoragePayloads.FuelEdit.USUAL, java.util.Optional.empty(), part)));
             }
             info(Component.translatable("menu.wrights.machine_explain"), null, null);
             choice("menu.wrights.rule_click_adds", "menu.wrights.machine_click_tip",
@@ -128,14 +240,22 @@ public class StorageTweakScreen extends QuickEditScreen {
             for (Map.Entry<ResourceLocation, Integer> line : filter.wanted().entrySet()) {
                 ResourceLocation id = line.getKey();
                 stepper(BuiltInRegistries.ITEM.get(id).getDescriptionId(), 0, MOST_WANTED,
-                        () -> wanted(id), count -> send(new StoragePayloads.SetWant(pos, id, Math.clamp(count, 0, MOST_WANTED))));
+                        () -> wanted(id), count -> send(new StoragePayloads.SetWant(pos, id, Math.clamp(count, 0, MOST_WANTED), part)));
             }
             info(Component.translatable("menu.wrights.storage_request_explain"), null, null);
             items(requests(filter));
+        } else if (part != 0) {
+            // What a Dump or Supply tag gives. Without a rule it is everything.
+            if (filter.rules().isEmpty()) {
+                info(Component.translatable("menu.wrights.side_gives_all"), null, null);
+            } else {
+                rules(filter, true);
+            }
+            items(picks(filter));
         }
         stepper("menu.wrights.storage_priority", -9, 9, () -> priority(), value -> send(new StoragePayloads.SetPriority(pos, Math.clamp(value, -9, 9))));
-        if (!fixed) {
-            buttons(new Action("menu.wrights.storage_remove", true, null, () -> {
+        if (!fixed && (part == 0 || whole.tags().size() > 1)) {
+            buttons(new Action(part == 0 ? "menu.wrights.storage_remove" : "menu.wrights.side_remove_all", true, null, () -> {
                 send(new StoragePayloads.SetRole(pos, null));
                 this.minecraft.setScreen(null);
             }));
@@ -155,12 +275,12 @@ public class StorageTweakScreen extends QuickEditScreen {
             int index = i;
             Component name = Component.literal(StoragePage.ruleName(rule, StoragePage.live()));
             rule(new RuleLine(StorageTool.ruleIcon(rule), name, rule.take(), dead[i], i == 0, i == rules.size() - 1, dead[i] ? "menu.wrights.rule_never" : null,
-                    () -> send(StoragePayloads.RuleEdit.flip(at, index)), () -> send(StoragePayloads.RuleEdit.move(at, index, index - 1)),
-                    () -> send(StoragePayloads.RuleEdit.move(at, index, index + 1)), () -> send(StoragePayloads.RuleEdit.remove(at, index))));
+                    () -> send(StoragePayloads.RuleEdit.flip(at, index).on(number())), () -> send(StoragePayloads.RuleEdit.move(at, index, index - 1).on(number())),
+                    () -> send(StoragePayloads.RuleEdit.move(at, index, index + 1).on(number())), () -> send(StoragePayloads.RuleEdit.remove(at, index).on(number()))));
             if (!rule.tag() && rule.id().equals(added)) {
                 for (com.wrights.logistics.TagChoices.Choice choice : StorageTool.tagsOf(rule.id())) {
                     info(Component.translatable("menu.wrights.rule_to_tag", Component.translatable("menu.wrights.rule_all_count", StorageTool.tagName(choice.tag()), choice.count())),
-                            null, () -> send(StoragePayloads.RuleEdit.toTag(at, index, choice.tag())));
+                            null, () -> send(StoragePayloads.RuleEdit.toTag(at, index, choice.tag()).on(number())));
                 }
             }
         }
@@ -171,8 +291,14 @@ public class StorageTweakScreen extends QuickEditScreen {
                 () -> send(new StoragePayloads.SetFilter(pos, mode, List.copyOf(filter.items()), List.copyOf(filter.tags()))));
     }
 
-    private int wanted(ResourceLocation id) {
+    /** The number the server knows the shown tag by. */
+    private int number() {
         StoragePayloads.TagView tag = StorageTool.tagAt(pos);
+        return tag != null && tag.sided() ? shown : 0;
+    }
+
+    private int wanted(ResourceLocation id) {
+        StoragePayloads.TagView tag = tag();
         return tag == null ? 0 : tag.filter().wanted(id);
     }
 
@@ -191,7 +317,7 @@ public class StorageTweakScreen extends QuickEditScreen {
             boolean on = filter.match(id, tag -> StorageTool.tagItems(tag).contains(id)).taken();
             choices.add(new ItemChoice(BuiltInRegistries.ITEM.get(id).getDefaultInstance(), on, () -> {
                 added = own ? null : id;
-                send(own || !notting ? new StoragePayloads.PageToggle(at, id) : StoragePayloads.RuleEdit.notThis(at, id));
+                send(own || !notting ? new StoragePayloads.PageToggle(at, id, number()) : StoragePayloads.RuleEdit.notThis(at, id).on(number()));
             }));
         }
         return choices;
@@ -203,7 +329,7 @@ public class StorageTweakScreen extends QuickEditScreen {
         for (ResourceLocation id : offered(Set.copyOf(tag.fuel()))) {
             boolean on = tag.fuel().contains(id);
             choices.add(new ItemChoice(BuiltInRegistries.ITEM.get(id).getDefaultInstance(), on,
-                    () -> send(new StoragePayloads.FuelEdit(at, on ? StoragePayloads.FuelEdit.REMOVE : StoragePayloads.FuelEdit.ADD, java.util.Optional.of(id)))));
+                    () -> send(new StoragePayloads.FuelEdit(at, on ? StoragePayloads.FuelEdit.REMOVE : StoragePayloads.FuelEdit.ADD, java.util.Optional.of(id), number()))));
         }
         return choices;
     }
@@ -215,7 +341,7 @@ public class StorageTweakScreen extends QuickEditScreen {
             if (filter.wanted(id) == 0) {
                 Item item = BuiltInRegistries.ITEM.get(id);
                 choices.add(new ItemChoice(item.getDefaultInstance(), false,
-                        () -> send(new StoragePayloads.SetWant(pos, id, item.getDefaultMaxStackSize()))));
+                        () -> send(new StoragePayloads.SetWant(pos, id, item.getDefaultMaxStackSize(), number()))));
             }
         }
         return choices;
@@ -241,7 +367,7 @@ public class StorageTweakScreen extends QuickEditScreen {
 
     @Override
     Subject subject() {
-        StoragePayloads.TagView tag = StorageTool.tagAt(pos);
+        StoragePayloads.TagView tag = tag();
         ChestRole role = tag == null ? null : tag.role();
         return new Subject(path("hud.wrights.hold_storage"), Component.translatable(StorageTool.nameKey(role)),
                 StorageTool.icon(role), Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ()), null);

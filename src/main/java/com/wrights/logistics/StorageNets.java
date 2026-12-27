@@ -59,7 +59,11 @@ public final class StorageNets {
         /** The player is in Spectator, and may look but change nothing. Refused without a message. */
         LOOK_ONLY,
         /** The chest would not let its contents be moved about. Everything is where it was. */
-        NOT_SORTED;
+        NOT_SORTED,
+        /** The block has tags for its sides, and what was asked is for a block with one tag. */
+        HAS_SIDES,
+        /** The block has as many tags as one can have. */
+        TOO_MANY_TAGS;
 
         public String messageKey() {
             return "commands.wrights.storage." + name().toLowerCase(java.util.Locale.ROOT);
@@ -97,6 +101,25 @@ public final class StorageNets {
      * @param port the placed port whose net the chest joins, or null to pick as {@link #tag(ServerPlayer, ServerLevel, BlockPos, ChestRole, ChestFilter)} does
      */
     public static Result tag(ServerPlayer player, ServerLevel level, BlockPos pos, ChestRole role, ChestFilter filter, @Nullable BlockPos port) {
+        return tag(player, level, pos, role, filter, port, List.of());
+    }
+
+    /**
+     * Gives a block these tags for its sides, in place of what it had. Its name, priority and label stay.
+     *
+     * @param parts never empty: {@link #untag} takes the last one away
+     */
+    public static Result tagSides(ServerPlayer player, ServerLevel level, BlockPos pos, List<SideTag> parts) {
+        if (!level.isLoaded(pos) || !MachineAccess.sided(level, pos)) {
+            return Result.of(Outcome.NOT_STORAGE);
+        }
+        if (parts.stream().anyMatch(part -> part.role() == ChestRole.MACHINE) && !MachineAccess.is(level, pos)) {
+            return Result.of(Outcome.NOT_MACHINE);
+        }
+        return tag(player, level, pos, ChestRole.MACHINE, null, null, parts);
+    }
+
+    private static Result tag(ServerPlayer player, ServerLevel level, BlockPos pos, ChestRole role, ChestFilter filter, @Nullable BlockPos port, List<SideTag> parts) {
         if (!WrightsConfig.chestSorting()) {
             return Result.of(Outcome.DISABLED);
         }
@@ -104,10 +127,10 @@ public final class StorageNets {
         if (!level.isLoaded(pos) || !level.mayInteract(player, pos)) {
             return Result.of(Outcome.NO_ACCESS);
         }
-        if (ItemAccess.at(level, pos) == null) {
+        if (parts.isEmpty() ? ItemAccess.at(level, pos) == null : ItemAccess.anySide(level, pos) == null) {
             return Result.of(Outcome.NOT_STORAGE);
         }
-        if (role == ChestRole.MACHINE && !MachineAccess.is(level, pos)) {
+        if (parts.isEmpty() && role == ChestRole.MACHINE && !MachineAccess.is(level, pos)) {
             return Result.of(Outcome.NOT_MACHINE);
         }
         ChestRole fixed = com.wrights.block.RoleChestBlock.fixedRole(level.getBlockState(pos));
@@ -146,8 +169,13 @@ public final class StorageNets {
                 home == null ? null : GlobalPos.of(level.dimension(), home.immutable()), role, kept.filter(),
                 old == null ? 0 : old.priority(), old == null ? "" : old.name(), false, old == null ? ChestLabel.DEFAULT : old.label(),
                 kept.restRules(), kept.restLines(), old == null ? null : old.fuel());
+        tag = parts.isEmpty() ? tag : tag.withParts(parts);
         ledger.put(tag);
-        if (old == null || old.role() != role) {
+        if (!parts.isEmpty()) {
+            // What it took or did not take was under its old tags.
+            HaulPlanner.forgive(spot, level.getGameTime());
+        }
+        if (old == null || old.role() != role || !parts.isEmpty()) {
             // Tagged anew: a machine that was stopped for not holding what it was given gets another try.
             ledger.resume(spot);
         }
@@ -174,7 +202,14 @@ public final class StorageNets {
 
     /** Sets one line of a request chest: keep {@code count} of {@code item}. Zero removes the line. */
     public static Result want(ServerPlayer player, ServerLevel level, BlockPos pos, net.minecraft.resources.ResourceLocation item, int count, boolean force) {
+        return want(player, level, pos, 0, item, count, force);
+    }
+
+    /** @param part the block's tag the line is for: see {@link ChestTag#edit} */
+    static Result want(ServerPlayer player, ServerLevel level, BlockPos pos, int part, net.minecraft.resources.ResourceLocation item, int count, boolean force) {
         ChestTag tag = tagAt(level, pos);
+        SideTag side = tag == null || part == 0 ? null : tag.part(part);
+        tag = side == null ? tag : tag.view(side);
         if (tag != null && tag.role() != ChestRole.REQUEST) {
             return Result.of(Outcome.NO_TAG);
         }
@@ -182,7 +217,7 @@ public final class StorageNets {
         if (tag != null && count > 0 && !tag.filter().wanted().containsKey(item) && tag.filter().wanted().size() >= com.wrights.network.StoragePayloads.MAX_NAMES) {
             return Result.of(Outcome.NO_TAG);
         }
-        return change(player, level, pos, force, old -> old.withFilter(old.filter().want(item, count)));
+        return change(player, level, pos, force, old -> old.edit(part, one -> one.withFilter(one.filter().want(item, count))));
     }
 
     private static Result change(ServerPlayer player, ServerLevel level, BlockPos pos, boolean force,
@@ -200,6 +235,9 @@ public final class StorageNets {
             return new Result(Outcome.OK, tag);
         }
         ChestTag next = edit.apply(tag);
+        if (next == null) {
+            return Result.of(Outcome.NO_TAG);
+        }
         ledger.put(next);
         return new Result(Outcome.OK, next);
     }
@@ -249,6 +287,12 @@ public final class StorageNets {
         if (tag.restLines() != null) {
             data.put("rest_lines", tag.restLines().save());
         }
+        if (tag.fuel() != null) {
+            data.put("fuel", ChestTag.saveFuel(tag.fuel()));
+        }
+        if (tag.sided()) {
+            data.put("parts", ChestTag.saveParts(tag.parts()));
+        }
         sync(server, tag.owner());
         return data;
     }
@@ -269,7 +313,7 @@ public final class StorageNets {
         }
         ChestRole role = ChestRole.byId(data.getString("role"));
         // A chest set down where it cannot be opened is tagged all the same, and is out of reach until it is freed.
-        if (role == null || !level.isLoaded(pos) || ItemAccess.at(level, pos) == null && !ChestSpots.blocked(level, pos)) {
+        if (role == null || !level.isLoaded(pos) || ItemAccess.anySide(level, pos) == null && !ChestSpots.blocked(level, pos)) {
             return false;
         }
         ChestRole fixed = com.wrights.block.RoleChestBlock.fixedRole(level.getBlockState(pos));
@@ -291,7 +335,7 @@ public final class StorageNets {
         ledger.put(new ChestTag(spot, ChestSpots.partnerOf(level, pos, spot.pos()), owner, home == null ? null : GlobalPos.of(level.dimension(), home.immutable()),
                 role, ChestFilter.load(data.getCompound("filter")), data.getInt("priority"), data.getString("name"), false, ChestLabel.load(data),
                 data.contains("rest_rules") ? ChestFilter.load(data.getCompound("rest_rules")) : null,
-                data.contains("rest_lines") ? ChestFilter.load(data.getCompound("rest_lines")) : null));
+                data.contains("rest_lines") ? ChestFilter.load(data.getCompound("rest_lines")) : null, ChestTag.loadFuel(data), ChestTag.loadParts(data)));
         GlobalPos before = ChestTag.readPos(data, "route");
         if (before != null && ledger.tag(before) == null) {
             ledger.routes().chestMoved(owner, before, spot);

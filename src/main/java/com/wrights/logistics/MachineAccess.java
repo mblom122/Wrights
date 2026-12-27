@@ -8,6 +8,7 @@ import com.wrights.block.RoleChestBlockEntity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.item.ItemStack;
@@ -108,10 +109,115 @@ public final class MachineAccess {
                 || top.getSlots() <= 0 || bottom.getSlots() <= 0) {
             return null;
         }
-        boolean furnace = entity instanceof AbstractFurnaceBlockEntity;
-        IItemHandler beside = furnace ? side(level, pos, state, entity, Direction.NORTH) : null;
+        AbstractFurnaceBlockEntity furnace = entity instanceof AbstractFurnaceBlockEntity found ? found : null;
+        IItemHandler beside = furnace != null ? side(level, pos, state, entity, Direction.NORTH) : null;
         return new Sides(ItemAccess.of(top, entity), beside == null ? null : ItemAccess.of(beside, entity), ItemAccess.of(bottom, entity),
-                !furnace ? null : entity instanceof BlastFurnaceBlockEntity ? RecipeType.BLASTING : entity instanceof SmokerBlockEntity ? RecipeType.SMOKING : RecipeType.SMELTING);
+                furnace == null ? null : cooking(furnace));
+    }
+
+    /**
+     * The machine at {@code pos} through some of its sides only: it is fed from above, takes fuel at the four sides
+     * around, and gives below. A side that is left out does nothing. Another mod's machine without its top is fed
+     * through the first of its other sides.
+     *
+     * @param sides one bit for each side: see {@link SideTag#bit}
+     */
+    @Nullable
+    public static Sides at(Level level, BlockPos pos, int sides) {
+        Sides all = at(level, pos);
+        if (all == null || sides == SideTag.ALL) {
+            return all;
+        }
+        ItemAccess input = (sides & SideTag.bit(Direction.UP)) != 0 ? all.input() : null;
+        if (input == null && all.cooks() == null) {
+            BlockEntity entity = level.getBlockEntity(pos);
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                IItemHandler handler = input == null && (sides & SideTag.bit(side)) != 0 ? side(level, pos, side) : null;
+                input = handler == null ? input : ItemAccess.of(handler, entity);
+            }
+        }
+        return new Sides(input == null ? ItemAccess.NOTHING : input, (sides & SideTag.AROUND) != 0 ? all.fuel() : null,
+                (sides & SideTag.bit(Direction.DOWN)) != 0 ? all.output() : ItemAccess.NOTHING, all.cooks());
+    }
+
+    /** What that side of the block at {@code pos} lets through, or null when it lets nothing through. */
+    @Nullable
+    static IItemHandler side(Level level, BlockPos pos, Direction side) {
+        IItemHandler handler = side(level, pos, level.getBlockState(pos), level.getBlockEntity(pos), side);
+        return handler == null || handler.getSlots() <= 0 ? null : handler;
+    }
+
+    /**
+     * Whether it matters which side of the block is used, so that a tag is for the side that is clicked: a furnace,
+     * and any block that says another thing about its items on one side than on another. A chest, a barrel, a shulker
+     * box, and a block of a storage network are the same all round, and have one tag for the whole block.
+     */
+    public static boolean sided(@Nullable Level level, @Nullable BlockPos pos) {
+        if (level == null || pos == null) {
+            return false;
+        }
+        BlockState state = level.getBlockState(pos);
+        BlockEntity entity = level.getBlockEntity(pos);
+        if (entity == null && !known(level, pos) || state.getBlock() instanceof ChestBlock || entity instanceof RoleChestBlockEntity || brews(level, pos) || state.is(NOT_MACHINES_TAG)
+                || NOT_MACHINES.contains(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace())) {
+            return false;
+        }
+        if (known(level, pos)) {
+            return true;
+        }
+        IItemHandler first = null;
+        for (Direction side : Direction.values()) {
+            IItemHandler handler = side(level, pos, state, entity, side);
+            handler = handler != null && handler.getSlots() <= 0 ? null : handler;
+            if (side != Direction.DOWN && !alike(entity, first, handler, side)) {
+                return true;
+            }
+            first = side == Direction.DOWN ? handler : first;
+        }
+        return false;
+    }
+
+    /** Whether a side of a block is as its bottom is. Told by the slots, for a block that makes its answer anew each time it is asked. */
+    private static boolean alike(BlockEntity entity, @Nullable IItemHandler bottom, @Nullable IItemHandler other, Direction side) {
+        if (bottom == null || other == null) {
+            return bottom == other;
+        }
+        if (bottom.equals(other)) {
+            return true;
+        }
+        if (entity instanceof WorldlyContainer worldly && bottom instanceof SidedInvWrapper && other instanceof SidedInvWrapper) {
+            return Arrays.equals(sorted(worldly.getSlotsForFace(Direction.DOWN)), sorted(worldly.getSlotsForFace(side)));
+        }
+        IItemHandler again = entity.getLevel() == null ? null : side(entity.getLevel(), entity.getBlockPos(), side);
+        return !other.equals(again) && bottom.getSlots() == other.getSlots();
+    }
+
+    /** Whether anything goes in or out at that side of the block at {@code pos}. */
+    public static boolean open(Level level, BlockPos pos, Direction side) {
+        return side(level, pos, side) != null;
+    }
+
+    /**
+     * Whether a wright may put this in at that side. Into a furnace only what it can make something of from above, and
+     * only what burns at the sides, though it would take more: what it cannot use would stop it. Never a thing that
+     * holds a fluid or leaves something behind when it is used: see {@link MachineFeed#safe}.
+     */
+    static boolean lets(ServerLevel level, BlockPos pos, Direction side, ItemStack stack) {
+        if (!MachineFeed.safe(stack)) {
+            return false;
+        }
+        if (!(level.getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity furnace)) {
+            return true;
+        }
+        return side == Direction.UP ? cooks(level, furnace, stack) : side != Direction.DOWN && MachineFeed.burns(stack);
+    }
+
+    private static boolean cooks(Level level, AbstractFurnaceBlockEntity furnace, ItemStack stack) {
+        return level.getRecipeManager().getRecipeFor(cooking(furnace), new SingleRecipeInput(stack), level).isPresent();
+    }
+
+    private static RecipeType<? extends AbstractCookingRecipe> cooking(AbstractFurnaceBlockEntity furnace) {
+        return furnace instanceof BlastFurnaceBlockEntity ? RecipeType.BLASTING : furnace instanceof SmokerBlockEntity ? RecipeType.SMOKING : RecipeType.SMELTING;
     }
 
     /**

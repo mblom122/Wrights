@@ -276,8 +276,7 @@ public final class HaulRoutes {
     }
 
     private static Map<Item, Integer> made(HaulRound round, ChestTag machine) {
-        MachineAccess.Sides sides = MachineAccess.at(round.level, machine.pos().pos());
-        return sides == null ? Map.of() : MachineFeed.made(round.level, machine, sides);
+        return SideWork.out(round.level, machine, true);
     }
 
     /**
@@ -484,6 +483,11 @@ public final class HaulRoutes {
 
     private static long lies(HaulRound round, ChestTag to, Predicate<Item> line) {
         long lies = 0L;
+        if (to.sided()) {
+            // What lies where its tags bring things in.
+            int sides = to.parts().stream().filter(SideTag::brings).mapToInt(SideTag::sides).reduce(0, (one, other) -> one | other);
+            return count(SideAccess.of(round.level, to.pos().pos(), sides), line);
+        }
         if (to.role() == ChestRole.MACHINE) {
             MachineAccess.Sides sides = MachineAccess.at(round.level, to.pos().pos());
             return sides == null ? 0L : count(sides.input(), line) + (sides.fuel() == null ? 0L : count(sides.fuel(), line));

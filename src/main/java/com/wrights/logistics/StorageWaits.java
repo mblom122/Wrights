@@ -99,7 +99,7 @@ public final class StorageWaits {
     /** The index has looked at this chest. */
     static void note(MinecraftServer server, StorageLedger ledger, ServerLevel level, ChestTag chest, StorageIndex.Entry entry) {
         GlobalPos pos = chest.pos();
-        if (!WrightsConfig.chestSorting() || !work(ledger, chest, entry) || moving(ledger, pos)) {
+        if (!WrightsConfig.chestSorting() || !work(ledger, level, chest, entry) || moving(ledger, pos)) {
             forget(pos);
             return;
         }
@@ -110,7 +110,7 @@ public final class StorageWaits {
             WAITS.put(pos, new Wait(WaitReason.PAUSED, null));
             return;
         }
-        if (chest.role() == ChestRole.MACHINE) {
+        if (chest.role() == ChestRole.MACHINE && !chest.sided()) {
             forget(pos);
             return;
         }
@@ -125,11 +125,12 @@ public final class StorageWaits {
     }
 
     /** A Dump chest that holds something, a Request chest that is short of something, or a machine that is fed. */
-    private static boolean work(StorageLedger ledger, ChestTag chest, StorageIndex.Entry entry) {
+    private static boolean work(StorageLedger ledger, ServerLevel level, ChestTag chest, StorageIndex.Entry entry) {
         return switch (chest.role()) {
             case DUMP -> !entry.counts().isEmpty();
             case REQUEST -> !shortOf(ledger, chest, entry).isEmpty();
-            case MACHINE -> chest.feeds() || !entry.counts().isEmpty();
+            case MACHINE -> chest.sided() ? !ledger.stopped(chest.pos()) && SideWork.work(new HaulRound(ledger, level, new StorageNet(chest.net(), List.of())), chest)
+                    : chest.feeds() || !entry.counts().isEmpty();
             default -> false;
         };
     }
@@ -142,6 +143,10 @@ public final class StorageWaits {
                 most = Math.max(most, chest.filter().wanted(BuiltInRegistries.ITEM.getKey(item)) - entry.count(item));
             }
             return most;
+        }
+        if (chest.sided()) {
+            // Half a stack is the most that is waited for.
+            return 32;
         }
         for (int count : entry.counts().values()) {
             most = Math.max(most, count);
@@ -304,6 +309,11 @@ public final class StorageWaits {
     private static Wait stuck(StorageLedger ledger, ServerLevel level, ChestTag chest, StorageIndex.Entry entry, StorageNet net) {
         boolean request = chest.role() == ChestRole.REQUEST;
         HaulRound round = new HaulRound(ledger, level, net);
+        if (chest.sided()) {
+            long left = HaulPlanner.refusedLeft(level, chest.pos());
+            SideWork.Stuck side = left > 0L ? null : SideWork.stuck(round, chest);
+            return left > 0L ? Wait.until(WaitReason.REFUSED, left) : side == null ? null : new Wait(side.reason(), side.item());
+        }
         DigitalStore.Spot digital = round.digital();
         long rest = digital == null ? 0L : DigitalSeen.restLeft(chest.pos(), digital.pos(), level.getGameTime());
         long refused = request ? HaulPlanner.refusedLeft(level, chest.pos()) : 0L;

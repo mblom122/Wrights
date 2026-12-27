@@ -87,11 +87,11 @@ public final class HaulRules {
 
     /**
      * Whether a wright may carry from a chest of one role to a chest of another: what {@link #sourceRank} and
-     * {@link #feedRank} allow, and from a machine only what it has made, to storage.
+     * {@link #feedRank} allow, and from a machine only what it has made, to storage or to a request that is short of it.
      */
     public static boolean carries(ChestRole from, ChestRole to) {
         if (from == ChestRole.MACHINE) {
-            return to == ChestRole.STORAGE;
+            return to == ChestRole.STORAGE || to == ChestRole.REQUEST;
         }
         return to == ChestRole.MACHINE ? feedRank(from) != NOT_USED : sourceRank(from, to == ChestRole.REQUEST) != NOT_USED;
     }

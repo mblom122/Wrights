@@ -135,6 +135,7 @@ public final class SelectionRenderer {
             return;
         }
         if (!minecraft.options.hideGui && !gui) {
+            StorageSides.draw(pose, buffers, camera, minecraft);
             StorageTags.draw(pose, buffers, camera, minecraft);
         }
         if (!minecraft.options.hideGui && !gui) {

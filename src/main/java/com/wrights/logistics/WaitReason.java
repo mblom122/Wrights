@@ -38,7 +38,9 @@ public enum WaitReason {
     /** A machine that did not hold what it was given. Wrights leave it alone until it is tagged again. */
     STOPPED("stopped", true),
     /** The player has paused this kind of carrying on the Logistics page. */
-    PAUSED("paused", false);
+    PAUSED("paused", false),
+    /** One tag of a block brings in what another of its tags would take out again, so it stays. Names the item. */
+    SAME_BLOCK("same_block", true);
 
     /** Ticks a chest must wait with nothing moving before anything is said. */
     public static final long SHORT_WAIT = 100L;
@@ -68,7 +70,7 @@ public enum WaitReason {
 
     /** Whether the sentence names an item. */
     public boolean namesItem() {
-        return this == NO_ROOM || this == NO_STOCK || this == NOT_LOADED;
+        return this == NO_ROOM || this == NO_STOCK || this == NOT_LOADED || this == SAME_BLOCK;
     }
 
     /** Whether the sentence tells in how many minutes wrights try again. */

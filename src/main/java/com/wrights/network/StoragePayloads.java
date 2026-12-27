@@ -19,6 +19,7 @@ import com.wrights.logistics.ChestLabel;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.ChestSort;
 import com.wrights.logistics.ChestTag;
+import com.wrights.logistics.SideTag;
 import com.wrights.logistics.StorageBoard;
 
 /** Tagging chests with the controller, and the player's tags near them sent back so they can be drawn. */
@@ -45,6 +46,70 @@ public final class StoragePayloads {
 
     private static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, path);
+    }
+
+    /**
+     * One change to the tags of a block that has sides: see {@link com.wrights.logistics.SideTag}.
+     *
+     * @param action what to do; see the constants
+     * @param part   the number of the tag it is about, 0 for the one tag of a whole block
+     * @param role   the role, for {@link #CLICK}, {@link #ADD} and {@link #ROLE}, else null
+     * @param sides  one bit for each side; for {@link #CLICK} the one that is clicked
+     */
+    public record SideEdit(BlockPos pos, int action, int part, @javax.annotation.Nullable ChestRole role, int sides) implements CustomPacketPayload {
+        /** A right-click in the world with a role picked: see {@link com.wrights.logistics.SideClicks#use}. */
+        public static final int CLICK = 0;
+        /** Takes sides away from a tag, and the tag with its last one. */
+        public static final int LESS = 1;
+        /** One more tag, also when the block has one with that role. */
+        public static final int ADD = 2;
+        /** The tag has these sides from now on. */
+        public static final int SIDES = 3;
+        public static final int REMOVE = 4;
+        public static final int ROLE = 5;
+        public static final Type<SideEdit> TYPE = new Type<>(id("storage_side_edit"));
+        public static final StreamCodec<FriendlyByteBuf, SideEdit> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeBlockPos(value.pos);
+                    buf.writeByte(value.action);
+                    buf.writeVarInt(value.part);
+                    buf.writeByte(value.role == null ? -1 : value.role.ordinal());
+                    buf.writeByte(value.sides);
+                },
+                buf -> new SideEdit(buf.readBlockPos(), buf.readByte(), buf.readVarInt(), roleOf(buf.readByte()), buf.readByte()));
+
+        public SideEdit {
+            sides &= SideTag.ALL;
+        }
+
+        public static SideEdit click(BlockPos pos, ChestRole role, net.minecraft.core.Direction side) {
+            return new SideEdit(pos, CLICK, 0, role, SideTag.bit(side));
+        }
+
+        public static SideEdit less(BlockPos pos, int part, int sides) {
+            return new SideEdit(pos, LESS, part, null, sides);
+        }
+
+        public static SideEdit add(BlockPos pos, ChestRole role, int sides) {
+            return new SideEdit(pos, ADD, 0, role, sides);
+        }
+
+        public static SideEdit sides(BlockPos pos, int part, int sides) {
+            return new SideEdit(pos, SIDES, part, null, sides);
+        }
+
+        public static SideEdit remove(BlockPos pos, int part) {
+            return new SideEdit(pos, REMOVE, part, null, 0);
+        }
+
+        public static SideEdit role(BlockPos pos, int part, ChestRole role) {
+            return new SideEdit(pos, ROLE, part, role, 0);
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
     }
 
     /** Sets the role of the chest at {@code pos}. A null role takes the tag away. */
@@ -86,16 +151,25 @@ public final class StoragePayloads {
         }
     }
 
-    /** One line of a request chest: keep {@code count} of {@code item}. Zero takes the line away. */
-    public record SetWant(BlockPos pos, ResourceLocation item, int count) implements CustomPacketPayload {
+    /**
+     * One line of a request chest: keep {@code count} of {@code item}. Zero takes the line away.
+     *
+     * @param part the block's tag it is for, 0 for the one tag of a whole block
+     */
+    public record SetWant(BlockPos pos, ResourceLocation item, int count, int part) implements CustomPacketPayload {
         public static final Type<SetWant> TYPE = new Type<>(id("storage_set_want"));
         public static final StreamCodec<FriendlyByteBuf, SetWant> STREAM_CODEC = StreamCodec.of(
                 (buf, value) -> {
                     buf.writeBlockPos(value.pos);
                     buf.writeResourceLocation(value.item);
                     buf.writeVarInt(value.count);
+                    buf.writeVarInt(value.part);
                 },
-                buf -> new SetWant(buf.readBlockPos(), readId(buf), Math.clamp(buf.readVarInt(), 0, MAX_COUNT)));
+                buf -> new SetWant(buf.readBlockPos(), readId(buf), Math.clamp(buf.readVarInt(), 0, MAX_COUNT), buf.readVarInt()));
+
+        public SetWant(BlockPos pos, ResourceLocation item, int count) {
+            this(pos, item, count, 0);
+        }
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -123,13 +197,35 @@ public final class StoragePayloads {
      *
      * @param other the second half of a double chest, when it has one
      * @param name  the name the player gave it, or empty
+     * @param parts its tags when they are for some of its sides, or several: see {@link ChestTag#parts}
      */
     public record TagView(BlockPos pos, Optional<BlockPos> other, ChestRole role, ChestFilter filter, int priority, String name, boolean more,
-            List<ResourceLocation> fuel) {
+            List<ResourceLocation> fuel, List<SideTag> parts) {
         public TagView {
             name = name.length() > ChestTag.MAX_NAME ? name.substring(0, ChestTag.MAX_NAME) : name;
             // Only a machine has fuels. They are sent as they are used, the usual ones named too.
             fuel = role != ChestRole.MACHINE ? List.of() : List.copyOf(fuel.size() > ChestTag.MAX_FUELS ? fuel.subList(0, ChestTag.MAX_FUELS) : fuel);
+            parts = List.copyOf(parts);
+        }
+
+        /** A block with one tag for all of it. */
+        public TagView(BlockPos pos, Optional<BlockPos> other, ChestRole role, ChestFilter filter, int priority, String name, boolean more,
+                List<ResourceLocation> fuel) {
+            this(pos, other, role, filter, priority, name, more, fuel, List.of());
+        }
+
+        public boolean sided() {
+            return !parts.isEmpty();
+        }
+
+        /** The tags of the block: those for its sides, or the one for all of it with the number 0. */
+        public List<SideTag> tags() {
+            return sided() ? parts : List.of(new SideTag(0, SideTag.ALL, role, filter, null, null, fuel));
+        }
+
+        /** One of its tags as a tag of its own, for what shows one role at a time. */
+        public TagView view(SideTag part) {
+            return part.id() == 0 ? this : new TagView(pos, other, part.role(), part.filter(), priority, name, false, part.fuel() == null ? ChestTag.DEFAULT_FUEL : part.fuel());
         }
 
         /** A tag of a chest, which has no fuels. */
@@ -139,7 +235,7 @@ public final class StoragePayloads {
 
         /** The tag as the client is sent it. */
         public static TagView of(ChestTag tag) {
-            return new TagView(tag.pos().pos(), Optional.ofNullable(tag.other()), tag.role(), tag.filter(), tag.priority(), tag.name(), more(tag), tag.fuels());
+            return new TagView(tag.pos().pos(), Optional.ofNullable(tag.other()), tag.role(), tag.filter(), tag.priority(), tag.name(), more(tag), tag.fuels(), tag.parts());
         }
 
         /** A tag with nothing set beyond what is sent: no rules or lines kept unused from another role, and a plain label. */
@@ -155,7 +251,8 @@ public final class StoragePayloads {
             return tag.restRules() != null || tag.restLines() != null || tag.fuel() != null || !tag.label().equals(com.wrights.logistics.ChestLabel.DEFAULT);
         }
 
-        static void write(FriendlyByteBuf buf, TagView value, int rules) {
+        /** @param side the rules, and the lines, that each tag for some of a block's sides may send */
+        static void write(FriendlyByteBuf buf, TagView value, int rules, int side) {
             buf.writeBlockPos(value.pos);
             buf.writeOptional(value.other, (out, at) -> out.writeBlockPos(at));
             buf.writeByte(value.role.ordinal());
@@ -165,6 +262,14 @@ public final class StoragePayloads {
             buf.writeBoolean(value.more);
             if (value.role == ChestRole.MACHINE) {
                 buf.writeCollection(value.fuel, (out, item) -> out.writeResourceLocation(item));
+                buf.writeVarInt(value.parts.size());
+                for (SideTag part : value.parts) {
+                    buf.writeVarInt(part.id());
+                    buf.writeByte(part.sides());
+                    buf.writeByte(part.role().ordinal());
+                    writeFilter(buf, part.filter(), side, side);
+                    buf.writeOptional(Optional.ofNullable(part.fuel()), (out, fuels) -> out.writeCollection(fuels, (to, item) -> to.writeResourceLocation(item)));
+                }
             }
         }
 
@@ -177,7 +282,19 @@ public final class StoragePayloads {
             String name = buf.readUtf(ChestTag.MAX_NAME);
             boolean more = buf.readBoolean();
             List<ResourceLocation> fuel = role != ChestRole.MACHINE ? List.of() : buf.readList(in -> in.readResourceLocation());
-            return new TagView(pos, other, role == null ? ChestRole.STORAGE : role, filter, priority, name, more, fuel);
+            List<SideTag> parts = new ArrayList<>();
+            int count = role != ChestRole.MACHINE ? 0 : buf.readVarInt();
+            for (int i = 0; i < count; i++) {
+                int id = buf.readVarInt();
+                int sides = buf.readByte();
+                ChestRole does = roleOf(buf.readByte());
+                ChestFilter told = readFilter(buf);
+                List<ResourceLocation> burns = buf.readOptional(in -> in.readList(from -> from.readResourceLocation())).orElse(null);
+                if (does != null && parts.size() < SideTag.MOST) {
+                    parts.add(new SideTag(id, sides, does, told, null, null, burns));
+                }
+            }
+            return new TagView(pos, other, role == null ? ChestRole.STORAGE : role, filter, priority, name, more, fuel, parts);
         }
     }
 
@@ -239,9 +356,11 @@ public final class StoragePayloads {
                 (buf, value) -> {
                     int count = Math.min(MAX_TAGS, value.tags.size());
                     buf.writeVarInt(count);
-                    int rules = rulesEach(value.tags.subList(0, count).stream().map(TagView::filter).toList());
-                    for (int i = 0; i < count; i++) {
-                        TagView.write(buf, value.tags.get(i), rules);
+                    List<TagView> sent = value.tags.subList(0, count);
+                    int rules = rulesEach(sent.stream().map(TagView::filter).toList());
+                    int side = sideRules(sent);
+                    for (TagView tag : sent) {
+                        TagView.write(buf, tag, rules, side);
                     }
                 },
                 buf -> {
@@ -416,8 +535,9 @@ public final class StoragePayloads {
      * @param index  the rule's place in the list, for all but {@link #ADD} and {@link #NOT_THIS}
      * @param to     where {@link #MOVE} puts the rule
      * @param rule   the new rule for {@link #ADD}; the item or tag for {@link #NOT_THIS}; the tag for {@link #TO_TAG}
+     * @param part   the block's tag it is for, 0 for the one tag of a whole block
      */
-    public record RuleEdit(GlobalPos pos, int action, int index, int to, Optional<ChestFilter.Rule> rule) implements CustomPacketPayload {
+    public record RuleEdit(GlobalPos pos, int action, int index, int to, Optional<ChestFilter.Rule> rule, int part) implements CustomPacketPayload {
         /** A new rule at the bottom. */
         public static final int ADD = 0;
         /** A "Not" rule for an item or an item tag at the top. */
@@ -436,8 +556,18 @@ public final class StoragePayloads {
                     buf.writeVarInt(value.index);
                     buf.writeVarInt(value.to);
                     buf.writeOptional(value.rule, StoragePayloads::writeRule);
+                    buf.writeVarInt(value.part);
                 },
-                buf -> new RuleEdit(buf.readGlobalPos(), buf.readByte(), buf.readVarInt(), buf.readVarInt(), buf.readOptional(StoragePayloads::readRule)));
+                buf -> new RuleEdit(buf.readGlobalPos(), buf.readByte(), buf.readVarInt(), buf.readVarInt(), buf.readOptional(StoragePayloads::readRule), buf.readVarInt()));
+
+        public RuleEdit(GlobalPos pos, int action, int index, int to, Optional<ChestFilter.Rule> rule) {
+            this(pos, action, index, to, rule, 0);
+        }
+
+        /** The same change to one of the block's tags. */
+        public RuleEdit on(int tag) {
+            return new RuleEdit(pos, action, index, to, rule, tag);
+        }
 
         public static RuleEdit add(GlobalPos pos, ChestFilter.Rule rule) {
             return new RuleEdit(pos, ADD, 0, 0, Optional.of(rule));
@@ -478,8 +608,9 @@ public final class StoragePayloads {
      *
      * @param action what to do; see the constants
      * @param item   the fuel to add or to take away; none for {@link #USUAL}
+     * @param part   the block's tag it is for, 0 for the one tag of a whole block
      */
-    public record FuelEdit(GlobalPos pos, int action, Optional<ResourceLocation> item) implements CustomPacketPayload {
+    public record FuelEdit(GlobalPos pos, int action, Optional<ResourceLocation> item, int part) implements CustomPacketPayload {
         public static final int ADD = 0;
         public static final int REMOVE = 1;
         /** Back to the fuels a machine has before the player marks any. */
@@ -490,8 +621,13 @@ public final class StoragePayloads {
                     buf.writeGlobalPos(value.pos);
                     buf.writeByte(value.action);
                     buf.writeOptional(value.item, (out, item) -> out.writeResourceLocation(item));
+                    buf.writeVarInt(value.part);
                 },
-                buf -> new FuelEdit(buf.readGlobalPos(), buf.readByte(), buf.readOptional(in -> in.readResourceLocation())));
+                buf -> new FuelEdit(buf.readGlobalPos(), buf.readByte(), buf.readOptional(in -> in.readResourceLocation()), buf.readVarInt()));
+
+        public FuelEdit(GlobalPos pos, int action, Optional<ResourceLocation> item) {
+            this(pos, action, item, 0);
+        }
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -607,6 +743,7 @@ public final class StoragePayloads {
                 buf.writeByte((row.reachable() ? 1 : 0) | (row.digital() ? 2 : 0) | (row.stopped() ? 4 : 0) | (row.machine() ? 8 : 0));
                 buf.writeByte(row.color());
                 buf.writeOptional(Optional.ofNullable(row.icon()), (out, item) -> out.writeResourceLocation(item));
+                buf.writeCollection(row.roles(), (out, does) -> out.writeByte(does.ordinal()));
             }
             buf.writeVarInt(value.carrying);
             buf.writeVarInt(value.wrights);
@@ -661,7 +798,8 @@ public final class StoragePayloads {
                 int slots = buf.readVarInt();
                 int flags = buf.readByte();
                 rows.add(new StorageBoard.Row(pos, role == null ? ChestRole.STORAGE : role, filter, priority, name, block, used, slots, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0,
-                        buf.readByte(), buf.readOptional(StoragePayloads::readId).orElse(null), (flags & 8) != 0));
+                        buf.readByte(), buf.readOptional(StoragePayloads::readId).orElse(null), (flags & 8) != 0,
+                        buf.readList(in -> roleOf(in.readByte())).stream().filter(java.util.Objects::nonNull).limit(SideTag.MOST).toList()));
             }
             int carrying = buf.readVarInt();
             int wrights = buf.readVarInt();
@@ -878,15 +1016,24 @@ public final class StoragePayloads {
         }
     }
 
-    /** Puts an item on the list of a storage chest that takes picked items, or takes it off when it is there. */
-    public record PageToggle(GlobalPos pos, ResourceLocation item) implements CustomPacketPayload {
+    /**
+     * Puts an item on the list of a storage chest that takes picked items, or takes it off when it is there.
+     *
+     * @param part the block's tag it is for, 0 for the one tag of a whole block
+     */
+    public record PageToggle(GlobalPos pos, ResourceLocation item, int part) implements CustomPacketPayload {
         public static final Type<PageToggle> TYPE = new Type<>(id("storage_page_toggle"));
         public static final StreamCodec<FriendlyByteBuf, PageToggle> STREAM_CODEC = StreamCodec.of(
                 (buf, value) -> {
                     buf.writeGlobalPos(value.pos);
                     buf.writeResourceLocation(value.item);
+                    buf.writeVarInt(value.part);
                 },
-                buf -> new PageToggle(buf.readGlobalPos(), readId(buf)));
+                buf -> new PageToggle(buf.readGlobalPos(), readId(buf), buf.readVarInt()));
+
+        public PageToggle(GlobalPos pos, ResourceLocation item) {
+            this(pos, item, 0);
+        }
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -975,8 +1122,28 @@ public final class StoragePayloads {
         return all <= MAX_WIRE_RULES_IN_ALL ? MAX_WIRE_RULES : Math.max(ChestFilter.MAX_RULES, MAX_WIRE_RULES_IN_ALL / Math.max(1, filters.size()));
     }
 
+    /**
+     * As {@link #rulesEach}, for the tags for blocks' sides, of which there can be many more than chests: the rules, or the
+     * request lines, that each of them may send.
+     */
+    static int sideRules(java.util.Collection<TagView> tags) {
+        long all = 0L;
+        int filters = 0;
+        for (TagView tag : tags) {
+            for (SideTag part : tag.parts()) {
+                all += Math.max(Math.min(MAX_WIRE_RULES, part.filter().rules().size()), Math.min(MAX_NAMES, part.filter().wanted().size()));
+                filters++;
+            }
+        }
+        return all <= MAX_WIRE_RULES_IN_ALL ? MAX_WIRE_RULES : Math.max(1, MAX_WIRE_RULES_IN_ALL / filters);
+    }
+
     /** @param most the rules sent at most, from the top; the screen is shown that many, and the server keeps them all */
     static void writeFilter(FriendlyByteBuf buf, ChestFilter filter, int most) {
+        writeFilter(buf, filter, most, MAX_NAMES);
+    }
+
+    private static void writeFilter(FriendlyByteBuf buf, ChestFilter filter, int most, int mostLines) {
         buf.writeByte(filter.mode().ordinal());
         // A picked filter is its rules; the items and tags it takes by name follow from them.
         int sent = Math.min(Math.min(most, MAX_WIRE_RULES), filter.rules().size());
@@ -986,7 +1153,7 @@ public final class StoragePayloads {
         }
         writeNames(buf, filter.ruled() ? List.of() : filter.items());
         writeNames(buf, List.of());
-        int lines = Math.min(MAX_NAMES, filter.wanted().size());
+        int lines = Math.min(Math.min(mostLines, MAX_NAMES), filter.wanted().size());
         buf.writeVarInt(lines);
         int written = 0;
         for (Map.Entry<ResourceLocation, Integer> line : filter.wanted().entrySet()) {

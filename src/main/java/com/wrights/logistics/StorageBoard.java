@@ -41,9 +41,20 @@ public final class StorageBoard {
      * @param color     the dye colour of its label, or {@link ChestLabel#ROLE_COLOR}
      * @param icon      the picture on its label, picked by the player or proposed by the chest; null for none
      * @param machine   the block is a machine wrights can feed, so it can have the Machine role
+     * @param roles     of a block with tags for its sides the role of each tag; empty for a block with one tag for all of it
      */
     public record Row(GlobalPos pos, ChestRole role, ChestFilter filter, int priority, String name, ResourceLocation block,
-            int used, int slots, boolean reachable, boolean digital, boolean stopped, int color, @Nullable ResourceLocation icon, boolean machine) {
+            int used, int slots, boolean reachable, boolean digital, boolean stopped, int color, @Nullable ResourceLocation icon, boolean machine, List<ChestRole> roles) {
+        public Row {
+            roles = List.copyOf(roles);
+        }
+
+        /** A block with one tag for all of it. */
+        public Row(GlobalPos pos, ChestRole role, ChestFilter filter, int priority, String name, ResourceLocation block,
+                int used, int slots, boolean reachable, boolean digital, boolean stopped, int color, @Nullable ResourceLocation icon, boolean machine) {
+            this(pos, role, filter, priority, name, block, used, slots, reachable, digital, stopped, color, icon, machine, List.of());
+        }
+
         public Row(GlobalPos pos, ChestRole role, ChestFilter filter, int priority, String name, ResourceLocation block,
                 int used, int slots, boolean reachable, boolean digital) {
             this(pos, role, filter, priority, name, block, used, slots, reachable, digital, false, ChestLabel.ROLE_COLOR, null, false);
@@ -51,12 +62,17 @@ public final class StorageBoard {
 
         /** The same row for a machine that is no longer fed, because it did not hold what it was given. */
         public Row stopped(boolean is) {
-            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, digital, is, color, icon, machine);
+            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, digital, is, color, icon, machine, roles);
         }
 
         /** The same row with how its label looks, and whether the block is a machine. */
         public Row looks(int color, @Nullable ResourceLocation icon, boolean machine) {
-            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, digital, stopped, color, icon, machine);
+            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, digital, stopped, color, icon, machine, roles);
+        }
+
+        /** The same row for a block with tags for its sides: their roles, one for each. */
+        public Row sides(List<SideTag> parts) {
+            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, digital, stopped, color, icon, machine, parts.stream().map(SideTag::role).toList());
         }
 
         /** A chest no digital storage network sees. */
@@ -67,7 +83,7 @@ public final class StorageBoard {
 
         /** The same row, known to be a part of the digital storage or not. */
         public Row inDigital(boolean part) {
-            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, part, stopped, color, icon, machine);
+            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, part, stopped, color, icon, machine, roles);
         }
 
         /** How many parts of the fill bar are lit. A chest with anything in it lights at least one. */
@@ -147,7 +163,7 @@ public final class StorageBoard {
     /** The row of a tag, with what the index last saw in the chest. */
     public static Row row(ChestTag chest, StorageIndex.Entry seen, ResourceLocation block) {
         return new Row(chest.pos(), chest.role(), chest.filter(), chest.priority(), chest.name(), block,
-                Math.max(0, seen.slots() - seen.emptySlots()), seen.slots(), seen.reachable());
+                Math.max(0, seen.slots() - seen.emptySlots()), seen.slots(), seen.reachable()).sides(chest.parts());
     }
 
     /**

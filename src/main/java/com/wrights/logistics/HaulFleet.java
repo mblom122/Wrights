@@ -309,11 +309,12 @@ public final class HaulFleet {
         if (source == null) {
             return pickUpDigital(ledger, level, port, trip, target, most);
         }
-        ItemAccess access = source == null || !ChestSpots.loaded(level, trip.source().pos()) ? null : ItemAccess.at(level, trip.source().pos());
+        ItemAccess access = source == null || !ChestSpots.loaded(level, trip.source().pos()) ? null
+                : source.sided() ? ItemAccess.anySide(level, trip.source().pos()) : ItemAccess.at(level, trip.source().pos());
         // The digital network takes what a storage chest would.
         boolean known = target != null || DigitalStore.at(server, ledger, level, trip.port(), trip.target()) != null;
         // The tags may have changed since the haul was planned. An untagged chest is never opened.
-        if (access == null || !known || trip.route() == null && !HaulRules.carries(source.role(), target != null ? target.role() : ChestRole.STORAGE)) {
+        if (access == null || !known || trip.route() == null && !SideWork.carries(level, source, target, trip.item())) {
             return false;
         }
         boolean machine = source.role() == ChestRole.MACHINE;
@@ -322,7 +323,7 @@ public final class HaulFleet {
             if (!port.energyStorage().canPay(WrightsConfig.haulEnergy(most))) {
                 return false;
             }
-            MachineFeed.take(level, source, trip, most);
+            SideWork.take(level, source, trip, most, trip.route() != null || target != null && (target.sided() || target.role() == ChestRole.REQUEST));
         }
         int want = machine ? 0 : most;
         for (int slot = 0; slot < access.slots() && want > 0; slot++) {
@@ -398,7 +399,8 @@ public final class HaulFleet {
     /** Takes the items out of the digital network, for a request chest or a route. False when it gave nothing or is not there. */
     private static boolean pickUpDigital(StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip, @Nullable ChestTag target, int most) {
         DigitalStore.Spot digital = DigitalStore.at(level.getServer(), ledger, level, trip.port(), trip.source());
-        if (digital == null || target == null || target.role() != ChestRole.REQUEST && trip.route() == null) {
+        if (digital == null || target == null || trip.route() == null && target.role() != ChestRole.REQUEST
+                && !(target.sided() && SideWork.asked(level, target, trip.item()))) {
             return false;
         }
         // A network that reaches into tagged chests may give what lies in one of them: in the request chest itself,
@@ -506,7 +508,7 @@ public final class HaulFleet {
                 || asTarget && !PortStorage.mayUse(server, ledger, trip.port(), chest)) {
             return;
         }
-        ItemAccess access = ItemAccess.at(level, pos.pos());
+        ItemAccess access = chest.sided() ? ItemAccess.anySide(level, pos.pos()) : ItemAccess.at(level, pos.pos());
         if (access == null) {
             // Broken or blocked since the haul was planned. Looking again takes it out of the plans.
             StorageIndex.look(server, ledger, pos);
@@ -520,7 +522,7 @@ public final class HaulFleet {
             // Into its own sides only, and nothing is ever returned to a machine: what it made does not go back in.
             int had = trip.carried();
             if (asTarget) {
-                MachineFeed.put(level, chest, trip, keeps ? route.count() : Integer.MAX_VALUE);
+                SideWork.put(level, chest, trip, keeps ? route.count() : Integer.MAX_VALUE);
                 StorageIndex.look(server, ledger, pos);
                 if (trip.carried() == had && !keeps) {
                     HaulPlanner.refused(pos, level.getGameTime());

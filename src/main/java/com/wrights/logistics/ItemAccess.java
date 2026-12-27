@@ -59,6 +59,22 @@ public abstract class ItemAccess {
         return null;
     }
 
+    /** A side that lets nothing through. */
+    static final ItemAccess NOTHING = new Joined(List.of(), false);
+
+    /**
+     * As {@link #at}, and for a block that shows its items only to one side or another, the first side that has any.
+     * Told by this: whether the block holds items at all, and about what lies in it.
+     */
+    public static ItemAccess anySide(ServerLevel level, BlockPos pos) {
+        ItemAccess whole = at(level, pos);
+        if (whole != null || level == null || pos == null || level.getBlockState(pos).getBlock() instanceof ChestBlock) {
+            return whole;
+        }
+        SideAccess sides = SideAccess.of(level, pos, SideTag.ALL);
+        return sides.slots() == 0 ? null : sides;
+    }
+
     public static ItemAccess of(Container container) {
         return container == null ? null : new Slots(container);
     }
@@ -124,6 +140,11 @@ public abstract class ItemAccess {
     /** How many stacks of an item an empty slot holds: 1, and more in one of the mod's own chests with a Stack Upgrade. */
     public int stacks() {
         return 1;
+    }
+
+    /** Whether this reads that very handler. */
+    boolean same(IItemHandler other) {
+        return false;
     }
 
     /** Whether everything in the slot can be taken out of it now. */
@@ -509,6 +530,11 @@ public abstract class ItemAccess {
         private Handler(IItemHandler handler, BlockEntity owner) {
             this.handler = handler;
             this.owner = owner;
+        }
+
+        @Override
+        boolean same(IItemHandler other) {
+            return handler.equals(other);
         }
 
         @Override

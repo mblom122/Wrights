@@ -1,0 +1,132 @@
+package com.wrights.logistics;
+
+import java.util.List;
+
+import javax.annotation.Nullable;
+
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * One of the tags of a block that has a tag for some of its sides, or several tags: a furnace that is given ore from
+ * above and coal from the side, and gives its ingots below. The block itself has one {@link ChestTag}, with these in it.
+ *
+ * @param id        its number on the block, from 1. It stays the same for as long as the tag is there. 0 stands for the tag of a whole block
+ * @param sides     the sides it uses, one bit for each: see {@link #bit}
+ * @param role      what is done through those sides. Never {@link ChestRole#STORAGE}: that is always the whole block
+ * @param filter    the lines of a Request tag, the rules of a Machine tag, or what a Dump or Supply tag gives; no rules there is everything
+ * @param restRules the rules it had as a Dump or Supply tag, kept while its role is another; null when it had none
+ * @param restLines the lines it had as a Request tag, kept while its role is another; null when it had none
+ * @param fuel      as {@link ChestTag#fuel}
+ */
+public record SideTag(int id, int sides, ChestRole role, ChestFilter filter, @Nullable ChestFilter restRules, @Nullable ChestFilter restLines,
+        @Nullable List<ResourceLocation> fuel) {
+    /** The most tags one block has. */
+    public static final int MOST = 8;
+    public static final int ALL = 63;
+    /** The four sides between the top and the bottom. */
+    public static final int AROUND = bit(Direction.NORTH) | bit(Direction.SOUTH) | bit(Direction.WEST) | bit(Direction.EAST);
+
+    public SideTag {
+        sides &= ALL;
+        filter = filter == null ? fresh(role) : filter;
+        restRules = restRules == null || restRules.rules().isEmpty() ? null : restRules;
+        restLines = restLines == null || restLines.wanted().isEmpty() ? null : restLines;
+        fuel = role != ChestRole.MACHINE || fuel == null || fuel.equals(ChestTag.DEFAULT_FUEL) ? null
+                : List.copyOf(fuel.size() > ChestTag.MAX_FUELS ? fuel.subList(0, ChestTag.MAX_FUELS) : fuel);
+    }
+
+    /** A new tag with nothing told yet. */
+    public SideTag(int id, int sides, ChestRole role) {
+        this(id, sides, role, null, null, null, null);
+    }
+
+    public static int bit(Direction side) {
+        return 1 << side.get3DDataValue();
+    }
+
+    public boolean on(Direction side) {
+        return (sides & bit(side)) != 0;
+    }
+
+    public boolean everySide() {
+        return sides == ALL;
+    }
+
+    /** Whether things are put into the block through its sides; else they are taken out. A Machine tag does both. */
+    public boolean brings() {
+        return role == ChestRole.REQUEST || role == ChestRole.MACHINE;
+    }
+
+    private static ChestFilter fresh(ChestRole role) {
+        return role == ChestRole.REQUEST ? ChestFilter.request(java.util.Map.of()) : ChestFilter.rules(List.of());
+    }
+
+    /** The tag of a whole block as one of several, on all its sides. */
+    static SideTag of(ChestTag whole, int id) {
+        boolean gives = whole.role() == ChestRole.DUMP || whole.role() == ChestRole.SUPPLY;
+        return new SideTag(id, ALL, whole.role(), gives && !whole.filter().locked() ? null : whole.filter(), whole.restRules(), whole.restLines(), whole.fuel());
+    }
+
+    public SideTag withSides(int next) {
+        return new SideTag(id, next, role, filter, restRules, restLines, fuel);
+    }
+
+    /** The same tag with another role. What it was told as another one is kept, and in use again when that role comes back. */
+    public SideTag withRole(ChestRole next) {
+        if (next == role) {
+            return this;
+        }
+        ChestFilter lines = role == ChestRole.REQUEST ? filter : restLines;
+        ChestFilter rules = role == ChestRole.DUMP || role == ChestRole.SUPPLY ? filter : restRules;
+        return switch (next) {
+            case REQUEST -> new SideTag(id, sides, next, lines, rules, null, null);
+            // What a machine is fed is a list of its own, and starts empty.
+            case MACHINE -> new SideTag(id, sides, next, null, rules, lines, null);
+            default -> new SideTag(id, sides, next, rules, null, lines, null);
+        };
+    }
+
+    /** Whether a Dump or Supply tag gives this. Without rules it gives everything. */
+    public boolean gives(ItemStack stack) {
+        return !stack.isEmpty() && (filter.ruled() && filter.rules().isEmpty() || filter.matches(stack));
+    }
+
+    /** Whether the player has told it anything that would be lost with it. */
+    public boolean told() {
+        return !filter.rules().isEmpty() || !filter.wanted().isEmpty() || !filter.items().isEmpty() || restRules != null || restLines != null || fuel != null;
+    }
+
+    CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("id", id);
+        tag.putInt("sides", sides);
+        tag.putString("role", role.id());
+        tag.put("filter", filter.save());
+        if (restRules != null) {
+            tag.put("rest_rules", restRules.save());
+        }
+        if (restLines != null) {
+            tag.put("rest_lines", restLines.save());
+        }
+        if (fuel != null) {
+            tag.put("fuel", ChestTag.saveFuel(fuel));
+        }
+        return tag;
+    }
+
+    /** Null when the entry is damaged or has a role that is not for sides. */
+    @Nullable
+    static SideTag load(CompoundTag tag) {
+        ChestRole role = ChestRole.byId(tag.getString("role"));
+        int sides = tag.getInt("sides") & ALL;
+        if (role == null || role == ChestRole.STORAGE || sides == 0 || tag.getInt("id") <= 0) {
+            return null;
+        }
+        // An empty list of lines is saved as an empty picked filter, which is what it is.
+        return new SideTag(tag.getInt("id"), sides, role, ChestFilter.load(tag.getCompound("filter")), tag.contains("rest_rules") ? ChestFilter.load(tag.getCompound("rest_rules")) : null,
+                tag.contains("rest_lines") ? ChestFilter.load(tag.getCompound("rest_lines")) : null, ChestTag.loadFuel(tag));
+    }
+}

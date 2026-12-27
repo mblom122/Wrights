@@ -55,7 +55,7 @@ public final class NetStock {
             return first;
         }
         // Supply chests are there for building, so they go before storage. Then the higher priority, then the nearest.
-        chests.sort(Comparator.<ChestTag>comparingInt(chest -> chest.role() == ChestRole.SUPPLY ? 0 : 1)
+        chests.sort(Comparator.<ChestTag>comparingInt(chest -> chest.role() == ChestRole.STORAGE ? 1 : 0)
                 .thenComparing(Comparator.comparingInt(ChestTag::priority).reversed()).thenComparingDouble(chest -> away(net, chest)));
         List<ItemAccess> parts = new ArrayList<>();
         if (first != null) {
@@ -73,12 +73,12 @@ public final class NetStock {
         return parts.size() == 1 && first != null ? first : ItemAccess.join(parts, first != null);
     }
 
-    /** The supply and storage chests of the net besides the bound chest, in no order. */
+    /** The supply and storage chests of the net besides the bound chest, and the blocks with a Supply tag for some of their sides, in no order. */
     public static List<ChestTag> feeding(StorageNet net, @Nullable GlobalPos firstPos) {
         List<ChestTag> chests = new ArrayList<>();
         if (WrightsConfig.chestSorting()) {
             for (ChestTag chest : net.chests()) {
-                if (HaulRules.feedsBuilds(chest.role()) && !stands(chest, firstPos)) {
+                if ((HaulRules.feedsBuilds(chest.role()) || SideWork.supplies(chest)) && !stands(chest, firstPos)) {
                     chests.add(chest);
                 }
             }
@@ -184,7 +184,12 @@ public final class NetStock {
     @Nullable
     static ItemAccess open(MinecraftServer server, GlobalPos pos) {
         ServerLevel level = server.getLevel(pos.dimension());
-        return level == null || !ChestSpots.loaded(level, pos.pos()) ? null : ItemAccess.at(level, pos.pos());
+        if (level == null || !ChestSpots.loaded(level, pos.pos())) {
+            return null;
+        }
+        ChestTag tag = StorageLedger.get(server).tag(pos);
+        // Of a block with tags for its sides, only what its Supply tags give.
+        return tag != null && tag.sided() ? SideWork.supply(level, tag) : ItemAccess.at(level, pos.pos());
     }
 
     /**

@@ -25,10 +25,12 @@ import net.minecraft.resources.ResourceLocation;
  * @param restRules the filter the chest had as a Storage or Supply chest, kept while its role is another; null when it had none
  * @param fuel     the items a machine is given as fuel, in the order they are tried; null for the usual ones, {@link #DEFAULT_FUEL}
  * @param restLines the lines the chest had as a Request chest, kept while its role is another; null when it had none
+ * @param parts    the block's tags when they are for some of its sides, or several: then the role is {@link ChestRole#MACHINE} with nothing named
+ *                 to feed, so that whatever only knows chests leaves the block alone. Empty for a block with one tag for all of it
  */
 public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nullable GlobalPos port, ChestRole role,
         ChestFilter filter, int priority, String name, boolean bound, ChestLabel label, @Nullable ChestFilter restRules, @Nullable ChestFilter restLines,
-        @Nullable java.util.List<ResourceLocation> fuel) {
+        @Nullable java.util.List<ResourceLocation> fuel, java.util.List<SideTag> parts) {
     /** What a machine burns when the player has marked nothing else. */
     public static final java.util.List<ResourceLocation> DEFAULT_FUEL = java.util.List.of(ResourceLocation.parse("minecraft:coal"), ResourceLocation.parse("minecraft:charcoal"));
     public static final int MAX_FUELS = 16;
@@ -44,6 +46,62 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         restRules = restRules == null || !restRules.locked() || !restRules.wanted().isEmpty() ? null : restRules;
         restLines = restLines == null || restLines.wanted().isEmpty() ? null : restLines;
         fuel = fuel == null || fuel.equals(DEFAULT_FUEL) ? null : java.util.List.copyOf(fuel.size() > MAX_FUELS ? fuel.subList(0, MAX_FUELS) : fuel);
+        parts = java.util.List.copyOf(parts.size() > SideTag.MOST ? parts.subList(0, SideTag.MOST) : parts);
+    }
+
+    /** A tag for a whole block. */
+    public ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nullable GlobalPos port, ChestRole role,
+            ChestFilter filter, int priority, String name, boolean bound, ChestLabel label, @Nullable ChestFilter restRules, @Nullable ChestFilter restLines,
+            @Nullable java.util.List<ResourceLocation> fuel) {
+        this(pos, other, owner, port, role, filter, priority, name, bound, label, restRules, restLines, fuel, java.util.List.of());
+    }
+
+    /** Whether the block has tags for its sides, and not one for all of it. */
+    public boolean sided() {
+        return !parts.isEmpty();
+    }
+
+    /** The tags of the block: those for its sides, or the one for all of it with the number 0. */
+    public java.util.List<SideTag> tags() {
+        return sided() ? parts : java.util.List.of(SideTag.of(this, 0));
+    }
+
+    @Nullable
+    public SideTag part(int id) {
+        return parts.stream().filter(part -> part.id() == id).findFirst().orElse(null);
+    }
+
+    /** One of the block's tags as a tag of its own, for what works with one role at a time. */
+    public ChestTag view(SideTag part) {
+        return part.id() == 0 ? this : new ChestTag(pos, other, owner, port, part.role(), part.filter(), priority, name, bound, label, part.restRules(), part.restLines(), part.fuel());
+    }
+
+    /**
+     * The block with these tags for its sides. One Machine tag on every side is the tag of a whole machine, as it always was.
+     *
+     * @param next never empty: a block without tags has no {@link ChestTag}
+     */
+    public ChestTag withParts(java.util.List<SideTag> next) {
+        SideTag only = next.size() == 1 ? next.getFirst() : null;
+        if (only != null && only.role() == ChestRole.MACHINE && only.everySide()) {
+            return new ChestTag(pos, other, owner, port, ChestRole.MACHINE, only.filter(), priority, name, bound, label, only.restRules(), only.restLines(), only.fuel());
+        }
+        return new ChestTag(pos, other, owner, port, ChestRole.MACHINE, ChestFilter.rules(java.util.List.of()), priority, name, bound, label, null, null, null, next);
+    }
+
+    /** Changes what one of the block's tags was told, or the tag of the whole block for the number 0. Null when there is no such tag. */
+    @Nullable
+    public ChestTag edit(int id, java.util.function.UnaryOperator<ChestTag> change) {
+        if (id == 0) {
+            return sided() ? null : change.apply(this);
+        }
+        SideTag part = part(id);
+        if (part == null) {
+            return null;
+        }
+        ChestTag next = change.apply(view(part));
+        SideTag told = new SideTag(id, part.sides(), part.role(), next.filter(), next.restRules(), next.restLines(), next.fuel());
+        return withParts(parts.stream().map(each -> each.id() == id ? told : each).toList());
     }
 
     /** A tag of a chest: nothing marked as fuel. */
@@ -126,28 +184,28 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
     }
 
     public ChestTag at(GlobalPos nextPos, @Nullable BlockPos nextOther) {
-        return new ChestTag(nextPos, nextOther, owner, port, role, filter, priority, name, bound, label, restRules, restLines, fuel);
+        return new ChestTag(nextPos, nextOther, owner, port, role, filter, priority, name, bound, label, restRules, restLines, fuel, parts);
     }
 
     /** The same tag in the net of another port, or with null in its owner's personal net. */
     public ChestTag withPort(@Nullable GlobalPos next) {
-        return new ChestTag(pos, other, owner, next, role, filter, priority, name, bound, label, restRules, restLines, fuel);
+        return new ChestTag(pos, other, owner, next, role, filter, priority, name, bound, label, restRules, restLines, fuel, parts);
     }
 
     public ChestTag withFilter(ChestFilter next) {
-        return new ChestTag(pos, other, owner, port, role, next, priority, name, bound, label, restRules, restLines, fuel);
+        return new ChestTag(pos, other, owner, port, role, next, priority, name, bound, label, restRules, restLines, fuel, parts);
     }
 
     public ChestTag withPriority(int next) {
-        return new ChestTag(pos, other, owner, port, role, filter, next, name, bound, label, restRules, restLines, fuel);
+        return new ChestTag(pos, other, owner, port, role, filter, next, name, bound, label, restRules, restLines, fuel, parts);
     }
 
     public ChestTag withName(String next) {
-        return new ChestTag(pos, other, owner, port, role, filter, priority, next, bound, label, restRules, restLines, fuel);
+        return new ChestTag(pos, other, owner, port, role, filter, priority, next, bound, label, restRules, restLines, fuel, parts);
     }
 
     public ChestTag withLabel(ChestLabel next) {
-        return new ChestTag(pos, other, owner, port, role, filter, priority, name, bound, next, restRules, restLines, fuel);
+        return new ChestTag(pos, other, owner, port, role, filter, priority, name, bound, next, restRules, restLines, fuel, parts);
     }
 
     public CompoundTag save() {
@@ -180,6 +238,9 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         if (fuel != null) {
             tag.put("fuel", saveFuel(fuel));
         }
+        if (sided()) {
+            tag.put("parts", saveParts(parts));
+        }
         return tag;
     }
 
@@ -202,7 +263,25 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
                 ChestLabel.load(tag),
                 tag.contains("rest_rules") ? ChestFilter.load(tag.getCompound("rest_rules")) : null,
                 tag.contains("rest_lines") ? ChestFilter.load(tag.getCompound("rest_lines")) : null,
-                loadFuel(tag));
+                loadFuel(tag), loadParts(tag));
+    }
+
+    static net.minecraft.nbt.ListTag saveParts(java.util.List<SideTag> parts) {
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        parts.forEach(part -> list.add(part.save()));
+        return list;
+    }
+
+    /** The tags for the block's sides in this data. None in data from before there were any. */
+    static java.util.List<SideTag> loadParts(CompoundTag tag) {
+        java.util.List<SideTag> parts = new java.util.ArrayList<>();
+        for (net.minecraft.nbt.Tag entry : tag.getList("parts", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            SideTag part = SideTag.load((CompoundTag) entry);
+            if (part != null && parts.stream().noneMatch(other -> other.id() == part.id())) {
+                parts.add(part);
+            }
+        }
+        return parts;
     }
 
     static net.minecraft.nbt.ListTag saveFuel(java.util.List<ResourceLocation> fuel) {

@@ -65,13 +65,14 @@ final class DevShotStepsChests {
     private static int upgradeOk;
     private static int upgradeTried;
     private static final int KEPT_SHOTS = 9;
-    private static final Map<String, BlockPos> CHESTS = new LinkedHashMap<>();
-    private static BlockPos base;
+    static final Map<String, BlockPos> CHESTS = new LinkedHashMap<>();
+    static BlockPos base;
 
     private DevShotStepsChests() {
     }
 
     static void add(Map<String, Step> steps) {
+        DevShotStepsSides.add(steps);
         steps.put("chest_sorting", new Step(DevShotStepsChests::scene, () -> {
         }, () -> DevShots.burst(SHOTS, EVERY, shot -> DevShots.server((player, pos) -> {
             if (shot == BUILD_AT) {
@@ -581,7 +582,7 @@ final class DevShotStepsChests {
         return CHESTS.get(name);
     }
 
-    private static void tapChest(String name) {
+    static void tapChest(String name) {
         tapPart("chest/" + CHESTS.get(name).toShortString());
     }
 
@@ -1282,7 +1283,7 @@ final class DevShotStepsChests {
     }
 
     /** Stands the player on the floor at a place counted from the scene's corner, facing south. */
-    private static void look(double x, double z, float pitch) {
+    static void look(double x, double z, float pitch) {
         DevShots.server((player, pos) -> player.teleportTo(player.serverLevel(), base.getX() + x, base.getY(), base.getZ() + z, 0.0F, pitch));
     }
 
@@ -1291,7 +1292,7 @@ final class DevShotStepsChests {
     }
 
     /** @param low true for the tagging pictures: the player stays on the floor with a controller and a few items */
-    private static void scene(ServerPlayer player, BlockPos pos, boolean low) {
+    static void scene(ServerPlayer player, BlockPos pos, boolean low) {
         ServerLevel level = player.serverLevel();
         base = player.blockPosition();
         CHESTS.clear();

@@ -55,6 +55,8 @@ class HelpLineClicksTest {
         takes("StorageTool.use", "storage_explain", "storage_hint_tag", "storage_hint_tag_machine", "storage_hint_open", "storage_hint_pick",
                 "storage_hint_fixed", "storage_hint_fixed_settings");
         takes("StorageTool.use StorageTool.click", "storage_hint_change", "storage_hint_open_remove", "storage_hint_settings", "storage_remove_warn");
+        takes("StorageTool.use", "side_hint_new", "side_hint_more", "side_hint_settings");
+        takes("StorageTool.click StorageTool.back", "side_hint_less", "side_hint_remove");
         takes("StorageTool.shiftAim StorageTool.openSettings", "storage_filter_hint", "storage_key_settings");
         takes("WrightsInput.onHoldMenuClick", "hold_key_right_click", "hold_key_left_click");
         for (ToolClicks.Back back : ToolClicks.Back.values()) {

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -81,6 +82,10 @@ public final class StorageEdits {
         if (ask.role() == ChestRole.MACHINE && !Research.has(player, MACHINES)) {
             return done(player, Result.of(Outcome.NEEDS_MACHINES));
         }
+        if (ask.role() != null && old != null && old.sided()) {
+            // One role for the whole block would throw away the tags of its sides.
+            return done(player, Result.of(Outcome.HAS_SIDES));
+        }
         Result result;
         if (ask.role() == null) {
             result = StorageNets.untag(player, level, ask.pos(), false);
@@ -117,6 +122,113 @@ public final class StorageEdits {
         }
         Component role = Component.translatable("hud.wrights.storage_role_" + after.id());
         return Component.translatable(before == null ? "commands.wrights.storage.now_tagged" : "commands.wrights.storage.now_role", role);
+    }
+
+    /** One change to the tags of a block with sides. What was done is told in the action bar, as every click is answered. */
+    public static Result side(ServerPlayer player, StoragePayloads.SideEdit ask) {
+        ServerLevel level = player.serverLevel();
+        Outcome refused = refused(player, ask.pos());
+        ChestTag old = refused != null ? null : StorageNets.tagAt(level, ask.pos());
+        if (refused == null && ask.role() == ChestRole.MACHINE && !Research.has(player, MACHINES)) {
+            refused = Outcome.NEEDS_MACHINES;
+        }
+        if (refused == null && (!level.isLoaded(ask.pos()) || !MachineAccess.sided(level, ask.pos()))) {
+            refused = Outcome.NOT_STORAGE;
+        }
+        if (refused == null && old != null && !old.ownedBy(player.getUUID())) {
+            refused = Outcome.NOT_YOURS;
+        }
+        if (refused != null) {
+            return done(player, Result.of(refused));
+        }
+        // The one tag of a whole block becomes the first of several. A Storage tag is always the whole block, and gives way to another.
+        List<SideTag> parts = new ArrayList<>(old == null || old.role() == ChestRole.STORAGE ? List.of() : old.sided() ? old.parts() : List.of(SideTag.of(old, 1)));
+        int id = ask.part() == 0 && old != null && !old.sided() ? 1 : ask.part();
+        SideTag part = parts.stream().filter(each -> each.id() == id).findFirst().orElse(null);
+        boolean needsRole = ask.action() == StoragePayloads.SideEdit.CLICK || ask.action() == StoragePayloads.SideEdit.ADD || ask.action() == StoragePayloads.SideEdit.ROLE;
+        if (needsRole ? ask.role() == null || ask.role() == ChestRole.STORAGE : part == null) {
+            return done(player, Result.of(ask.role() == ChestRole.STORAGE ? Outcome.HAS_SIDES : Outcome.NO_TAG));
+        }
+        SideTag next;
+        switch (ask.action()) {
+            case StoragePayloads.SideEdit.CLICK, StoragePayloads.SideEdit.ADD -> {
+                SideClicks.Step step = new SideClicks.Step(SideClicks.Do.NEW, 0, ask.sides());
+                if (ask.action() == StoragePayloads.SideEdit.CLICK) {
+                    if (Integer.bitCount(ask.sides()) != 1) {
+                        return done(player, Result.of(Outcome.NO_ACCESS));
+                    }
+                    Direction side = Direction.from3DDataValue(Integer.numberOfTrailingZeros(ask.sides()));
+                    step = SideClicks.use(parts, ask.role(), side, MachineAccess.known(level, ask.pos()), MachineAccess.open(level, ask.pos(), side));
+                }
+                int about = step.tag();
+                SideTag had = parts.stream().filter(each -> each.id() == about).findFirst().orElse(null);
+                if (step.what() == SideClicks.Do.HAS) {
+                    return new Result(Outcome.OK, old);
+                }
+                if (step.what() == SideClicks.Do.FULL || step.what() == SideClicks.Do.NEW && parts.size() >= SideTag.MOST) {
+                    return done(player, Result.of(Outcome.TOO_MANY_TAGS));
+                }
+                next = had != null ? had.withSides(had.sides() | step.sides())
+                        : new SideTag(parts.stream().mapToInt(SideTag::id).max().orElse(0) + 1, step.sides() == 0 ? SideTag.ALL : step.sides(), ask.role());
+                part = had;
+            }
+            case StoragePayloads.SideEdit.LESS -> next = part.withSides(part.sides() & ~ask.sides());
+            case StoragePayloads.SideEdit.SIDES -> next = part.withSides(ask.sides());
+            case StoragePayloads.SideEdit.REMOVE -> next = part.withSides(0);
+            case StoragePayloads.SideEdit.ROLE -> {
+                if (part == null) {
+                    return done(player, Result.of(Outcome.NO_TAG));
+                }
+                next = part.withRole(ask.role());
+            }
+            default -> {
+                return done(player, Result.of(Outcome.NO_ACCESS));
+            }
+        }
+        if (part == null) {
+            parts.add(next);
+        } else if (next.sides() == 0) {
+            parts.remove(part);
+        } else {
+            parts.set(parts.indexOf(part), next);
+        }
+        Result result = parts.isEmpty() ? StorageNets.untag(player, level, ask.pos(), false) : StorageNets.tagSides(player, level, ask.pos(), parts);
+        done(player, result);
+        if (result.ok()) {
+            Component role = Component.translatable("hud.wrights.storage_role_" + (part == null ? next : part).role().id());
+            player.displayClientMessage(next.sides() == 0 ? Component.translatable("commands.wrights.storage.side_gone", role)
+                    : Component.translatable(part == null ? "commands.wrights.storage.side_new" : "commands.wrights.storage.side_now",
+                            Component.translatable("hud.wrights.storage_role_" + next.role().id()), sideNames(level.getBlockState(ask.pos()), next.sides())), true);
+        }
+        return result;
+    }
+
+    /** "top, left": the sides as a player who stands before the block's front calls them, or by the compass for a block without a front. */
+    public static Component sideNames(net.minecraft.world.level.block.state.BlockState block, int sides) {
+        if (sides == SideTag.ALL) {
+            return Component.translatable("hud.wrights.side_all");
+        }
+        net.minecraft.network.chat.MutableComponent names = Component.empty();
+        for (Direction side : SIDE_ORDER) {
+            if ((sides & SideTag.bit(side)) != 0) {
+                names.append(names.getSiblings().isEmpty() ? "" : ", ").append(Component.translatable(sideKey(block, side)));
+            }
+        }
+        return names;
+    }
+
+    /** The top and the bottom first, then around. */
+    public static final List<Direction> SIDE_ORDER = List.of(Direction.UP, Direction.DOWN, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST);
+
+    /** What one side of a block is called: see {@link #sideNames}. */
+    public static String sideKey(net.minecraft.world.level.block.state.BlockState block, Direction side) {
+        var facing = net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+        if (side.getAxis().isVertical() || !block.hasProperty(facing)) {
+            return "hud.wrights.side_" + side.getName();
+        }
+        Direction front = block.getValue(facing);
+        // Seen by a player who looks at the front, so their left is the block's own right.
+        return "hud.wrights.side_" + (side == front ? "front" : side == front.getOpposite() ? "back" : side == front.getClockWise() ? "left" : "right");
     }
 
     public static Result setFilter(ServerPlayer player, StoragePayloads.SetFilter ask) {
@@ -160,7 +272,7 @@ public final class StorageEdits {
         if (refused != null) {
             return done(player, Result.of(refused));
         }
-        return done(player, StorageNets.want(player, player.serverLevel(), ask.pos(), ask.item(), ask.count(), false));
+        return done(player, StorageNets.want(player, player.serverLevel(), ask.pos(), ask.part(), ask.item(), ask.count(), false));
     }
 
     public static Result setPriority(ServerPlayer player, StoragePayloads.SetPriority ask) {

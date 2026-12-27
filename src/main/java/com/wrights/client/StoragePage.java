@@ -579,7 +579,7 @@ final class StoragePage implements MenuPage {
             draw.rect(at.x() + 1, at.y() + 1, 3, at.h() - 2, color);
             draw.icon(StorageTool.icon(row.role()) + "_c", at.x() + 6, at.y() + 3, 22, 18, on ? 1.3F : 1F);
             draw.text(draw.cut(rowName(row), 126, 0.9F), at.x() + 30, at.y() + 3, 126, 0.9F, HoloStyle.TEXT);
-            Component role = Component.translatable(StorageTool.nameKey(row.role()));
+            Component role = row.roles().isEmpty() ? Component.translatable(StorageTool.nameKey(row.role())) : Component.translatable("menu.wrights.side_count", row.roles().size());
             float wide = draw.text(role, at.x() + 30, at.y() + 14, 44, 0.75F, color);
             // A chest the digital storage sees says so in place of what it takes: nothing is carried between the two.
             // A machine that lost what it was given says that first: it is not fed until it is tagged anew.
@@ -625,6 +625,9 @@ final class StoragePage implements MenuPage {
     /** What the chest is for in a few words, or null for a role that needs none. */
     @Nullable
     private String summary(StorageBoard.Row row) {
+        if (!row.roles().isEmpty()) {
+            return String.join(", ", row.roles().stream().map(role -> Component.translatable(StorageTool.nameKey(role)).getString()).toList());
+        }
         FilterSummary.Summary summary = FilterSummary.of(row.role(), row.filter(), world::itemName,
                 tag -> world.say("menu.wrights.rule_all", world.tagName(tag)));
         return summary.kind() == FilterSummary.Kind.NONE ? null
@@ -634,7 +637,7 @@ final class StoragePage implements MenuPage {
     // ------------------------------------------------------------------ the rules of the picked chest
 
     private static boolean ruled(@Nullable StorageBoard.Row row) {
-        return row != null && (row.role() == ChestRole.STORAGE || row.role() == ChestRole.MACHINE) && row.filter().ruled();
+        return row != null && (row.role() == ChestRole.STORAGE || row.role() == ChestRole.MACHINE) && row.roles().isEmpty() && row.filter().ruled();
     }
 
     /** "All ingots (14)" for a tag, "Gold Ingot" for an item. */
@@ -961,7 +964,12 @@ final class StoragePage implements MenuPage {
         parts.name(new Area(x, 37, 150, 9), rowName(row), 1F, HoloStyle.TEXT);
         parts.text(new Area(x, 48, 150, 8), !row.reachable() ? Component.translatable("menu.wrights.storage_not_loaded")
                 : Component.translatable("menu.wrights.storage_slots", world.blockName(row.block()), row.used(), row.slots()), 0.75F, HoloStyle.MUTED);
-        roles(parts, row, x);
+        if (row.roles().isEmpty()) {
+            roles(parts, row, x);
+        } else {
+            // Each of its tags has sides, and they are set where the block can be seen.
+            parts.text(new Area(x, 61, 150, 9), Component.literal(summary(row)), 0.85F, HoloStyle.TEXT);
+        }
         switch (row.role()) {
             case STORAGE -> {
                 ChestFilter.Mode[] modes = {ChestFilter.Mode.REMEMBER, ChestFilter.Mode.PICK, ChestFilter.Mode.ANY};
@@ -971,7 +979,7 @@ final class StoragePage implements MenuPage {
                         Component.translatable("menu.wrights.storage_mode_any"));
             }
             case REQUEST -> parts.text(new Area(x, 79, 150, 9), Component.translatable("menu.wrights.storage_keeps_these"), 0.85F, HoloStyle.LIGHT_CYAN);
-            case MACHINE -> parts.text(new Area(x, 79, 150, 9), Component.translatable("menu.wrights.storage_feeds_these"), 0.85F, HoloStyle.LIGHT_CYAN);
+            case MACHINE -> parts.text(new Area(x, 79, 150, 9), Component.translatable(row.roles().isEmpty() ? "menu.wrights.storage_feeds_these" : "menu.wrights.side_page_title"), 0.85F, HoloStyle.LIGHT_CYAN);
             default -> {
             }
         }
@@ -982,6 +990,8 @@ final class StoragePage implements MenuPage {
         } else if (ruled(row)) {
             Component plain = plain(row.filter());
             parts.wrapped(new Area(x, LINES.y() + 2, 150, 40), plain, 0.8F, HoloStyle.TEXT).tip(plain);
+        } else if (!row.roles().isEmpty()) {
+            parts.wrapped(new Area(x, LINES.y() + 2, 150, 55), Component.translatable("menu.wrights.side_page_text"), 0.8F, HoloStyle.MUTED);
         } else {
             boolean low = row.role() != ChestRole.DUMP && row.role() != ChestRole.SUPPLY;
             parts.wrapped(new Area(x, low ? LINES.y() + 2 : 79, 150, low ? 40 : 55), Component.translatable(helpKey(row)), 0.8F, HoloStyle.MUTED);
@@ -1045,7 +1055,7 @@ final class StoragePage implements MenuPage {
                     .tip(Component.translatable("menu.wrights.storage_add_want_tip"));
             return;
         }
-        if (row.role() != ChestRole.STORAGE && row.role() != ChestRole.MACHINE) {
+        if (row.role() != ChestRole.STORAGE && row.role() != ChestRole.MACHINE || !row.roles().isEmpty()) {
             return;
         }
         parts.button("add", new Area(x, 135, 44, 14), Component.translatable("menu.wrights.storage_add_item"), pick == Pick.RULE, () -> adding(row, Pick.RULE))

@@ -74,18 +74,31 @@ public final class MachineFeed {
         ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
         ServerLevel level = round.level;
         for (ChestTag machine : round.usable(ChestRole.MACHINE)) {
-            if (!machine.feeds() || round.ledger.stopped(machine.pos())) {
+            if (round.ledger.stopped(machine.pos())) {
                 continue;
             }
-            MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
-            if (sides == null) {
-                continue;
-            }
-            if (fuel(machine, item) ? sides.fuel() != null && burns(stack) : feed(machine, stack) && MachineAccess.makes(level, sides, stack)) {
-                return true;
+            for (SideTag part : machine.tags()) {
+                if (part.role() == ChestRole.MACHINE ? names(level, machine.view(part), MachineAccess.at(level, machine.pos().pos(), part.sides()), stack)
+                        : part.role() == ChestRole.REQUEST && SideWork.asks(level, machine, part, stack)) {
+                    return true;
+                }
             }
         }
         return false;
+    }
+
+    /** Whether the machine is given this through the sides it has: as what it works on, or as its fuel. */
+    static boolean names(ServerLevel level, ChestTag machine, @Nullable MachineAccess.Sides sides, ItemStack stack) {
+        if (sides == null || !machine.feeds() && !fuelOnly(sides)) {
+            return false;
+        }
+        return fuel(machine, stack.getItem()) ? sides.fuel() != null && burns(stack)
+                : sides.input().slots() > 0 && feed(machine, stack) && MachineAccess.makes(level, sides, stack);
+    }
+
+    /** A Machine tag for the sides where only fuel goes in: it needs no rules, for its fuels are named already. */
+    private static boolean fuelOnly(MachineAccess.Sides sides) {
+        return sides.fuel() != null && sides.input().slots() == 0;
     }
 
     /**
@@ -126,11 +139,7 @@ public final class MachineFeed {
         ServerLevel level = round.level;
         long now = level.getGameTime();
         for (ChestTag machine : round.usable(ChestRole.MACHINE)) {
-            MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
-            if (sides == null) {
-                continue;
-            }
-            Map<Item, Integer> made = made(level, machine, sides);
+            Map<Item, Integer> made = SideWork.out(level, machine, false);
             if (made.isEmpty()) {
                 SAT.remove(machine.pos());
             }
@@ -156,22 +165,30 @@ public final class MachineFeed {
         ServerLevel level = round.level;
         Collection<HaulTrip> trips = round.ledger.trips();
         for (ChestTag machine : round.usable(ChestRole.MACHINE)) {
-            if (!machine.feeds() || HaulPlanner.refusing(level, machine.pos()) || round.ledger.stopped(machine.pos())) {
+            if (HaulPlanner.refusing(level, machine.pos()) || round.ledger.stopped(machine.pos())) {
                 continue;
             }
-            MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
-            if (sides == null) {
-                continue;
-            }
-            HaulPlanner.Move move = input(round, trips, machine, sides);
-            if (move == null && sides.fuel() != null && working(trips, machine, sides)) {
-                move = fuel(round, trips, machine, sides.fuel());
-            }
-            if (move != null) {
-                return move;
+            for (SideTag part : machine.tags()) {
+                HaulPlanner.Move move = part.role() == ChestRole.MACHINE ? feed(round, trips, machine.view(part), part.sides())
+                        : part.role() == ChestRole.REQUEST ? SideWork.fill(round, machine, part) : null;
+                if (move != null) {
+                    return new HaulPlanner.Move(move.source(), machine, move.item(), move.count());
+                }
             }
         }
         return null;
+    }
+
+    @Nullable
+    private static HaulPlanner.Move feed(HaulRound round, Collection<HaulTrip> trips, ChestTag machine, int through) {
+        MachineAccess.Sides sides = MachineAccess.at(round.level, machine.pos().pos(), through);
+        if (sides == null || !machine.feeds() && !fuelOnly(sides)) {
+            return null;
+        }
+        HaulPlanner.Move move = sides.input().slots() == 0 ? null : input(round, trips, machine, sides);
+        // Whether it has something to work on is seen from above, whichever sides this tag has.
+        return move == null && sides.fuel() != null && working(trips, machine, MachineAccess.at(round.level, machine.pos().pos()))
+                ? fuel(round, trips, machine, sides.fuel()) : move;
     }
 
     /**
@@ -186,8 +203,18 @@ public final class MachineFeed {
     }
 
     static Room room(HaulRound round, ChestTag machine, Item item) {
-        MachineAccess.Sides sides = !machine.feeds() || round.ledger.stopped(machine.pos()) ? null : MachineAccess.at(round.level, machine.pos().pos());
-        if (sides == null) {
+        Room best = Room.NONE;
+        for (SideTag part : round.ledger.stopped(machine.pos()) ? List.<SideTag>of() : machine.tags()) {
+            Room room = part.role() == ChestRole.MACHINE ? room(round, machine.view(part), part.sides(), item)
+                    : part.role() == ChestRole.REQUEST ? SideWork.room(round, machine, part, item) : Room.NONE;
+            best = !best.takes() || room.takes() && room.room() > best.room() ? room : best;
+        }
+        return best;
+    }
+
+    private static Room room(HaulRound round, ChestTag machine, int through, Item item) {
+        MachineAccess.Sides sides = MachineAccess.at(round.level, machine.pos().pos(), through);
+        if (sides == null || !names(round.level, machine, sides, new ItemStack(item))) {
             return Room.NONE;
         }
         ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
@@ -320,16 +347,18 @@ public final class MachineFeed {
     /**
      * Takes what the trip was sent for out of the machine's output. Never from where things are put in, and never
      * anything the machine is fed or burns.
+     *
+     * @param kept what another tag of the block brings in, and is not taken out again
      */
-    static void take(ServerLevel level, ChestTag machine, HaulTrip trip, int most) {
-        MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
+    static void take(ServerLevel level, ChestTag machine, int through, HaulTrip trip, int most, java.util.function.Predicate<ItemStack> kept) {
+        MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos(), through);
         if (sides == null) {
             return;
         }
         ItemAccess output = sides.output();
         int want = most;
         for (int slot = 0; slot < output.slots() && want > 0; slot++) {
-            while (want > 0 && output.stack(slot).is(trip.item()) && made(level, machine, sides, output.stack(slot))) {
+            while (want > 0 && output.stack(slot).is(trip.item()) && made(level, machine, sides, output.stack(slot)) && !kept.test(output.stack(slot))) {
                 ItemStack taken = output.extract(slot, want);
                 if (taken.isEmpty()) {
                     break;
@@ -347,43 +376,54 @@ public final class MachineFeed {
      *
      * @param most how many may lie there afterwards, for a route that keeps a number there
      */
-    static void put(ServerLevel level, ChestTag machine, HaulTrip trip, int most) {
-        MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
+    static void put(ServerLevel level, ChestTag machine, int through, HaulTrip trip, int most) {
+        MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos(), through);
         StorageLedger ledger = StorageLedger.get(level.getServer());
         if (sides == null || ledger.stopped(machine.pos())) {
             return;
         }
         for (java.util.Iterator<ItemStack> cargo = trip.cargo().iterator(); cargo.hasNext();) {
             ItemStack stack = cargo.next();
-            ItemAccess side = fuel(machine, stack.getItem()) ? burns(stack) ? sides.fuel() : null
-                    : feed(machine, stack) && MachineAccess.makes(level, sides, stack) ? sides.input() : null;
-            if (side == null) {
+            if (!names(level, machine, sides, stack)) {
                 continue;
             }
+            ItemAccess side = fuel(machine, stack.getItem()) ? sides.fuel() : sides.input();
             int room = (int) Math.max(0L, Math.min(most, stack.getMaxStackSize()) - side.count(stack.getItem()));
-            int part = Math.min(Math.min(room, stack.getCount()), MachineAccess.takes(side, stack));
-            if (part > 0) {
-                // One item goes in alone and is counted: a block that says it took it and keeps nothing costs that one item, never a load.
-                net.minecraft.world.item.Item item = stack.getItem();
-                long before = side.count(item);
-                int first = 1 - side.insert(stack.copyWithCount(1)).getCount();
-                stack.shrink(first);
-                int more = 0;
-                if (first == 1 && side.count(item) == before + 1 && part > 1) {
-                    more = part - 1 - side.insert(stack.copyWithCount(part - 1)).getCount();
-                    stack.shrink(more);
-                }
-                side.changed();
-                if (side.count(item) != before + first + more) {
-                    WrightsMod.LOGGER.warn("The machine at {} took {} {} and holds {} more than before: it is not fed again until it is tagged anew",
-                            machine.pos().pos().toShortString(), first + more, BuiltInRegistries.ITEM.getKey(item), side.count(item) - before);
-                    ledger.stop(machine.pos());
-                    return;
-                }
+            if (!load(ledger, machine.pos(), side, stack, Math.min(Math.min(room, stack.getCount()), MachineAccess.takes(side, stack)))) {
+                return;
             }
             if (stack.isEmpty()) {
                 cargo.remove();
             }
         }
+    }
+
+    /**
+     * Puts up to {@code part} of the stack in at one side, and takes them off the stack.
+     *
+     * @return false when the block did not hold what it took: it is not fed again
+     */
+    static boolean load(StorageLedger ledger, GlobalPos machine, ItemAccess side, ItemStack stack, int part) {
+        if (part <= 0) {
+            return true;
+        }
+        // One item goes in alone and is counted: a block that says it took it and keeps nothing costs that one item, never a load.
+        Item item = stack.getItem();
+        long before = side.count(item);
+        int first = 1 - side.insert(stack.copyWithCount(1)).getCount();
+        stack.shrink(first);
+        int more = 0;
+        if (first == 1 && side.count(item) == before + 1 && part > 1) {
+            more = part - 1 - side.insert(stack.copyWithCount(part - 1)).getCount();
+            stack.shrink(more);
+        }
+        side.changed();
+        if (side.count(item) == before + first + more) {
+            return true;
+        }
+        WrightsMod.LOGGER.warn("The machine at {} took {} {} and holds {} more than before: it is not fed again until it is tagged anew",
+                machine.pos().toShortString(), first + more, BuiltInRegistries.ITEM.getKey(item), side.count(item) - before);
+        ledger.stop(machine);
+        return false;
     }
 }

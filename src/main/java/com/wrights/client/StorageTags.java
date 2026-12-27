@@ -126,7 +126,18 @@ final class StorageTags {
         }
     }
 
+    private static Component sideTitle(StoragePayloads.TagView tag, com.wrights.logistics.SideTag part) {
+        Minecraft minecraft = Minecraft.getInstance();
+        return minecraft == null || minecraft.level == null ? Component.translatable(StorageTool.nameKey(part.role())) : StorageSides.title(minecraft.level, tag.pos(), part);
+    }
+
     static Line role(StoragePayloads.TagView tag) {
+        if (tag.sided()) {
+            // Where there is room for one line only: the marks of its tags.
+            net.minecraft.network.chat.MutableComponent marks = Component.empty();
+            tag.tags().forEach(part -> marks.append(Component.literal(StorageTool.mark(part.role())).withColor(StorageTool.color(part.role()) & 0xFFFFFF)));
+            return new Line(marks.append(" ").append(Component.translatable("menu.wrights.side_count", tag.tags().size())), HoloStyle.TEXT);
+        }
         return new Line(Component.literal(StorageTool.mark(tag.role()) + " ").append(Component.translatable(StorageTool.nameKey(tag.role()))), StorageTool.color(tag.role()));
     }
 
@@ -161,6 +172,16 @@ final class StorageTags {
         List<Line> lines = new ArrayList<>();
         if (!tag.name().isBlank() && !plated) {
             lines.add(new Line(Component.literal(tag.name()), HoloStyle.TEXT));
+        }
+        if (tag.sided()) {
+            // One line for each of its tags: "Request, top: 64 Raw Iron".
+            for (com.wrights.logistics.SideTag part : tag.tags()) {
+                Component told = StorageTool.summary(tag.view(part));
+                Component title = sideTitle(tag, part);
+                lines.add(new Line(told == null || part.filter().rules().isEmpty() && part.filter().wanted().isEmpty() ? title : Component.empty().append(title).append(": ").append(told),
+                        StorageTool.color(part.role())));
+            }
+            return lines;
         }
         lines.add(role(tag));
         if (summary != null) {

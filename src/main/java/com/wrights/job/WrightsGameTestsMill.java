@@ -147,11 +147,12 @@ public final class WrightsGameTestsMill {
     @SubscribeEvent
     public static void register(RegisterCapabilitiesEvent event) {
         // The mills are machines the tests know: the released mod knows furnaces and the blocks on its list only.
-        com.wrights.logistics.MachineAccess.alsoKnown = (level, pos) -> level instanceof ServerLevel server && MILLS.containsKey(GlobalPos.of(server.dimension(), pos));
+        com.wrights.logistics.MachineAccess.alsoKnown = (level, pos) -> level instanceof ServerLevel server && level.getBlockState(pos).is(Blocks.CRYING_OBSIDIAN)
+                && MILLS.containsKey(GlobalPos.of(server.dimension(), pos));
         event.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) -> {
             Mill mill = level instanceof ServerLevel server ? MILLS.get(GlobalPos.of(server.dimension(), pos)) : null;
             return mill == null ? null : side == Direction.UP ? mill.top : side == Direction.DOWN ? mill.bottom : side == null ? mill.whole : null;
-        }, Blocks.CRYING_OBSIDIAN);
+        }, Blocks.CRYING_OBSIDIAN, Blocks.ENCHANTING_TABLE);
     }
 
     /**
@@ -160,9 +161,18 @@ public final class WrightsGameTestsMill {
      * @param takes what the mill lets in
      */
     static Mill place(ServerLevel level, BlockPos pos, int slots, int limit, Predicate<ItemStack> takes) {
+        return place(level, pos, Blocks.CRYING_OBSIDIAN, slots, limit, takes);
+    }
+
+    /** The same mill as a machine that is not on the list of those wrights know: its sides are all there is to go by. */
+    static Mill unknown(ServerLevel level, BlockPos pos, int slots, int limit, Predicate<ItemStack> takes) {
+        return place(level, pos, Blocks.ENCHANTING_TABLE, slots, limit, takes);
+    }
+
+    private static Mill place(ServerLevel level, BlockPos pos, net.minecraft.world.level.block.Block block, int slots, int limit, Predicate<ItemStack> takes) {
         Mill mill = new Mill(slots, limit, takes);
         MILLS.put(GlobalPos.of(level.dimension(), pos.immutable()), mill);
-        level.setBlockAndUpdate(pos, Blocks.CRYING_OBSIDIAN.defaultBlockState());
+        level.setBlockAndUpdate(pos, block.defaultBlockState());
         level.invalidateCapabilities(pos);
         return mill;
     }

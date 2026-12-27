@@ -65,6 +65,9 @@ final class HaulRound {
     private final Map<Item, Long> read = new HashMap<>();
     @Nullable
     private List<MachineFeed.Source> sources;
+    /** Blocks whose Supply or Dump tags give something. */
+    @Nullable
+    private List<ChestTag> giving;
     /** Storage chests in chunks where nothing runs that may be woken, the highest priority first. */
     @Nullable
     private List<ChestTag> asleep;
@@ -242,26 +245,55 @@ final class HaulRound {
                 if (shortOf <= 0) {
                     continue;
                 }
-                ChestTag source = source(request, item);
-                if (source != null) {
-                    return new HaulPlanner.Move(source, request, item, (int) Math.min(shortOf, there(source, item)));
-                }
-                // No chest has it: the digital network comes last.
-                DigitalStore.Spot spot = digital();
-                if (spot != null && !HaulPlanner.refusing(level, spot.pos())) {
-                    long there = spot.count(item) - book.taken(spot.pos(), item);
-                    // A network counts what lies in every chest it reads. That is no stock to fill a chest with:
-                    // not this chest's own, and not another's, which the haul would only empty.
-                    if (there > 0) {
-                        there -= read(item);
-                    }
-                    if (there > 0 && !DigitalSeen.resting(request.pos(), spot.pos(), level.getGameTime())) {
-                        return new HaulPlanner.Move(spot.tag(), request, item, (int) Math.min(shortOf, there));
-                    }
+                HaulPlanner.Move move = bring(request, item, (int) Math.min(Integer.MAX_VALUE, shortOf));
+                if (move != null) {
+                    return move;
                 }
             }
         }
         return null;
+    }
+
+    /**
+     * A haul that brings up to {@code most} of the item to a chest or a block that asks for it: from a chest, then from
+     * a block with a tag that gives it, then from the digital network. Null when none has it.
+     */
+    @Nullable
+    HaulPlanner.Move bring(ChestTag request, Item item, int most) {
+        ChestTag source = source(request, item);
+        if (source != null) {
+            return new HaulPlanner.Move(source, request, item, Math.min(most, there(source, item)));
+        }
+        for (ChestTag block : giving()) {
+            // To another block goes also what is to be emptied out of this one: the two may stand with no chest between.
+            int there = block.pos().equals(request.pos()) ? 0 : Math.max(SideWork.supplied(level, block, item),
+                    request.sided() ? SideWork.dumped(level, block, item) : 0) - book.taken(block.pos(), item);
+            if (there > 0) {
+                return new HaulPlanner.Move(block, request, item, Math.min(most, there));
+            }
+        }
+        // No chest has it: the digital network comes last.
+        DigitalStore.Spot spot = digital();
+        if (spot != null && !HaulPlanner.refusing(level, spot.pos())) {
+            long there = spot.count(item) - book.taken(spot.pos(), item);
+            // A network counts what lies in every chest it reads. That is no stock to fill a chest with:
+            // not this chest's own, and not another's, which the haul would only empty.
+            if (there > 0) {
+                there -= read(item);
+            }
+            if (there > 0 && !DigitalSeen.resting(request.pos(), spot.pos(), level.getGameTime())) {
+                return new HaulPlanner.Move(spot.tag(), request, item, (int) Math.min(most, there));
+            }
+        }
+        return null;
+    }
+
+    /** The blocks with tags for their sides that give something, the highest priority first. */
+    private List<ChestTag> giving() {
+        if (giving == null) {
+            giving = usable(ChestRole.MACHINE).stream().filter(block -> block.parts().stream().anyMatch(part -> part.role() == ChestRole.SUPPLY || part.role() == ChestRole.DUMP)).toList();
+        }
+        return giving;
     }
 
     @Nullable

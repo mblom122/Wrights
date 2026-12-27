@@ -141,12 +141,12 @@ class HaulRulesTest {
 
     @Test
     void whatMayBeCarriedBetweenTwoRoles() {
-        // Into a machine from a dump or storage; out of it to storage only.
+        // Into a machine from a dump or storage; out of it to storage, or straight to a chest that asks.
         assertTrue(HaulRules.carries(ChestRole.DUMP, ChestRole.MACHINE) && HaulRules.carries(ChestRole.STORAGE, ChestRole.MACHINE));
         assertTrue(!HaulRules.carries(ChestRole.SUPPLY, ChestRole.MACHINE) && !HaulRules.carries(ChestRole.REQUEST, ChestRole.MACHINE)
                 && !HaulRules.carries(ChestRole.MACHINE, ChestRole.MACHINE));
-        assertTrue(HaulRules.carries(ChestRole.MACHINE, ChestRole.STORAGE));
-        for (ChestRole to : new ChestRole[] {ChestRole.DUMP, ChestRole.SUPPLY, ChestRole.REQUEST}) {
+        assertTrue(HaulRules.carries(ChestRole.MACHINE, ChestRole.STORAGE) && HaulRules.carries(ChestRole.MACHINE, ChestRole.REQUEST));
+        for (ChestRole to : new ChestRole[] {ChestRole.DUMP, ChestRole.SUPPLY}) {
             assertTrue(!HaulRules.carries(ChestRole.MACHINE, to), to.id());
         }
         // Between chests as it always was.
