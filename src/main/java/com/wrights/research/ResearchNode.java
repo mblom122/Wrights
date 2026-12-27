@@ -109,7 +109,7 @@ public enum ResearchNode {
      * of the wrights and needs a whole Apex: an Apex then opens a wormhole by itself, wherever it is.
      */
     WORMHOLE("wormhole", Branch.WRIGHTS, 3, Group.TOOLS, 0, 16, ROTOR_VECTOR),
-    APEX_WORMHOLE("apex_wormhole", Branch.WRIGHTS, 5, Group.TOOLS, 0, 64, WORMHOLE, CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX),
+    APEX_WORMHOLE("apex_wormhole", Branch.WRIGHTS, 5, Group.TOOLS, 0, 64, WORMHOLE, CHASSIS_APEX, ROTOR_APEX, CORE_APEX, WORK_APEX_3),
 
     /**
      * The Crystal Generator, which the Advanced Assembler makes, and the three levels of Resonance Overdrive that lift what it
