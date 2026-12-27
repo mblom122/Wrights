@@ -50,9 +50,9 @@ class PortViewTest {
     void theNumbersAreThoseOfTheParts() {
         PortView view = PortView.of(RANGER, ALL, answer(null, 3));
         assertEquals("17.5", view.now().speed());
-        assertEquals(7, view.now().work());
+        assertEquals(4, view.now().work());
         assertEquals("30", view.next().speed());
-        assertEquals(11, view.next().work());
+        assertEquals(8, view.next().work());
         assertTrue(view.next().energy() > view.now().energy());
     }
 
@@ -154,7 +154,7 @@ class PortViewTest {
         assertFalse(view.whole());
         assertEquals(WrightTier.VECTOR, view.target());
         assertEquals(List.of(PartSlot.FABRICATOR), view.rows().stream().map(PortView.Row::part).toList());
-        assertEquals("7", String.valueOf(view.now().work()), "The numbers are those of the parts it has");
+        assertEquals("4", String.valueOf(view.now().work()), "The numbers are those of the parts it has");
     }
 
     @Test

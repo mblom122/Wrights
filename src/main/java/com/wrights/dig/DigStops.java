@@ -20,6 +20,11 @@ public final class DigStops {
     private static final double NEAR = 2;
     /** How much each block beyond that takes off a stop. Also for a fast wright, which flies there in no time. */
     private static final double FURTHER = 0.25;
+    /**
+     * A stop is chosen as if a full reach is dug in at most this many rounds. For a wright that digs only a few at a time
+     * the flight hardly counts beside the digging, so it would nibble along an edge and make more stops for nothing.
+     */
+    private static final int ROUNDS = 3;
 
     private DigStops() {
     }
@@ -52,6 +57,8 @@ public final class DigStops {
      * @return the best stop that takes at least one block of its own share, or null when there is none
      */
     public static Step best(Field field, int reach, int atOnce, ToDoubleFunction<Step> away, DoubleUnaryOperator flight) {
+        int full = reach <= 0 ? 1 : reach == 1 ? 7 : 19;
+        int round = Math.max(atOnce, Math.ceilDiv(full, ROUNDS));
         Step best = null;
         double bestRate = 0;
         int bestCount = 0;
@@ -82,7 +89,7 @@ public final class DigStops {
                     if (far < 0) {
                         continue;
                     }
-                    double rate = count / (time(count, ticks, atOnce) + flight.applyAsDouble(far)) / (1 + FURTHER * Math.max(0, far - NEAR));
+                    double rate = count / (time(count, ticks, round) + flight.applyAsDouble(far)) / (1 + FURTHER * Math.max(0, far - NEAR));
                     if (rate > bestRate + 1e-9 || rate > bestRate - 1e-9 && count > bestCount) {
                         best = step;
                         bestRate = rate;
