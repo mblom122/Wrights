@@ -77,6 +77,13 @@ public final class WrightsGameTestsPace {
             var chunk = new ChunkPos(helper.absolutePos(BlockPos.ZERO));
             BlockPos home = new BlockPos(chunk.getMinBlockX() + 4, helper.absolutePos(new BlockPos(0, 40 + 8 * floor, 0)).getY(), chunk.getMinBlockZ() + 2);
             this.min = home.offset(0, 0, 3);
+            // An earlier test may have worked in this chunk.
+            for (BlockPos pos : BlockPos.betweenClosed(chunk.getMinBlockX(), home.getY() - 1, chunk.getMinBlockZ(), chunk.getMaxBlockX(), home.getY() + 6, chunk.getMaxBlockZ())) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS | Block.UPDATE_KNOWN_SHAPE);
+            }
+            // Its chest spills what was in it.
+            var room = new net.minecraft.world.phys.AABB(chunk.getMinBlockX(), home.getY() - 1, chunk.getMinBlockZ(), chunk.getMaxBlockX() + 1, home.getY() + 7, chunk.getMaxBlockZ() + 1);
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, room.inflate(1)).forEach(net.minecraft.world.entity.Entity::discard);
             this.player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Pace"));
             player.moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 1.5);
             level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
@@ -250,6 +257,12 @@ public final class WrightsGameTestsPace {
         oneByOne(scout(helper, 4, 0, 2).start(Work.KEEP, Blocks.DIRT, Blocks.POPPY), 1, 4, false);
     }
 
+    /** Two wrights reach into each other's blocks, and neither takes what a flower of the other still stands on, nor waits for ever. */
+    @GameTest(template = "test_empty", batch = "pace13", timeoutTicks = 1200)
+    public static void twoScoutsClearFlowersFirstToo(GameTestHelper helper) {
+        oneByOne(new Site(helper, 5, WrightTier.SCOUT, 0, 2, 4, 2, 4).start(Work.VOID, Blocks.GRASS_BLOCK, Blocks.POPPY), 2, 1, false);
+    }
+
     @GameTest(template = "test_empty", batch = "pace6", timeoutTicks = 1200)
     public static void aBoostedScoutDoesTwoAtATime(GameTestHelper helper) {
         oneByOne(scout(helper, 5, 1, 3).start(Work.SHAPE, Blocks.STONE), 2, 4, true);
@@ -313,7 +326,8 @@ public final class WrightsGameTestsPace {
         faster(helper, Work.PASTE, false);
     }
 
-    @GameTest(template = "test_empty", batch = "pace11", timeoutTicks = 4000)
+    /** A Scout takes 12 ticks for each of the 320 stones. */
+    @GameTest(template = "test_empty", batch = "pace11", timeoutTicks = 8000)
     public static void eachTierDigsFasterThanTheOneBelow(GameTestHelper helper) {
         faster(helper, Work.KEEP, false);
     }

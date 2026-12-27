@@ -86,7 +86,7 @@ final class HandDig {
         }
         if (room > 0) {
             for (int index : inReach(job, schematic, hand, stand)) {
-                if (start(level, player, job, schematic, hand, DigStands.topmost(level, player, schematic, job, hand, index), now) && --room <= 0) {
+                if (start(level, player, job, schematic, hand, index, now) && --room <= 0) {
                     break;
                 }
             }
@@ -132,7 +132,8 @@ final class HandDig {
         Schematic.Entry entry = schematic.entry(index);
         BlockPos pos = job.min().offset(entry.x(), entry.y(), entry.z());
         if (!level.isLoaded(pos) || WorkPicker.satisfied(level, job, entry) || WorkPicker.tooHard(level, job, hand, entry)
-                || WorkPicker.falling(level, schematic, job, entry) != WorkPicker.Falling.READY) {
+                || WorkPicker.falling(level, schematic, job, entry) != WorkPicker.Falling.READY
+                || DigStands.covered(level, schematic, job, hand, entry)) {
             return false;
         }
         BlockState state = level.getBlockState(pos);

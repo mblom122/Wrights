@@ -43,27 +43,21 @@ final class DigStands {
     static int next(ServerLevel level, ServerPlayer player, Schematic schematic, BuildJob job, BuildJob.Hand hand) {
         for (int index : HandDig.inReach(job, schematic, hand, hand.digStand)) {
             if (takes(level, player, schematic, job, hand, index)) {
-                return topmost(level, player, schematic, job, hand, index);
+                return index;
             }
         }
         return -1;
     }
 
-    /** What lies loose or grows on a block goes before it, or both would be gone at once. As far up as it reaches from its stop. */
-    static int topmost(ServerLevel level, ServerPlayer player, Schematic schematic, BuildJob job, BuildJob.Hand hand, int index) {
-        if (!job.mining() || hand.digStand == null) {
-            return index;
+    /** Something of the job lies loose or grows on that block. It goes first, wherever the wright hangs, or both would be gone at once. */
+    static boolean covered(ServerLevel level, Schematic schematic, BuildJob job, BuildJob.Hand hand, Schematic.Entry entry) {
+        int above = job.mining() ? schematic.indexAt(entry.x(), entry.y() + 1, entry.z()) : -1;
+        if (above < 0 || !loose(level, job.min().offset(entry.x(), entry.y() + 1, entry.z()))) {
+            return false;
         }
-        int top = index;
-        while (true) {
-            Schematic.Entry entry = schematic.entry(top);
-            BlockPos over = job.min().offset(entry.x(), entry.y() + 1, entry.z());
-            int above = schematic.indexAt(entry.x(), entry.y() + 1, entry.z());
-            if (above < 0 || over.distSqr(hand.digStand) > reach(hand) || !loose(level, over) || !takes(level, player, schematic, job, hand, above)) {
-                return top;
-            }
-            top = above;
-        }
+        Schematic.Entry over = schematic.entry(above);
+        return !WorkPicker.satisfied(level, job, over) && !WorkPicker.tooHard(level, job, hand, over)
+                && WorkPicker.falling(level, schematic, job, over) == WorkPicker.Falling.READY;
     }
 
     private static boolean loose(ServerLevel level, BlockPos pos) {
@@ -81,6 +75,7 @@ final class DigStands {
                 && !WorkPicker.aimedByOther(job, hand, index)
                 && !WorkPicker.tooHard(level, job, hand, entry)
                 && WorkPicker.falling(level, schematic, job, entry) == WorkPicker.Falling.READY
+                && !covered(level, schematic, job, hand, entry)
                 && (job.mining() || !(entry.secondary() && WorkPicker.secondaryWaiting(level, job, entry))
                         && WorkPicker.canPay(player, level, job, hand, entry));
     }
