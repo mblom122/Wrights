@@ -421,7 +421,8 @@ public final class WrightsGameTestsTidy {
             chest.setItem(4, new ItemStack(Items.DIRT, 60));
             guest.player().getInventory().clearContent();
             guest.player().getInventory().setItem(9, new ItemStack(Items.DIRT, 10));
-            com.wrights.logistics.StorageIndex.reset();
+            // Only this chest: tests beside this one carry with what is known of theirs.
+            com.wrights.logistics.StorageIndex.look(guest.player().getServer(), com.wrights.logistics.StorageLedger.get(guest.player().getServer()), GlobalPos.of(guest.player().level().dimension(), helper.absolutePos(CHEST)));
             Result result = InventoryTidy.run(guest.player(), free(), Integer.MAX_VALUE);
             helper.assertTrue(result.stored() == 4 && result.trouble() == Trouble.FULL && result.about().is(Items.DIRT), "A part of the stack: " + result);
             helper.assertTrue(has(guest.player(), Items.DIRT) == 6 && chest.countItem(Items.DIRT) == 64, "Dirt was lost or doubled");
