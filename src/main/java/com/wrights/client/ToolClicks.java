@@ -38,7 +38,7 @@ final class ToolClicks {
 
     /** What a right-click does. */
     enum Use {
-        BUILD, START, STOP, HOLD_SPOT, SET_SPOT, SWAP, MIRROR, PLACE, DIG, SCAN, MINE, HARVEST, CORNER_ONE, CORNER_TWO, SAVE_AREA, LOOK, PICK_BLUEPRINT;
+        BUILD, START, STOP, HOLD_SPOT, SET_SPOT, SWAP, MIRROR, PLACE, DIG, SCAN, MINE, HARVEST, CORNER_ONE, CORNER_TWO, CONFIRM_AREA, SAVE_AREA, LOOK, PICK_BLUEPRINT;
 
         String key() {
             return "hud.wrights.use_" + name().toLowerCase(Locale.ROOT);
@@ -118,6 +118,11 @@ final class ToolClicks {
         return WrightsClientState.beamPicked && WrightsClientState.mode == WrightsClientState.Mode.LINK;
     }
 
+    /** The corner a left-click takes back when a right-click does that {@link HarvestZone#step}. Before the first one, a harvest keeps the area it has. */
+    static String cornerKey(int step) {
+        return Back.CORNER.key() + (step == 3 ? "_two" : step == 2 ? "_one" : "");
+    }
+
     static void letGo(Back back) {
         Minecraft minecraft = Minecraft.getInstance();
         switch (back) {
@@ -189,7 +194,7 @@ final class ToolClicks {
                 case MineTool.HARVEST -> !HarvestZone.active() ? Use.HARVEST : switch (HarvestZone.step()) {
                     case 1 -> Use.CORNER_ONE;
                     case 2 -> Use.CORNER_TWO;
-                    default -> HarvestZone.editing() == null ? Use.HARVEST : Use.SAVE_AREA;
+                    default -> HarvestZone.editing() == null ? Use.CONFIRM_AREA : Use.SAVE_AREA;
                 };
                 default -> Use.DIG;
             };
@@ -197,17 +202,22 @@ final class ToolClicks {
         return null;
     }
 
-    /** The hint line that names the buttons: the right one, and the left one when it lets go of something. Null when there is nothing to say. */
+    /** What names the buttons: a line for the right one, and one under it for the left one when it lets go of something. Null when there is nothing to say. */
     static Component hint() {
         Use use = use();
         Component right = use == null ? null : Component.translatable(use.key());
         Component left = left();
-        return right == null ? left : left == null ? right : Component.translatable("hud.wrights.two_clicks", right, left);
+        return right == null ? left : left == null ? right : lines(right, left);
+    }
+
+    /** Each on a line of its own. A right-click and a left-click never share one. */
+    static Component lines(Component first, Component second) {
+        return Component.translatable("hud.wrights.click_lines", first, second);
     }
 
     /** The left-click part alone, for tools with a line of their own for the right one. */
     static Component left() {
         Back back = back();
-        return back == Back.NONE || back == Back.COPY ? null : Component.translatable(back.key());
+        return back == Back.NONE || back == Back.COPY ? null : Component.translatable(back == Back.CORNER ? cornerKey(HarvestZone.step()) : back.key());
     }
 }

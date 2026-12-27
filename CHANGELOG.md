@@ -23,6 +23,9 @@
 - **You can see an Overdrive Core in the Crystal Generator.** Four gold capsules sit in its claws and a gold halo turns over the ring. While it burns, light winds up round the crystal into the halo, lightning jumps from the capsules, and waves of light spread out.
 - **A new top on the Crystal Generator.** The power input on top is light blue like the others, and the arms below now hold the plate. The four spikes are gone.
 - **A new look for the Resonance Cable.** Black and gold, with a crystal in every joint and light on all four sides that goes from violet to light blue. While power goes through it, white light runs along it.
+- **Wrights work in clearer steps.** A Scout now does one block per tick, down from 3. A Ranger does 4 (was 7), a Vector 8 (was 11) and a Tempest 13 (was 15). An Apex still does 19. It counts for building, digging, swapping and undoing, and digging a block still takes as long as before.
+- **Middle-click on a copy opens the blueprint editor.** You can name the copy, turn it, change its layers and blocks and choose what is placed before you save it. Save and Cancel both take you back to placing it. The small window with only a name is gone.
+- **Right-click and left-click have a line each** in the help over the hotbar for Harvest with two corners, Copy and the other tools. With both corners set, Harvest says that another right-click confirms the area.
 - **Open a port from the menu.** Pick a port under Ports, in the list or on the map, and press **Open this port**. Its whole screen opens, also for the Personal Wrightport you carry. The button is grey, and says why, when the port is too far away or in another dimension. The screen closes when the port is broken or you go too far away.
 - **Link in the main menu.** The last button at the bottom of the B menu closes the menu and sets the controller to Link. It stays there, so you can link several things in a row.
 - **Stats of a wright.** Click a wright under Wrights to see its speed, work, reach, bag, energy, modules, home and job.
@@ -206,7 +209,7 @@
 - **Two corners needs no Shift any more.** Right-click corner 1, then right-click corner 2. The line above the hotbar says which one is next, and a held button never sets both.
 - **Copy goes straight on to paste.** When the box is set, with Two corners, Box or Move, it is copied and the copy hangs where you look. Right-click places it, and it stays in hand for the next one.
   - Left-click goes one step back: from paste to the box, then corner 2, then corner 1.
-  - Middle-click opens a small page where you name the copy and save it as a blueprint. It works wherever you aim, also at air, and the line above the hotbar names the key you have bound. Until the copy is saved it is not in your Blueprints list, and it is gone when you leave the world.
+  - Middle-click opens the blueprint editor, where you name the copy and save it as a blueprint. It works wherever you aim, also at air, and the line above the hotbar names the key you have bound. Until the copy is saved it is not in your Blueprints list, and it is gone when you leave the world.
   - Network version 33: the server and every player need this version.
   - A double-click on corner 2 never places anything. The copy has to be there for a moment first.
   - When nothing can be copied, a line says why, and corner 1 stays.

@@ -51,6 +51,7 @@ class HelpLineClicksTest {
         takes("WrightsInput.useMirrorClick", "need_mirror_anchor");
         takes("WrightsInput.onHoldMenuClick WrightsInput.openMenuSettings", "keys_shift_use");
         takes("ToolClicks.letGo", "keys_attack");
+        takes("HarvestZone.back", "back_corner", "back_corner_one", "back_corner_two");
         takes("StorageTool.use", "storage_explain", "storage_hint_tag", "storage_hint_tag_machine", "storage_hint_open", "storage_hint_pick",
                 "storage_hint_fixed", "storage_hint_fixed_settings");
         takes("StorageTool.use StorageTool.click", "storage_hint_change", "storage_hint_open_remove", "storage_hint_settings", "storage_remove_warn");
@@ -62,7 +63,7 @@ class HelpLineClicksTest {
         for (ToolClicks.Use use : ToolClicks.Use.values()) {
             TAKES.put(use.key(), switch (use) {
                 case DIG, SCAN, MINE, HARVEST, LOOK -> "MineTool.click";
-                case CORNER_ONE, CORNER_TWO, SAVE_AREA -> "HarvestZone.click";
+                case CORNER_ONE, CORNER_TWO, CONFIRM_AREA, SAVE_AREA -> "HarvestZone.click";
                 case MIRROR, PLACE, PICK_BLUEPRINT -> "WrightsInput.useMirrorClick";
                 case SWAP -> "WrightsInput.useExchangeClick";
                 case HOLD_SPOT -> "WrightsInput.useShapeClick";
@@ -92,6 +93,24 @@ class HelpLineClicksTest {
         assertEquals(new TreeSet<>(), bare, "These lines name a click that nothing is known to take");
     }
 
+    /** What a right-click and a left-click do stand under each other, and each line fits on a small screen. */
+    @Test
+    void theToolsWithCornersHaveALineForEachButton() {
+        for (String key : java.util.List.of("copy_it", "copy_place", "copy_place_pinned", "box_set", "box_sub", "move_drop")) {
+            String[] rows = com.wrights.TestLang.text(net.minecraft.network.chat.Component.translatable("hud.wrights." + key)).split("\n");
+            assertEquals(2, rows.length, key);
+            assertTrue(rows[0].startsWith("Right-click") && rows[1].startsWith("Left-click"), key);
+            // 300 wide at GUI scale 4, and no letter is wider than 6.
+            assertTrue(Arrays.stream(rows).allMatch(row -> row.length() <= 50), key);
+        }
+        assertEquals("hud.wrights.back_corner_two", ToolClicks.cornerKey(3));
+        assertEquals("hud.wrights.back_corner_one", ToolClicks.cornerKey(2));
+        assertEquals("hud.wrights.back_corner", ToolClicks.cornerKey(1));
+        String both = com.wrights.TestLang.text(ToolClicks.lines(net.minecraft.network.chat.Component.translatable(ToolClicks.Use.CONFIRM_AREA.key()),
+                net.minecraft.network.chat.Component.translatable(ToolClicks.cornerKey(3))));
+        assertEquals("Right-click again: confirm the area\nLeft-click: pick corner 2 again", both);
+    }
+
     @Test
     void whatTakesEachClickIsThere() throws Exception {
         for (var line : TAKES.entrySet()) {
@@ -100,6 +119,13 @@ class HelpLineClicksTest {
                 Class<?> owner = Class.forName("com.wrights.client." + at[0], false, getClass().getClassLoader());
                 assertTrue(Arrays.stream(owner.getDeclaredMethods()).anyMatch(method -> method.getName().equals(at[1])), line.getKey() + " needs " + handler);
             }
+        }
+    }
+
+    @Test
+    void theToolMenuSaysWhyNothingOpens() {
+        for (String key : java.util.List.of("hud.wrights.hold_no_settings", "hud.wrights.hold_no_blueprint")) {
+            assertTrue(com.wrights.TestLang.has(key), key);
         }
     }
 

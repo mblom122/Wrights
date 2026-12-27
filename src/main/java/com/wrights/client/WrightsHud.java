@@ -188,7 +188,7 @@ public final class WrightsHud {
                 line = Component.translatable("hud.wrights.build", WrightsClientState.buildName);
                 sub = Component.translatable(WrightsClientState.supplyBound ? "hud.wrights.build_chest" : "hud.wrights.build_inventory");
                 if (WrightsClientState.pinned()) {
-                    sub = Component.translatable("hud.wrights.two_clicks", sub, ToolClicks.left());
+                    sub = ToolClicks.lines(sub, ToolClicks.left());
                 }
                 note = Component.translatable("hud.wrights.rotate_scroll");
             }
@@ -202,19 +202,21 @@ public final class WrightsHud {
             } else {
                 line = mineStatusLine();
                 sub = mineDropsLine();
-                note = Component.translatable(switch (MineTool.style()) {
+                // A side can be moved when both corners are there.
+                boolean corners = HarvestZone.active();
+                note = corners && HarvestZone.step() < 3 ? null : Component.translatable(switch (MineTool.style()) {
                     case MineTool.SCAN -> "hud.wrights.mine_scan_note";
                     case MineTool.LOOK -> "hud.wrights.mine_look_ore_note";
                     case MineTool.MINE_ORES -> OreMap.count() > 0 ? "hud.wrights.mine_ores_scroll" : "hud.wrights.mine_ores_scan";
-                    case MineTool.HARVEST -> HarvestZone.active() ? "hud.wrights.mine_harvest_side" : "hud.wrights.mine_harvest_scroll";
+                    case MineTool.HARVEST -> corners ? "hud.wrights.mine_harvest_side" : "hud.wrights.mine_harvest_scroll";
                     case MineTool.TUNNEL -> "hud.wrights.mine_dig_scroll";
                     case MineTool.STAIRS_DOWN, MineTool.STAIRS_UP -> "hud.wrights.mine_stairs_scroll";
                     default -> "hud.wrights.mine_quarry_scroll";
                 });
                 Component clicks = ToolClicks.hint();
                 if (clicks != null) {
-                    // One line for the buttons and the scroll.
-                    note = Component.translatable("hud.wrights.two_clicks", clicks, note);
+                    // A short right-click has room for the scroll beside it. With a left-click each has its own line.
+                    note = note == null ? clicks : ToolClicks.left() != null ? ToolClicks.lines(clicks, note) : Component.translatable("hud.wrights.two_clicks", clicks, note);
                 }
             }
         } else if (WrightsClientState.mode == WrightsClientState.Mode.INFO) {
