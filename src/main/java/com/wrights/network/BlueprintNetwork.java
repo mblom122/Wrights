@@ -93,7 +93,8 @@ public final class BlueprintNetwork {
         // 35: Storage has a page of its own: chests are sent with their label, counted for the front page, and the digital storage's items come in pages.
         // 36: Routes between chests, what goes on by itself paused and who does it, and a chest that waits because of that.
         // 37: Seven messages that no screen sent any more are gone.
-        PayloadRegistrar registrar = event.registrar("38");
+        // 39: Middle-click in Link mode clears the links of a block, and the label of a Beam Link is sent what it sends on.
+        PayloadRegistrar registrar = event.registrar("39");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);

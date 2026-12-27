@@ -244,6 +244,8 @@ public final class WrightsHud {
                 line = Component.translatable("hud.wrights.link_explain");
                 sub = Component.translatable("hud.wrights.link_targets");
             }
+            Component clear = WrightsInput.materialKey();
+            note = clear == null ? null : Component.translatable("hud.wrights.link_clear", clear);
         } else if (StorageTool.active()) {
             line = Component.translatable("hud.wrights.storage_explain");
             sub = Component.translatable("hud.wrights.storage_filter_hint");
@@ -441,6 +443,9 @@ public final class WrightsHud {
         if (WrightsClientState.shapeToolActive() || WrightsClientState.exchangeToolActive()
                 || WrightsClientState.placeToolActive()) {
             pickRow(rows, WrightsInput.materialKey(), "hud.wrights.keys_pick_do");
+        }
+        if (WrightsClientState.mode == WrightsClientState.Mode.LINK) {
+            pickRow(rows, WrightsInput.materialKey(), "hud.wrights.keys_pick_unlink");
         }
         if (ToolClicks.back() != ToolClicks.Back.NONE) {
             keyRow(rows, "hud.wrights.keys_attack", "hud.wrights.keys_attack_back");

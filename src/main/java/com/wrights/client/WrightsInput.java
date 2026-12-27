@@ -776,7 +776,7 @@ public final class WrightsInput {
     /**
      * Middle mouse / pick-block while the controller is the main-hand tool.
      * Always cancels vanilla creative pick so it cannot replace the controller,
-     * then (in Shape / Exchange) sets the aimed block as the material.
+     * then (in Shape / Exchange) sets the aimed block as the material, or (in Link) clears the links of that block.
      */
     @SubscribeEvent
     public static void onPickBlock(InputEvent.InteractionKeyMappingTriggered event) {
@@ -794,6 +794,10 @@ public final class WrightsInput {
         event.setCanceled(true);
         WrightsHud.wakeKeyHints();
         event.setSwingHand(false);
+        if (WrightsClientState.mode == WrightsClientState.Mode.LINK) {
+            ToolClicks.unlink(minecraft);
+            return;
+        }
         if (WrightsClientState.exchangeToolActive() && com.wrights.WrightsConfig.allowExchange()) {
             pickMaterialBlock(minecraft.player, true);
             return;

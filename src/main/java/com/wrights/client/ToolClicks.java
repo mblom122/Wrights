@@ -149,6 +149,19 @@ final class ToolClicks {
         }
     }
 
+    /** Middle-click in Link mode: the links of the block that is aimed at go. On a block that cannot be linked it does nothing. */
+    static void unlink(Minecraft minecraft) {
+        if (!(minecraft.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit) || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            return;
+        }
+        net.minecraft.core.BlockPos pos = hit.getBlockPos();
+        if (minecraft.level.getBlockState(pos).getBlock() instanceof com.wrights.power.BeamLinkBlock
+                || com.wrights.storage.DigitalNetworks.bindKindAt(minecraft.level, pos) != com.wrights.storage.DigitalLink.Kind.NONE
+                || SelectionRenderer.isSupplyContainer(minecraft.level, pos)) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BeamPayloads.Unlink(pos));
+        }
+    }
+
     /** What a right-click does with the tool in hand, or null when its own lines say it. */
     private static Use use() {
         Minecraft minecraft = Minecraft.getInstance();

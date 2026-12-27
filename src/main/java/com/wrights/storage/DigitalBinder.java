@@ -9,6 +9,8 @@ import net.minecraft.world.phys.Vec3;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.item.ControllerItem;
+import com.wrights.job.JobManager;
+import com.wrights.logistics.ChestSpots;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamLinking;
@@ -74,6 +76,46 @@ public final class DigitalBinder {
         library.setDigital(player.getUUID(), link);
         BlueprintNetwork.syncDigital(player);
         tellBound(player, level, link);
+    }
+
+    /**
+     * Middle-click in Link mode: takes away what the block that is aimed at is linked to. A Beam Link loses all its beams, a chest is no
+     * longer the one the player's builds use, and a digital storage is no longer theirs. From no further away than it was linked from.
+     */
+    public static void unlink(ServerPlayer player, BlockPos pos) {
+        if (!ControllerItem.isHeld(player)) {
+            Messages.actionBar(player, "message.wrights.need_controller");
+            return;
+        }
+        if (!(player.level() instanceof ServerLevel level) || !level.isLoaded(pos)) {
+            return;
+        }
+        BeamLinkBlockEntity beam = level.getBlockEntity(pos) instanceof BeamLinkBlockEntity link ? link : null;
+        double range = WrightsConfig.MAX_RANGE.getAsInt();
+        if (!level.mayInteract(player, pos) || (beam != null ? !player.canInteractWithBlock(pos, 1.0) : player.distanceToSqr(Vec3.atCenterOf(pos)) > range * range)) {
+            Messages.actionBar(player, "message.wrights.out_of_range");
+            return;
+        }
+        if (beam != null) {
+            BeamLinking.clear(player, beam);
+            return;
+        }
+        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
+        String at = pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
+        DigitalLink digital = session.digitalLink();
+        if (digital != null && digital.bound() && digital.pos().equals(GlobalPos.of(level.dimension(), pos))) {
+            bind(player, null, true);
+            Messages.actionBar(player, "message.wrights.link_digital_cleared", at);
+            return;
+        }
+        // Either half of a double chest is the chest.
+        BlockPos chest = session.supplyPos();
+        if (chest != null && level.dimension().equals(session.supplyDimension()) && (chest.equals(pos) || chest.equals(ChestSpots.partner(level, pos)))) {
+            JobManager.bindSupply(player, null, true);
+            Messages.actionBar(player, "message.wrights.link_chest_cleared", at);
+            return;
+        }
+        Messages.actionBar(player, "message.wrights.link_nothing");
     }
 
     private static void tellBound(ServerPlayer player, ServerLevel level, DigitalLink link) {
