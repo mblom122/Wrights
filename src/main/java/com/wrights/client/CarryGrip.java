@@ -25,7 +25,18 @@ record CarryGrip(float height, float size, @Nullable Light light) {
      * @param wide how much wider its end is drawn than modelled; its start stays as it is
      */
     record Light(String bone, float from, float length, float end, float wide) {
+        /** This head with its light reaching that far. Made once for each mesh that is loaded. */
+        DroneMesh reaching(DroneMesh head) {
+            return STRETCHED.computeIfAbsent(head, mesh -> new java.util.HashMap<>()).computeIfAbsent(this, light -> head.bent(Set.of(bone), point -> {
+                float along = (point.y - from) / length;
+                float across = 1.0F + (wide - 1.0F) * along;
+                point.set(8.0F + (point.x - 8.0F) * across, from + along * (end - from), 8.0F + (point.z - 8.0F) * across);
+            }));
+        }
     }
+
+    /** A light ends this far over the block, or the two would flicker through each other. */
+    static final float OVER = 0.15F;
 
     /** Where a carried block starts under a claw, and under a light. */
     private static final float UNDER_CLAW = 7.0F;
@@ -39,36 +50,24 @@ record CarryGrip(float height, float size, @Nullable Light light) {
             hanging(6.5F, UNDER_CLAW, null),
             // The laser stops on top of the block.
             hanging(7.0F, UNDER_LIGHT, new Light("laser", 5.5F, 3.0F, UNDER_LIGHT, 1.6F)),
-            standing(7.5F, "hologram", 3.15F, 18.52F, 2.47F),
-            standing(8.0F, "beam", 3.5F, 18.35F, 2.45F),
+            lit(7.5F, "hologram", 3.15F, 18.52F, 2.47F),
+            lit(8.0F, "beam", 3.5F, 18.35F, 2.45F),
     };
-    private static final Map<DroneMesh, DroneMesh> STRETCHED = new WeakHashMap<>();
+    private static final Map<DroneMesh, Map<Light, DroneMesh>> STRETCHED = new WeakHashMap<>();
 
     private static CarryGrip hanging(float chassis, float top, @Nullable Light light) {
         float size = chassis / WrightModel.FABRICATOR_SCALE;
         return new CarryGrip(top + size / 2.0F, size, light);
     }
 
-    /** The block stands in the lowest part of the light, which ends where the shell around the block does. */
-    private static CarryGrip standing(float chassis, String bone, float from, float length, float wide) {
+    /** The light ends on top of the block, as wide there as the shell round it. */
+    private static CarryGrip lit(float chassis, String bone, float from, float length, float wide) {
         CarryGrip grip = hanging(chassis, UNDER_LIGHT, null);
-        return new CarryGrip(grip.height, grip.size, new Light(bone, from, length, grip.height + grip.size * HeldGlow.SHELL, wide));
+        return new CarryGrip(grip.height, grip.size, new Light(bone, from, length, UNDER_LIGHT - OVER, wide));
     }
 
     static CarryGrip of(int tier) {
         return GRIPS[Math.max(WrightTier.SCOUT, Math.min(WrightTier.APEX, tier)) - WrightTier.SCOUT];
-    }
-
-    /** This head with its light reaching the block. Made once for each mesh that is loaded. */
-    DroneMesh reaching(DroneMesh head) {
-        if (light == null) {
-            return head;
-        }
-        return STRETCHED.computeIfAbsent(head, mesh -> mesh.bent(Set.of(light.bone), point -> {
-            float along = (point.y - light.from) / light.length;
-            float wide = 1.0F + (light.wide - 1.0F) * along;
-            point.set(8.0F + (point.x - 8.0F) * wide, light.from + along * (light.end - light.from), 8.0F + (point.z - 8.0F) * wide);
-        }));
     }
 
     void pose(DroneMesh head, DroneMesh.Pose pose) {

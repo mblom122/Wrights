@@ -121,32 +121,6 @@ class HeldGlowTest {
     }
 
     @Test
-    void theBlockStandsInTheLowerEndOfTheLight() throws java.io.IOException {
-        assertLightEndsWithShell(WrightTier.TEMPEST, "tempest", "hologram");
-        assertLightEndsWithShell(WrightTier.APEX, "apex", "beam");
-    }
-
-    /** Head pixels run down from the belly, so the far end of the light is its highest y. */
-    private static void assertLightEndsWithShell(int tier, String name, String light) throws java.io.IOException {
-        float end = Float.NEGATIVE_INFINITY;
-        try (var in = HeldGlowTest.class.getResourceAsStream("/assets/wrights/drone/" + name + "_fabricator.json")) {
-            var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
-            for (var bone : json.getAsJsonArray("bones")) {
-                if (!bone.getAsJsonObject().get("name").getAsString().equals(light)) {
-                    continue;
-                }
-                for (var quad : bone.getAsJsonObject().getAsJsonArray("quads")) {
-                    for (int corner = 0; corner < 4; corner++) {
-                        end = Math.max(end, quad.getAsJsonArray().get(5 + corner * 5 + 1).getAsFloat());
-                    }
-                }
-            }
-        }
-        WrightModel.Grip grip = WrightModel.grip(tier);
-        assertEquals(end, grip.height() + grip.size() * HeldGlow.SHELL, 0.1F, name);
-    }
-
-    @Test
     void theHeldBlockIsLitButNeverDarkened() {
         for (int sky = 0; sky < 16; sky++) {
             for (int block = 0; block < 16; block++) {

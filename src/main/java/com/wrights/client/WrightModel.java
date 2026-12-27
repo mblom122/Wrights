@@ -57,23 +57,28 @@ public final class WrightModel {
      * @param size block edge
      * @param close how far a claw closes from wide open toward its rest pose to touch a block of this size
      * @param turn whether the block slowly turns (held by a beam rather than a claw)
+     * @param light the hologram or beam, which ends on top of the block and turns with it, or null for a claw or the laser
      */
-    record Grip(float height, float size, float close, boolean turn) {
+    record Grip(float height, float size, float close, boolean turn, @Nullable CarryGrip.Light light) {
+        /** The top of a full block. */
+        float top() {
+            return height - size / 2.0F;
+        }
     }
 
     /** The least block light, of 15, on a block that a hologram or beam holds, as if that lights it up. */
     private static final int HELD_LIGHT = 11;
-    /** Where the Tempest hologram and the Apex beam end, in head pixels. */
-    private static final float HOLOGRAM_END = 21.67F;
-    private static final float BEAM_END = 21.85F;
+    /** The lowest a lower block than a full one is wrapped in light, in blocks. */
+    private static final float THIN = 0.2F;
 
     /** Scout to Apex. */
     private static final Grip[] GRIPS = {
-            new Grip(6.5F, 3.0F, 0.6F, false),
-            new Grip(6.5F, 3.0F, 0.45F, false),
-            new Grip(10.0F, 3.0F, 0.0F, true),
-            atEndOf(HOLOGRAM_END, 5.0F),
-            atEndOf(BEAM_END, 5.0F),
+            new Grip(6.5F, 3.0F, 0.6F, false, null),
+            new Grip(6.5F, 3.0F, 0.45F, false, null),
+            // The laser is modelled to end on top of the block.
+            new Grip(10.0F, 3.0F, 0.0F, true, null),
+            under(18.82F, "hologram", 3.15F, 18.52F, 0.49F),
+            under(19.0F, "beam", 3.5F, 18.35F, 0.65F),
     };
 
     /**
@@ -141,6 +146,9 @@ public final class WrightModel {
             pose.pushPose();
             toCarried(pose, CarryGrip.of(parts.fabricator()));
             HeldGlow.InOrder ordered = HeldGlow.wraps(parts.fabricator()) ? new HeldGlow.InOrder(buffers) : null;
+            if (CarryGrip.of(parts.fabricator()).light() != null) {
+                pose.translate(0.0F, 1.0F - heightOf(state.carried().state()), 0.0F);
+            }
             state.carried().draw(pose, ordered == null ? buffers : ordered, ordered == null ? light : lit(light));
             if (ordered != null) {
                 ordered.send();
@@ -268,8 +276,9 @@ public final class WrightModel {
         if (head == null) {
             return false;
         }
-        if (carries) {
-            head = CarryGrip.of(tier).reaching(head);
+        CarryGrip.Light reach = carries ? CarryGrip.of(tier).light() : grip(tier).light();
+        if (reach != null) {
+            head = reach.reaching(head);
         }
         DroneMesh.Pose p = head.pose();
         headPose(head, p, tier, hold, carries, seconds);
@@ -290,6 +299,11 @@ public final class WrightModel {
             }
             if (carries) {
                 CarryGrip.of(tier).pose(head, p);
+            } else if (grip.light() != null) {
+                // It keeps its sides along the sides of the block, or its corners would stick out over it.
+                int light = head.bone(grip.light().bone());
+                p.unturn(light);
+                p.rotate(light, 0.0F, -turned(seconds), 0.0F);
             }
         } else {
             for (String effect : EFFECTS) {
@@ -298,9 +312,35 @@ public final class WrightModel {
         }
     }
 
-    /** Standing in the lower end of a light: the shell round the block ends where the light does. */
-    private static Grip atEndOf(float light, float size) {
-        return new Grip(light - size * HeldGlow.SHELL, size, 0.0F, true);
+    /** Under a light that ends on top of the block, as wide there as the shell round it. */
+    private static Grip under(float height, String bone, float from, float length, float wide) {
+        float size = 5.0F;
+        return new Grip(height, size, 0.0F, true, new CarryGrip.Light(bone, from, length, height - size / 2.0F - CarryGrip.OVER, wide));
+    }
+
+    /** How far the cargo has turned, in degrees. */
+    private static float turned(double seconds) {
+        return (float) (seconds * CARGO_TURN % 360.0);
+    }
+
+    /** How high that block is, 1 for a full one. A lower one is held so that its top is where the light ends. */
+    static float heightOf(@Nullable BlockState block) {
+        if (block == null) {
+            return 1.0F;
+        }
+        try {
+            var shape = block.getShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO);
+            return shape.isEmpty() ? 1.0F : (float) Math.clamp(shape.max(net.minecraft.core.Direction.Axis.Y), 1.0 / 16.0, 1.0);
+        } catch (RuntimeException | LinkageError broken) {
+            // A block of another mod that has to see its place.
+            return 1.0F;
+        }
+    }
+
+    @Nullable
+    private static BlockState block(ItemStack cargo) {
+        BlockState block = cargo.getItem() instanceof BlockItem item ? item.getBlock().defaultBlockState() : null;
+        return block == null || block.getRenderShape() == RenderShape.INVISIBLE ? null : block;
     }
 
     static Grip grip(int tier) {
@@ -312,7 +352,7 @@ public final class WrightModel {
         pose.translate(8.0F, grip.height(), 8.0F);
         pose.mulPose(Axis.XP.rotationDegrees(180.0F));
         if (grip.turn()) {
-            pose.mulPose(Axis.YP.rotationDegrees((float) (seconds * CARGO_TURN % 360.0)));
+            pose.mulPose(Axis.YP.rotationDegrees(turned(seconds)));
         }
         pose.scale(grip.size(), grip.size(), grip.size());
     }
@@ -324,11 +364,19 @@ public final class WrightModel {
         }
         pose.pushPose();
         pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        float high;
         if (state.carried() != null) {
             toCarried(pose, CarryGrip.of(parts.fabricator()));
+            high = heightOf(state.carried().state());
         } else {
             underBelly(pose);
             toCargo(pose, grip(parts.fabricator()), state.seconds());
+            high = heightOf(block(state.cargo()));
+        }
+        if (high < 1.0F) {
+            float wrapped = Math.max(THIN, high);
+            pose.translate(0.0F, (1.0F - wrapped) / 2.0F, 0.0F);
+            pose.scale(1.0F, wrapped, 1.0F);
         }
         HeldGlow.draw(pose, buffers, parts.fabricator(), state.seconds(), state.grip());
         pose.popPose();
@@ -347,9 +395,9 @@ public final class WrightModel {
         MultiBufferSource out = ordered == null ? buffers : ordered;
         Minecraft mc = Minecraft.getInstance();
         ItemStack cargo = state.cargo();
-        BlockState block = cargo.getItem() instanceof BlockItem item ? item.getBlock().defaultBlockState() : null;
-        if (block != null && block.getRenderShape() != RenderShape.INVISIBLE) {
-            pose.translate(-0.5F, -0.5F, -0.5F);
+        BlockState block = block(cargo);
+        if (block != null) {
+            pose.translate(-0.5F, (grip(tier).turn() ? 1.0F - heightOf(block) : 0.0F) - 0.5F, -0.5F);
             mc.getBlockRenderer().renderSingleBlock(block, pose, out, light, OverlayTexture.NO_OVERLAY,
                         net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
         } else {

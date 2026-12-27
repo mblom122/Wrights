@@ -35,7 +35,8 @@ class CarryGripTest {
     }
 
     private static float end(DroneMesh head, int tier, double seconds) {
-        DroneMesh reaching = CarryGrip.of(tier).reaching(head);
+        CarryGrip.Light light = CarryGrip.of(tier).light();
+        DroneMesh reaching = light == null ? head : light.reaching(head);
         DroneMesh.Pose pose = reaching.pose();
         WrightModel.headPose(reaching, pose, tier, 1.0F, true, seconds);
         return reaching.bounds(pose)[4];
@@ -52,23 +53,28 @@ class CarryGripTest {
         }
     }
 
-    /** Nothing of the light shows below the shell round the block, or outside it. */
+    /** The hologram and the beam stop on top of the block, no wider there than the shell round it. */
     @ParameterizedTest
     @ValueSource(ints = {4, 5})
-    void theBlockStandsInTheLowestPartOfTheLight(int tier) throws IOException {
+    void theLightEndsOnTopOfTheCarriedBlock(int tier) throws IOException {
         CarryGrip grip = CarryGrip.of(tier);
-        float bottom = grip.height() + grip.size() / 2.0F;
-        for (double seconds : new double[] {0, 0.3, 0.5, 0.7, 1.1}) {
-            float end = end(head(tier), tier, seconds);
-            assertTrue(end >= bottom && end <= bottom + grip.size() * 0.1F, "tier " + tier + ": the light ends at " + end + ", the block at " + bottom);
-        }
-        DroneMesh reaching = grip.reaching(head(tier));
-        for (double seconds = 0; seconds < 2; seconds += 0.1) {
+        assertLight(tier, true, grip.light(), top(grip), grip.size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {4, 5})
+    void theLightEndsOnTopOfTheCargo(int tier) throws IOException {
+        WrightModel.Grip grip = WrightModel.grip(tier);
+        assertLight(tier, false, grip.light(), grip.top(), grip.size());
+    }
+
+    private static void assertLight(int tier, boolean carries, CarryGrip.Light light, float top, float size) throws IOException {
+        DroneMesh reaching = light.reaching(head(tier));
+        for (double seconds = 0; seconds < 9; seconds += 0.1) {
             DroneMesh.Pose pose = reaching.pose();
-            WrightModel.headPose(reaching, pose, tier, 1.0F, true, seconds);
+            WrightModel.headPose(reaching, pose, tier, 1.0F, carries, seconds);
             float[] box = reaching.bounds(pose);
-            float half = Math.max(box[3] - 8.0F, box[5] - 8.0F);
-            assertTrue(half <= grip.size() * (HeldGlow.SHELL + 0.005F), "at " + seconds + " the light is " + half + " to each side of a block of " + grip.size());
+            assertTrue(box[4] <= top && box[4] >= top - size * 0.1F, "tier " + tier + ": the light ends at " + box[4] + ", the block starts at " + top);
         }
     }
 

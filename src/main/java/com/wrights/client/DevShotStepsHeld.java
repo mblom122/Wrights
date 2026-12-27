@@ -56,6 +56,8 @@ final class DevShotStepsHeld {
         steps.put("held_chest", step(6000, 9, AWAY, 0.0D, both, Blocks.CHEST, Blocks.CHEST));
         steps.put("held_glass", step(6000, 9, AWAY, 0.0D, both, Blocks.GLASS, Blocks.BLUE_STAINED_GLASS));
         steps.put("held_odd", step(6000, 9, AWAY, 0.0D, both, Blocks.OAK_STAIRS, Items.RAW_IRON));
+        // Lower than a full block: its top is still where the light ends.
+        steps.put("held_low", step(6000, 25, AWAY, 0.0D, DOWN_ROW, APART, 200.0F, new int[] {WrightTier.VECTOR, T, A, T, A}, Blocks.STONE_SLAB, Blocks.STONE_SLAB, Blocks.STONE_SLAB, Blocks.RED_CARPET, Blocks.RED_CARPET));
         // As a player sees them from a few blocks off, and zoomed in on where only the film is left.
         steps.put("held_far", step(6000, 70, 3.0D, 0.0D, both, Blocks.OAK_PLANKS, Blocks.OAK_PLANKS));
         steps.put("held_film", step(6000, 2, 12.0D, 0.0D, both, Blocks.OAK_PLANKS, Blocks.OAK_PLANKS));

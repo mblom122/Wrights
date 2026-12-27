@@ -82,6 +82,11 @@ final class CarryDraw {
         }
     }
 
+    @Nullable
+    BlockState state() {
+        return state;
+    }
+
     /** Draws it one unit wide, centred on the origin and upright. */
     void draw(PoseStack pose, MultiBufferSource buffers, int light) {
         if (state == null) {
