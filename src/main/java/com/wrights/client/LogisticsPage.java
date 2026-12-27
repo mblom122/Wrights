@@ -81,6 +81,11 @@ public final class LogisticsPage implements MenuPage {
     }
 
     @Override
+    public boolean gone() {
+        return StorageTool.lockedKey() != null;
+    }
+
+    @Override
     public Component title() {
         return RoutineTabs.title();
     }

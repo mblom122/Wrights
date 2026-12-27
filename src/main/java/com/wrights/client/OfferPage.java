@@ -17,6 +17,11 @@ final class OfferPage implements MenuPage {
     }
 
     @Override
+    public boolean gone() {
+        return true;
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.offer_title");
     }

@@ -45,6 +45,11 @@ interface MenuPage {
         return null;
     }
 
+    /** True when there is nothing left to show, such as a job that is over. The menu key then goes to the page before it. */
+    default boolean gone() {
+        return false;
+    }
+
     default void opened(MenuFrame frame) {
     }
 

@@ -52,6 +52,12 @@ final class MenuChecks {
         // The Wright Hangar has the same window and a place of its own for messages.
         boolean port = parts.stream().anyMatch(part -> part.id().equals("chest_more"));
         message(parts, port ? HangarView.MESSAGE : MenuLayout.NOTICE, MenuLayout.WINDOW);
+        // The house is on every page of the menu but the front page. The screens of the ports have none.
+        boolean bare = parts.stream().anyMatch(part -> part.id().equals("job") || part.id().equals("bay_0"));
+        for (MenuParts.Part part : port || bare ? List.<MenuParts.Part>of() : parts) {
+            Area area = shown(part);
+            assertFalse(area != null && part.live() && overlap(area, MenuLayout.HOME), part.id() + " lies on the house: " + area);
+        }
     }
 
     /** A message on the page is drawn last, is in the window and lies on nothing that can be clicked. */

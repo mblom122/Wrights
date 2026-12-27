@@ -19,6 +19,11 @@ final class UndoPage implements MenuPage {
     }
 
     @Override
+    public boolean gone() {
+        return true;
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("screen.wrights.undo_title");
     }

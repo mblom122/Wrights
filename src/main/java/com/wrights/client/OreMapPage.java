@@ -156,6 +156,11 @@ final class OreMapPage implements MenuPage {
     }
 
     @Override
+    public boolean gone() {
+        return locked() != null;
+    }
+
+    @Override
     public Component title() {
         return text("title");
     }

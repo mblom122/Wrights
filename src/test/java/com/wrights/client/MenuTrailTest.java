@@ -37,4 +37,32 @@ class MenuTrailTest {
         trail.back();
         assertEquals("front", trail.now());
     }
+
+    @Test
+    void homeIsTheFrontPageWithNothingBehind() {
+        MenuTrail<String> trail = new MenuTrail<>("front", "jobs");
+        trail.open("job");
+        trail.open("who");
+        trail.home();
+        assertTrue(trail.atFront());
+        assertFalse(trail.back());
+    }
+
+    @Test
+    void theWayEndsBeforeAPageThatIsGone() {
+        MenuTrail<String> trail = new MenuTrail<>("front", "jobs");
+        trail.open("job");
+        trail.open("who");
+        trail.cut(page -> false);
+        assertEquals("who", trail.now());
+        trail.cut(page -> page.equals("job"));
+        assertEquals("jobs", trail.now(), "What lies behind a page that is gone goes too");
+        assertTrue(trail.back());
+        assertTrue(trail.atFront());
+        assertFalse(trail.back());
+        trail.open("jobs");
+        trail.cut(page -> true);
+        assertTrue(trail.atFront(), "The front page is never gone");
+        assertFalse(trail.back());
+    }
 }

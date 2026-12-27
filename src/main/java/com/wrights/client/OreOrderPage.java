@@ -140,6 +140,11 @@ final class OreOrderPage implements MenuPage {
     }
 
     @Override
+    public boolean gone() {
+        return locked() != null;
+    }
+
+    @Override
     public Component title() {
         return RoutineTabs.title();
     }

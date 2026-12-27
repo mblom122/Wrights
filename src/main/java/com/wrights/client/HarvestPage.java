@@ -46,6 +46,11 @@ final class HarvestPage implements MenuPage {
     }
 
     @Override
+    public boolean gone() {
+        return JobList.job(id) == null || JobList.job(id).finished();
+    }
+
+    @Override
     public Component title() {
         return RoutineTabs.title();
     }

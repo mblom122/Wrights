@@ -16,7 +16,9 @@ record MenuLayout(float scale, float left, float top) {
     /** A short message, such as why a click did nothing. It lies on the title, where there is nothing to click on any page. */
     static final Area NOTICE = new Area(18, 9, 144, 25);
     static final Area CORNER = new Area(350, 16, 106, 12);
-    static final Area BACK = new Area(24, 228, 84, 22);
+    /** The house that goes to the front page. It is at the same place on every page. */
+    static final Area HOME = new Area(24, 228, 22, 22);
+    static final Area BACK = new Area(48, 228, 60, 22);
     static final Area FOOT = new Area(116, 228, 188, 22);
     /** The one bright button of a page. */
     static final Area ACTION = new Area(312, 226, 144, 26);

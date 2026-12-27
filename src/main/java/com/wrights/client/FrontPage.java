@@ -115,7 +115,6 @@ final class FrontPage implements MenuPage {
 
     @Override
     public void opened(MenuFrame frame) {
-        MainMenu.atFront();
         wait = 0;
     }
 

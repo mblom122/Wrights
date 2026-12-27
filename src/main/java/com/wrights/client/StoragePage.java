@@ -269,6 +269,11 @@ final class StoragePage implements MenuPage {
     }
 
     @Override
+    public boolean gone() {
+        return StorageTool.lockedKey() != null;
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("hud.wrights.hold_storage");
     }

@@ -376,6 +376,16 @@ final class HoloDraw {
         line(x + 2.7F, y + 6.8F, x + 9, y + 0.5F, 2F, color);
     }
 
+    /** A small house, 12 wide and 11 high, with that place in its middle. */
+    void house(float x, float y, int color) {
+        for (int i = 0; i < 6; i++) {
+            rect(x - 1 - i, y - 5.5F + i, 2 + 2 * i, 1, color);
+        }
+        rect(x - 4, y + 0.5F, 3, 5, color);
+        rect(x + 1, y + 0.5F, 3, 5, color);
+        rect(x - 1, y + 0.5F, 2, 1.5F, color);
+    }
+
     void rect(float x, float y, float w, float h, int color) {
         quad(x, y, x, y + h, x + w, y + h, x + w, y, color, color, color, color);
     }

@@ -31,6 +31,11 @@ final class JobChoicePage implements MenuPage {
     }
 
     @Override
+    public boolean gone() {
+        return JobList.job(job) == null || JobList.job(job).finished();
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.crew_one_title");
     }

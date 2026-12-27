@@ -36,6 +36,11 @@ final class CrewAskPage implements MenuPage {
     }
 
     @Override
+    public boolean gone() {
+        return true;
+    }
+
+    @Override
     public Component title() {
         return CrewWrights.question(type);
     }

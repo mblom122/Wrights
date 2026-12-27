@@ -3232,6 +3232,7 @@
   "help.wrights.jobs.p_cap": "By default, up to 16 of your jobs can have wrights at once. Further jobs wait for a free place. The server can change the limit and the credit settings.",
 
   "menu.wrights.back": "< Back",
+  "menu.wrights.home": "Home",
   "menu.wrights.type_number": "Click to type a number",
   "menu.wrights.front_title": "WRIGHTS",
   "menu.wrights.front_none": "You have no wrights yet",
@@ -3557,7 +3558,7 @@
   "menu.wrights.set_places_messages": "Click to move the messages.",
   "menu.wrights.set_places_modes": "Click to move the key help.",
   "menu.wrights.set_return": "Remember last page",
-  "menu.wrights.set_return_tip": "The menu key opens the page you used last, not the front page.",
+  "menu.wrights.set_return_tip": "The menu key opens the page you had open last. The house button goes to the front page.",
   "menu.wrights.set_intro": "Show intro again",
   "menu.wrights.set_intro_tip": "The menu asks if you want to learn, like the first time.",
   "menu.wrights.set_intro_done": "You will see it next time",

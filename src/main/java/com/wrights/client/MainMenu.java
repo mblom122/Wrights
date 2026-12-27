@@ -12,9 +12,9 @@ import com.wrights.learn.Lesson;
 
 /** Makes the main menu and knows which page each name opens. */
 final class MainMenu {
-    /** The page the player went to last, or null at the front page. */
+    /** The page that was open when the menu was closed, with those behind it, or null when it was the front page. */
     @Nullable
-    private static String last;
+    private static MenuTrail<MenuPage> last;
 
     private MainMenu() {
     }
@@ -29,17 +29,33 @@ final class MainMenu {
                 }
             }, () -> WrightsClientConfig.setMenuIntroSeen(true)));
         }
-        return WrightsClientConfig.MENU_RETURN.get() && last != null ? at(last) : front();
+        return again(WrightsClientConfig.MENU_RETURN.get());
+    }
+
+    /** The page that was open last, or the closest one before it that can still be shown. Without that setting the front page. */
+    static MenuFrame again(boolean remember) {
+        if (remember && last != null) {
+            last.cut(MenuPage::gone);
+            if (!last.atFront()) {
+                return new MenuFrame(last);
+            }
+        }
+        return front();
+    }
+
+    /** The menu was closed there. */
+    static void left(MenuTrail<MenuPage> trail) {
+        if (trail.now() instanceof CrewAskPage) {
+            // That is a question before a job, and not a place the player went to.
+            return;
+        }
+        last = trail.atFront() ? null : trail;
     }
 
     /** Another world, so nothing was left there. */
     static void forget() {
         last = null;
         StorageTool.forget();
-    }
-
-    static void atFront() {
-        last = null;
     }
 
     private static FrontPage frontPage() {
@@ -118,15 +134,6 @@ final class MainMenu {
     /** The page of that name, or null when there is none. */
     @Nullable
     private static MenuPage page(String name) {
-        MenuPage page = made(name);
-        if (page != null) {
-            last = name;
-        }
-        return page;
-    }
-
-    @Nullable
-    private static MenuPage made(String name) {
         return switch (name) {
             case "build" -> new ToolPage(name, HoldMenuTree.lastBuild(), HoldMenuTree::build, MainMenu::open);
             case "place", "shape", "copy", "swap", "mirror", "carry" -> new ToolPage("build", name, HoldMenuTree::build, MainMenu::open);

@@ -45,9 +45,14 @@ public final class MenuFrame extends Screen implements JeiPreview {
     private long noticeUntil;
 
     MenuFrame(MenuPage front, MenuPage now) {
-        super(now.title());
-        trail = new MenuTrail<>(front, now);
-        now.opened(this);
+        this(new MenuTrail<>(front, now));
+    }
+
+    /** Opened where another menu was closed, with the same pages behind it. */
+    MenuFrame(MenuTrail<MenuPage> trail) {
+        super(trail.now().title());
+        this.trail = trail;
+        trail.now().opened(this);
     }
 
     /**
@@ -88,6 +93,16 @@ public final class MenuFrame extends Screen implements JeiPreview {
         if (!trail.atFront()) {
             leave();
             trail.back();
+            heard = ModSounds.UI_LEVEL_OUT;
+            enter();
+        }
+    }
+
+    /** To the front page from anywhere. */
+    void home() {
+        if (!trail.atFront()) {
+            leave();
+            trail.home();
             heard = ModSounds.UI_LEVEL_OUT;
             enter();
         }
@@ -169,6 +184,7 @@ public final class MenuFrame extends Screen implements JeiPreview {
     public void removed() {
         parts.finishTyping();
         trail.now().closed();
+        MainMenu.left(trail);
         super.removed();
     }
 
@@ -200,6 +216,10 @@ public final class MenuFrame extends Screen implements JeiPreview {
             }
         }
         if (!trail.atFront()) {
+            parts.add("home", MenuLayout.HOME, (draw, at, hover) -> {
+                draw.button(at.x(), at.y(), at.w(), at.h(), false, hover);
+                draw.house(at.x() + at.w() / 2F, at.y() + at.h() / 2F, hover ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
+            }).click(this::home).tip(Component.translatable("menu.wrights.home"));
             parts.button("back", MenuLayout.BACK, page.backLabel(), false, this::back);
         }
         if (page.foot() != null) {

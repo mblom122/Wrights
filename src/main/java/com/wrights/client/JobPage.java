@@ -42,7 +42,8 @@ final class JobPage implements MenuPage {
     }
 
     /** The job is not in the list any more. */
-    boolean gone() {
+    @Override
+    public boolean gone() {
         return JobList.job(id) == null;
     }
 
