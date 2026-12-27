@@ -111,6 +111,11 @@ final class MainMenu {
         return frame;
     }
 
+    /** Who goes on that kind of job; Back goes to the front page. */
+    static Screen who(com.wrights.crew.JobType kind) {
+        return new MenuFrame(frontPage(), CrewPage.live(CrewPage.View.WRIGHTS).on(CrewPage.View.JOBS, kind));
+    }
+
     /** One job, with the list of jobs behind it. */
     static Screen job(java.util.UUID id) {
         MenuFrame frame = front();

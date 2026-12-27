@@ -77,6 +77,18 @@ abstract class PortPicks {
         working = open;
     }
 
+    /** Shows that wright with the window where its work is picked. */
+    void work(UUID wright) {
+        shown = wright;
+        card = null;
+        naming = false;
+        movesUntil = 0;
+        while (back()) {
+            continue;
+        }
+        working = true;
+    }
+
     void naming(boolean now) {
         naming = now;
     }

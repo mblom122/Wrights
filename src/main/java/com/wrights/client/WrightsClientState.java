@@ -2064,6 +2064,12 @@ public final class WrightsClientState {
         }
     }
 
+    public static void hearPortHint(com.wrights.network.PortHintSync said) {
+        if (Minecraft.getInstance().screen instanceof WrightportScreen screen) {
+            screen.hear(said);
+        }
+    }
+
     public static void hearPortStore(com.wrights.network.PortStorePayloads.Sync said) {
         if (Minecraft.getInstance().screen instanceof WrightportScreen screen) {
             screen.hear(said);

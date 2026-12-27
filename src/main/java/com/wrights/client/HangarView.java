@@ -14,6 +14,8 @@ import net.minecraft.world.item.Items;
 import com.wrights.client.PortView.Kind;
 import com.wrights.client.PortView.Row;
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.crew.JobType;
+import com.wrights.crew.WorkHint;
 import com.wrights.drone.AssemblyTransfers.Stage;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.ModuleSlot;
@@ -166,9 +168,21 @@ final class HangarView extends PortPicks {
         default void store(Place place, boolean on) {
         }
 
+        /** Opens the page where the player says who goes on that kind of job. */
+        default void who(JobType kind) {
+        }
+
         /** Lists the wells of the open bag. */
         default void bag(MenuParts parts) {
         }
+    }
+
+    /** A job that waits because of what the wrights here are set to, or null. */
+    @Nullable
+    private WorkHint hint;
+
+    void hint(@Nullable WorkHint hint) {
+        this.hint = hint;
     }
 
     HangarView(Does does) {
@@ -247,6 +261,16 @@ final class HangarView extends PortPicks {
         }
         if (port.notice() != null) {
             MessageBox.add(parts, MESSAGE, port.notice(), AMBER);
+        } else if (hint != null && port.mine() && drawn.stream().anyMatch(one -> one.id().equals(hint.wright())) && (hint.who() || !CrewState.takes(hint.wright(), hint.kind()))) {
+            WorkHint about = hint;
+            MessageBox.add(parts, MESSAGE, Component.literal(StorageTool.WAIT_MARK + " ").append(text(about.who() ? "hint_who" : "hint_work", CrewWrights.name(about.kind()))), AMBER)
+                    .click(() -> {
+                        if (about.who()) {
+                            does.who(about.kind());
+                        } else {
+                            work(about.wright());
+                        }
+                    }).tip(text(about.who() ? "hint_who_tip" : "hint_work_tip"));
         }
     }
 

@@ -23,6 +23,7 @@ import com.wrights.crew.CrewBook;
 import com.wrights.crew.CrewChoice;
 import com.wrights.crew.CrewChoice.Mode;
 import com.wrights.crew.JobType;
+import com.wrights.crew.WorkHint;
 import com.wrights.dig.DigMode;
 import com.wrights.drone.Loadout;
 import com.wrights.item.ModItems;
@@ -228,5 +229,57 @@ public final class WrightsGameTestsWork {
                 .thenWaitUntil(() -> camp.check(SurveyFleet.out(server, wright), "It does not go"))
                 .thenExecute(camp::over)
                 .thenSucceed();
+    }
+
+    private static java.util.Optional<WorkHint> hint(Site site) {
+        return PortHints.of(site.player, site.level, site.port.getBlockPos());
+    }
+
+    /** The screen of a port says which work a job near it waits for, but only when the choice of the player is what keeps the wrights there. */
+    @GameTest(template = "test_empty")
+    public static void aPortTellsOfAJobNobodyInItIsSetToTake(GameTestHelper helper) {
+        Site site = new Site(helper);
+        for (int i = 0; i < 4; i++) {
+            set(site, i, JobType.HARVEST);
+        }
+        site.check(hint(site).isEmpty(), "There is no job yet");
+        BuildJob job = queued(site, 0);
+        site.check(job != null && job.queued() && job.crewUnits().isEmpty(), "It is not in the queue");
+        site.check(hint(site).equals(java.util.Optional.of(new WorkHint(JobType.QUARRY, site.wright(0), false))), "It says " + hint(site));
+        site.check(site.book.works(site.player.getUUID(), site.wright(0)).equals(Set.of(JobType.HARVEST)) && job.crewUnits().isEmpty(), "The hint changed something");
+        var stranger = FakePlayerFactory.get(site.level, new GameProfile(UUID.randomUUID(), "Stranger"));
+        site.check(PortHints.of(stranger, site.level, site.port.getBlockPos()).isEmpty(), "A stranger is told");
+        job.setPaused(true);
+        site.check(hint(site).isEmpty(), "The player paused it");
+        job.setPaused(false);
+        set(site, 2);
+        site.check(hint(site).isEmpty(), "One here takes it, and it still says " + hint(site));
+        site.choose(JobType.QUARRY, Mode.ONLY, UUID.randomUUID());
+        site.check(hint(site).equals(java.util.Optional.of(new WorkHint(JobType.QUARRY, site.wright(2), true))), "With Who does what it says " + hint(site));
+        helper.succeed();
+    }
+
+    /** Then other work would not help: the port is without power, has no way out, or every wright in it is busy. */
+    @GameTest(template = "test_empty")
+    public static void aPortSaysNothingOfAJobThatWaitsForSomethingElse(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.port.setSwarm(site.port.swarm().removeUnit(3).removeUnit(2).removeUnit(1));
+        set(site, 0, JobType.TUNNEL);
+        BuildJob job = queued(site, 1);
+        site.check(job != null && job.crewUnits().isEmpty(), "Someone went");
+        site.check(hint(site).isPresent(), "It says nothing though its wright could go");
+        BlockPos over = site.port.getBlockPos().above(2);
+        site.level.setBlockAndUpdate(over, Blocks.STONE.defaultBlockState());
+        site.check(hint(site).isEmpty(), "It has no way out, and it says " + hint(site));
+        site.level.removeBlock(over, false);
+        int stored = site.port.energyStored();
+        site.port.consumeEnergy(stored);
+        site.check(hint(site).isEmpty(), "It is without power, and it says " + hint(site));
+        site.port.refundEnergy(stored);
+        site.check(hint(site).isPresent(), "It has power again and says nothing");
+        BuildJob stairs = site.dig(0, MineLaunch.TITLE_STAIRS, 1);
+        site.check(stairs != null && stairs.crewUnits().size() == 1, "Its own work has not begun");
+        site.check(hint(site).isEmpty(), "Its wright is busy, and it says " + hint(site));
+        helper.succeed();
     }
 }

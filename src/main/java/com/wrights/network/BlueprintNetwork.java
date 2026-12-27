@@ -93,7 +93,7 @@ public final class BlueprintNetwork {
         // 35: Storage has a page of its own: chests are sent with their label, counted for the front page, and the digital storage's items come in pages.
         // 36: Routes between chests, what goes on by itself paused and who does it, and a chest that waits because of that.
         // 37: Seven messages that no screen sent any more are gone.
-        // 39: Middle-click in Link mode clears the links of a block, and the label of a Beam Link is sent what it sends on; an unsaved copy is saved with a name from the editor.
+        // 39: Middle-click in Link mode clears the links of a block, and the label of a Beam Link is sent what it sends on; an unsaved copy is saved with a name from the editor; the screen of a port is told of a job that waits for a change of work.
         PayloadRegistrar registrar = event.registrar("39");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
@@ -300,6 +300,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.SupplySync.TYPE, BlueprintPayloads.SupplySync.STREAM_CODEC, BlueprintNetwork::clientSupply);
         registrar.playToClient(GrowerPriceSync.TYPE, GrowerPriceSync.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> com.wrights.block.GrowerPrice.hear(payload.perTick())));
         registrar.playToClient(PortChestSync.TYPE, PortChestSync.STREAM_CODEC, BlueprintNetwork::clientPortChest);
+        registrar.playToClient(PortHintSync.TYPE, PortHintSync.STREAM_CODEC, BlueprintNetwork::clientPortHint);
         registrar.playToClient(PortStorePayloads.Sync.TYPE, PortStorePayloads.Sync.STREAM_CODEC, BlueprintNetwork::clientPortStore);
         registrar.playToClient(PortEnergySync.TYPE, PortEnergySync.STREAM_CODEC, BlueprintNetwork::clientPortEnergy);
         registrar.playToClient(BlueprintPayloads.DigitalSync.TYPE, BlueprintPayloads.DigitalSync.STREAM_CODEC, BlueprintNetwork::clientDigital);
@@ -684,6 +685,9 @@ public final class BlueprintNetwork {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> {
             com.wrights.job.CrewRoster.setWork(player, payload.wright(), payload.kinds());
+            if (player.containerMenu instanceof com.wrights.menu.WrightportMenu menu) {
+                menu.lookAgain();
+            }
             com.wrights.crew.CrewBook.sync(player);
             syncJobs(player);
         });
@@ -1178,6 +1182,13 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.hearPortStore(payload));
+    }
+
+    private static void clientPortHint(PortHintSync payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.WrightsClientState.hearPortHint(payload));
     }
 
     private static void clientPortChest(PortChestSync payload, IPayloadContext context) {

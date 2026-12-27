@@ -41,6 +41,9 @@ public class WrightportMenu extends AbstractContainerMenu {
     private com.wrights.logistics.BoundChest chest;
     private com.wrights.logistics.PortStorage.Look store;
     private int chestAsked;
+    /** The job the player was told of that waits because of what the wrights here are set to, and the ticks until it is looked for again. */
+    private java.util.Optional<com.wrights.crew.WorkHint> hint = java.util.Optional.empty();
+    private int hintAsked;
 
     /** The port, when this was opened from the menu, so that the player need not stand by it. Null when it was opened at the block. */
     @javax.annotation.Nullable
@@ -196,6 +199,7 @@ public class WrightportMenu extends AbstractContainerMenu {
     /** Tells about the chest and the storage at once, for when the player has just changed something. */
     public void lookAgain() {
         chestAsked = 0;
+        hintAsked = 0;
     }
 
     @Override
@@ -221,6 +225,10 @@ public class WrightportMenu extends AbstractContainerMenu {
                 chestAsked = 10;
                 chest = com.wrights.network.PortChestSync.tell(server, containerId, chest, com.wrights.logistics.BoundChest.ofPort(server.serverLevel(), at));
                 store = com.wrights.network.PortStorePayloads.Sync.tell(server, containerId, store, com.wrights.logistics.PortStorage.look(server, at));
+            }
+            if (hintAsked-- <= 0) {
+                hintAsked = 40;
+                hint = com.wrights.network.PortHintSync.tell(server, containerId, hint, com.wrights.job.PortHints.of(server, server.serverLevel(), at));
             }
             int stored = port.energyStored();
             int capacity = port.energyCapacity();

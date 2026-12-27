@@ -54,6 +54,8 @@ final class DevShotStepsPorts {
         placed(steps, "port_work", rangers, node -> true, "work", "work_any", "work_quarry", "work_haul");
         placed(steps, "port_work_set", rangers, node -> true, "work", "work_any", "work_quarry", "work_haul", "work_shut");
         placed(steps, "port_work_one", rangers, node -> true, "work", "work_any", "work_copy", "work_shut");
+        hint(steps, "port_hint", rangers);
+        hint(steps, "port_hint_work", rangers, MessageBox.ID);
         personal(steps, "personal_work", many(4), 6, false, node -> true, "work", "work_any", "work_quarry", "work_haul");
         personal(steps, "personal_work_set", many(4), 6, false, node -> true, "work", "work_any", "work_quarry", "work_haul", "close");
         personal(steps, "personal_1", many(1), 4, false, node -> node != ResearchNode.BAY_UPGRADE_1);
@@ -77,6 +79,31 @@ final class DevShotStepsPorts {
             }
             DevShotSteps.research(player, true, Arrays.stream(ResearchNode.values()).filter(done).toArray(ResearchNode[]::new));
         }, DevShots::use, () -> press(clicks)));
+    }
+
+    /** A quarry beside the port waits, as every wright in it is set to other work. */
+    private static void hint(Map<String, Step> steps, String name, Swarm crew, String... clicks) {
+        stored(steps, name, crew, true, clicks);
+        Step plain = steps.get(name);
+        steps.put(name, new Step((player, pos) -> {
+            plain.setup().accept(player, pos);
+            var level = player.serverLevel();
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.setInvulnerable(true);
+            var library = com.wrights.schematic.SchematicLibrary.get(player.server);
+            library.jobsFor(player.getUUID()).stream().filter(job -> !job.finished()).toList().forEach(job -> com.wrights.job.JobManager.stop(player, job));
+            if (level.getBlockEntity(pos) instanceof WrightportBlockEntity port) {
+                port.refundEnergy(100_000);
+                port.swarm().units().forEach(unit -> com.wrights.job.CrewRoster.setWork(player, unit.id(), java.util.Set.of(com.wrights.crew.JobType.HARVEST)));
+                com.wrights.crew.CrewBook.sync(player);
+            }
+            var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+            var at = pos.offset(-3, 1, 0);
+            level.setBlockAndUpdate(at, stone);
+            var block = new com.wrights.schematic.Schematic(java.util.UUID.randomUUID(), "Mine - Quarry", 1, 1, 1, java.util.List.of(new com.wrights.schematic.Schematic.Entry((short) 0, (short) 0, (short) 0, stone, false)),
+                    at, at, level.dimension().location().toString(), 0, 0, 0, true);
+            com.wrights.WrightsMod.LOGGER.info("QA: a quarry waits: {}", com.wrights.job.JobManager.startMine(player, block, at, true, com.wrights.dig.DigMode.VOID, "Mine - Quarry", 0, true));
+        }, plain.open(), plain.after()));
     }
 
     /** The same with a chest bound to the port. @param there the chest still stands there */

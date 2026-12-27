@@ -180,6 +180,13 @@ final class CrewWhy {
         return name.isEmpty() ? Component.translatable(chosen ? "message.wrights.crew_why_someone" : "message.wrights.crew_why_yours") : Component.literal(name);
     }
 
+    /** Those of a port's wrights that could go on the job now, when nobody asks who may. */
+    static List<UUID> ready(ServerPlayer player, SchematicLibrary library, ServerLevel level, BuildJob job, BlockPos port, List<Swarm.Unit> units) {
+        DroneFleet.Owed[] owed = new DroneFleet.Owed[1];
+        CrewHomes homes = new CrewHomes(player, level, job);
+        return units.stream().filter(unit -> stop(player, library, level, job, unit.id(), new Place(unit, level, port, null), owed, homes) == null).map(Swarm.Unit::id).toList();
+    }
+
     /** What keeps this wright from the job now, or null when it can go. */
     @Nullable
     private static Stop stop(ServerPlayer player, SchematicLibrary library, ServerLevel level, BuildJob job, UUID wright, @Nullable Place place, DroneFleet.Owed[] owed, CrewHomes homes) {

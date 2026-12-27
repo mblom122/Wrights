@@ -62,6 +62,12 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
         }
     }
 
+    void hear(com.wrights.network.PortHintSync said) {
+        if (said.menu() == menu.containerId) {
+            view.hint(said.hint().orElse(null));
+        }
+    }
+
     private boolean mine() {
         WrightportBlockEntity port = menu.port();
         return port != null && (port.owner() == null || port.owner().equals(minecraft.player.getUUID()));
@@ -124,6 +130,12 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
     @Override
     public void store(Place place, boolean on) {
         PacketDistributor.sendToServer(new PortStorePayloads.Pick(menu.pos(), place, on));
+    }
+
+    @Override
+    public void who(com.wrights.crew.JobType kind) {
+        minecraft.player.closeContainer();
+        minecraft.setScreen(MainMenu.who(kind));
     }
 
     @Override

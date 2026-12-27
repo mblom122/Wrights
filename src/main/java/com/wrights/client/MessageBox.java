@@ -24,9 +24,9 @@ final class MessageBox {
     }
 
     /** What does not fit is cut, and is whole where the mouse is. Call it when everything else is listed. */
-    static void add(MenuParts parts, Area area, Component message, int color) {
+    static MenuParts.Part add(MenuParts parts, Area area, Component message, int color) {
         parts.clip(null);
-        parts.add(ID, area, (draw, at, hover) -> MenuParts.overItems(draw, () -> {
+        return parts.add(ID, area, (draw, at, hover) -> MenuParts.overItems(draw, () -> {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, color);
             draw.graphics.flush();
             int wide = (int) ((at.w() - 8) / SCALE);

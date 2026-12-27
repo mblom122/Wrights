@@ -80,6 +80,11 @@ class HangarViewTest {
         }
 
         @Override
+        public void who(com.wrights.crew.JobType kind) {
+            did.add("who " + kind);
+        }
+
+        @Override
         public void away() {
             did.add("away");
         }
@@ -484,5 +489,39 @@ class HangarViewTest {
         assertTrue(part("storage").locked());
         storage = false;
         assertNull(part("storage"));
+    }
+
+    /** It is there only while it is true, and a click leads to where it is changed. */
+    @Test
+    void aJobThatWaitsForWorkIsTold() {
+        var quarry = com.wrights.crew.JobType.QUARRY;
+        UUID second = new UUID(0, 2);
+        wrights = List.of(wright(1, RANGER, WrightStatus.READY), wright(2, RANGER, WrightStatus.READY));
+        try {
+            CrewState.work(second, java.util.Set.of(com.wrights.crew.JobType.HARVEST));
+            assertNull(part(MessageBox.ID));
+            view.hint(new com.wrights.crew.WorkHint(quarry, second, false));
+            for (boolean open : new boolean[] {true, false}) {
+                view.showBag(open);
+                list();
+                MenuChecks.page(parts.all(), MenuLayout.WINDOW);
+                assertNotNull(part(MessageBox.ID));
+            }
+            click(MessageBox.ID);
+            assertEquals(second, view.shown());
+            assertNotNull(part("work_quarry"), "The window for its work is not open");
+            assertEquals(List.of(), did, "Something was changed");
+            click("work_quarry");
+            assertNull(part(MessageBox.ID), "It takes that work now");
+
+            view.hint(new com.wrights.crew.WorkHint(quarry, second, true));
+            did.clear();
+            click(MessageBox.ID);
+            assertEquals(List.of("who QUARRY"), did);
+            view.hint(new com.wrights.crew.WorkHint(quarry, new UUID(0, 9), true));
+            assertNull(part(MessageBox.ID), "That wright is not here any more");
+        } finally {
+            CrewState.work(second, java.util.Set.of());
+        }
     }
 }

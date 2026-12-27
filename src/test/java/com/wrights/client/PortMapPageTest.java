@@ -310,6 +310,9 @@ class PortMapPageTest {
         arrives(PortPayloads.Join.STREAM_CODEC, new PortPayloads.Join(NETHER, new BlockPos(-5, -60, 9), false));
         arrives(PortPayloads.Open.STREAM_CODEC, new PortPayloads.Open(new BlockPos(-5, -60, 9)));
         arrives(PortPayloads.OpenCarried.STREAM_CODEC, new PortPayloads.OpenCarried(4, 12));
+        arrives(com.wrights.network.PortHintSync.STREAM_CODEC, new com.wrights.network.PortHintSync(7, java.util.Optional.empty()));
+        arrives(com.wrights.network.PortHintSync.STREAM_CODEC, new com.wrights.network.PortHintSync(7,
+                java.util.Optional.of(new com.wrights.crew.WorkHint(com.wrights.crew.JobType.QUARRY, java.util.UUID.randomUUID(), true))));
         arrives(CrewPayloads.Stay.STREAM_CODEC, new CrewPayloads.Stay(java.util.UUID.randomUUID(), true));
         arrives(CrewPayloads.CrewSync.STREAM_CODEC, new CrewPayloads.CrewSync(java.util.Map.of(), java.util.Map.of(), java.util.Set.of(java.util.UUID.randomUUID()),
                 java.util.Map.of(java.util.UUID.randomUUID(), java.util.Set.of(com.wrights.crew.JobType.QUARRY, com.wrights.crew.JobType.HAUL))));
