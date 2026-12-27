@@ -56,6 +56,17 @@ class PortViewTest {
         assertTrue(view.next().energy() > view.now().energy());
     }
 
+    /** Two parts of the same tier do more for a player who has done the research for it, and the screen says what this player gets. */
+    @Test
+    void blocksAtATimeFollowTheResearch() {
+        PortView none = PortView.of(RANGER, without(ResearchNode.WORK_RANGER_1, ResearchNode.WORK_VECTOR_1), answer(null, 3));
+        assertEquals(2, none.now().work());
+        assertEquals(4, none.next().work());
+        PortView some = PortView.of(RANGER, without(ResearchNode.WORK_RANGER_2, ResearchNode.WORK_VECTOR_2), answer(null, 3));
+        assertEquals(3, some.now().work());
+        assertEquals(6, some.next().work());
+    }
+
     @Test
     void apexIsTheTop() {
         PortView view = PortView.of(whole(WrightTier.APEX), ALL, null);

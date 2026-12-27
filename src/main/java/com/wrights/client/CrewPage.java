@@ -453,7 +453,7 @@ final class CrewPage implements MenuPage {
     /** Its numbers, where it lives and what it works on. The mod keeps no count of what a wright has done before. */
     private void stats(MenuParts parts, Row wright) {
         Loadout has = wright.unit().parts();
-        PortView.Stats now = PortView.Stats.of(has);
+        PortView.Stats now = PortView.Stats.of(has, PortStock::done);
         int reach = WrightTier.operationReachCells(has.fabricator());
         List<WrightModuleRow.Place> places = CrewWrights.modules.apply(wright.unit());
         long filled = places.stream().filter(place -> place.name() != null).count();

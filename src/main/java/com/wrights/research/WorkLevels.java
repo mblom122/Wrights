@@ -45,7 +45,8 @@ public final class WorkLevels {
         return atOnce(tier, Research::knownToClient);
     }
 
-    static int atOnce(int tier, Predicate<ResearchNode> has) {
+    /** The same with the projects that {@code has} says are done. */
+    public static int atOnce(int tier, Predicate<ResearchNode> has) {
         int level = 0;
         for (ResearchNode node : of(tier)) {
             if (!has.test(node)) {

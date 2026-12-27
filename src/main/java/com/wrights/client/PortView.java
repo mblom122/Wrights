@@ -16,6 +16,7 @@ import com.wrights.drone.UpgradeCheck;
 import com.wrights.drone.WrightTier;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
+import com.wrights.research.WorkLevels;
 
 /**
  * What both port screens show about one docked wright: its numbers, and what its upgrade panel says. Holds no drawing, and
@@ -51,10 +52,10 @@ record PortView(Kind kind, int target, boolean whole, Stats now, @Nullable Stats
         READY
     }
 
-    /** @param speed blocks a second, @param work blocks at a time, @param energy for one block */
+    /** @param speed blocks a second, @param work blocks at a time with what the player has researched, @param energy for one block */
     record Stats(String speed, int work, int energy) {
-        static Stats of(Loadout parts) {
-            return new Stats(WrightTier.flyRateLabel(parts.rotor()), DigCards.atOnce(parts.fabricator()),
+        static Stats of(Loadout parts, Predicate<ResearchNode> done) {
+            return new Stats(WrightTier.flyRateLabel(parts.rotor()), WorkLevels.atOnce(parts.fabricator(), done),
                     WrightTier.energyCost(WrightsConfig.placementEnergy(), parts.rotor(), parts.fabricator(), parts.core()));
         }
     }
@@ -77,7 +78,7 @@ record PortView(Kind kind, int target, boolean whole, Stats now, @Nullable Stats
 
     static PortView of(Loadout parts, Predicate<ResearchNode> done, @Nullable UpgradeCheck answer) {
         int target = AssemblyPlan.target(parts, 0);
-        Stats now = Stats.of(parts);
+        Stats now = Stats.of(parts, done);
         if (target == 0) {
             return new PortView(Kind.TOP, 0, true, now, null, List.of(), null, null);
         }
@@ -111,7 +112,7 @@ record PortView(Kind kind, int target, boolean whole, Stats now, @Nullable Stats
         } else {
             kind = refusal == null ? Kind.READY : Kind.REFUSED;
         }
-        return new PortView(kind, target, AssemblyPlan.whole(parts), now, Stats.of(AssemblyPlan.result(target)), List.copyOf(rows), research, refusal);
+        return new PortView(kind, target, AssemblyPlan.whole(parts), now, Stats.of(AssemblyPlan.result(target), done), List.copyOf(rows), research, refusal);
     }
 
     /** Whether the player may ask the server to send it. */
