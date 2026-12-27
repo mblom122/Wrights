@@ -106,6 +106,14 @@ public final class WrightsHud {
     /** The same for the messages about jobs and docks. */
     private static int[] messages = NOTHING;
 
+    /** The same for the box beside the hotbar. */
+    private static int[] mode = NOTHING;
+
+    /** Where the mod's own words stand in this picture, so that nothing else is drawn on them. */
+    static List<int[]> taken() {
+        return List.of(middle, messages, mode, panelTop < 0 ? NOTHING : new int[] {panelLeft, panelTop, panelRight, panelBottom});
+    }
+
     private static boolean meet(int[] box, int x, int y, int width, int height) {
         return x < box[2] && x + width > box[0] && y < box[3] && y + height > box[1];
     }
@@ -123,10 +131,11 @@ public final class WrightsHud {
         middleBefore = middle;
         middle = NOTHING;
         messages = NOTHING;
+        mode = NOTHING;
         drawJobNotices(event.getGuiGraphics(), minecraft, before);
         LessonCard.draw(event.getGuiGraphics(), minecraft);
         drawCenterTip(event.getGuiGraphics(), minecraft);
-        if (minecraft.screen != null || !com.wrights.item.ControllerItem.isHeld(minecraft.player)) {
+        if (PortHud.drawHeld(event.getGuiGraphics(), minecraft) || minecraft.screen != null || !com.wrights.item.ControllerItem.isHeld(minecraft.player)) {
             return;
         }
         if (WrightsInput.HOLD_MENU.isOpen()) {
@@ -534,6 +543,7 @@ public final class WrightsHud {
             // A small window: over the words in the middle.
             y = Math.max(2, middleBefore[1] - 4 - Math.round(height * scale));
         }
+        mode = new int[] {x, y, x + Math.round(width * scale), y + Math.round(height * scale)};
         float fade = Math.min(1.0F, keyHintTicks / (float) KEY_HINT_FADE);
         var pose = graphics.pose();
         pose.pushPose();
@@ -732,6 +742,7 @@ public final class WrightsHud {
         int[] at = HudAnchor.modeBox(graphics.guiWidth(), graphics.guiHeight(), width, height, avoid);
         int x = at[0];
         int y = at[1];
+        mode = new int[] {x, y, x + width, y + height};
         WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, title, x + 12, y + 8, HoloStyle.TEXT, false);
         WrightsUi.choice(graphics, x + 8, y + 20, width - 16, 16, true, false);
@@ -892,6 +903,7 @@ public final class WrightsHud {
         int[] at = HudAnchor.modeBox(graphics.guiWidth(), graphics.guiHeight(), width, height, avoid);
         int x = at[0];
         int y = at[1];
+        mode = new int[] {x, y, x + width, y + height};
         WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, text, x + 12, y + 7, HoloStyle.NOTE, false);
     }

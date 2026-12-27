@@ -32,6 +32,9 @@
 - **Middle-click on a copy opens the blueprint editor.** You can name the copy, turn it, change its layers and blocks and choose what is placed before you save it. Save and Cancel both take you back to placing it. The small window with only a name is gone.
 - **Right-click and left-click have a line each** in the help over the hotbar for Harvest with two corners, Copy and the other tools. With both corners set, Harvest says that another right-click confirms the area.
 - **Go back to the tools you used last.** Hold Shift with the controller and middle-click: the first click marks the tool you had before this one, and each click after that goes one further back. Let go of Shift to switch to the marked one. The four last ones are listed in the Shift menu, and the row shows which comes next. The tool you end on goes first in the list, so the same few can be switched between for as long as you like. A tool you only scroll past does not count, and Shift by itself never switches. The click follows your Pick Block key, and you can give it a key of its own under Controls.
+- **Right-click with a Personal Wrightport in your hand to wear it.** If you wear another one, they swap places. Shift + right-click opens it. A short help text over the hotbar says so while you hold it. While wrights from the port you wear are out, it stays on and says why.
+- **A small panel for the Personal Wrightport you wear** shows its power, how many wrights it has and has room for, how many are out, the Fusion Core and the job they are on. Turn it off or pick another corner under Settings > Screen.
+- **The Fusion Core starts at 50,000 FE** instead of a full port. It then keeps running, also when the port is empty.
 - **Shift + B opens your Personal Wrightport**, worn or carried. Change the key under Controls.
 - **The controller can stay on the hotbar.** Choosing a tool, Link, a chest to bind and the ore map in the menu now work with the controller in any hotbar slot or in the off hand, not only in the main hand. A tool you choose puts the controller in your hand. Clicks in the world still need it there.
 - **What you opened in the Shift menu is bigger.** The group and the tool above the row you are in stand out by their size too, not only by their colour.
@@ -321,12 +324,12 @@
   - An Upgrade Kit no longer takes the kit of the tier below.
   - The new items open together with the parts they are used in. Copper Plating is open from the start.
   - Parts, kits and wrights you already have work as before.
-- **New module: Fusion Core.** Put it in your Personal Wrightport and fill the port once. The core starts, uses none of the charge, and from then on the wrights from that port build, mine and scan for free.
+- **New module: Fusion Core.** Put it in your Personal Wrightport and charge the port to 50,000 FE. The core starts, uses none of the charge, and from then on the wrights from that port build, mine and scan for free.
   - It is made in the Advanced Assembler, in the Build tab.
   - Research it in the Apex age. It takes 64 Apex samples, and needs the Solar Module, the Kinetic Charger, Energy Upgrades III and the Apex Power Core first.
   - You wear it on your chest, with straps and cables to the port. It is dark until it starts. Over a chestplate it moves out by itself. `fusionCoreWorn` hides it and `fusionCoreDistance` moves it further out.
-  - Take the core out and it stops. Fill the port again to start it again. It never charges the port, items or machines, and a placed Wrightport does not take it.
-  - Servers can turn it off with `fusionCore`.
+  - Take the core out and it stops. Charge the port again to start it again. It never charges the port, items or machines, and a placed Wrightport does not take it.
+  - Servers can turn it off with `fusionCore`, and set the charge that starts it with `fusionCoreStart`.
 - **New block: Crystal Grower.** A small machine that grows Resonance Crystals. Right-click it with 4 Amethyst Shards and 2 Swarm Thread, and connect power. You can watch the crystal grow in five steps while the four arms shoot light at it and small violet lights fly in and build it. When the strips turn violet it is ready: right-click with an empty hand to take it.
   - Research the Advanced Assembler or a Tempest part to make it. It takes 4 diamonds, one for each laser. The crystals take none.
   - Power goes in through its bottom: put an Energy Cable, a Beam Link or a generator under it.

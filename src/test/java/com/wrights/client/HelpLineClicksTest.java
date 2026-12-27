@@ -43,6 +43,8 @@ class HelpLineClicksTest {
         takes("WrightsInput.pickKey", "keys_pick");
         takes("WrightsInput.openAimedJob WrightsInput.openToolMenu", "jobs_explain");
         takes("WrightsInput.onBlock", "link_explain", "link_beam");
+        takes("PersonalWrightportItem.use Wrightports.wear", "port_wear", "port_swap");
+        takes("PersonalWrightportItem.use PersonalHangars.open", "port_open");
         takes("CarryTool.click", "carry_explain", "carry_drop_explain");
         takes("MineTool.click", "mine_bind_aim", "mine_ores_scan");
         takes("WrightsClientState.finishPortChest", "port_chest");

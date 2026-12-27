@@ -53,6 +53,7 @@ import com.wrights.drone.Wrightports;
 import com.wrights.drone.carry.CarryFollow;
 import com.wrights.drone.carry.CarryLook;
 import com.wrights.entity.DroneEntity;
+import com.wrights.item.ModItems;
 import com.wrights.schematic.SchematicLibrary;
 
 /** Carry: the wright that shows the block stays with its player, whatever happens to either. */
@@ -418,6 +419,21 @@ public final class WrightsGameTestsCarryFollow {
         Swarm after = Wrightports.swarm(player);
         helper.assertTrue(after.equals(before) && after.units().getFirst().name().equals("Test"), "changed to " + after);
         helper.assertTrue(WrightFlights.wrightSpots(player).stream().anyMatch(each -> each.unit().equals(before.units().getFirst().id())), "the hangar shows it as out");
+        end(player);
+        helper.succeed();
+    }
+
+    /** The worn port is where the wright that is out comes home to. */
+    @GameTest(template = "test_empty")
+    public static void aPortWithAWrightOutIsNotSwapped(GameTestHelper helper) {
+        Listener player = carrying(helper, Blocks.CHEST);
+        ItemStack worn = Wrightports.worn(player);
+        ItemStack before = player.getMainHandItem();
+        ItemStack other = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, other);
+        helper.assertTrue(Wrightports.wear(player, net.minecraft.world.InteractionHand.MAIN_HAND) == Wrightports.Wear.WRIGHTS_OUT
+                && Wrightports.worn(player) == worn && player.getMainHandItem() == other, "swapped away the port of a wright that is out");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, before);
         end(player);
         helper.succeed();
     }

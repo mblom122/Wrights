@@ -19,14 +19,19 @@ import net.neoforged.neoforge.common.ModConfigSpec.ConfigValue;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.client.MenuSetting.Buttons;
+import com.wrights.client.MenuSetting.Choice;
 import com.wrights.client.MenuSetting.Line;
 import com.wrights.client.MenuSetting.Number;
+import com.wrights.client.MenuSetting.Option;
 import com.wrights.client.MenuSetting.Press;
 import com.wrights.client.MenuSetting.Switch;
 import com.wrights.network.BlueprintPayloads;
 
 /** What {@link SettingsPage} shows, made from the settings as they are now. */
 final class SettingsViews {
+    /** The corners of the screen, in the order of {@link PortHud}. */
+    private static final String[] CORNERS = {"top_left", "top_right", "bottom_left", "bottom_right"};
+
     enum Category {
         LOOK, BUILDING, SUPPLY, MESSAGES, SCREEN;
 
@@ -73,9 +78,13 @@ final class SettingsViews {
                             press("intro", "menu.wrights.set_intro", "menu.wrights.set_intro_tip", () -> {
                                 WrightsClientConfig.setMenuIntroSeen(false);
                                 say.accept(Component.translatable("menu.wrights.set_intro_done"));
-                            })),
+                            }),
+                            flip("port_panel", "menu.wrights.set_port_panel", "menu.wrights.set_port_panel_tip", WrightsClientConfig.PORT_PANEL),
+                            new Choice("port_corner", "menu.wrights.set_port_corner", "menu.wrights.set_port_corner_tip", 2,
+                                    java.util.stream.IntStream.range(0, CORNERS.length).mapToObj(corner -> new Option("menu.wrights.corner_" + CORNERS[corner],
+                                            WrightsClientConfig.PORT_PANEL_CORNER.get() == corner, () -> WrightsClientConfig.setPortPanelCorner(corner))).toList())),
                     List.of(note("menu.wrights.set_places", 1), new MenuSetting.Places(false, () -> show.accept(ModePlaceScreen::new))),
-                    reset(WrightsClientConfig.KEY_HINTS, WrightsClientConfig.MENU_RETURN, WrightsClientConfig.HUD_MODE, WrightsClientConfig.HUD_MODE_X, WrightsClientConfig.HUD_MODE_Y));
+                    reset(WrightsClientConfig.KEY_HINTS, WrightsClientConfig.MENU_RETURN, WrightsClientConfig.PORT_PANEL, WrightsClientConfig.PORT_PANEL_CORNER, WrightsClientConfig.HUD_MODE, WrightsClientConfig.HUD_MODE_X, WrightsClientConfig.HUD_MODE_Y));
         };
     }
 

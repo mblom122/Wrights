@@ -6,6 +6,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -22,11 +24,14 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.drone.Wrightports;
 import com.wrights.energy.PortEnergy;
+import com.wrights.util.Messages;
 
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
 
 public class PersonalWrightportItem extends Item implements ICurioItem {
+    private static final int WARN = 0xFFFF5555;
+
     public PersonalWrightportItem(Properties properties) {
         super(properties);
     }
@@ -38,13 +43,16 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
 
     @Override
     public boolean canEquipFromUse(SlotContext slotContext, ItemStack stack) {
-        // Right-click opens the hangar; equip from the Curios inventory instead.
+        // use() does it, as it also swaps and says why it cannot.
         return false;
     }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (player instanceof ServerPlayer server && !player.isSecondaryUseActive()) {
+            return InteractionResultHolder.success(wear(server, hand));
+        }
         if (player instanceof ServerPlayer server) {
             WrightportPlaces.Spot spot = hand == InteractionHand.OFF_HAND
                     ? new WrightportPlaces.Spot(WrightportPlaces.OFF, 0)
@@ -52,6 +60,26 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
             PersonalHangars.open(server, spot);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+    }
+
+    /** Returns what is in the hand afterwards. */
+    private ItemStack wear(ServerPlayer player, InteractionHand hand) {
+        switch (Wrightports.wear(player, hand)) {
+            case WORN -> worn(player);
+            case SWAPPED -> {
+                worn(player);
+                Messages.actionBar(player, "message.wrights.port_swapped");
+            }
+            case WRIGHTS_OUT -> Messages.actionBar(player, WARN, "message.wrights.port_wrights_out");
+            case NO_SLOT -> Messages.actionBar(player, WARN, "message.wrights.port_no_slot");
+        }
+        return player.getItemInHand(hand);
+    }
+
+    private void worn(ServerPlayer player) {
+        player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
+        // A button that is held down would swap them back and forth.
+        player.getCooldowns().addCooldown(this, 10);
     }
 
     /**
@@ -121,6 +149,7 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
                 .withStyle(ChatFormatting.GRAY));
         PortEnergy.appendItemTooltip(stack, tooltip);
         appendUpgrades(stack, tooltip);
+        tooltip.add(Component.translatable("item.wrights.personal_wrightport.wear").withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.translatable("item.wrights.personal_wrightport.open").withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.translatable("item.wrights.personal_wrightport.hint").withStyle(ChatFormatting.DARK_GRAY));
     }

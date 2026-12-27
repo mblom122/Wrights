@@ -109,6 +109,6 @@ In a new world with cheats, these commands give you a controller and a complete 
 /give @s wrights:wright
 ```
 
-Right-click the Personal Wrightport and click **+** to put the wright in before starting a job.
+Shift + right-click the Personal Wrightport in your hand and click **+** to put the wright in. Then right-click with it to wear it before starting a job.
 
 `gradlew isolatedPack` writes the jar to `modpack/mods`. That instance still needs Curios beside it. Install Jade too when you want the wright tooltip.

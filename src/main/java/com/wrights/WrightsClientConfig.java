@@ -377,6 +377,12 @@ public final class WrightsClientConfig {
     public static final ModConfigSpec.IntValue FUSION_CORE_DISTANCE = BUILDER
             .comment("How many pixels further out from the chest the Fusion Core sits. It moves out by itself over a chestplate. Raise this if other armor covers it.")
             .defineInRange("fusionCoreDistance", 0, 0, 4);
+    public static final ModConfigSpec.BooleanValue PORT_PANEL = BUILDER
+            .comment("Show a tiny panel about the Personal Wrightport you wear: power, wrights, Fusion Core and the job they are on.")
+            .define("portPanel", true);
+    public static final ModConfigSpec.IntValue PORT_PANEL_CORNER = BUILDER
+            .comment("The corner of that panel. 0 top left, 1 top right, 2 bottom left, 3 bottom right. It moves aside for what is there already.")
+            .defineInRange("portPanelCorner", 0, 0, 3);
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
@@ -600,6 +606,11 @@ public final class WrightsClientConfig {
         (hint ? HUD_HINT : HUD_TOAST).set(5);
         (hint ? HUD_HINT_X : HUD_TOAST_X).set(clamp(x, 0, 1000));
         (hint ? HUD_HINT_Y : HUD_TOAST_Y).set(clamp(y, 0, 1000));
+    }
+
+    public static void setPortPanelCorner(int corner) {
+        PORT_PANEL_CORNER.set(clamp(corner, 0, 3));
+        save();
     }
 
     public static void setHudModeSpot(int spot) {

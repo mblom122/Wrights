@@ -36,6 +36,7 @@ final class DevShotSteps {
         DevShotStepsCrew.add(STEPS);
         DevShotPlay.add(STEPS);
         DevShotStepsFusion.add(STEPS);
+        DevShotStepsPanel.add(STEPS);
         DevShotStepsHeld.add(STEPS);
         DevShotStepsChests.add(STEPS);
         DevShotStepsHarvest.add(STEPS);
