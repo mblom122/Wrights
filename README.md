@@ -5,7 +5,7 @@ A NeoForge mod for Minecraft 1.21.1. Wrights copy a build and place it again. Ma
 ## Your first job in Survival
 
 1. Craft a **Wright Controller**, a **Wrightport**, a **Basic Assembler** and the parts of a Scout: four Rotor Assemblies, a Power Core, a Chassis and a Fabricator Head. Put the parts in the Basic Assembler and press Assemble.
-2. Place the two-block Wrightport and right-click either half to open the hangar. Keep the block above it free: the wrights leave through a portal there. Click **+** and put the wright in. Supply Forge Energy through a side of the lower half, or fit a Fuel Generator Module and put furnace fuel in the Fuel slot.
+2. Place the two-block Wrightport and right-click either half to open the hangar. Keep the block above it free: the wrights leave through the roof there. Click **+** and put the wright in. Supply Forge Energy through a side of the lower half, or fit a Fuel Generator Module and put furnace fuel in the Fuel slot.
 3. With the controller on your hotbar or in a hand, open the hangar, click the chest button and right-click a container inside the port's boundary. Stock it with the blocks for the job. You can also link a digital network.
 4. With the controller on your hotbar or in a hand, press **B**. Start with **Place** inside the port's boundary. **Learn** in the menu has six short lessons and explains the controls for each tool.
 
@@ -47,6 +47,8 @@ With the controller in hand, hold **Shift** for the tool menu. It opens on the t
 **Place** builds paths, bridges and stairs. **Shape** builds forms such as spheres, rings and walls from a material palette.
 
 **Swap** replaces selected blocks. With Void off, the wrights return the harvested drops. Undo in Survival needs the original block item, which can differ from the drops. For example, if stone dropped cobblestone, supply stone to undo the swap. Restock missing blocks and retry Undo. With Void on, the original gives no drops and can be restored without spending another block.
+
+Wrights fly to their work and home again. **Wormhole** research (Vector age) opens a portal above every placed Wrightport, and wrights of all tiers use it both ways. **Apex Wormhole** comes last and is for Apex wrights only: an Apex opens its own small portals wherever it is, for every way longer than 32 blocks (`apexWormholeBlocks`).
 
 When a job runs out of blocks or energy, its crew flies home. The job waits for supplies and resumes automatically.
 

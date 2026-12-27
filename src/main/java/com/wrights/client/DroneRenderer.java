@@ -41,13 +41,13 @@ public class DroneRenderer extends EntityRenderer<DroneEntity> {
             PortPortal.draw(entity, partialTick, pose, buffers);
             return;
         }
-        float dock = look == null ? 1.0F : look.size();
+        float dock = look == null ? entity.dockScale(partialTick) : look.size();
         MultiBufferSource hull = look == null ? buffers
-                : PortPortal.below(buffers, pose.last().pose().transformPosition(0.0F, look.portal(), 0.0F, new Vector3f()).y);
+                : PortPortal.below(buffers, pose.last().pose().transformPosition(0.0F, look.portal() + (float) look.aside().y, 0.0F, new Vector3f()).y);
         SurveyBeam.render(entity, partialTick, pose, buffers);
         pose.pushPose();
         if (look != null) {
-            pose.translate(0.0F, look.up(), 0.0F);
+            pose.translate(look.aside().x, look.up() + look.aside().y, look.aside().z);
         }
         if (inside > 0.0F && entity.packOwner() >= 0) {
             Vec3 feet = new Vec3(Mth.lerp(partialTick, entity.xOld, entity.getX()), Mth.lerp(partialTick, entity.yOld, entity.getY()),

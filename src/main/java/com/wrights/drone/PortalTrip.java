@@ -12,8 +12,10 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * How far a wright is on its way between a placed wrightport and a place of work. It goes through a portal above the port
- * and another one over the work, and is out of sight between them for as long as the flight would have taken. The wright
+ * How far a wright is on its way between a placed wrightport and a place of work, for a player who has the Wormhole research
+ * ({@link Wormholes}). It goes through a portal above the port and another one over the work, and is out of sight between them
+ * for as long as the flight would have taken. An Apex with a wormhole of its own {@link #slip slips} through two small ones, and
+ * is there almost at once. Without the research a wright flies, and is on such a trip only to {@link #skip} land that sleeps. The wright
  * ({@link com.wrights.entity.DroneEntity}) asks each tick what to do. Nothing here knows the world, so it can be tested alone.
  */
 public final class PortalTrip {
@@ -23,6 +25,8 @@ public final class PortalTrip {
     public static final double PORTAL_Y = ABOVE + 0.6D;
     /** How far over the wright the portal at a place of work opens. */
     public static final double OPEN_Y = 0.8D;
+    /** The same for the small ones an Apex opens by itself. */
+    public static final double SLIP_Y = 0.5D;
 
     /** Ticks a wright waits in the port, so that the roof is open before it comes. */
     static final int WAIT = 1;
@@ -30,6 +34,8 @@ public final class PortalTrip {
     public static final int ARRIVE = 7;
     public static final int ENTER = 7;
     public static final int DOWN = 11;
+    public static final int SLIP_IN = 3;
+    public static final int SLIP_OUT = 5;
     /** The least it is out of sight. The portal behind it closes in that time. */
     static final int AWAY = 3;
     /** So long before it comes into sight it is put where it is going. */
@@ -54,7 +60,11 @@ public final class PortalTrip {
         /** Into the portal at the place of work. */
         ENTER,
         /** Out of the portal and down into the port. */
-        DOWN;
+        DOWN,
+        /** Into the small portal an Apex opens where it is. */
+        SLIP_IN,
+        /** Out of the small portal beside the place it goes to. */
+        SLIP_OUT;
 
         /** Nothing of the wright is to be seen. */
         public boolean hidden() {
@@ -62,7 +72,22 @@ public final class PortalTrip {
         }
 
         public boolean portal() {
-            return this == RISE || this == ARRIVE || this == ENTER || this == DOWN;
+            return this == RISE || this == ARRIVE || this == ENTER || this == DOWN || slips();
+        }
+
+        /** The portal is one of the small ones an Apex opens by itself. */
+        public boolean slips() {
+            return this == SLIP_IN || this == SLIP_OUT;
+        }
+
+        /** It goes into the portal, and not out of it. */
+        public boolean in() {
+            return this == RISE || this == ENTER || this == SLIP_IN;
+        }
+
+        /** It can work already: it is there, and only the picture of it still comes out of the portal. */
+        public boolean there() {
+            return this == ARRIVE || this == SLIP_OUT;
         }
 
         /** The portal is the one above the port. */
@@ -76,6 +101,8 @@ public final class PortalTrip {
                 case ARRIVE -> PortalTrip.ARRIVE;
                 case ENTER -> PortalTrip.ENTER;
                 case DOWN -> PortalTrip.DOWN;
+                case SLIP_IN -> PortalTrip.SLIP_IN;
+                case SLIP_OUT -> PortalTrip.SLIP_OUT;
                 default -> 1;
             };
         }
@@ -94,9 +121,19 @@ public final class PortalTrip {
         DONE
     }
 
+    private enum Kind {
+        /** Through the portals of a port. */
+        PORT,
+        /** Through the small ones of an Apex. */
+        SLIP,
+        /** Without a portal, past land where nothing moves. Nobody is there to see it. */
+        SKIP
+    }
+
     private static final Map<GlobalPos, Long> NEXT = new HashMap<>();
 
     private Stage stage = Stage.NONE;
+    private Kind kind = Kind.PORT;
     private int left;
     /** Ticks it is out of sight after this stage. */
     private int away = AWAY;
@@ -130,7 +167,17 @@ public final class PortalTrip {
 
     /** On its way out, and not there yet. As soon as it comes out of the portal it can work, so the portals cost no time. */
     public boolean leaving() {
-        return out() && stage != Stage.ARRIVE;
+        return out() && !stage.there();
+    }
+
+    /** Whether it goes through the small portals of an Apex. It then comes out beside {@link #far}, and not in it. */
+    public boolean slips() {
+        return on() && kind == Kind.SLIP;
+    }
+
+    /** Whether it can stay where it is when the other end sleeps by now. One from a port cannot: it waits. */
+    public boolean canStay() {
+        return kind != Kind.PORT;
     }
 
     /** The end at the place of work. */
@@ -173,6 +220,7 @@ public final class PortalTrip {
         this.home = false;
         this.atPort = true;
         this.hops = false;
+        this.kind = Kind.PORT;
         int wait = WAIT + turn;
         this.away = AWAY;
         this.spent = free ? wait + RISE : 0;
@@ -186,18 +234,37 @@ public final class PortalTrip {
      * @param usual ticks the way may take. It takes longer only when the portals need more.
      */
     public void hop(BlockPos from, Vec3 far, int usual) {
+        between(from, far, Kind.PORT);
+        this.away = Math.max(AWAY, usual - ENTER);
+        set(Stage.ENTER, ENTER);
+    }
+
+    /** An Apex goes through a small wormhole of its own, from wherever it is. How far it is makes no difference to the time. */
+    public void slip(BlockPos from, Vec3 far) {
+        between(from, far, Kind.SLIP);
+        this.away = 1;
+        set(Stage.SLIP_IN, SLIP_IN);
+    }
+
+    /** It flies on where the land is awake again, after the ticks the flight over the land between takes. */
+    public void skip(BlockPos from, Vec3 far, int usual) {
+        between(from, far, Kind.SKIP);
+        this.away = Math.max(AWAY, usual);
+        set(Stage.AWAY, away);
+    }
+
+    private void between(BlockPos from, Vec3 far, Kind kind) {
         this.port = from.immutable();
         this.far = far;
         this.home = false;
         this.atPort = true;
         this.hops = true;
-        this.away = Math.max(AWAY, usual - ENTER);
-        set(Stage.ENTER, ENTER);
+        this.kind = kind;
     }
 
     /** Its work is somewhere else by now. It comes out there, when it has not been put at the other end yet. */
     public void aim(Vec3 far) {
-        if (out() && atPort) {
+        if (out() && atPort && kind != Kind.SKIP) {
             this.far = far;
         }
     }
@@ -222,6 +289,7 @@ public final class PortalTrip {
             atPort = false;
             hops = false;
         }
+        this.kind = Kind.PORT;
         boolean there = on() && atPort && port.equals(this.port);
         boolean hidden = stage.hidden();
         boolean inside = stage == Stage.WAIT;
@@ -253,6 +321,7 @@ public final class PortalTrip {
     public void land(BlockPos port, int after) {
         this.port = port.immutable();
         this.far = null;
+        this.kind = Kind.PORT;
         this.home = true;
         this.atPort = true;
         set(Stage.AWAY, Math.max(1, after));
@@ -281,7 +350,7 @@ public final class PortalTrip {
         if (left > 0) {
             left--;
         }
-        if (stage == Stage.AWAY && atPort != home && left <= MOVE) {
+        if (stage == Stage.AWAY && atPort != home && left <= early()) {
             return Step.MOVE;
         }
         if (left > 0) {
@@ -292,7 +361,7 @@ public final class PortalTrip {
                 set(Stage.RISE, RISE);
                 return Step.RISES;
             }
-            case RISE, ENTER -> {
+            case RISE, ENTER, SLIP_IN -> {
                 set(Stage.AWAY, away);
                 return Step.GO;
             }
@@ -309,7 +378,12 @@ public final class PortalTrip {
     public void moved() {
         atPort = home;
         hops = false;
-        left = Math.max(left, MOVE);
+        left = Math.max(left, early());
+    }
+
+    /** The small portals are quick: one tick is enough for the players' computers to see it moved while it is out of sight. */
+    private int early() {
+        return kind == Kind.SLIP ? 1 : MOVE;
     }
 
     /** It stays out of sight until it can be put at the other end. */
@@ -318,11 +392,20 @@ public final class PortalTrip {
     }
 
     public void emerge() {
+        if (kind == Kind.SKIP) {
+            clear();
+            return;
+        }
+        if (kind == Kind.SLIP) {
+            set(Stage.SLIP_OUT, SLIP_OUT);
+            return;
+        }
         set(home ? Stage.DOWN : Stage.ARRIVE, home ? DOWN : ARRIVE);
     }
 
     public void clear() {
         stage = Stage.NONE;
+        kind = Kind.PORT;
         left = 0;
         atPort = false;
         hops = false;
@@ -347,6 +430,9 @@ public final class PortalTrip {
         if (hops) {
             tag.putBoolean("Hops", true);
         }
+        if (kind != Kind.PORT) {
+            tag.putString("Kind", kind.name());
+        }
         tag.put("Port", NbtUtils.writeBlockPos(port));
         if (far != null) {
             tag.putDouble("X", far.x);
@@ -367,7 +453,12 @@ public final class PortalTrip {
             }
         }
         left = Math.clamp(tag.getInt("Left"), 0, LONGEST);
-        away = Math.clamp(tag.getInt("Away"), AWAY, LONGEST);
+        kind = !on() || home ? Kind.PORT : switch (tag.getString("Kind")) {
+            case "SLIP" -> Kind.SLIP;
+            case "SKIP" -> Kind.SKIP;
+            default -> Kind.PORT;
+        };
+        away = Math.clamp(tag.getInt("Away"), kind == Kind.SLIP ? 1 : AWAY, LONGEST);
         atPort = on() && tag.getBoolean("AtPort");
         hops = atPort && tag.getBoolean("Hops");
     }

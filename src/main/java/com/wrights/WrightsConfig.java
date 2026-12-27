@@ -143,9 +143,15 @@ public final class WrightsConfig {
     public static final ModConfigSpec.EnumValue<Travel> TRAVEL_TO_JOB = BUILDER
             .comment(
                     "How a wright reaches a job.",
-                    "FLY leaves the wrightport, or your back, and flies to the job.",
+                    "FLY leaves the wrightport, or your back, and flies to the job. With the Wormhole research it takes the portal of the wrightport.",
                     "TELEPORT appears at the job.")
             .defineEnum("travelToJob", Travel.FLY);
+
+    public static final ModConfigSpec.IntValue APEX_WORMHOLE_BLOCKS = BUILDER
+            .comment(
+                    "With the Apex Wormhole research an Apex goes through a wormhole of its own when it has farther than this many blocks to go.",
+                    "An Apex flies 32 blocks in 8 ticks, and a wormhole takes 6 or 7 however far it is, so with less than that it is no faster.")
+            .defineInRange("apexWormholeBlocks", 32, 4, 512);
 
     public static final ModConfigSpec.EnumValue<Travel> TRAVEL_HOME = BUILDER
             .comment(
@@ -661,6 +667,10 @@ public final class WrightsConfig {
     public enum Travel {
         FLY,
         TELEPORT
+    }
+
+    public static int apexWormholeBlocks() {
+        return read(APEX_WORMHOLE_BLOCKS, 32);
     }
 
     public static boolean flyToJob() {

@@ -16,7 +16,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The portals of a placed wrightport, one above the port and one where the wright works: a level pool of light like the one in
- * the Advanced Assembler's ring, with the light effects of the worn port. Each belongs to the wright that goes through it and
+ * the Advanced Assembler's ring, with the light effects of the worn port. Those an Apex opens by itself are smaller and quicker,
+ * and only the pool, as many can be open at once. Each belongs to the wright that goes through it and
  * is drawn with it, so a port without traffic costs nothing. Client only, render thread only.
  */
 final class PortPortal {
@@ -38,6 +39,9 @@ final class PortPortal {
     private static final float BEAM_ALPHA = 0.16F;
     private static final float BEAM = 0.8F;
     private static final int SHELLS = 3;
+    /** Size of the portals an Apex opens by itself, and the layers of light in them. */
+    private static final float SLIP_SIZE = 0.62F;
+    private static final int SLIP_SHELLS = 2;
 
     /** Height of a wright, and how far it goes on behind the portal. */
     private static final float TALL = 0.35F;
@@ -52,8 +56,8 @@ final class PortPortal {
     private PortPortal() {
     }
 
-    /** How to draw a wright that goes through a portal. */
-    record Look(float up, float size, float portal) {
+    /** How to draw a wright that goes through a portal. {@code aside} is where it is seen from where it is. */
+    record Look(float up, float size, float portal, Vec3 aside) {
     }
 
     /** Null when it is on none of these ways. */
@@ -65,7 +69,17 @@ final class PortPortal {
         }
         float way = way(stage, Mth.clamp(ticks(drone.stageTicks(), partialTick) / stage.ticks(), 0.0F, 1.0F));
         float height = height(stage);
-        return new Look(way * (height + BEHIND), stage.atPort() ? Mth.lerp(Mth.clamp(way * 2.0F, 0.0F, 1.0F), SMALL, 1.0F) : 1.0F, height);
+        Vec3 aside = Vec3.ZERO;
+        Vec3 out = drone.openedAt();
+        if (stage == PortalTrip.Stage.SLIP_OUT && out != null) {
+            // It comes out beside the place it goes to, and glides over to it.
+            aside = out.subtract(at(drone, partialTick)).scale(way);
+        }
+        return new Look(way * (height + BEHIND), stage.atPort() ? Mth.lerp(Mth.clamp(way * 2.0F, 0.0F, 1.0F), SMALL, 1.0F) : 1.0F, height, aside);
+    }
+
+    private static Vec3 at(DroneEntity drone, float partialTick) {
+        return new Vec3(Mth.lerp(partialTick, drone.xOld, drone.getX()), Mth.lerp(partialTick, drone.yOld, drone.getY()), Mth.lerp(partialTick, drone.zOld, drone.getZ()));
     }
 
     private static float ticks(int ticks, float partialTick) {
@@ -74,23 +88,19 @@ final class PortPortal {
 
     /** The portal over the place where the wright rests, in the port or at its work. */
     private static float height(PortalTrip.Stage stage) {
-        return (float) (stage.atPort() ? PortalTrip.PORTAL_Y - 0.55D : PortalTrip.OPEN_Y);
-    }
-
-    private static boolean up(PortalTrip.Stage stage) {
-        return stage == PortalTrip.Stage.RISE || stage == PortalTrip.Stage.ENTER;
+        return (float) (stage.atPort() ? PortalTrip.PORTAL_Y - 0.55D : stage.slips() ? PortalTrip.SLIP_Y : PortalTrip.OPEN_Y);
     }
 
     /** 0 at rest, 1 behind the portal. */
     private static float way(PortalTrip.Stage stage, float part) {
-        float left = up(stage) ? part : 1.0F - Mth.clamp((part - OPENS) / (1.0F - OPENS), 0.0F, 1.0F);
+        float left = stage.in() ? part : 1.0F - Mth.clamp((part - OPENS) / (1.0F - OPENS), 0.0F, 1.0F);
         return left * Mth.sqrt(left);
     }
 
     /** The part of the stage in which the wright is that far on its way. */
     private static float when(PortalTrip.Stage stage, float way) {
         float left = (float) Math.pow(way, 2.0D / 3.0D);
-        return up(stage) ? left : OPENS + (1.0F - OPENS) * (1.0F - left);
+        return stage.in() ? left : OPENS + (1.0F - OPENS) * (1.0F - left);
     }
 
     /** Draws the portal this wright last went through, where it was then. {@code pose} is at the wright's feet. */
@@ -106,21 +116,23 @@ final class PortPortal {
         float gone = when(stage, height / (height + BEHIND)) * stage.ticks();
         float passed = Math.max(touches, gone);
         float open = Math.min(Mth.clamp(ticks / OPEN_TICKS, 0.0F, 1.0F), 1.0F - Mth.clamp((ticks - passed) / CLOSE_TICKS, 0.0F, 1.0F));
-        float anim = up(stage) ? ANIM_TOUCH + (ticks - touches) * ANIM_RATE : ANIM_LENGTH - ANIM_GONE + (ticks - gone) * ANIM_RATE;
-        boolean plays = anim > 0.0F && anim < ANIM_LENGTH;
+        float anim = stage.in() ? ANIM_TOUCH + (ticks - touches) * ANIM_RATE : ANIM_LENGTH - ANIM_GONE + (ticks - gone) * ANIM_RATE;
+        boolean plays = !stage.slips() && anim > 0.0F && anim < ANIM_LENGTH;
         if (open <= 0.01F && !plays) {
             return;
         }
         pose.pushPose();
-        pose.translate(at.x - Mth.lerp(partialTick, drone.xOld, drone.getX()), at.y - Mth.lerp(partialTick, drone.yOld, drone.getY()) + height,
-                at.z - Mth.lerp(partialTick, drone.zOld, drone.getZ()));
+        Vec3 off = at.subtract(at(drone, partialTick));
+        pose.translate(off.x, off.y + height, off.z);
+        float size = stage.slips() ? SLIP_SIZE : 1.0F;
+        int shells = stage.slips() ? SLIP_SHELLS : SHELLS;
         if (open > 0.01F) {
             VertexConsumer out = buffers.getBuffer(BenchLamp.LIGHT);
             Vector3f middle = new Vector3f();
-            BenchLamp.disc(out, pose.last(), middle, RADIUS * open, POOL_ALPHA * open, TEAL);
-            Vector3f end = new Vector3f(0.0F, -BEAM, 0.0F);
-            for (int shell = 1; shell <= SHELLS; shell++) {
-                float radius = RADIUS * 0.8F * open * shell / SHELLS;
+            BenchLamp.disc(out, pose.last(), middle, RADIUS * size * open, POOL_ALPHA * open, TEAL);
+            Vector3f end = new Vector3f(0.0F, -BEAM * size, 0.0F);
+            for (int shell = 1; shell <= shells; shell++) {
+                float radius = RADIUS * 0.8F * size * open * shell / shells;
                 BenchLamp.wall(out, pose.last(), middle, radius, BEAM_ALPHA * open, end, radius, 0.0F, TEAL);
             }
         }
@@ -131,7 +143,7 @@ final class PortPortal {
             pose.scale(FX_SCALE, FX_SCALE, FX_SCALE);
             pose.translate(-FX_X, -FX_Y, -FX_Z);
             DroneMesh.Pose bones = mesh.pose();
-            mesh.animate(bones, up(stage) ? "in" : "out", anim, 1.0F);
+            mesh.animate(bones, stage.in() ? "in" : "out", anim, 1.0F);
             DroneDraw draw = new DroneDraw((drone.level().getGameTime() % 24000L + partialTick) / 20.0D);
             mesh.draw(draw, pose, bones, PartModels.FULL_BRIGHT);
             draw.flush(buffers);

@@ -93,6 +93,13 @@ public enum ResearchNode {
     CARRY("carry", Branch.WRIGHTS, 4, Group.TOOLS, 0, 20, FABRICATOR_VECTOR),
 
     /**
+     * Portals ({@code Wormholes}): the first gives them to the wrightports, for wrights of every tier. The second is the last upgrade
+     * of the wrights and needs a whole Apex: an Apex then opens a wormhole by itself, wherever it is.
+     */
+    WORMHOLE("wormhole", Branch.WRIGHTS, 3, Group.TOOLS, 0, 16, ROTOR_VECTOR),
+    APEX_WORMHOLE("apex_wormhole", Branch.WRIGHTS, 5, Group.TOOLS, 0, 64, WORMHOLE, CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX),
+
+    /**
      * The Crystal Generator, which the Advanced Assembler makes, and the three levels of Resonance Overdrive that lift what it
      * gives ({@code CrystalLevels}). The second is saved as "resonance_overdrive", from when it was the only one; the third also
      * needs an Overdrive Core fitted to the generator.

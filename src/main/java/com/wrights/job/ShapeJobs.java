@@ -1023,7 +1023,7 @@ public final class ShapeJobs {
                 }
                 if (drone.distanceToSqr(hover) > JobManager.DRONE_REACH_SQR) {
                     double step = drone.distanceToSqr(hover) > 64.0D ? 0.85D : 0.4D;
-                    drone.moveToward(hover, step);
+                    drone.travel(hover, step);
                     job.setLastDronePos(drone.blockPosition());
                     job.setWaitKind(BuildJob.WAIT_NONE);
                     drone.setWorkStatus(BlockFilters.icon(state), ItemStack.EMPTY, DroneEntity.WAIT_NONE);

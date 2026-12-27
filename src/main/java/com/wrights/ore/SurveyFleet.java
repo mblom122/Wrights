@@ -411,8 +411,8 @@ public final class SurveyFleet {
         double distance = drone.distanceToSqr(start);
         if (distance > ARRIVE_SQR) {
             double step = WrightTier.flyClose(drone.rotor());
-            drone.moveToward(start, distance > 64 ? step * 2.1 : step);
-            if (!awake(level, drone.chunkPosition())) {
+            drone.travel(start, distance > 64 ? step * 2.1 : step);
+            if (!drone.launching() && !awake(level, drone.chunkPosition())) {
                 // Over land that is not loaded it would be lost, so it is there at once.
                 drone.moveTo(start.x, start.y, start.z);
             }

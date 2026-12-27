@@ -29,6 +29,7 @@ record ResearchPicture(String tool, String item) {
             case DEEP_SCAN -> tool("stairs_down");
             case METALS_LENS, MINERALS_LENS, GEMS_LENS, DEEP_LENS -> item(node.id());
             case CARRY -> item("carry_module");
+            case WORMHOLE, APEX_WORMHOLE -> tool(node.id());
             case HARVEST -> tool("crystal");
             case KEEP_BLOCKS -> tool("pit");
             case FORTUNE_1, FORTUNE_2, FORTUNE_3 -> item("fortune_module_" + node.id().charAt(node.id().length() - 1));

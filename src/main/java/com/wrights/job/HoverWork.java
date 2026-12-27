@@ -66,7 +66,7 @@ public final class HoverWork {
         if (wrightOnStand(drone, stand)) {
             return false;
         }
-        drone.moveToward(hover, CellPlacement.flyStep(hand == null ? drone.rotor() : hand.rotor, drone.distanceToSqr(hover)));
+        drone.travel(hover, CellPlacement.flyStep(hand == null ? drone.rotor() : hand.rotor, drone.distanceToSqr(hover)));
         if (hand != null) {
             hand.lastPos = drone.blockPosition();
         }
