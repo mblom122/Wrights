@@ -599,6 +599,22 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
                     draw.text(text("at_level", next.needsLevel(node), node.levels()), at + 13, bottom + 14, room - i * 24 - 24, 0.75F, next.met(node, rules.mask()) ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
                 }
             }
+        } else if (node.leveled() && !opens.isEmpty() && AgePage.linesOf(draw, about, room) * 8 <= bottom - 16 - top) {
+            // The bar for the levels takes the room of the pictures: the same on one line.
+            bottom -= 14;
+            Component then = text("then");
+            draw.text(then, x, bottom + 3, room, 0.75F, HoloStyle.MUTED);
+            float at = x + draw.font.width(then) * 0.75F + 11;
+            ResearchNode next = opens.getFirst();
+            draw.graphics.flush();
+            if (known(next)) {
+                picture(draw, next, at, bottom + 6, 12, false, false);
+            } else {
+                draw.centered(Component.literal("?"), at, bottom + 2, 14, 1F, HoloStyle.TEXT);
+            }
+            if (next.needsLevel(node) < node.levels()) {
+                draw.text(text("at_level", next.needsLevel(node), node.levels()), at + 10, bottom + 3, x + room - at - 10, 0.75F, next.met(node, rules.mask()) ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
+            }
         }
         AgePage.lines(draw, about, x, top, room, (int) ((bottom - 2 - top) / 8));
 

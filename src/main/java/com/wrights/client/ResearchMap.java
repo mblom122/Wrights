@@ -514,7 +514,8 @@ final class ResearchMap {
     private void needed(HoloDraw draw, ResearchMapRules rules, ResearchNode need, ResearchNode node, float x, float y, float toX, float toY, float near) {
         float zoom = (float) view.zoom();
         float length = (float) Math.hypot(toX - x, toY - y);
-        float part = 1 - Math.min(0.5F, (R + 16) * zoom / Math.max(1F, length));
+        // Clear of the project and its picture. On a short last piece it sits on the bend.
+        float part = 1 - Math.min(1F, (R + 34) * zoom / Math.max(1F, length));
         Component text = levels(need, node.needsLevel(need));
         float w = (draw.font.width(text) * MapMarks.LEVEL_SCALE + 5) * zoom;
         float h = (float) MapMarks.SIZE * zoom;
