@@ -28,7 +28,7 @@ import com.wrights.block.ModBlockEntities;
 import com.wrights.item.PortItems;
 import com.wrights.menu.CoalGeneratorMenu;
 
-/** A Coal Generator: one fuel slot, the fuel that burns now, what it holds, and the player whose research it burns with. */
+/** A Coal Generator: one fuel slot, the fuel that burns now, a slot to charge an item in, what it holds, and the player whose research it burns with. */
 public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvider, PowerSource {
     /** What it does, for its window. */
     public enum State {
@@ -64,6 +64,7 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
             setChanged();
         }
     };
+    private final ChargeSlot charging = new ChargeSlot(this::setChanged);
     private final IItemHandler pipes = new Pipes();
     /** Forge Energy the fuel that burns now still holds, and what it held when it was lit. */
     private int burnLeft;
@@ -99,6 +100,11 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
     /** The fuel slot as the window sees it. */
     public ItemStackHandler fuel() {
         return fuel;
+    }
+
+    /** The slot an item is charged in. Hoppers and pipes do not see it. */
+    public ChargeSlot charging() {
+        return charging;
     }
 
     /** What hoppers and pipes see, from every side: fuel goes in, and only what is left of burnt fuel comes out, such as a bucket. */
@@ -147,6 +153,7 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
             glowsUntil = now + GLOWS;
         }
         state = perTick <= 0 ? State.OFF : step.made() > 0 ? State.BURNING : burnLeft > 0 || usable ? State.FULL : State.NO_FUEL;
+        charging.charge(buffer);
         PowerShare.tick(world, pos, buffer);
         buffer.saveSoon();
         boolean lit = now < glowsUntil;
@@ -207,6 +214,7 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
         tag.put(FUEL, fuel.serializeNBT(registries));
         tag.putInt(BURN_LEFT, burnLeft);
         tag.putInt(BURN_TOTAL, burnTotal);
+        charging.save(tag, ChargeSlot.KEY, registries);
     }
 
     @Override
@@ -219,6 +227,7 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
         }
         burnLeft = Math.max(0, tag.getInt(BURN_LEFT));
         burnTotal = Math.max(burnLeft, tag.getInt(BURN_TOTAL));
+        charging.load(tag, ChargeSlot.KEY, registries);
         level = -1;
     }
 

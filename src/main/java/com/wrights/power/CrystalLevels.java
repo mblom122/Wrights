@@ -79,6 +79,15 @@ public final class CrystalLevels {
         return (int) Math.min(Integer.MAX_VALUE, (ticks + 19) / 20);
     }
 
+    /** What is left of a piece when its rate changes and the time it has left does not. A rate of 0 changes nothing. */
+    public static long atRate(long left, int before, int after) {
+        if (left <= 0 || before <= 0 || after <= 0 || before == after) {
+            return left;
+        }
+        // In two parts, so that no step grows past what a long holds.
+        return left / before * after + left % before * after / before;
+    }
+
     /**
      * One tick, as {@link CoalBurn#tick} with a long: nothing burns while there is no room, no fuel is lit only to be wasted, and
      * the item that burns is burnt out before the next is lit.

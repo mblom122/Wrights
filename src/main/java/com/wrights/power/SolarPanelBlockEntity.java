@@ -3,21 +3,35 @@ package com.wrights.power;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.block.ModBlockEntities;
+import com.wrights.menu.SolarPanelMenu;
 import com.wrights.power.SolarMath.Sun;
 
-/** A Solar Panel: what the sky gives it now, and the little power it holds until a neighbour takes it. */
-public class SolarPanelBlockEntity extends BlockEntity implements PowerSource {
+/** A Solar Panel: what the sky gives it now, a slot to charge an item in, and the little power it holds until a neighbour takes it. */
+public class SolarPanelBlockEntity extends BlockEntity implements MenuProvider, PowerSource {
+    public static final int DATA_ENERGY_LOW = 0;
+    public static final int DATA_ENERGY_HIGH = 1;
+    public static final int DATA_TIER = 2;
+    /** What it does, as {@link SolarPanelBlock.State}. */
+    public static final int DATA_STATE = 3;
+    public static final int DATA_COUNT = 4;
     /** Ticks between two looks at the sky. */
     static final int LOOKS = 20;
     private static final String ENERGY = "Energy";
 
     private final PowerBuffer buffer = new PowerBuffer(this, () -> tier().capacity());
+    private final ChargeSlot charging = new ChargeSlot(this::setChanged);
     /** Null until the first look. */
     private Sun sun;
 
@@ -32,6 +46,11 @@ public class SolarPanelBlockEntity extends BlockEntity implements PowerSource {
     @Override
     public PowerBuffer buffer() {
         return buffer;
+    }
+
+    /** The slot an item is charged in. Hoppers and pipes do not see it. */
+    public ChargeSlot charging() {
+        return charging;
     }
 
     /** What the sky gave it at the last look. */
@@ -71,6 +90,7 @@ public class SolarPanelBlockEntity extends BlockEntity implements PowerSource {
         BlockState state = getBlockState();
         int perTick = tier().perTick();
         buffer.add(SolarMath.made(perTick, sun, level.getGameTime(), buffer.room()));
+        charging.charge(buffer);
         PowerShare.tick(level, pos, buffer);
         buffer.saveSoon();
         boolean lit = perTick > 0 && sun != Sun.NONE;
@@ -83,12 +103,49 @@ public class SolarPanelBlockEntity extends BlockEntity implements PowerSource {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt(ENERGY, buffer.getEnergyStored());
+        charging.save(tag, ChargeSlot.KEY, registries);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         buffer.set(tag.getInt(ENERGY));
+        charging.load(tag, ChargeSlot.KEY, registries);
         sun = null;
+    }
+
+    /** What its window is told. */
+    public ContainerData data() {
+        return new ContainerData() {
+            @Override
+            public int get(int index) {
+                return switch (index) {
+                    case DATA_ENERGY_LOW -> buffer.getEnergyStored() & 0x7FFF;
+                    case DATA_ENERGY_HIGH -> buffer.getEnergyStored() >> 15;
+                    case DATA_TIER -> tier().ordinal();
+                    case DATA_STATE -> level == null ? 0 : SolarPanelBlock.state(level, worldPosition, tier(), level.isDay()).ordinal();
+                    default -> 0;
+                };
+            }
+
+            @Override
+            public void set(int index, int value) {
+            }
+
+            @Override
+            public int getCount() {
+                return DATA_COUNT;
+            }
+        };
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return getBlockState().getBlock().getName();
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
+        return new SolarPanelMenu(id, inventory, this);
     }
 }

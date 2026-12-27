@@ -1,10 +1,9 @@
 package com.wrights.menu;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
-import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -13,26 +12,22 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
 import com.wrights.item.PortItems;
+import com.wrights.power.ChargeSlot;
 import com.wrights.power.CoalBurn;
 import com.wrights.power.CoalGeneratorBlockEntity;
 
-/** The window of a Coal Generator: one slot for fuel. */
-public class CoalGeneratorMenu extends AbstractContainerMenu {
-    public static final int WIDTH = 178;
-    public static final int HEIGHT = 175;
+/** The window of a Coal Generator: one slot for fuel and one to charge an item in. */
+public class CoalGeneratorMenu extends GeneratorMenu {
+    public static final int WIDTH = GeneratorMenu.WIDTH;
+    public static final int HEIGHT = 181;
     public static final int FUEL_X = 9;
     public static final int FUEL_Y = 24;
     public static final int POWER_Y = 66;
-    public static final int INV_X = 9;
-    public static final int INV_Y = 91;
-    public static final int HOTBAR_Y = 149;
+    public static final int CHARGE_Y = 68;
+    public static final int INV_Y = 97;
 
-    public static final int PLAYER_INV_START = 1;
-    public static final int PLAYER_INV_END = PLAYER_INV_START + 27;
-    public static final int HOTBAR_END = PLAYER_INV_END + 9;
+    public static final int PLAYER_INV_START = 2;
 
-    private final ContainerLevelAccess access;
-    private final CoalGeneratorBlockEntity generator;
     private final ContainerData data;
 
     /** Client side: it is known only by what the server sends. */
@@ -42,32 +37,25 @@ public class CoalGeneratorMenu extends AbstractContainerMenu {
             public boolean isItemValid(int slot, ItemStack stack) {
                 return PortItems.isFuel(stack);
             }
-        }, new SimpleContainerData(CoalGeneratorBlockEntity.DATA_COUNT), ContainerLevelAccess.NULL, null);
+        }, new ChargeSlot(() -> {
+        }), new SimpleContainerData(CoalGeneratorBlockEntity.DATA_COUNT), null);
     }
 
     /** Server side. */
     public CoalGeneratorMenu(int id, Inventory inventory, CoalGeneratorBlockEntity generator) {
-        this(id, inventory, generator.fuel(), generator.data(), ContainerLevelAccess.create(generator.getLevel(), generator.getBlockPos()), generator);
+        this(id, inventory, generator.fuel(), generator.charging(), generator.data(), generator);
     }
 
-    private CoalGeneratorMenu(int id, Inventory inventory, IItemHandler fuel, ContainerData data, ContainerLevelAccess access, CoalGeneratorBlockEntity generator) {
-        super(ModMenus.COAL_GENERATOR.get(), id);
-        this.access = access;
-        this.generator = generator;
+    private CoalGeneratorMenu(int id, Inventory inventory, IItemHandler fuel, ChargeSlot charging, ContainerData data, @Nullable CoalGeneratorBlockEntity generator) {
+        super(ModMenus.COAL_GENERATOR.get(), id, generator);
         this.data = data;
         addSlot(new SlotItemHandler(fuel, 0, FUEL_X, FUEL_Y));
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, col + (row + 1) * 9, INV_X + col * 18, INV_Y + row * 18));
-            }
-        }
-        for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, INV_X + col * 18, HOTBAR_Y));
-        }
+        addSlot(new SlotItemHandler(charging, 0, RIGHT_X, CHARGE_Y));
+        addInventory(inventory, INV_Y);
         addDataSlots(data);
     }
 
-    /** The Forge Energy it holds. */
+    @Override
     public int energy() {
         return (data.get(CoalGeneratorBlockEntity.DATA_ENERGY_HIGH) & 0xFFFF) << 15 | data.get(CoalGeneratorBlockEntity.DATA_ENERGY_LOW) & 0x7FFF;
     }
@@ -92,41 +80,12 @@ public class CoalGeneratorMenu extends AbstractContainerMenu {
     }
 
     @Override
-    public boolean stillValid(Player player) {
-        return generator == null || stillValid(access, player, generator.getBlockState().getBlock());
+    public Slot chargeSlot() {
+        return slots.get(1);
     }
 
     @Override
-    public ItemStack quickMoveStack(Player player, int index) {
-        if (index < 0 || index >= slots.size() || !slots.get(index).hasItem()) {
-            return ItemStack.EMPTY;
-        }
-        Slot slot = slots.get(index);
-        ItemStack stack = slot.getItem();
-        ItemStack copy = stack.copy();
-        boolean moved;
-        if (index < PLAYER_INV_START) {
-            moved = moveItemStackTo(stack, PLAYER_INV_START, HOTBAR_END, true);
-        } else if (PortItems.isFuel(stack)) {
-            moved = moveItemStackTo(stack, 0, PLAYER_INV_START, false);
-        } else if (index < PLAYER_INV_END) {
-            moved = moveItemStackTo(stack, PLAYER_INV_END, HOTBAR_END, false);
-        } else {
-            moved = moveItemStackTo(stack, PLAYER_INV_START, PLAYER_INV_END, false);
-        }
-        if (!moved) {
-            return ItemStack.EMPTY;
-        }
-        if (stack.isEmpty()) {
-            slot.setByPlayer(ItemStack.EMPTY);
-        } else {
-            slot.setChanged();
-        }
-        if (generator != null) {
-            // A Shift-click can grow or shrink a stack in place, which its slot does not see.
-            generator.setChanged();
-        }
-        slot.onTake(player, stack);
-        return copy;
+    protected Slot slotFor(ItemStack stack) {
+        return PortItems.isFuel(stack) ? fuelSlot() : null;
     }
 }

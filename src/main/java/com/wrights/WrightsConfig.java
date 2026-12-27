@@ -521,6 +521,9 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue COAL_GENERATOR_CAPACITY = BUILDER
             .comment("Forge Energy a Coal Generator can hold. It stops burning while this is full.")
             .defineInRange("coalGeneratorCapacity", 100_000, 1_000, 1_000_000_000);
+    public static final ModConfigSpec.IntValue GENERATOR_CHARGE_PER_TICK = BUILDER
+            .comment("Forge Energy per tick a Coal Generator, Crystal Generator or Solar Panel puts into the item in its charging slot. An item that takes less at a time gets less. 0 switches charging off.")
+            .defineInRange("generatorChargePerTick", 10_000, 0, 1_000_000_000);
     public static final ModConfigSpec.BooleanValue HOTTER_BURN_FUEL_MODULE = BUILDER
             .comment("Hotter Burn research also lifts the Fuel Generator Module of a wrightport, by as much as it lifts a Coal Generator.")
             .define("hotterBurnFuelModule", true);
@@ -968,6 +971,10 @@ public final class WrightsConfig {
 
     public static int coalGeneratorCapacity() {
         return read(COAL_GENERATOR_CAPACITY, 100_000);
+    }
+
+    public static int generatorChargePerTick() {
+        return read(GENERATOR_CHARGE_PER_TICK, 10_000);
     }
 
     public static boolean hotterBurnFuelModule() {

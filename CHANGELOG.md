@@ -19,6 +19,9 @@
 - In JEI, every Wrights item and block now has an information page that says what it is for, the chests too.
 - The Scanning Module no longer stands alone at the end of JEI's list. It is now in the creative tab beside the other modules, and the Stack Upgrades stand beside the chests.
 - Where a wright is shown, its tier number now stands with the name, such as "Scout, Tier 1".
+- **The Crystal Generator has a slot for the Overdrive Core.** Put the core in and take it out in its window. Right-clicking the generator with a core still works, and a generator that already has one shows it in the slot. When the core goes in or out, the fuel that burns has just as long left as before.
+- **Charge your items in every generator.** The Coal Generator, the Crystal Generator and all Solar Panels have a charging slot with a power sign. It charges a Personal Wrightport, a Wrightport and things from other mods that take Forge Energy, up to 10,000 FE per tick (`generatorChargePerTick`). Shift-click sends such an item straight there. Hoppers and pipes leave it alone.
+- **Solar Panels have a window.** Right-click one to see what it makes, what it holds, and to charge an item.
 - **Put fuel in a Crystal Generator with a right-click.** Hold Amethyst Shards, Amethyst Blocks or Resonance Crystals and right-click it. As many as there is room for go in. If there is no room, or you hold something else, its window opens as before.
 - **You can see an Overdrive Core in the Crystal Generator.** Four gold capsules sit in its claws and a gold halo turns over the ring. While it burns, light winds up round the crystal into the halo, lightning jumps from the capsules, and waves of light spread out.
 - **A new top on the Crystal Generator.** The power input on top is light blue like the others, and the arms below now hold the plate. The four spikes are gone.

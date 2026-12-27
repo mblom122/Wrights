@@ -87,7 +87,7 @@ Forge Energy per tick, by fuel and by level of Resonance Overdrive:
 - **It wastes nothing.** When nothing takes its power and it is full, it stops and lights no new piece.
 - **Power out.** It gives its power out through the four outlets on the sides of its lower block, through its bottom, and through the light blue plate on top, which its four arms hold. The sides of the upper block are closed. An Energy Cable carries 10,000 FE per tick, so from Resonance Overdrive II on, or with Resonance Crystals, use Resonance Cables or Beam Links.
 - **Research.** Crystal Generator is a project of the Tempest age in the Power part of the research map, and needs the Advanced Assembler and the Tempest Power Core, which its recipe takes. Resonance Overdrive I is a project of the Tempest age (24 samples) and needs Crystal Generator. Resonance Overdrive II is of the Apex age (40 samples) and needs I. Resonance Overdrive III is of the Apex age (64 samples) and needs II and the Apex Power Core. The level follows the player who placed the generator. Someone who researched Resonance Overdrive before it had three levels has levels I and II.
-- **Overdrive Core.** Level III also needs an Overdrive Core fitted to the generator: right-click the generator with it, once. Without it the generator stays at level II, and its window says so. The core comes off when the generator is broken. You can see that it is in: a gold capsule sits in each of the four claws, and a gold halo turns over the ring. While the generator burns, strands of light wind up round the fuel into the halo, lightning jumps from the capsules to the fuel, and waves of light spread out from the halo. It is made in the Advanced Assembler, after Resonance Overdrive III, from 1 Apex Power Core, 4 Resonance Crystal and 1 Nether Star.
+- **Overdrive Core.** Level III also needs an Overdrive Core fitted to the generator: right-click the generator with it, or put it in the core slot in the window. You can take it out of that slot again. The fuel that burns then keeps the time it has left, at the new rate. Without it the generator stays at level II, and its window says so. The core comes off when the generator is broken. You can see that it is in: a gold capsule sits in each of the four claws, and a gold halo turns over the ring. While the generator burns, strands of light wind up round the fuel into the halo, lightning jumps from the capsules to the fuel, and waves of light spread out from the halo. It is made in the Advanced Assembler, after Resonance Overdrive III, from 1 Apex Power Core, 4 Resonance Crystal and 1 Nether Star.
 - **What you see.** The fuel stands still on the pedestal: a cluster of dark amethyst shards, a small Amethyst Block on one corner, or a Resonance Crystal. While it burns it glows and a white wave rises through it, the ring turns round it, a ring of violet plasma runs inside the ring, four claws shoot thin lasers down on it, a pulse of light runs up the strips on the arms, and it hums. A Resonance Crystal is brighter than amethyst, with a pale heart. With Resonance Overdrive everything is faster and stronger. With fuel but nothing to do, the next piece stands there unlit; an empty generator's pedestal is bare. It gives light while it burns.
 - **The window** names the fuel that burns and the time it has left, and writes large numbers short: 20M is 20,000,000 and 1.2G is 1,200,000,000.
 - **Recipe.** It is made in the Advanced Assembler from 4 Obsidian Plating, 2 Resonance Crystal, 4 Lift Coil and 1 Tempest Power Core.
@@ -117,7 +117,17 @@ The Solar Module's research opens the Scout panel as well. Each later panel has 
 
 A panel gives its power to every block that touches it, the same way a Coal Generator does: a Wrightport, a machine, an Energy Cable, or a machine or cable of another mod. Panels that touch each other pass power along, so a field of them needs only one cable. A panel holds what it makes in 10 seconds of full sun (`solarPanelBufferSeconds`) and stops when that is full.
 
-The lines between its cells glow and pulse while the sky gives it power, and go dark at night or under a roof. Click a panel to see what it makes now, or why it makes nothing. Jade shows the same. Setting a panel's rate to 0 switches that panel off.
+The lines between its cells glow and pulse while the sky gives it power, and go dark at night or under a roof. Click a panel to open its window. It says what the panel makes now, or why it makes nothing, and what it holds. Jade shows the same. Setting a panel's rate to 0 switches that panel off.
+
+## Charging items
+
+The Coal Generator, the Crystal Generator and every Solar Panel have a charging slot in their window, with a power sign while it is empty. An item in it is filled from what the machine holds, before the machine hands the rest to its neighbours.
+
+- **What goes in:** one Personal Wrightport or Wrightport, or an item of another mod that takes Forge Energy. Nothing else.
+- **How fast:** up to 10,000 FE per tick (`generatorChargePerTick`), and never more than the item takes or the machine holds. A small generator charges as fast as it makes power. 0 switches charging off.
+- **Shift-click** sends such an item to the charging slot, also when it could burn as fuel. Is the slot taken, the item stays where it is.
+- **Hoppers and pipes** do not see the charging slot or the core slot. They only fill the fuel slot.
+- A full item stays in the slot until you take it out. When the machine is broken, the item drops.
 
 ## Energy Cable
 

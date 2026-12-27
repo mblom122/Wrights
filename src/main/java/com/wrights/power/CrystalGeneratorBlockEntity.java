@@ -27,13 +27,14 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import com.wrights.WrightsConfig;
 import com.wrights.block.ModBlockEntities;
 import com.wrights.block.ModParticles;
+import com.wrights.item.ModItems;
 import com.wrights.menu.CrystalGeneratorMenu;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
 /**
- * A Crystal Generator: one slot of amethyst or Resonance Crystals, the piece that burns now, what it holds, the Overdrive Core
- * that may be fitted to it, and the player whose Resonance Overdrive research it burns with ({@link CrystalLevels}). It lives in
+ * A Crystal Generator: one slot of amethyst or Resonance Crystals, the piece that burns now, what it holds, a slot for
+ * the Overdrive Core that may be fitted to it, a slot to charge an item in, and the player whose Resonance Overdrive research it burns with ({@link CrystalLevels}). It lives in
  * the lower of its two blocks.
  */
 public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProvider, PowerSource {
@@ -93,6 +94,8 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     private static final String BURN_TOTAL = "BurnTotal";
     private static final String BURNING = "Burning";
     private static final String CORE = "OverdriveCore";
+    /** The core itself, beside the older mark that there is one. */
+    private static final String CORE_ITEM = "CoreItem";
     private static final String SHOWN = "Shown";
 
     @Nullable
@@ -109,6 +112,9 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
             setChanged();
         }
     };
+    private final ChargeSlot charging = new ChargeSlot(this::setChanged);
+    /** Holds the Overdrive Core. Everything the core does follows this slot. */
+    private final MachineSlot coreSlot = new MachineSlot(CrystalGeneratorBlockEntity::isCore, this::coreChanged);
     private final IItemHandler pipes = new Pipes();
     /** Forge Energy the fuel that burns now still holds, and what it held when it was lit. */
     private long burnLeft;
@@ -116,10 +122,12 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     /** The fuel that burns now. Null when none does. */
     @Nullable
     private CrystalFuel.Kind burning;
-    /** Whether an Overdrive Core is fitted. */
-    private boolean core;
+    /** Whether the core slot held a core when it was last looked at. */
+    private boolean fitted;
     /** Its level from the owner's research and the core, looked up now and then. Below 0 until the first look. */
     private int overdriveLevel = -1;
+    private boolean first;
+    private boolean second;
     private boolean third;
     private int sinceLook;
     /** What stands on its pedestal: the fuel that burns, or else the next in the slot. The clients are told when it changes. */
@@ -165,6 +173,20 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         return fuel;
     }
 
+    /** The slot an item is charged in. Hoppers and pipes do not see it. */
+    public ChargeSlot charging() {
+        return charging;
+    }
+
+    /** The slot of the Overdrive Core. Hoppers and pipes do not see it. */
+    public MachineSlot coreSlot() {
+        return coreSlot;
+    }
+
+    public static boolean isCore(ItemStack stack) {
+        return stack.is(ModItems.OVERDRIVE_CORE.get());
+    }
+
     /** What hoppers and pipes see, from every side of both its blocks: fuel goes in, nothing comes out. */
     public IItemHandler pipes() {
         return pipes;
@@ -182,23 +204,42 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
 
     /** Whether an Overdrive Core is fitted. */
     public boolean core() {
-        return core;
+        return !coreSlot.item().isEmpty();
     }
 
     /** Fits an Overdrive Core. False when it has one already. */
     public boolean fitCore() {
-        if (core) {
-            return false;
-        }
-        core = true;
-        overdriveLevel = -1;
-        if (level != null && !level.isClientSide) {
-            // At once, so its window and its next tick agree.
-            lookUp(level);
-        }
+        return fitCore(new ItemStack(ModItems.OVERDRIVE_CORE.get()));
+    }
+
+    /** The same with that very core, one of the stack. The stack itself is left as it is. */
+    public boolean fitCore(ItemStack stack) {
+        return coreSlot.insertItem(0, stack.copyWithCount(1), false).isEmpty();
+    }
+
+    /** A core went in or came out, by hand or in the window: its level, its look and what burns follow at once. */
+    private void coreChanged() {
         setChanged();
+        boolean now = core();
+        if (now == fitted) {
+            return;
+        }
+        fitted = now;
+        overdriveLevel = -1;
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        // At once, so its window and its next tick agree.
+        lookUp(level);
+        if (burning != null) {
+            // The piece that burns has as long left as before, at the new rate. So a core lent for a moment does
+            // not make a piece worth more.
+            int before = CrystalLevels.rate(burning, CrystalLevels.level(first, second, third, !now));
+            int after = CrystalLevels.rate(burning, overdriveLevel);
+            burnLeft = CrystalLevels.atRate(burnLeft, before, after);
+            burnTotal = Math.max(burnLeft, CrystalLevels.atRate(burnTotal, before, after));
+        }
         show();
-        return true;
     }
 
     /** The fuel that burns now. Null when none does. */
@@ -226,8 +267,10 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     private void lookUp(Level world) {
         sinceLook = 0;
         var server = world.getServer();
+        first = Research.has(server, owner, ResearchNode.RESONANCE_OVERDRIVE_1);
+        second = Research.has(server, owner, ResearchNode.RESONANCE_OVERDRIVE);
         third = Research.has(server, owner, ResearchNode.RESONANCE_OVERDRIVE_3);
-        overdriveLevel = CrystalLevels.level(Research.has(server, owner, ResearchNode.RESONANCE_OVERDRIVE_1), Research.has(server, owner, ResearchNode.RESONANCE_OVERDRIVE), third, core);
+        overdriveLevel = CrystalLevels.level(first, second, third, core());
     }
 
     /** Tells the clients what stands on its pedestal now. */
@@ -277,6 +320,7 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         }
         boolean off = !WrightsConfig.energyOn() || onPedestal != null && CrystalLevels.rate(onPedestal, level) <= 0;
         state = off ? State.OFF : step.made() > 0 ? State.BURNING : onPedestal != null ? State.FULL : State.NO_FUEL;
+        charging.charge(buffer);
         // It hands power on from both its blocks.
         PowerShare.tick(world, buffer, pos, pos.above());
         buffer.saveSoon();
@@ -308,7 +352,7 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
             ring -= 360.0F;
             ringBefore -= 360.0F;
         }
-        if (core) {
+        if (core()) {
             turnHalo(world, pos, lit, over);
         }
         if (!lit) {
@@ -392,7 +436,7 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
                     case DATA_STATE -> state.ordinal();
                     case DATA_FUEL -> CrystalFuel.Kind.number(burning);
                     case DATA_SECONDS -> burning == null ? 0 : Math.min(Short.MAX_VALUE, CrystalLevels.secondsLeft(burnLeft, CrystalLevels.rate(burning, level())));
-                    case DATA_FLAGS -> (core ? FLAG_CORE : 0) | (third ? FLAG_THIRD : 0);
+                    case DATA_FLAGS -> (core() ? FLAG_CORE : 0) | (third ? FLAG_THIRD : 0);
                     default -> 0;
                 };
             }
@@ -421,9 +465,11 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         if (burning != null) {
             tag.putString(BURNING, burning.id());
         }
-        if (core) {
+        if (core()) {
             tag.putBoolean(CORE, true);
+            coreSlot.save(tag, CORE_ITEM, registries);
         }
+        charging.save(tag, ChargeSlot.KEY, registries);
     }
 
     @Override
@@ -436,7 +482,7 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         if (tag.contains(SHOWN)) {
             // What a client is told: only what it draws.
             shown = CrystalFuel.Kind.byNumber(tag.getInt(SHOWN));
-            core = tag.getBoolean(CORE);
+            loadCore(tag, registries);
             return;
         }
         // Written as ints before there were Resonance Crystals to burn; a number of either size is read here.
@@ -447,9 +493,17 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         if (burnLeft > 0 && burning == null) {
             burning = CrystalFuel.Kind.SHARD;
         }
-        core = tag.getBoolean(CORE);
+        loadCore(tag, registries);
+        charging.load(tag, ChargeSlot.KEY, registries);
         buffer.set(tag.getInt(ENERGY));
         overdriveLevel = -1;
+    }
+
+    /** A generator saved before the core had a slot says only that it has one: then a new core lies in the slot. */
+    private void loadCore(CompoundTag tag, HolderLookup.Provider registries) {
+        fitted = tag.getBoolean(CORE);
+        ItemStack saved = fitted ? ItemStack.parseOptional(registries, tag.getCompound(CORE_ITEM)) : ItemStack.EMPTY;
+        coreSlot.put(fitted && !isCore(saved) ? new ItemStack(ModItems.OVERDRIVE_CORE.get()) : saved);
     }
 
     /** What the clients are told: what stands on the pedestal, and whether the core is fitted. */
@@ -458,7 +512,7 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         CompoundTag tag = new CompoundTag();
         CrystalFuel.Kind there = level != null && !level.isClientSide && shown == null ? (burning != null ? burning : CrystalFuel.kind(fuel.getStackInSlot(0))) : shown;
         tag.putInt(SHOWN, CrystalFuel.Kind.number(there));
-        tag.putBoolean(CORE, core);
+        tag.putBoolean(CORE, core());
         return tag;
     }
 

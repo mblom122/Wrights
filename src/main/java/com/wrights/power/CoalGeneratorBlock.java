@@ -196,6 +196,7 @@ public class CoalGeneratorBlock extends BaseEntityBlock {
         if (!state.is(newState.getBlock())) {
             if (level.getBlockEntity(pos) instanceof CoalGeneratorBlockEntity generator) {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.fuel().getStackInSlot(0));
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.charging().item());
             }
             level.updateNeighbourForOutputSignal(pos, this);
         }

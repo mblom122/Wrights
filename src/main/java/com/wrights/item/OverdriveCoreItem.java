@@ -10,7 +10,8 @@ import net.minecraft.world.item.TooltipFlag;
 
 /**
  * The Overdrive Core: the part a Crystal Generator needs for Resonance Overdrive III. Made in the Advanced Assembler and fitted
- * with a right-click on the generator ({@code CrystalGeneratorBlock}); it comes off again only when the generator is broken.
+ * with a right-click on the generator ({@code CrystalGeneratorBlock}); or put in
+ * the core slot of its window, where it also comes out again.
  */
 public class OverdriveCoreItem extends Item {
     public OverdriveCoreItem(Properties properties) {

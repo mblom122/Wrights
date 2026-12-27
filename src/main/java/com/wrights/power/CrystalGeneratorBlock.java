@@ -225,7 +225,7 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
             return net.minecraft.world.ItemInteractionResult.SUCCESS;
         }
         generator.claim(player);
-        if (!generator.fitCore()) {
+        if (!generator.fitCore(stack)) {
             player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.overdrive_core.fitted_already"), true);
             return net.minecraft.world.ItemInteractionResult.CONSUME;
         }
@@ -283,10 +283,8 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
         if (!state.is(newState.getBlock()) && !isUpper(state)) {
             if (level.getBlockEntity(pos) instanceof CrystalGeneratorBlockEntity generator) {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.fuel().getStackInSlot(0));
-                if (generator.core()) {
-                    // The fitted core comes off with it.
-                    Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), new ItemStack(com.wrights.item.ModItems.OVERDRIVE_CORE.get()));
-                }
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.coreSlot().item());
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.charging().item());
             }
             level.updateNeighbourForOutputSignal(pos, this);
         }
