@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.crew.CrewBook;
 import com.wrights.crew.CrewChoice;
 import com.wrights.crew.JobType;
 import com.wrights.crew.WorkHint;
@@ -73,7 +74,9 @@ public final class PortHints {
         }
         JobType kind = CrewRoster.typeOf(library, job);
         // One that only its own work keeps home is easiest to change: that is done right there.
-        return units.stream().map(Swarm.Unit::id).filter(could::contains).filter(others::contains).findFirst().map(wright -> new WorkHint(kind, wright, false))
-                .or(() -> units.stream().map(Swarm.Unit::id).filter(could::contains).findFirst().map(wright -> new WorkHint(kind, wright, true)));
+        CrewBook book = CrewBook.get(player.getServer());
+        List<UUID> going = units.stream().map(Swarm.Unit::id).filter(could::contains).toList();
+        return going.stream().filter(others::contains).findFirst().map(wright -> new WorkHint(kind, wright, false))
+                .or(() -> going.stream().filter(wright -> book.takes(player.getUUID(), wright, kind)).findFirst().or(() -> going.stream().findFirst()).map(wright -> new WorkHint(kind, wright, true)));
     }
 }
