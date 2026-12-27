@@ -54,6 +54,11 @@ public final class PartModels {
     public static final ModelResourceLocation CRYSTAL_GENERATOR_RING = id("crystal_generator_ring");
     public static final ModelResourceLocation CRYSTAL_GENERATOR_RING_ON = id("crystal_generator_ring_on");
     public static final ModelResourceLocation CRYSTAL_GENERATOR_RING_OVER = id("crystal_generator_ring_over");
+    /** What stands on it while an Overdrive Core is fitted: the capsules in its claws and the halo that turns, each with its violet light by itself. */
+    public static final ModelResourceLocation CRYSTAL_GENERATOR_DRIVE = id("crystal_generator_drive");
+    public static final ModelResourceLocation CRYSTAL_GENERATOR_DRIVE_LIT = id("crystal_generator_drive_lit");
+    public static final ModelResourceLocation CRYSTAL_GENERATOR_HALO = id("crystal_generator_halo");
+    public static final ModelResourceLocation CRYSTAL_GENERATOR_HALO_LIT = id("crystal_generator_halo_lit");
 
     /** One arm of a Beam Link, straight up, to the east of the crystal. */
     public static final ModelResourceLocation BEAM_LINK_ARM = id("beam_link_arm");
@@ -94,7 +99,8 @@ public final class PartModels {
 
     private static List<ModelResourceLocation> all() {
         List<ModelResourceLocation> ids = new java.util.ArrayList<>(List.of(PORT_LAMPS, LAB_BEAM, LAB_SCAN, CRYSTAL_GENERATOR_CRYSTAL, CRYSTAL_GENERATOR_SHARDS, CRYSTAL_GENERATOR_AMETHYST_BLOCK,
-                CRYSTAL_GENERATOR_RING, CRYSTAL_GENERATOR_RING_ON, CRYSTAL_GENERATOR_RING_OVER, BEAM_LINK_ARM));
+                CRYSTAL_GENERATOR_RING, CRYSTAL_GENERATOR_RING_ON, CRYSTAL_GENERATOR_RING_OVER, CRYSTAL_GENERATOR_DRIVE, CRYSTAL_GENERATOR_DRIVE_LIT, CRYSTAL_GENERATOR_HALO,
+                CRYSTAL_GENERATOR_HALO_LIT, BEAM_LINK_ARM));
         ids.addAll(PORT_BARS);
         ids.addAll(PORT_IRIS);
         ids.addAll(LAB_CELLS);

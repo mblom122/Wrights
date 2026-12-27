@@ -19,6 +19,10 @@
 - In JEI, every Wrights item and block now has an information page that says what it is for, the chests too.
 - The Scanning Module no longer stands alone at the end of JEI's list. It is now in the creative tab beside the other modules, and the Stack Upgrades stand beside the chests.
 - Where a wright is shown, its tier number now stands with the name, such as "Scout, Tier 1".
+- **Put fuel in a Crystal Generator with a right-click.** Hold Amethyst Shards, Amethyst Blocks or Resonance Crystals and right-click it. As many as there is room for go in. If there is no room, or you hold something else, its window opens as before.
+- **You can see an Overdrive Core in the Crystal Generator.** Four gold capsules sit in its claws and a gold halo turns over the ring. While it burns, light winds up round the crystal into the halo, lightning jumps from the capsules, and waves of light spread out.
+- **A new top on the Crystal Generator.** The power input on top is light blue like the others, and the arms below now hold the plate. The four spikes are gone.
+- **A new look for the Resonance Cable.** Black and gold, with a crystal in every joint and light on all four sides that goes from violet to light blue. While power goes through it, white light runs along it.
 - **Open a port from the menu.** Pick a port under Ports, in the list or on the map, and press **Open this port**. Its whole screen opens, also for the Personal Wrightport you carry. The button is grey, and says why, when the port is too far away or in another dimension. The screen closes when the port is broken or you go too far away.
 - **Link in the main menu.** The last button at the bottom of the B menu closes the menu and sets the controller to Link. It stays there, so you can link several things in a row.
 - **Stats of a wright.** Click a wright under Wrights to see its speed, work, reach, bag, energy, modules, home and job.

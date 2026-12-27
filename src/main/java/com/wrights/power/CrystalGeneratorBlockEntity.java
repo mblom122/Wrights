@@ -77,6 +77,12 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
             new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.78F, 0.61F, 1.0F), 0.6F);
     /** How likely a splinter comes loose from the crystal in a tick. */
     private static final float SPLINTERS = 0.25F;
+    /** The halo an Overdrive Core brings: degrees it turns in a tick at rest, while it burns, and under Resonance Overdrive; how high it hangs and how wide it is, in blocks. */
+    private static final float HALO_REST = 0.7F;
+    private static final float HALO_LIT = 4.5F;
+    private static final float HALO_OVERDRIVE = 8.0F;
+    public static final float HALO_HEIGHT = 21.95F / 16.0F;
+    public static final float HALO_RADIUS = 5.75F / 16.0F;
     private static final float SPLINTERS_OVERDRIVE = 0.45F;
     /** Where a splinter that comes loose stops narrowing with the fuel it comes from. */
     private static final float NARROWS = 0.62F;
@@ -127,6 +133,9 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     private float ring;
     private float ringBefore;
     private float ringSpeed;
+    private float halo;
+    private float haloBefore;
+    private float haloSpeed = HALO_REST;
 
     public CrystalGeneratorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CRYSTAL_GENERATOR.get(), pos, state);
@@ -299,6 +308,9 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
             ring -= 360.0F;
             ringBefore -= 360.0F;
         }
+        if (core) {
+            turnHalo(world, pos, lit, over);
+        }
         if (!lit) {
             return;
         }
@@ -314,6 +326,23 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
             double y = pos.getY() + CRYSTAL_HEIGHT + (random.nextDouble() - 0.5) * 0.5;
             double z = pos.getZ() + 0.5 + (random.nextDouble() - 0.5) * 0.3;
             world.addParticle(over && random.nextBoolean() ? OVERDRIVE_SPARK : ParticleTypes.ELECTRIC_SPARK, x, y, z, 0.0, 0.01, 0.0);
+        }
+    }
+
+    /** The halo of an Overdrive Core never rests. While it burns it turns fast, and throws off sparks. */
+    private void turnHalo(Level world, BlockPos pos, boolean lit, boolean over) {
+        haloSpeed += ((!lit ? HALO_REST : over ? HALO_OVERDRIVE : HALO_LIT) - haloSpeed) * EASE;
+        haloBefore = halo;
+        halo += haloSpeed;
+        if (halo >= 360.0F) {
+            halo -= 360.0F;
+            haloBefore -= 360.0F;
+        }
+        var random = world.random;
+        if (lit && random.nextInt(4) == 0) {
+            double angle = random.nextDouble() * Math.PI * 2.0;
+            world.addParticle(random.nextBoolean() ? OVERDRIVE_SPARK : ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5 + Math.cos(angle) * HALO_RADIUS, pos.getY() + HALO_HEIGHT,
+                    pos.getZ() + 0.5 + Math.sin(angle) * HALO_RADIUS, Math.cos(angle) * 0.03, 0.01, Math.sin(angle) * 0.03);
         }
     }
 
@@ -338,6 +367,11 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     /** Degrees the ring has turned round the crystal, the other way than the crystal turns. */
     public float ring(float partialTick) {
         return ringBefore + (ring - ringBefore) * partialTick;
+    }
+
+    /** Degrees the halo of its Overdrive Core has turned, the other way than the ring. */
+    public float halo(float partialTick) {
+        return haloBefore + (halo - haloBefore) * partialTick;
     }
 
     /** 0 while it is still, to 1 when it burns. */

@@ -41,6 +41,9 @@ import com.wrights.power.StripPulse;
  * four claws over it shoots a thin violet laser down on it, as the Crystal Grower's. A pulse of light runs up the cyan strips on the four arms outside the ring, from the foot
  * of each post to the gold tip of its claw, which flashes as it arrives; between two pulses the strips are dimmer than a still
  * generator's. Stronger and faster under Resonance Overdrive.
+ * <p>With an Overdrive Core fitted, a gold and violet capsule sits in each claw and a halo hangs over the ring, turning the other
+ * way. While it burns, strands of light wind up round the fuel into the halo, lightning jumps from the capsules to the fuel, and
+ * now and then a wave of light spreads out from the halo.
  */
 public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGeneratorBlockEntity> {
     private static final int VIOLET = 0xC79BFF;
@@ -101,6 +104,30 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
     private static final float TIP_HALF_OUT = 0.7F;
     private static final float TIP_HALF_Y = 0.6F;
     private static final float TIP_HALF_WIDE = 0.65F;
+    // What an Overdrive Core brings, in model pixels from the middle.
+    private static final int DRIVE = 0xC05CFF;
+    private static final int DRIVE_HOT = 0xFF7CF4;
+    private static final int DRIVE_WHITE = 0xFFF0FF;
+    private static final float HALO_Y = 16.0F * CrystalGeneratorBlockEntity.HALO_HEIGHT;
+    private static final float HALO_OUT = 16.0F * CrystalGeneratorBlockEntity.HALO_RADIUS;
+    /** The inner face of a capsule, where its lightning leaves it. */
+    private static final float CAPSULE_OUT = 6.95F;
+    /** The strands that wind up round the fuel: how many, in how many pieces, from where, how wide at first, and how far round they go. */
+    private static final int STRANDS = 3;
+    private static final int STRAND_PIECES = 18;
+    private static final float STRAND_FROM = 12.2F;
+    private static final float STRAND_OUT = 3.4F;
+    private static final float STRAND_ROUND = 5.2F;
+    /** A flash of lightning: how many pieces, how far it strays, and how many ticks it stands before the next. */
+    private static final int ARC_PIECES = 7;
+    private static final float ARC_STRAYS = 0.75F;
+    private static final int ARC_TICKS = 3;
+    /** Ticks between two waves out from the halo, how long one lasts, and how far it goes. */
+    private static final int WAVE_EVERY = 50;
+    private static final float WAVE_LASTS = 18.0F;
+    private static final float WAVE_TO = 10.0F;
+    /** Past this many blocks its strands and lightning are too small to see and are not drawn. */
+    private static final double DRIVE_SEEN = 40.0;
     private static final Matrix4f UPRIGHT = new Matrix4f();
     private static final Matrix4f ON_ITS_CORNER = onItsCorner();
     /** Stands for the light of the heart where the height of the wave is asked for. */
@@ -144,10 +171,18 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
         }
         pose.popPose();
 
+        boolean core = generator.core();
+        if (core) {
+            drive(pose, buffers, generator.halo(partialTick), glow, breath, now, around);
+        }
+
         if (shown != null) {
             fuel(pose, buffers, shown, glow, breath, over, now, around);
         }
 
+        if (core) {
+            driveGlow(buffers.getBuffer(RenderType.lightning()), pose, now, glow, breath);
+        }
         if (glow > 0.01F) {
             dim(buffers, pose, glow);
             VertexConsumer out = buffers.getBuffer(RenderType.lightning());
@@ -156,12 +191,18 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
             if (shown != null) {
                 lasers(out, pose, now, glow, over, shown, camera);
             }
+            if (core && camera.getPosition().distanceToSqr(generator.getBlockPos().getCenter()) < DRIVE_SEEN * DRIVE_SEEN) {
+                strands(out, pose, now, glow, over);
+                if (shown != null) {
+                    lightning(out, pose, now, glow, over, CrystalLook.of(shown), generator.getBlockPos().asLong(), camera);
+                }
+            }
             pose.translate(0.0F, PLASMA_HEIGHT, 0.0F);
             float strong = over ? 1.3F : 1.0F;
             // The plasma runs round: a wave of light goes along it.
             float run = (float) (now * (over ? 0.16 : 0.08));
             plasma(out, pose, PLASMA_TUBE * strong, run, glow * (0.55F + 0.2F * breath) * (over ? 1.0F : 0.85F));
-            halo(out, pose, HALO_REACH * strong, glow * (over ? 0.24F : 0.15F) * (0.8F + 0.2F * breath));
+            halo(out, pose, PLASMA_RADIUS, HALO_REACH * strong, glow * (over ? 0.24F : 0.15F) * (0.8F + 0.2F * breath), HALO);
             for (int bar = 0; bar < 4; bar++) {
                 pose.pushPose();
                 pose.mulPose(Axis.YP.rotationDegrees(45.0F + bar * 90.0F));
@@ -174,6 +215,129 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
             }
         }
         pose.popPose();
+    }
+
+    /** What an Overdrive Core adds to the model: the capsules in the claws, and the halo. Its violet parts breathe, faintly while nothing burns. */
+    private static void drive(PoseStack pose, MultiBufferSource buffers, float turned, float glow, float breath, double now, int around) {
+        float rest = 0.55F + 0.12F * (float) Math.sin(now * 0.06);
+        int light = Math.round(255.0F * Mth.lerp(glow, rest, 0.85F + 0.15F * breath));
+        int tint = 0xFF000000 | light << 16 | light << 8 | light;
+        pose.pushPose();
+        pose.translate(-0.5F, 0.0F, -0.5F);
+        shaded(pose, buffers, PartModels.CRYSTAL_GENERATOR_DRIVE, around);
+        PartModels.render(pose, buffers, PartModels.CRYSTAL_GENERATOR_DRIVE_LIT, PartModels.FULL_BRIGHT, tint);
+        pose.popPose();
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(turned));
+        pose.translate(-0.5F, 0.0F, -0.5F);
+        shaded(pose, buffers, PartModels.CRYSTAL_GENERATOR_HALO, around);
+        PartModels.render(pose, buffers, PartModels.CRYSTAL_GENERATOR_HALO_LIT, PartModels.FULL_BRIGHT, tint);
+        pose.popPose();
+    }
+
+    /** The soft light round the halo, there also while nothing burns, and the wave that spreads out from it now and then while something does. */
+    private static void driveGlow(VertexConsumer out, PoseStack pose, double now, float glow, float breath) {
+        pose.pushPose();
+        pose.translate(0.0F, HALO_Y / 16.0F, 0.0F);
+        halo(out, pose, HALO_OUT / 16.0F, 1.7F / 16.0F, Mth.lerp(glow, 0.10F + 0.05F * (float) Math.sin(now * 0.06), 0.34F + 0.12F * breath), DRIVE);
+        float wave = (float) (now % WAVE_EVERY) / WAVE_LASTS;
+        if (glow > 0.01F && wave < 1.0F) {
+            float far = 1.0F - (1.0F - wave) * (1.0F - wave);
+            halo(out, pose, Mth.lerp(far, HALO_OUT, WAVE_TO) / 16.0F, 0.9F / 16.0F, glow * 0.8F * (1.0F - wave), DRIVE_HOT);
+        }
+        pose.popPose();
+    }
+
+    /** Strands of light that wind up round the fuel, wider and wider, into the halo. {@code pose} is in the middle of the block. */
+    private static void strands(VertexConsumer out, PoseStack pose, double now, float glow, boolean over) {
+        float turned = (float) (now * (over ? 0.24 : 0.15) % Mth.TWO_PI);
+        float beat = (float) (now * (over ? 0.55 : 0.35) % Mth.TWO_PI);
+        pose.pushPose();
+        pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        for (int strand = 0; strand < STRANDS; strand++) {
+            float start = strand * Mth.TWO_PI / STRANDS - turned;
+            for (int piece = 0; piece < STRAND_PIECES; piece++) {
+                float a = (float) piece / STRAND_PIECES;
+                float b = (float) (piece + 1) / STRAND_PIECES;
+                float lightA = glow * strand(a, beat);
+                float lightB = glow * strand(b, beat);
+                ribbon(out, pose, start, a, b, 0.55F, argb(0.45F * lightA, DRIVE), argb(0.45F * lightB, DRIVE));
+                ribbon(out, pose, start, a, b, 0.14F, argb(0.9F * lightA, DRIVE_WHITE), argb(0.9F * lightB, DRIVE_WHITE));
+            }
+        }
+        pose.popPose();
+    }
+
+    /** How bright a strand is at a part of its way up: nothing where it starts, with beads of light that run up it. */
+    private static float strand(float up, float beat) {
+        return Math.min(1.0F, up * 3.0F) * (0.55F + 0.45F * Mth.sin(up * 9.0F - beat));
+    }
+
+    private static void ribbon(VertexConsumer out, PoseStack pose, float start, float a, float b, float half, int from, int to) {
+        // They turn against the ring, as the halo does, and wind the way that makes them rise.
+        float angleA = start + a * STRAND_ROUND;
+        float angleB = start + b * STRAND_ROUND;
+        float outA = Mth.lerp(a * a, STRAND_OUT, HALO_OUT - 0.5F);
+        float outB = Mth.lerp(b * b, STRAND_OUT, HALO_OUT - 0.5F);
+        float yA = Mth.lerp(a, STRAND_FROM, HALO_Y);
+        float yB = Mth.lerp(b, STRAND_FROM, HALO_Y);
+        float xa = outA * Mth.cos(angleA);
+        float za = outA * Mth.sin(angleA);
+        float xb = outB * Mth.cos(angleB);
+        float zb = outB * Mth.sin(angleB);
+        both(out, pose, xa, yA - half, za, xa, yA + half, za, xb, yB + half, zb, xb, yB - half, zb, from, to);
+    }
+
+    /**
+     * Lightning from each capsule in through the halo to the fuel. A flash stands a few ticks, fading, and then another takes its
+     * place or none does. Where it goes is worked out from the time, so nothing is kept. {@code pose} is in the middle of the block.
+     */
+    private static void lightning(VertexConsumer out, PoseStack pose, double now, float glow, boolean over, CrystalLook look, long seed, Camera camera) {
+        long beat = (long) Math.floor(now / ARC_TICKS);
+        float gone = (float) (now / ARC_TICKS - beat);
+        pose.pushPose();
+        pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        for (int claw = 0; claw < 4; claw++) {
+            int key = (int) (beat * 7919L + claw * 104729L + seed * 31L);
+            boolean strikes = chance(key) < (over ? 0.7F : 0.45F);
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(45.0F + claw * 90.0F));
+            dot(out, pose, CAPSULE_OUT, HALO_Y, strikes ? 1.9F : 1.2F, argb(glow * (strikes ? 0.8F - 0.3F * gone : 0.35F), DRIVE), camera);
+            if (strikes) {
+                float strength = glow * (1.0F - 0.6F * gone);
+                float toOut = look.laserOut() + 0.3F;
+                float toY = Mth.lerp(chance(key + 1), look.foot() + look.tall() * 0.5F, look.laserY());
+                float x = CAPSULE_OUT;
+                float y = HALO_Y;
+                float z = 0.0F;
+                for (int piece = 1; piece <= ARC_PIECES; piece++) {
+                    float along = (float) piece / ARC_PIECES;
+                    boolean last = piece == ARC_PIECES;
+                    float nextX = Mth.lerp(along, CAPSULE_OUT, toOut);
+                    float nextY = Mth.lerp(along * along, HALO_Y, toY) + (last ? 0.0F : (chance(key + 10 + piece) - 0.5F) * 2.0F * ARC_STRAYS);
+                    float nextZ = last ? 0.0F : (chance(key + 30 + piece) - 0.5F) * 2.0F * ARC_STRAYS;
+                    arc(out, pose, x, y, z, nextX, nextY, nextZ, 0.3F, argb(0.5F * strength, DRIVE_HOT));
+                    arc(out, pose, x, y, z, nextX, nextY, nextZ, 0.09F, argb(strength, DRIVE_WHITE));
+                    x = nextX;
+                    y = nextY;
+                    z = nextZ;
+                }
+                dot(out, pose, toOut + 0.1F, toY, 1.4F, argb(0.8F * strength, DRIVE_HOT), camera);
+            }
+            pose.popPose();
+        }
+        pose.popPose();
+    }
+
+    /** A piece of lightning: two crossed strips, seen from both sides. */
+    private static void arc(VertexConsumer out, PoseStack pose, float ax, float ay, float az, float bx, float by, float bz, float half, int colour) {
+        both(out, pose, ax, ay - half, az, ax, ay + half, az, bx, by + half, bz, bx, by - half, bz, colour, colour);
+        both(out, pose, ax, ay, az - half, ax, ay, az + half, bx, by, bz + half, bx, by, bz - half, colour, colour);
+    }
+
+    /** A number from 0 to 1 that is always the same for the same key. */
+    private static float chance(int key) {
+        return (Mth.murmurHash3Mixer(key) >>> 8) / (float) (1 << 24);
     }
 
     /**
@@ -644,24 +808,24 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
         }
     }
 
-    /** A soft, flat light round the plasma, clear at its inner and outer edge, seen from above and from below. */
-    private static void halo(VertexConsumer out, PoseStack pose, float reach, float strength) {
+    /** A soft, flat light round a ring, such as the plasma, clear at its inner and outer edge, seen from above and from below. */
+    private static void halo(VertexConsumer out, PoseStack pose, float radius, float reach, float strength, int rgb) {
         var at = pose.last();
-        int full = argb(strength, HALO);
-        int clear = HALO;
+        int full = argb(strength, rgb);
+        int clear = rgb;
         for (int piece = 0; piece < PLASMA_PIECES; piece++) {
             float a0 = Mth.TWO_PI * piece / PLASMA_PIECES;
             float a1 = Mth.TWO_PI * (piece + 1) / PLASMA_PIECES;
             for (int half = 0; half < 2; half++) {
-                float edge = PLASMA_RADIUS + (half == 0 ? -reach : reach);
-                out.addVertex(at, PLASMA_RADIUS * Mth.cos(a0), 0.0F, PLASMA_RADIUS * Mth.sin(a0)).setColor(full);
+                float edge = radius + (half == 0 ? -reach : reach);
+                out.addVertex(at, radius * Mth.cos(a0), 0.0F, radius * Mth.sin(a0)).setColor(full);
                 out.addVertex(at, edge * Mth.cos(a0), 0.0F, edge * Mth.sin(a0)).setColor(clear);
                 out.addVertex(at, edge * Mth.cos(a1), 0.0F, edge * Mth.sin(a1)).setColor(clear);
-                out.addVertex(at, PLASMA_RADIUS * Mth.cos(a1), 0.0F, PLASMA_RADIUS * Mth.sin(a1)).setColor(full);
-                out.addVertex(at, PLASMA_RADIUS * Mth.cos(a1), 0.0F, PLASMA_RADIUS * Mth.sin(a1)).setColor(full);
+                out.addVertex(at, radius * Mth.cos(a1), 0.0F, radius * Mth.sin(a1)).setColor(full);
+                out.addVertex(at, radius * Mth.cos(a1), 0.0F, radius * Mth.sin(a1)).setColor(full);
                 out.addVertex(at, edge * Mth.cos(a1), 0.0F, edge * Mth.sin(a1)).setColor(clear);
                 out.addVertex(at, edge * Mth.cos(a0), 0.0F, edge * Mth.sin(a0)).setColor(clear);
-                out.addVertex(at, PLASMA_RADIUS * Mth.cos(a0), 0.0F, PLASMA_RADIUS * Mth.sin(a0)).setColor(full);
+                out.addVertex(at, radius * Mth.cos(a0), 0.0F, radius * Mth.sin(a0)).setColor(full);
             }
         }
     }
@@ -689,9 +853,9 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
         return Math.round(255.0F * Mth.clamp(alpha, 0.0F, 1.0F)) << 24 | rgb;
     }
 
-    /** It reaches a block above the one that holds it, and the panels of the ring a little past its sides. */
+    /** It reaches a block above the one that holds it, and the wave from an Overdrive Core a little past its sides. */
     @Override
     public AABB getRenderBoundingBox(CrystalGeneratorBlockEntity generator) {
-        return new AABB(generator.getBlockPos()).expandTowards(0.0, 1.0, 0.0).inflate(0.0625, 0.0, 0.0625);
+        return new AABB(generator.getBlockPos()).expandTowards(0.0, 1.0, 0.0).inflate(0.25, 0.0, 0.25);
     }
 }
