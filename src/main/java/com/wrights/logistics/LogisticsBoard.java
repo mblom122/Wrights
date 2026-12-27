@@ -73,8 +73,8 @@ public final class LogisticsBoard {
 
     /** The network a route is listed under: where it goes to, else where it comes from, else where it was made. */
     private static List<GlobalPos> network(ServerPlayer player, StorageLedger ledger, HaulRoute route) {
-        for (GlobalPos end : java.util.Arrays.asList(route.to(), route.from())) {
-            ChestTag chest = ledger.tag(end);
+        for (HaulRoute.End end : java.util.stream.Stream.concat(route.targets().stream(), route.sources().stream()).toList()) {
+            ChestTag chest = ledger.tag(end.pos());
             if (chest != null) {
                 List<GlobalPos> network = network(player, port(player, ledger, chest));
                 if (!network.isEmpty()) {
@@ -167,10 +167,8 @@ public final class LogisticsBoard {
         for (HaulRoute route : routes(player, ledger, network)) {
             HaulRoutes.Look look = rounds.look(route);
             lines.add(new LogisticsPayloads.RouteLine(route, text(look), look.state().tone(), ledger.routes().trips(server, route.id())));
-            ends.add(route.to());
-            if (route.from() != null) {
-                ends.add(route.from());
-            }
+            route.targets().forEach(end -> ends.add(end.pos()));
+            route.sources().forEach(end -> ends.add(end.pos()));
         }
 
         int carrying = 0;
@@ -240,11 +238,24 @@ public final class LogisticsBoard {
             this.ledger = ledger;
         }
 
+        /** Of a route with several ends: that something is carried or can be, or else the worst that keeps one pair of them. */
         HaulRoutes.Look look(HaulRoute route) {
-            MinecraftServer server = player.server;
             if (route.paused()) {
                 return HaulRoutes.Look.of(HaulRoutes.State.PAUSED);
             }
+            HaulRoutes.Look told = null;
+            for (HaulRoute leg : route.legs()) {
+                HaulRoutes.Look look = leg(leg);
+                if (look.state() == HaulRoutes.State.RUNNING || look.state() == HaulRoutes.State.READY) {
+                    return look;
+                }
+                told = look.or(told);
+            }
+            return told;
+        }
+
+        private HaulRoutes.Look leg(HaulRoute route) {
+            MinecraftServer server = player.server;
             ChestTag to = ledger.tag(route.to());
             ChestTag from = ledger.tag(route.from());
             if (to == null || !to.ownedBy(route.owner())) {
@@ -345,27 +356,33 @@ public final class LogisticsBoard {
     private static Saved put(ServerPlayer player, HaulRoute asked) {
         MinecraftServer server = player.server;
         StorageLedger ledger = StorageLedger.get(server);
-        ChestTag to = end(player, ledger, asked.to());
-        ChestTag from = asked.from() == null ? null : end(player, ledger, asked.from());
-        if (to == null || from == null && asked.from() != null) {
+        List<HaulRoute.End> targets = ends(player, ledger, asked.targets());
+        List<HaulRoute.End> sources = ends(player, ledger, asked.sources());
+        if (targets == null || sources == null) {
             return Saved.NOT_TAGGED;
         }
-        if (from != null && from.pos().equals(to.pos())) {
+        if (sources.stream().anyMatch(from -> targets.stream().anyMatch(to -> to.pos().equals(from.pos())))) {
             return Saved.SAME_CHEST;
         }
-        for (ChestTag chest : from == null ? List.of(to) : List.of(to, from)) {
+        List<ChestTag> into = targets.stream().map(end -> ledger.tag(end.pos())).toList();
+        List<ChestTag> out = sources.stream().map(end -> ledger.tag(end.pos())).toList();
+        for (ChestTag chest : java.util.stream.Stream.concat(into.stream(), out.stream()).toList()) {
             StorageNets.Result may = StorageBoards.mine(player, chest.pos());
             if (!may.ok()) {
                 player.displayClientMessage(StorageEdits.message(may.outcome()), true);
                 return Saved.REFUSED;
             }
         }
-        List<GlobalPos> network = network(player, port(player, ledger, to));
+        List<GlobalPos> network = network(player, port(player, ledger, into.getFirst()));
         if (network.isEmpty()) {
             return Saved.NO_PORT;
         }
-        if (from != null && network.stream().noneMatch(port -> SharedNets.has(server, ledger, port, to) && SharedNets.has(server, ledger, port, from))) {
-            return Saved.APART;
+        // One port must have both ends of every pair.
+        for (ChestTag to : into) {
+            if (network.stream().noneMatch(port -> SharedNets.has(server, ledger, port, to))
+                    || out.stream().anyMatch(from -> network.stream().noneMatch(port -> SharedNets.has(server, ledger, port, to) && SharedNets.has(server, ledger, port, from)))) {
+                return Saved.APART;
+            }
         }
         for (ChestFilter.Rule rule : asked.what()) {
             if (!rule.take() || (rule.tag() ? !StorageEdits.knownTags(List.of(rule.id())) : BuiltInRegistries.ITEM.get(rule.id()) == Items.AIR)) {
@@ -378,10 +395,29 @@ public final class LogisticsBoard {
             return Saved.TOO_MANY;
         }
         // A route has an id of the server's own, so that nobody names one that is there.
-        ledger.routes().put(new HaulRoute(old == null ? UUID.randomUUID() : old.id(), player.getUUID(), StorageBoards.cleanName(asked.name()), from == null ? null : from.pos(), to.pos(),
+        ledger.routes().put(new HaulRoute(old == null ? UUID.randomUUID() : old.id(), player.getUUID(), StorageBoards.cleanName(asked.name()), sources, targets,
                 asked.what().stream().distinct().toList(), asked.much(), asked.count(), asked.who(), asked.most(), asked.paused(), network.getFirst()));
         HaulPlanner.wake(server, network.getFirst());
         return Saved.OK;
+    }
+
+    /**
+     * The ends of a route as they are kept: each block once, with all the sides that were named for it. Sides are for blocks where
+     * it matters which is used. Null when one of them is no tagged block of the player's.
+     */
+    @Nullable
+    private static List<HaulRoute.End> ends(ServerPlayer player, StorageLedger ledger, List<HaulRoute.End> asked) {
+        Map<GlobalPos, Integer> ends = new LinkedHashMap<>();
+        for (HaulRoute.End end : asked) {
+            ChestTag chest = end(player, ledger, end.pos());
+            if (chest == null) {
+                return null;
+            }
+            ServerLevel level = player.server.getLevel(chest.pos().dimension());
+            boolean sided = level != null && (!level.isLoaded(chest.pos().pos()) || MachineAccess.sided(level, chest.pos().pos()));
+            ends.merge(chest.pos(), sided ? end.sides() : SideTag.ALL, (one, other) -> one | other);
+        }
+        return ends.entrySet().stream().map(end -> new HaulRoute.End(end.getKey(), end.getValue())).toList();
     }
 
     /** The player's tagged chest at a block, by either half of a double one. */

@@ -32,8 +32,8 @@ public record SideTag(int id, int sides, ChestRole role, ChestFilter filter, @Nu
     public SideTag {
         sides &= ALL;
         filter = filter == null ? fresh(role) : filter;
-        restRules = restRules == null || restRules.rules().isEmpty() ? null : restRules;
-        restLines = restLines == null || restLines.wanted().isEmpty() ? null : restLines;
+        restRules = restRules == null || restRules.blank() ? null : restRules;
+        restLines = restLines == null || restLines.blank() ? null : restLines;
         fuel = role != ChestRole.MACHINE || fuel == null || fuel.equals(ChestTag.DEFAULT_FUEL) ? null
                 : List.copyOf(fuel.size() > ChestTag.MAX_FUELS ? fuel.subList(0, ChestTag.MAX_FUELS) : fuel);
     }
@@ -94,9 +94,17 @@ public record SideTag(int id, int sides, ChestRole role, ChestFilter filter, @Nu
         return !stack.isEmpty() && (filter.ruled() && filter.rules().isEmpty() || filter.matches(stack));
     }
 
+    /** How many of what this stack is a Dump or Supply tag leaves where they are, and by which of its rules: null when it leaves none. */
+    @Nullable
+    SideAccess.Leave leaves(ItemStack stack) {
+        ChestFilter.Rule rule = filter.amounts().isEmpty() ? null : filter.rule(stack);
+        int count = rule == null ? 0 : filter.amount(rule.tag(), rule.id());
+        return count <= 0 ? null : new SideAccess.Leave(rule, count);
+    }
+
     /** Whether the player has told it anything that would be lost with it. */
     public boolean told() {
-        return !filter.rules().isEmpty() || !filter.wanted().isEmpty() || !filter.items().isEmpty() || restRules != null || restLines != null || fuel != null;
+        return !filter.blank() || restRules != null || restLines != null || fuel != null;
     }
 
     CompoundTag save() {

@@ -107,7 +107,7 @@ public final class ChestFilter {
      * rules, or made from what a chest had remembered, keeps every name it had.
      */
     public static final int MAX_RULES = 64;
-    private static final ChestFilter EVERYTHING = new ChestFilter(Mode.ANY, Set.of(), Set.of(), Map.of(), List.of());
+    private static final ChestFilter EVERYTHING = new ChestFilter(Mode.ANY, Set.of(), Set.of(), Map.of(), List.of(), Map.of());
 
     private final Mode mode;
     private final Set<ResourceLocation> items;
@@ -116,6 +116,12 @@ public final class ChestFilter {
     private final Map<ResourceLocation, Integer> wanted;
     /** For a picked filter: its rules from the top. The first one that names an item decides. */
     private final List<Rule> rules;
+    /**
+     * How many a tag for some sides keeps of a thing it names, by its "Take" rule. What it keeps them for is the role's: a Machine
+     * tag is filled up to so many, a Dump or Supply tag leaves so many behind, and a Request tag asks for so many of an item tag.
+     * A thing without a number here is kept as it was before there were any.
+     */
+    private final Map<Rule, Integer> amounts;
     /**
      * What a picked filter with rules has answered, by kind of item, so that a long list is read once for each kind
      * and not once for each slot of each chest. A filter never changes: a change makes a new one, with nothing in
@@ -132,12 +138,13 @@ public final class ChestFilter {
         TAG_LOADS.incrementAndGet();
     }
 
-    private ChestFilter(Mode mode, Set<ResourceLocation> items, Set<ResourceLocation> tags, Map<ResourceLocation, Integer> wanted, List<Rule> rules) {
+    private ChestFilter(Mode mode, Set<ResourceLocation> items, Set<ResourceLocation> tags, Map<ResourceLocation, Integer> wanted, List<Rule> rules, Map<Rule, Integer> amounts) {
         this.mode = mode;
         this.items = java.util.Collections.unmodifiableSet(new LinkedHashSet<>(items));
         this.tags = java.util.Collections.unmodifiableSet(new LinkedHashSet<>(tags));
         this.wanted = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(wanted));
         this.rules = List.copyOf(rules);
+        this.amounts = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(amounts));
     }
 
     public static ChestFilter any() {
@@ -145,7 +152,7 @@ public final class ChestFilter {
     }
 
     public static ChestFilter remember(Collection<ResourceLocation> seen) {
-        return new ChestFilter(Mode.REMEMBER, new LinkedHashSet<>(seen), Set.of(), Map.of(), List.of());
+        return new ChestFilter(Mode.REMEMBER, new LinkedHashSet<>(seen), Set.of(), Map.of(), List.of(), Map.of());
     }
 
     /** A picked filter that takes these items and these tags, as filters were before they had rules. */
@@ -175,7 +182,7 @@ public final class ChestFilter {
                 (rule.tag() ? tags : items).add(rule.id());
             }
         }
-        return new ChestFilter(Mode.PICK, items, tags, Map.of(), kept);
+        return new ChestFilter(Mode.PICK, items, tags, Map.of(), kept, Map.of());
     }
 
     /** A request chest: each item with the count to keep. Counts below one are left out. */
@@ -186,7 +193,7 @@ public final class ChestFilter {
                 kept.put(line.getKey(), line.getValue());
             }
         }
-        return new ChestFilter(Mode.PICK, kept.keySet(), Set.of(), kept, List.of());
+        return new ChestFilter(Mode.PICK, kept.keySet(), Set.of(), kept, List.of(), Map.of());
     }
 
     public Mode mode() {
@@ -291,7 +298,7 @@ public final class ChestFilter {
         }
         Set<ResourceLocation> grown = new LinkedHashSet<>(items);
         grown.addAll(seen);
-        return new ChestFilter(Mode.REMEMBER, grown, Set.of(), Map.of(), List.of());
+        return new ChestFilter(Mode.REMEMBER, grown, Set.of(), Map.of(), List.of(), Map.of());
     }
 
     /** The same request with one line set. A count of zero or less removes the line. */
@@ -302,12 +309,76 @@ public final class ChestFilter {
         } else {
             next.remove(item);
         }
-        return request(next);
+        return request(next).withAmounts(amounts);
+    }
+
+    /** The numbers kept of what this names, each under a "Take" rule for the thing. */
+    public Map<Rule, Integer> amounts() {
+        return amounts;
+    }
+
+    /** How many are kept of an item or an item tag, or 0 when no number is set. */
+    public int amount(boolean tag, ResourceLocation id) {
+        return amounts.getOrDefault(new Rule(true, tag, id), 0);
+    }
+
+    private ChestFilter withAmounts(Map<Rule, Integer> next) {
+        return mode != Mode.PICK || next.equals(amounts) ? this : new ChestFilter(mode, items, tags, wanted, rules, next);
+    }
+
+    /** The same filter with a number for one thing. Zero or less takes the number away. */
+    public ChestFilter withAmount(boolean tag, ResourceLocation id, int count) {
+        Map<Rule, Integer> next = new LinkedHashMap<>(amounts);
+        if (count > 0) {
+            next.put(new Rule(true, tag, id), count);
+        } else {
+            next.remove(new Rule(true, tag, id));
+        }
+        return withAmounts(next);
+    }
+
+    /** The same filter with other rules. The numbers stay, but for those of rules that are gone. */
+    public ChestFilter withRules(List<Rule> next) {
+        ChestFilter filter = rules(next);
+        Map<Rule, Integer> kept = new LinkedHashMap<>(amounts);
+        rules.stream().filter(rule -> filter.rules.stream().noneMatch(rule::sameThing)).forEach(rule -> kept.remove(new Rule(true, rule.tag(), rule.id())));
+        return filter.withAmounts(kept);
+    }
+
+    /** Whether nothing is named here at all. */
+    public boolean blank() {
+        return items.isEmpty() && rules.isEmpty() && wanted.isEmpty() && amounts.isEmpty();
+    }
+
+    /** The first "Take" rule that lets this in, or null when none names it. */
+    @javax.annotation.Nullable
+    public Rule rule(ItemStack stack) {
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        for (Rule rule : rules) {
+            if (rule.covers(id, tag -> stack.is(TagKey.create(Registries.ITEM, tag)))) {
+                return rule.take() ? rule : null;
+            }
+        }
+        return null;
     }
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.putString("mode", mode.id());
+        if (!amounts.isEmpty()) {
+            // Written only when there are any, so that a filter without reads as it always did.
+            ListTag list = new ListTag();
+            amounts.forEach((thing, count) -> {
+                CompoundTag line = new CompoundTag();
+                line.putString("id", thing.id().toString());
+                line.putInt("count", count);
+                if (thing.tag()) {
+                    line.putBoolean("tag", true);
+                }
+                list.add(line);
+            });
+            tag.put("amounts", list);
+        }
         if (!wanted.isEmpty()) {
             CompoundTag lines = new CompoundTag();
             wanted.forEach((item, count) -> lines.putInt(item.toString(), count));
@@ -336,6 +407,19 @@ public final class ChestFilter {
     }
 
     public static ChestFilter load(CompoundTag tag) {
+        ChestFilter filter = loadNames(tag);
+        ListTag list = tag.getList("amounts", Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag line = list.getCompound(i);
+            ResourceLocation id = ResourceLocation.tryParse(line.getString("id"));
+            if (id != null) {
+                filter = filter.withAmount(line.getBoolean("tag"), id, line.getInt("count"));
+            }
+        }
+        return filter;
+    }
+
+    private static ChestFilter loadNames(CompoundTag tag) {
         if (tag.contains("wanted", Tag.TAG_COMPOUND)) {
             Map<ResourceLocation, Integer> wanted = new LinkedHashMap<>();
             CompoundTag lines = tag.getCompound("wanted");
@@ -394,12 +478,12 @@ public final class ChestFilter {
     @Override
     public boolean equals(Object other) {
         return other instanceof ChestFilter filter && mode == filter.mode && items.equals(filter.items)
-                && tags.equals(filter.tags) && wanted.equals(filter.wanted) && rules.equals(filter.rules);
+                && tags.equals(filter.tags) && wanted.equals(filter.wanted) && rules.equals(filter.rules) && amounts.equals(filter.amounts);
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(mode, items, tags, wanted, rules);
+        return java.util.Objects.hash(mode, items, tags, wanted, rules, amounts);
     }
 
     @Override

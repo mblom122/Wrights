@@ -56,6 +56,11 @@ public final class SideClicks {
         return open ? SideTag.bit(clicked) : SideTag.ALL;
     }
 
+    /** The sides after a click on one of them in a picture of the block: from all sides to only that one, and after that one more or one less. Can be 0. */
+    public static int pick(int sides, Direction clicked) {
+        return (sides & SideTag.ALL) == SideTag.ALL ? SideTag.bit(clicked) : (sides ^ SideTag.bit(clicked)) & SideTag.ALL;
+    }
+
     /** What a right-click with a role picked does. Not asked for Storage, which is always the whole block. */
     public static Step use(List<SideTag> tags, ChestRole role, Direction clicked, boolean machine, boolean open) {
         int sides = sides(role, clicked, machine, open);

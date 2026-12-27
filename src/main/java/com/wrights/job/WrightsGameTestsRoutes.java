@@ -855,4 +855,89 @@ public final class WrightsGameTestsRoutes {
         java.util.Arrays.sort(took);
         return took[took.length / 2] / 1_000_000.0D;
     }
+
+    // ------------------------------------------------------------------ several blocks, and sides
+
+    private static HaulRoute route(Scene scene, List<HaulRoute.End> from, List<HaulRoute.End> to, Much much, int count, Rule... what) {
+        return new HaulRoute(new UUID(0L, 0L), scene.owner().getUUID(), "Route", from, to, List.of(what), much, count, CrewChoice.EVERYONE, 0, false, scene.home());
+    }
+
+    private static HaulRoute.End end(Scene scene, BlockPos at, net.minecraft.core.Direction... sides) {
+        int all = 0;
+        for (net.minecraft.core.Direction side : sides) {
+            all |= com.wrights.logistics.SideTag.bit(side);
+        }
+        return new HaulRoute.End(scene.at(at), all);
+    }
+
+    /** Three routes and nothing else run a furnace: ore in at the top, coal in at the side, ingots out at the bottom. Its own tag says nothing of any of it. */
+    @GameTest(template = "test_empty", timeoutTicks = 6000)
+    public static void routesByChosenSidesRunAFurnace(GameTestHelper helper) {
+        Scene scene = Scene.of(helper, "Sides", 3);
+        BlockPos block = new BlockPos(1, 1, 2);
+        int ore = 11;
+        var ores = scene.chest(FIRST, ChestRole.SUPPLY, null, new ItemStack(Items.RAW_IRON, ore));
+        var coals = scene.chest(SECOND, ChestRole.SUPPLY, null, new ItemStack(Items.COAL, 20));
+        var ingots = scene.chest(THIRD, ChestRole.SUPPLY, null);
+        helper.getLevel().setBlockAndUpdate(helper.absolutePos(block), Blocks.FURNACE.defaultBlockState());
+        var furnace = (Container) helper.getLevel().getBlockEntity(helper.absolutePos(block));
+        var side = com.wrights.logistics.StorageEdits.side(scene.owner(), com.wrights.network.StoragePayloads.SideEdit.click(helper.absolutePos(block), ChestRole.REQUEST, net.minecraft.core.Direction.WEST));
+        helper.assertTrue(side.ok(), "The furnace was not tagged: " + side.outcome());
+        scene.save(route(scene, List.of(end(scene, FIRST)), List.of(end(scene, block, net.minecraft.core.Direction.UP)), Much.KEEP, 5, Rule.take(ResourceLocation.parse("minecraft:raw_iron"))));
+        scene.save(route(scene, List.of(end(scene, SECOND)), List.of(end(scene, block, net.minecraft.core.Direction.EAST)), Much.KEEP, 3, Rule.takeTag(ResourceLocation.parse("minecraft:coals"))));
+        scene.save(route(scene, List.of(end(scene, block, net.minecraft.core.Direction.DOWN)), List.of(end(scene, THIRD)), Much.ALL, 0));
+        int[] most = {0, 0};
+        helper.onEachTick(() -> {
+            int iron = scene.carried(Items.RAW_IRON) + scene.carried(Items.IRON_INGOT) + scene.lying(Items.RAW_IRON) + scene.lying(Items.IRON_INGOT);
+            for (Container each : List.of(ores, coals, ingots, furnace)) {
+                iron += each.countItem(Items.RAW_IRON) + each.countItem(Items.IRON_INGOT);
+            }
+            helper.assertTrue(iron == ore, "Iron was lost or made: " + iron + " of " + ore);
+            helper.assertTrue(furnace.getItem(0).getCount() <= 5 && furnace.getItem(1).getCount() <= 3, "Too much was brought: " + furnace.getItem(0) + ", " + furnace.getItem(1));
+            helper.assertTrue(furnace.getItem(1).isEmpty() || furnace.getItem(1).is(Items.COAL), "As fuel lies " + furnace.getItem(1));
+            helper.assertTrue(ingots.countItem(Items.COAL) + ingots.countItem(Items.RAW_IRON) == 0, "What was put in was carried out again");
+            most[0] = Math.max(most[0], furnace.getItem(0).getCount());
+            most[1] = Math.max(most[1], furnace.getItem(1).getCount());
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ingots.countItem(Items.IRON_INGOT) == ore && scene.trips().isEmpty(), "Not all smelted yet: " + ingots.countItem(Items.IRON_INGOT) + " of " + ore);
+            helper.assertTrue(most[0] == 5 && most[1] == 3, "It was never filled up: " + most[0] + " and " + most[1]);
+        });
+    }
+
+    /** Two blocks to take from and two to keep a number in, all in one route. The first of each comes first. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void oneRouteServesSeveralBlocks(GameTestHelper helper) {
+        Scene scene = Scene.of(helper, "Several", 2);
+        BlockPos fourth = new BlockPos(1, 1, 2);
+        var one = scene.chest(FIRST, ChestRole.STORAGE, null, new ItemStack(Items.COBBLESTONE, 9));
+        var two = scene.chest(SECOND, ChestRole.STORAGE, null, new ItemStack(Items.COBBLESTONE, 30));
+        var here = scene.chest(THIRD, ChestRole.SUPPLY, null);
+        var there = scene.chest(fourth, ChestRole.SUPPLY, null);
+        scene.kept(Items.COBBLESTONE, 39, FIRST, SECOND, THIRD, fourth);
+        HaulRoute route = scene.save(route(scene, List.of(end(scene, FIRST), end(scene, SECOND)), List.of(end(scene, THIRD), end(scene, fourth)), Much.KEEP, 12, Rule.take(COBBLE)));
+        helper.assertTrue(route.sources().size() == 2 && route.targets().size() == 2, "Saved as " + route);
+        // A chest is the same all round, so a side chosen for it is not kept.
+        HaulRoute sides = scene.save(new HaulRoute(route.id(), route.owner(), route.name(), route.sources(), List.of(end(scene, THIRD, net.minecraft.core.Direction.UP), end(scene, fourth)),
+                route.what(), route.much(), route.count(), route.who(), 0, false, route.home()));
+        helper.assertTrue(!sides.targets().getFirst().chosen(), "A barrel is used by one side");
+        helper.onEachTick(() -> helper.assertTrue(here.countItem(Items.COBBLESTONE) <= 12 && there.countItem(Items.COBBLESTONE) <= 12,
+                "Too many were brought: " + here.countItem(Items.COBBLESTONE) + " and " + there.countItem(Items.COBBLESTONE)));
+        helper.succeedWhen(() -> scene.done(here.countItem(Items.COBBLESTONE) == 12 && there.countItem(Items.COBBLESTONE) == 12 && one.countItem(Items.COBBLESTONE) == 0 && two.countItem(Items.COBBLESTONE) == 15,
+                route, State.ENOUGH, here.countItem(Items.COBBLESTONE) + " and " + there.countItem(Items.COBBLESTONE) + ", left " + one.countItem(Items.COBBLESTONE) + " and " + two.countItem(Items.COBBLESTONE)));
+    }
+
+    /** One of the blocks is taken away while the route runs: the others go on, and nothing is lost. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void aRouteGoesOnWhenOneOfItsBlocksIsGone(GameTestHelper helper) {
+        Scene scene = Scene.of(helper, "Goes on", 2);
+        BlockPos fourth = new BlockPos(1, 1, 2);
+        scene.chest(FIRST, ChestRole.STORAGE, null);
+        scene.chest(SECOND, ChestRole.STORAGE, null, new ItemStack(Items.COBBLESTONE, 20));
+        var to = scene.chest(THIRD, ChestRole.SUPPLY, null);
+        scene.kept(Items.COBBLESTONE, 20, FIRST, SECOND, THIRD, fourth);
+        scene.save(route(scene, List.of(end(scene, FIRST), end(scene, SECOND)), List.of(end(scene, THIRD)), Much.ALL, 0, Rule.take(COBBLE)));
+        helper.getLevel().destroyBlock(helper.absolutePos(FIRST), true);
+        helper.succeedWhen(() -> helper.assertTrue(scene.settled(to.countItem(Items.COBBLESTONE) == 20), "Not all brought yet: " + to.countItem(Items.COBBLESTONE)));
+    }
 }

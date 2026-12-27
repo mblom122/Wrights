@@ -215,6 +215,20 @@ class StoragePayloadsTest {
     }
 
     @Test
+    void aNumberForAnItemOrAGroupArrivesAndSoDoTheNumbersOfAFilter() {
+        for (boolean tag : new boolean[] {true, false}) {
+            var set = new StoragePayloads.SetAmount(at(3), 2, tag, tag ? ORES : COAL, 32);
+            assertEquals(set, sent(StoragePayloads.SetAmount.STREAM_CODEC, set));
+        }
+        assertEquals(StoragePayloads.MAX_COUNT, sent(StoragePayloads.SetAmount.STREAM_CODEC, new StoragePayloads.SetAmount(at(3), 0, false, COAL, Integer.MAX_VALUE)).count());
+        var filter = ChestFilter.pick(List.of(IRON), List.of(ORES)).withAmount(false, IRON, 9).withAmount(true, ORES, 40);
+        var asks = ChestFilter.request(Map.of(COAL, 5)).withAmount(true, ORES, 7);
+        var tags = new StoragePayloads.Tags(List.of(new StoragePayloads.TagView(POS, Optional.empty(), ChestRole.STORAGE, filter, 0, ""),
+                new StoragePayloads.TagView(POS, Optional.empty(), ChestRole.REQUEST, asks, 0, "")));
+        assertEquals(tags, sent(StoragePayloads.Tags.STREAM_CODEC, tags));
+    }
+
+    @Test
     void aWantedCountAndAPriorityArrive() {
         assertEquals(new StoragePayloads.SetWant(POS, COAL, 64), sent(StoragePayloads.SetWant.STREAM_CODEC, new StoragePayloads.SetWant(POS, COAL, 64)));
         assertEquals(StoragePayloads.MAX_COUNT,

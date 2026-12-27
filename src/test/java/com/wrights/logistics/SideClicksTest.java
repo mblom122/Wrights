@@ -77,4 +77,14 @@ class SideClicksTest {
         assertEquals(Do.FULL, SideClicks.use(tags, ChestRole.DUMP, Direction.UP, false, true).what());
         assertTrue(SideClicks.use(tags, ChestRole.REQUEST, Direction.EAST, false, true).what() == Do.MORE);
     }
+
+    @Test
+    void aClickInThePictureGoesFromAllSidesToOneAndThenOneMoreOrLess() {
+        int top = SideTag.bit(net.minecraft.core.Direction.UP);
+        int east = SideTag.bit(net.minecraft.core.Direction.EAST);
+        assertEquals(top, SideClicks.pick(SideTag.ALL, net.minecraft.core.Direction.UP));
+        assertEquals(top | east, SideClicks.pick(top, net.minecraft.core.Direction.EAST));
+        assertEquals(east, SideClicks.pick(top | east, net.minecraft.core.Direction.UP));
+        assertEquals(0, SideClicks.pick(east, net.minecraft.core.Direction.EAST));
+    }
 }

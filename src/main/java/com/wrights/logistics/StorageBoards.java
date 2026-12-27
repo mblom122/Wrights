@@ -558,7 +558,7 @@ public final class StorageBoards {
                 at = i;
             }
         }
-        ChestFilter next = ChestFilter.rules(at >= 0 ? FilterRules.remove(rules, at) : FilterRules.add(rules, take));
+        ChestFilter next = tag.filter().withRules(at >= 0 ? FilterRules.remove(rules, at) : FilterRules.add(rules, take));
         return done(player, put(player, found.tag().edit(ask.part(), old -> old.withFilter(next))));
     }
 
@@ -590,7 +590,33 @@ public final class StorageBoards {
         if (!changed) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
-        return done(player, put(player, found.tag().edit(ask.part(), old -> old.withFuel(ask.action() == StoragePayloads.FuelEdit.USUAL ? null : fuels))));
+        ChestFilter filter = ask.action() == StoragePayloads.FuelEdit.REMOVE ? tag.filter().withAmount(false, item, 0) : tag.filter();
+        return done(player, put(player, found.tag().edit(ask.part(), old -> old.withFilter(filter).withFuel(ask.action() == StoragePayloads.FuelEdit.USUAL ? null : fuels))));
+    }
+
+    /**
+     * Sets how many of a thing one of a block's tags keeps: see {@link ChestFilter#amounts}. For a Request tag this is a line of
+     * its own, and zero takes it away. For the others it is a number on a rule or a fuel the tag has, and zero is the usual.
+     */
+    public static Result amount(ServerPlayer player, StoragePayloads.SetAmount ask) {
+        Result found = mine(player, ask.pos());
+        if (!found.ok()) {
+            return done(player, found);
+        }
+        ChestTag tag = one(found.tag(), ask.part());
+        ChestFilter filter = tag == null ? null : tag.filter();
+        boolean request = tag != null && tag.role() == ChestRole.REQUEST;
+        boolean known = ask.tag() ? StorageEdits.knownTags(List.of(ask.id())) : BuiltInRegistries.ITEM.get(ask.id()) != Items.AIR;
+        // A whole chest asks for items by name only: its lines are counted in the chest index, by kind.
+        boolean fits = tag == null ? false : request ? (!ask.tag() || ask.part() != 0) && (ask.count() == 0 || known && (filter.wanted(ask.id()) > 0 && !ask.tag()
+                || filter.amount(ask.tag(), ask.id()) > 0 || filter.wanted().size() + filter.amounts().size() < StoragePayloads.MAX_NAMES))
+                : ruled(tag, ask.part()) && tag.role() != ChestRole.STORAGE && (ask.count() == 0 || !ask.tag() && tag.role() == ChestRole.MACHINE && tag.fuels().contains(ask.id())
+                        || filter.rules().stream().anyMatch(rule -> rule.take() && rule.tag() == ask.tag() && rule.id().equals(ask.id())));
+        if (!fits) {
+            return done(player, Result.of(Outcome.NO_TAG));
+        }
+        ChestFilter next = request && !ask.tag() ? filter.want(ask.id(), ask.count()) : filter.withAmount(ask.tag(), ask.id(), ask.count());
+        return done(player, put(player, found.tag().edit(ask.part(), old -> old.withFilter(next))));
     }
 
     /** One change to the rules of a storage chest's picked filter. */
@@ -620,7 +646,11 @@ public final class StorageBoards {
         if (next == rules) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
-        return done(player, put(player, found.tag().edit(ask.part(), old -> old.withFilter(ChestFilter.rules(next)))));
+        // A rule that names a tag instead of its item keeps the number that was set for it.
+        int kept = ask.action() == StoragePayloads.RuleEdit.TO_TAG && ask.index() >= 0 && ask.index() < rules.size()
+                ? tag.filter().amount(rules.get(ask.index()).tag(), rules.get(ask.index()).id()) : 0;
+        ChestFilter changed = kept > 0 && tag.filter().amount(true, rule.id()) == 0 ? tag.filter().withRules(next).withAmount(true, rule.id(), kept) : tag.filter().withRules(next);
+        return done(player, put(player, found.tag().edit(ask.part(), old -> old.withFilter(changed))));
     }
 
     /** Sorts one of the player's tagged chests, or changes the way it sorts. Nothing in it is added, lost or changed. */

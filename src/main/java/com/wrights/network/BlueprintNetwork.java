@@ -282,6 +282,8 @@ public final class BlueprintNetwork {
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.rule((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.FuelEdit.TYPE, StoragePayloads.FuelEdit.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.fuel((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.SetAmount.TYPE, StoragePayloads.SetAmount.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.amount((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.SortAsk.TYPE, StoragePayloads.SortAsk.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.sort((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.PageAsk.TYPE, StoragePayloads.PageAsk.STREAM_CODEC,

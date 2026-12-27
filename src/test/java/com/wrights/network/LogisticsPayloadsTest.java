@@ -69,4 +69,11 @@ class LogisticsPayloadsTest {
             assertEquals(control, sent(RoutesControl.STREAM_CODEC, control));
         }
     }
+
+    @Test
+    void aRouteWithSeveralBlocksAndSidesArrives() {
+        RouteSet set = new RouteSet(new HaulRoute(new UUID(1, 2), new UUID(3, 4), "Many", List.of(new HaulRoute.End(at(1), 1), new HaulRoute.End(at(2))),
+                List.of(new HaulRoute.End(at(3), 34), new HaulRoute.End(at(4)), new HaulRoute.End(at(5), 2)), List.of(), Much.ALL, 1, SOME, 0, false, at(0)));
+        assertEquals(set, sent(RouteSet.STREAM_CODEC, set));
+    }
 }

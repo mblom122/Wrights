@@ -44,7 +44,7 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         label = label == null ? ChestLabel.DEFAULT : label;
         // Nothing worth keeping is kept as nothing, so that two tags that act the same are the same.
         restRules = restRules == null || !restRules.locked() || !restRules.wanted().isEmpty() ? null : restRules;
-        restLines = restLines == null || restLines.wanted().isEmpty() ? null : restLines;
+        restLines = restLines == null || restLines.blank() ? null : restLines;
         fuel = fuel == null || fuel.equals(DEFAULT_FUEL) ? null : java.util.List.copyOf(fuel.size() > MAX_FUELS ? fuel.subList(0, MAX_FUELS) : fuel);
         parts = java.util.List.copyOf(parts.size() > SideTag.MOST ? parts.subList(0, SideTag.MOST) : parts);
     }

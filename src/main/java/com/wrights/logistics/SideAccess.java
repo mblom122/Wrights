@@ -26,16 +26,30 @@ final class SideAccess extends ItemAccess {
     record Face(Direction side, ItemAccess access) {
     }
 
+    /**
+     * Some of what lies there that stays.
+     *
+     * @param of    what is counted together: all that one rule names
+     * @param count how many of it stay
+     */
+    record Leave(Object of, int count) {
+    }
+
     private final List<Face> faces;
     /** What is shown of what the sides give; null shows everything that lies there, also what they never give. */
     @javax.annotation.Nullable
     private final Predicate<ItemStack> shown;
+    /** What stays of each kind, and is not shown; null when nothing does. */
+    @javax.annotation.Nullable
+    private final java.util.function.Function<ItemStack, Leave> leave;
     /** The number of the first slot of each side, and after the last how many there are. */
     private final int[] starts;
 
-    private SideAccess(List<Face> faces, @javax.annotation.Nullable Predicate<ItemStack> shown) {
+    private SideAccess(List<Face> faces, @javax.annotation.Nullable Predicate<ItemStack> shown,
+            @javax.annotation.Nullable java.util.function.Function<ItemStack, Leave> leave) {
         this.faces = faces;
         this.shown = shown;
+        this.leave = leave;
         this.starts = new int[faces.size() + 1];
         for (int i = 0; i < faces.size(); i++) {
             starts[i + 1] = starts[i] + faces.get(i).access().slots();
@@ -52,12 +66,17 @@ final class SideAccess extends ItemAccess {
                 faces.add(new Face(side, ItemAccess.of(handler, entity)));
             }
         }
-        return new SideAccess(List.copyOf(faces), null);
+        return new SideAccess(List.copyOf(faces), null, null);
     }
 
     /** The same sides, showing only some of what can be taken out: a furnace shows its fuel below too, and never gives it. */
     SideAccess only(Predicate<ItemStack> next) {
-        return new SideAccess(faces, next);
+        return new SideAccess(faces, next, leave);
+    }
+
+    /** The same sides without what is to stay: the first items of each kind are not shown, and cannot be taken. */
+    SideAccess leaving(java.util.function.Function<ItemStack, Leave> next) {
+        return new SideAccess(faces, shown, next);
     }
 
     /** Each side by itself, to put things in through. */
@@ -85,6 +104,21 @@ final class SideAccess extends ItemAccess {
     /** Empty also for a slot that another side has shown already, and for what is not to be shown. */
     @Override
     public ItemStack stack(int slot) {
+        ItemStack stack = all(slot);
+        Leave stays = leave == null || stack.isEmpty() ? null : leave.apply(stack);
+        if (stays == null) {
+            return stack;
+        }
+        int left = stays.count();
+        for (int before = 0; before < slot && left > 0; before++) {
+            ItemStack other = all(before);
+            Leave same = other.isEmpty() ? null : leave.apply(other);
+            left -= same != null && same.of().equals(stays.of()) ? other.getCount() : 0;
+        }
+        return left <= 0 ? stack : left >= stack.getCount() ? ItemStack.EMPTY : stack.copyWithCount(stack.getCount() - left);
+    }
+
+    private ItemStack all(int slot) {
         int at = face(slot);
         ItemStack stack = stack(faces.get(at), slot - starts[at]);
         if (stack.isEmpty() || shown != null && (!shown.test(stack) || !faces.get(at).access().gives(slot - starts[at]))) {
@@ -110,7 +144,8 @@ final class SideAccess extends ItemAccess {
     @Override
     public ItemStack extract(int slot, int count) {
         int at = face(slot);
-        return stack(slot).isEmpty() ? ItemStack.EMPTY : faces.get(at).access().extract(slot - starts[at], count);
+        ItemStack stack = stack(slot);
+        return stack.isEmpty() ? ItemStack.EMPTY : faces.get(at).access().extract(slot - starts[at], leave == null ? count : Math.min(count, stack.getCount()));
     }
 
     @Override

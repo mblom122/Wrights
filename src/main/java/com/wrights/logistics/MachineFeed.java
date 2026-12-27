@@ -12,9 +12,11 @@ import javax.annotation.Nullable;
 
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import com.wrights.WrightsMod;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -223,12 +225,46 @@ public final class MachineFeed {
         if (side == null) {
             return Room.NONE;
         }
-        int held = (int) Math.min(Integer.MAX_VALUE, side.count(item));
+        Fill fill = Fill.of(machine, stack);
+        int held = fill.held(side, item);
         if (!burnt && sides.cooks() != null && round.book.incoming(machine.pos()).keySet().stream().anyMatch(other -> other != item && !fuel(machine, other))) {
             // A furnace works on one kind at a time, and another is on its way.
             return new Room(true, held, 0);
         }
-        return new Room(true, held, Math.max(0, Math.min(stack.getCount() - held, MachineAccess.takes(side, stack)) - round.book.incoming(machine.pos(), item)));
+        return new Room(true, held, Math.max(0, Math.min(fill.limit() - held - fill.incoming(round, machine.pos(), item),
+                MachineAccess.takes(side, stack) - round.book.incoming(machine.pos(), item))));
+    }
+
+    /**
+     * How many of an item a machine is filled up to: the number the player set for it, or else a stack.
+     *
+     * @param of what is counted together, when the number is for all that is in an item tag
+     */
+    private record Fill(int limit, @Nullable TagKey<Item> of) {
+        static Fill of(ChestTag machine, ItemStack stack) {
+            ChestFilter filter = machine.filter();
+            boolean burnt = fuel(machine, stack.getItem());
+            ChestFilter.Rule rule = filter.amounts().isEmpty() ? null : burnt ? ChestFilter.Rule.take(BuiltInRegistries.ITEM.getKey(stack.getItem())) : filter.rule(stack);
+            int count = rule == null ? 0 : filter.amount(rule.tag(), rule.id());
+            return count <= 0 ? new Fill(stack.getMaxStackSize(), null) : new Fill(count, rule.tag() ? TagKey.create(Registries.ITEM, rule.id()) : null);
+        }
+
+        int held(ItemAccess side, Item item) {
+            long held = 0L;
+            if (of == null) {
+                held = side.count(item);
+            } else {
+                for (int slot = 0; slot < side.slots(); slot++) {
+                    held += side.stack(slot).is(of) ? side.stack(slot).getCount() : 0;
+                }
+            }
+            return (int) Math.min(Integer.MAX_VALUE, held);
+        }
+
+        int incoming(HaulRound round, GlobalPos machine, Item item) {
+            return of == null ? round.book.incoming(machine, item)
+                    : round.book.incoming(machine).entrySet().stream().filter(coming -> new ItemStack(coming.getKey()).is(of)).mapToInt(Map.Entry::getValue).sum();
+        }
     }
 
     /** Something the machine is fed, when what waits in it is down to half a stack or less. */
@@ -252,10 +288,12 @@ public final class MachineFeed {
             if (sides.cooks() != null && coming != null && coming != item || !feed(machine, stack) || !MachineAccess.makes(round.level, sides, stack)) {
                 continue;
             }
-            int held = (int) Math.min(Integer.MAX_VALUE, sides.input().count(item));
-            int incoming = round.book.incoming(machine.pos(), item);
-            int limit = stack.getCount();
-            int room = Math.min(limit - held, MachineAccess.takes(sides.input(), stack)) - incoming;
+            Fill fill = Fill.of(machine, stack);
+            int held = fill.held(sides.input(), item);
+            int incoming = fill.incoming(round, machine.pos(), item);
+            int takes = MachineAccess.takes(sides.input(), stack);
+            int limit = Math.min(fill.limit(), held + takes);
+            int room = Math.min(limit - held, takes) - incoming;
             if (room > 0 && HaulRules.refill(held, incoming, limit)) {
                 return new HaulPlanner.Move(source.chest(), machine, item, Math.min(room, source.count()));
             }
@@ -293,8 +331,9 @@ public final class MachineFeed {
                 // Whatever fuel is on its way counts: two wrights never bring a stack each.
                 incoming += round.book.incoming(machine.pos(), BuiltInRegistries.ITEM.get(other));
             }
-            int limit = stack.getCount();
-            int room = Math.min(limit - held, MachineAccess.takes(side, stack)) - incoming;
+            int takes = MachineAccess.takes(side, stack);
+            int limit = Math.min(Fill.of(machine, stack).limit(), held + takes);
+            int room = Math.min(limit - held, takes) - incoming;
             if (room <= 0 || !HaulRules.refill(held, incoming, limit)) {
                 continue;
             }
@@ -372,7 +411,7 @@ public final class MachineFeed {
 
     /**
      * Puts what the trip carries into the machine: fuel into the fuel slot, what it is fed into the input, as far
-     * as each takes it and never more than a stack of a kind. The rest stays cargo.
+     * as each takes it and never more than the number set for it, or else a stack of a kind. The rest stays cargo.
      *
      * @param most how many may lie there afterwards, for a route that keeps a number there
      */
@@ -388,7 +427,8 @@ public final class MachineFeed {
                 continue;
             }
             ItemAccess side = fuel(machine, stack.getItem()) ? sides.fuel() : sides.input();
-            int room = (int) Math.max(0L, Math.min(most, stack.getMaxStackSize()) - side.count(stack.getItem()));
+            Fill fill = Fill.of(machine, stack);
+            int room = (int) Math.max(0L, Math.min(fill.limit() - fill.held(side, stack.getItem()), most - side.count(stack.getItem())));
             if (!load(ledger, machine.pos(), side, stack, Math.min(Math.min(room, stack.getCount()), MachineAccess.takes(side, stack)))) {
                 return;
             }

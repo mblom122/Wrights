@@ -65,12 +65,32 @@ public final class LogisticsPayloads {
         return HaulKind.values()[Math.clamp(index, 0, HaulKind.values().length - 1)];
     }
 
+    private static void writeEnds(FriendlyByteBuf buf, List<HaulRoute.End> ends) {
+        buf.writeByte(ends.size());
+        for (HaulRoute.End end : ends) {
+            buf.writeGlobalPos(end.pos());
+            buf.writeByte(end.sides());
+        }
+    }
+
+    private static List<HaulRoute.End> readEnds(FriendlyByteBuf buf) {
+        int size = buf.readByte();
+        if (size < 0 || size > HaulRoute.MAX_ENDS) {
+            throw new io.netty.handler.codec.DecoderException("Too many blocks in a route: " + size);
+        }
+        List<HaulRoute.End> ends = new ArrayList<>();
+        for (int i = 0; i < size; i++) {
+            ends.add(new HaulRoute.End(buf.readGlobalPos(), buf.readByte()));
+        }
+        return ends;
+    }
+
     static void writeRoute(FriendlyByteBuf buf, HaulRoute route) {
         buf.writeUUID(route.id());
         buf.writeUUID(route.owner());
         buf.writeUtf(route.name(), ChestTag.MAX_NAME);
-        buf.writeOptional(Optional.ofNullable(route.from()), (out, at) -> out.writeGlobalPos(at));
-        buf.writeGlobalPos(route.to());
+        writeEnds(buf, route.sources());
+        writeEnds(buf, route.targets());
         buf.writeByte(route.what().size());
         route.what().forEach(rule -> StoragePayloads.writeRule(buf, rule));
         buf.writeByte(route.much().ordinal());
@@ -85,8 +105,11 @@ public final class LogisticsPayloads {
         UUID id = buf.readUUID();
         UUID owner = buf.readUUID();
         String name = buf.readUtf(ChestTag.MAX_NAME);
-        GlobalPos from = buf.readOptional(in -> in.readGlobalPos()).orElse(null);
-        GlobalPos to = buf.readGlobalPos();
+        List<HaulRoute.End> sources = readEnds(buf);
+        List<HaulRoute.End> targets = readEnds(buf);
+        if (targets.isEmpty()) {
+            throw new io.netty.handler.codec.DecoderException("A route that goes nowhere");
+        }
         int size = buf.readByte();
         if (size < 0 || size > HaulRoute.MAX_WHAT) {
             throw new io.netty.handler.codec.DecoderException("Too many lines in a route: " + size);
@@ -98,7 +121,7 @@ public final class LogisticsPayloads {
         HaulRoute.Much much = HaulRoute.Much.at(buf.readByte());
         int count = buf.readVarInt();
         CrewChoice who = CrewChoice.read(buf);
-        return new HaulRoute(id, owner, name, from, to, what, much, count, who, buf.readVarInt(), buf.readBoolean(), buf.readGlobalPos());
+        return new HaulRoute(id, owner, name, sources, targets, what, much, count, who, buf.readVarInt(), buf.readBoolean(), buf.readGlobalPos());
     }
 
     /** Asks for the network of ports that one is in, or the nearest one with chests when empty. */

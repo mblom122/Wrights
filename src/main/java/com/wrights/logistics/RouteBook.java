@@ -48,7 +48,36 @@ public final class RouteBook {
     }
 
     RouteBook(Runnable dirty) {
-        this.dirty = dirty;
+        this.dirty = () -> {
+            brought = null;
+            dirty.run();
+        };
+    }
+
+    /** By block, the routes that put things in through sides the player chose. Made anew after every change. */
+    @Nullable
+    private Map<GlobalPos, List<HaulRoute>> brought;
+
+    /**
+     * The routes that bring something to this block straight through some of its sides. What they bring is not taken out of it
+     * again by its tags or by another route, so that nothing goes round and round.
+     */
+    List<HaulRoute> bringing(GlobalPos block) {
+        if (routes.isEmpty()) {
+            return List.of();
+        }
+        if (brought == null) {
+            Map<GlobalPos, List<HaulRoute>> found = new HashMap<>();
+            for (LinkedHashMap<UUID, HaulRoute> own : routes.values()) {
+                for (HaulRoute route : own.values()) {
+                    if (!route.paused() && route.targets().stream().anyMatch(HaulRoute.End::chosen)) {
+                        route.legs().stream().filter(leg -> leg.targets().getFirst().chosen()).forEach(leg -> found.computeIfAbsent(leg.to(), key -> new ArrayList<>()).add(leg));
+                    }
+                }
+            }
+            brought = found;
+        }
+        return brought.getOrDefault(block, List.of());
     }
 
     // ------------------------------------------------------------------ what goes on by itself
@@ -150,7 +179,7 @@ public final class RouteBook {
 
     /** Whether a route goes from this chest or to it. */
     boolean uses(GlobalPos chest) {
-        return routes.values().stream().anyMatch(own -> own.values().stream().anyMatch(route -> chest.equals(route.from()) || chest.equals(route.to())));
+        return routes.values().stream().anyMatch(own -> own.values().stream().anyMatch(route -> route.uses(chest)));
     }
 
     /** The tag of a chest went over to the other half of it. */
@@ -238,6 +267,7 @@ public final class RouteBook {
     }
 
     void load(CompoundTag tag) {
+        brought = null;
         for (Tag each : tag.getList("rules", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
             GlobalPos port = ChestTag.readPos(entry, "port");

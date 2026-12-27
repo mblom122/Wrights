@@ -223,10 +223,14 @@ public final class StorageEdits {
     /** What one side of a block is called: see {@link #sideNames}. */
     public static String sideKey(net.minecraft.world.level.block.state.BlockState block, Direction side) {
         var facing = net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
-        if (side.getAxis().isVertical() || !block.hasProperty(facing)) {
+        return sideKey(block.hasProperty(facing) ? block.getValue(facing) : null, side);
+    }
+
+    /** As {@link #sideKey(net.minecraft.world.level.block.state.BlockState, Direction)}, for a block that faces that way, or with null has no front. */
+    public static String sideKey(@javax.annotation.Nullable Direction front, Direction side) {
+        if (side.getAxis().isVertical() || front == null) {
             return "hud.wrights.side_" + side.getName();
         }
-        Direction front = block.getValue(facing);
         // Seen by a player who looks at the front, so their left is the block's own right.
         return "hud.wrights.side_" + (side == front ? "front" : side == front.getOpposite() ? "back" : side == front.getClockWise() ? "left" : "right");
     }

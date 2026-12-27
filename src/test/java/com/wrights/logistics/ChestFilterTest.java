@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -207,5 +208,25 @@ class ChestFilterTest {
         assertEquals(request, ChestFilter.load(request.save()));
         assertSame(ChestFilter.any(), ChestFilter.load(ChestFilter.any().save()));
         assertSame(ChestFilter.any(), ChestFilter.load(new net.minecraft.nbt.CompoundTag()), "A missing filter takes anything");
+    }
+
+    @Test
+    void theNumbersOfAFilterSurviveSavingAndGoWithTheirRules() {
+        ResourceLocation coal = ResourceLocation.parse("minecraft:coal");
+        ResourceLocation ores = ResourceLocation.parse("c:ores");
+        ChestFilter plain = ChestFilter.rules(java.util.List.of(ChestFilter.Rule.take(coal), ChestFilter.Rule.takeTag(ores)));
+        assertFalse(plain.save().contains("amounts"), "Without numbers it is saved as before");
+        ChestFilter filter = plain.withAmount(false, coal, 32).withAmount(true, ores, 8);
+        assertEquals(filter, ChestFilter.load(filter.save()));
+        assertEquals(32, filter.amount(false, coal));
+        assertEquals(0, filter.amount(true, coal));
+        assertNotEquals(plain, filter);
+        assertEquals(plain, filter.withAmount(false, coal, 0).withAmount(true, ores, 0));
+        ChestFilter fewer = filter.withRules(java.util.List.of(ChestFilter.Rule.takeTag(ores)));
+        assertEquals(java.util.Map.of(ChestFilter.Rule.takeTag(ores), 8), fewer.amounts());
+        ChestFilter asks = ChestFilter.request(java.util.Map.of(coal, 5)).withAmount(true, ores, 9);
+        assertEquals(asks, ChestFilter.load(asks.save()));
+        assertEquals(9, asks.want(coal, 6).amount(true, ores), "Another line changed and this one went");
+        assertFalse(asks.want(coal, 0).blank());
     }
 }

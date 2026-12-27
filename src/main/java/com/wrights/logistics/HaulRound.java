@@ -76,7 +76,7 @@ final class HaulRound {
     @Nullable
     private List<HaulRoute> routes;
     /** What {@link HaulRoutes} has found out about routes that go in a circle, by item. */
-    final Map<Item, Map<UUID, String>> circles = new HashMap<>();
+    final Map<Item, Map<HaulRoute, String>> circles = new HashMap<>();
     /** How many a route could take of one of its lines, by the route and the line. */
     final Map<List<Object>, Long> totals = new HashMap<>();
     @Nullable
@@ -140,11 +140,14 @@ final class HaulRound {
         return reach.contains(chest.pos());
     }
 
-    /** The routes of the port's owner whose ends are both in this net, in the order they are tried. Paused ones too. */
+    /**
+     * The routes of the port's owner, in the order they are tried, each as {@link HaulRoute#legs} from one block to one, and of
+     * those the ones whose ends are both in this net. Paused ones too.
+     */
     List<HaulRoute> routes() {
         if (routes == null) {
             UUID owner = home == null ? null : WrightLedger.get(level.getServer()).owner(home.dimension(), home.pos());
-            routes = ledger.routes().routes(owner).stream().filter(route -> end(route.to(), owner) && (route.from() == null || end(route.from(), owner))).toList();
+            routes = ledger.routes().routes(owner).stream().flatMap(route -> route.legs().stream()).filter(route -> end(route.to(), owner) && (route.from() == null || end(route.from(), owner))).toList();
         }
         return routes;
     }

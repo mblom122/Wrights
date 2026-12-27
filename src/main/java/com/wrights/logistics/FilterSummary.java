@@ -65,6 +65,7 @@ public final class FilterSummary {
                 for (Map.Entry<ResourceLocation, Integer> line : filter.wanted().entrySet()) {
                     all.add(itemName.apply(line.getKey()) + " " + line.getValue());
                 }
+                filter.amounts().forEach((thing, count) -> all.add((thing.tag() ? tagName : itemName).apply(thing.id()) + " " + count));
             }
             case STORAGE, MACHINE -> {
                 if (filter.mode() == ChestFilter.Mode.ANY) {
@@ -73,7 +74,8 @@ public final class FilterSummary {
                 if (filter.ruled()) {
                     // What it takes in the order of its rules, then what it leaves out. A "Not" that changes nothing is not said.
                     FilterRules.Summary rules = FilterRules.summary(filter.rules(), tag -> java.util.Set.of());
-                    rules.takes().forEach(rule -> all.add((rule.tag() ? tagName : itemName).apply(rule.id())));
+                    rules.takes().forEach(rule -> all.add((rule.tag() ? tagName : itemName).apply(rule.id())
+                            + (filter.amount(rule.tag(), rule.id()) > 0 ? " " + filter.amount(rule.tag(), rule.id()) : "")));
                     rules.nots().forEach(rule -> all.add(NOT + (rule.tag() ? tagName : itemName).apply(rule.id())));
                     if (rules.kind() == FilterRules.Kind.ALL_BUT) {
                         int shown = Math.min(SHOWN, all.size());

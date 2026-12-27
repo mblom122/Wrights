@@ -177,6 +177,30 @@ public final class StoragePayloads {
         }
     }
 
+    /**
+     * How many of an item, or of all that is in an item tag, one of a block's tags keeps. Zero is no number.
+     *
+     * @param part the block's tag it is for, 0 for the one tag of a whole block
+     * @param tag  the id names an item tag
+     */
+    public record SetAmount(GlobalPos pos, int part, boolean tag, ResourceLocation id, int count) implements CustomPacketPayload {
+        public static final Type<SetAmount> TYPE = new Type<>(StoragePayloads.id("storage_set_amount"));
+        public static final StreamCodec<FriendlyByteBuf, SetAmount> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeGlobalPos(value.pos);
+                    buf.writeVarInt(value.part);
+                    buf.writeBoolean(value.tag);
+                    buf.writeResourceLocation(value.id);
+                    buf.writeVarInt(value.count);
+                },
+                buf -> new SetAmount(buf.readGlobalPos(), buf.readVarInt(), buf.readBoolean(), readId(buf), Math.clamp(buf.readVarInt(), 0, MAX_COUNT)));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record SetPriority(BlockPos pos, int priority) implements CustomPacketPayload {
         public static final Type<SetPriority> TYPE = new Type<>(id("storage_set_priority"));
         public static final StreamCodec<FriendlyByteBuf, SetPriority> STREAM_CODEC = StreamCodec.of(
@@ -1131,7 +1155,7 @@ public final class StoragePayloads {
         int filters = 0;
         for (TagView tag : tags) {
             for (SideTag part : tag.parts()) {
-                all += Math.max(Math.min(MAX_WIRE_RULES, part.filter().rules().size()), Math.min(MAX_NAMES, part.filter().wanted().size()));
+                all += Math.max(Math.min(MAX_WIRE_RULES, part.filter().rules().size()), Math.min(MAX_NAMES, part.filter().wanted().size())) + Math.min(MAX_WIRE_RULES, part.filter().amounts().size());
                 filters++;
             }
         }
@@ -1163,6 +1187,12 @@ public final class StoragePayloads {
             buf.writeResourceLocation(line.getKey());
             buf.writeVarInt(line.getValue());
         }
+        List<Map.Entry<ChestFilter.Rule, Integer>> amounts = filter.amounts().entrySet().stream().limit(Math.min(most, MAX_WIRE_RULES)).toList();
+        buf.writeVarInt(amounts.size());
+        for (Map.Entry<ChestFilter.Rule, Integer> amount : amounts) {
+            writeRule(buf, amount.getKey());
+            buf.writeVarInt(amount.getValue());
+        }
     }
 
     static ChestFilter readFilter(FriendlyByteBuf buf) {
@@ -1180,14 +1210,20 @@ public final class StoragePayloads {
         for (int i = 0; i < lines; i++) {
             wanted.put(readId(buf), buf.readVarInt());
         }
-        if (!wanted.isEmpty()) {
-            return ChestFilter.request(wanted);
+        Map<ChestFilter.Rule, Integer> amounts = new LinkedHashMap<>();
+        int numbers = Math.min(MAX_WIRE_RULES, buf.readVarInt());
+        for (int i = 0; i < numbers; i++) {
+            amounts.put(readRule(buf), buf.readVarInt());
         }
-        return switch (mode) {
+        ChestFilter filter = !wanted.isEmpty() ? ChestFilter.request(wanted) : switch (mode) {
             case ANY -> ChestFilter.any();
             case REMEMBER -> ChestFilter.remember(items);
             // A request chest with no lines yet is a pick of nothing, and stays one.
             case PICK -> ChestFilter.rules(rules);
         };
+        for (Map.Entry<ChestFilter.Rule, Integer> amount : amounts.entrySet()) {
+            filter = filter.withAmount(amount.getKey().tag(), amount.getKey().id(), amount.getValue());
+        }
+        return filter;
     }
 }

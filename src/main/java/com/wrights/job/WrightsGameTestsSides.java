@@ -435,4 +435,110 @@ public final class WrightsGameTestsSides {
         helper.assertTrue(one < 25.0D, "One look takes " + one + " ms");
         helper.succeed();
     }
+
+    // ------------------------------------------------------------------ how many are kept
+
+    private static void amount(GameTestHelper helper, ServerPlayer owner, int part, boolean tag, ResourceLocation id, int count) {
+        ok(helper, StorageBoards.amount(owner, new StoragePayloads.SetAmount(at(helper, BLOCK), part, tag, id, count)), count + " of " + id);
+    }
+
+    private static void rule(GameTestHelper helper, ServerPlayer owner, int part, com.wrights.logistics.ChestFilter.Rule rule) {
+        ok(helper, StorageBoards.rule(owner, StoragePayloads.RuleEdit.add(at(helper, BLOCK), rule).on(part)), "the rule " + rule);
+    }
+
+    /** Never more ore than 5 above and coal than 3 at the side, and the last 4 ingots stay below. */
+    @GameTest(template = "test_empty", timeoutTicks = 6000)
+    public static void aFurnaceHoldsTheNumbersThatWereSetForEachSide(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = player(helper, "Numbers");
+        var port = port(helper, owner, 3);
+        int ore = 13;
+        var ores = chest(helper, owner, ORES, ChestRole.STORAGE, new ItemStack(Items.RAW_IRON, ore));
+        var coals = chest(helper, owner, COALS, ChestRole.STORAGE, new ItemStack(Items.COAL, 30));
+        var ingots = chest(helper, owner, INGOTS, ChestRole.STORAGE);
+        var furnace = furnace(helper);
+        var pos = helper.absolutePos(BLOCK);
+        ok(helper, StorageEdits.side(owner, SideEdit.add(pos, ChestRole.REQUEST, SideTag.bit(Direction.UP))), "the tag for ore");
+        ok(helper, StorageEdits.side(owner, SideEdit.add(pos, ChestRole.REQUEST, SideTag.bit(Direction.EAST))), "the tag for coal");
+        amount(helper, owner, 1, false, RAW_IRON, 5);
+        // Any coal will do.
+        amount(helper, owner, 2, true, ResourceLocation.parse("minecraft:coals"), 3);
+        click(helper, owner, ChestRole.DUMP, Direction.EAST);
+        rule(helper, owner, 3, com.wrights.logistics.ChestFilter.Rule.take(INGOT));
+        amount(helper, owner, 3, false, INGOT, 4);
+        int[] most = {0, 0};
+        helper.onEachTick(() -> {
+            var out = trips(level, port);
+            int iron = furnace.countItem(Items.RAW_IRON) + furnace.countItem(Items.IRON_INGOT) + carried(out, Items.RAW_IRON) + carried(out, Items.IRON_INGOT);
+            for (Container chest : List.of(ores, coals, ingots)) {
+                iron += chest.countItem(Items.RAW_IRON) + chest.countItem(Items.IRON_INGOT);
+            }
+            helper.assertTrue(iron == ore, "Iron was lost or made: " + iron + " of " + ore);
+            helper.assertTrue(furnace.getItem(0).getCount() <= 5, "On top lies " + furnace.getItem(0));
+            helper.assertTrue(furnace.getItem(1).getCount() <= 3, "As fuel lies " + furnace.getItem(1));
+            most[0] = Math.max(most[0], furnace.getItem(0).getCount());
+            most[1] = Math.max(most[1], furnace.getItem(1).getCount());
+            int away = ores.countItem(Items.IRON_INGOT) + coals.countItem(Items.IRON_INGOT) + ingots.countItem(Items.IRON_INGOT) + carried(out, Items.IRON_INGOT);
+            helper.assertTrue(away == 0 || furnace.countItem(Items.IRON_INGOT) >= 4, "Too few were left: " + furnace.getItem(2));
+        });
+        helper.succeedWhen(() -> {
+            int back = ores.countItem(Items.IRON_INGOT) + coals.countItem(Items.IRON_INGOT) + ingots.countItem(Items.IRON_INGOT);
+            helper.assertTrue(back == ore - 4 && furnace.countItem(Items.IRON_INGOT) == 4 && trips(level, port).isEmpty(), "Not done yet: " + back + " back, " + furnace.getItem(2) + " below");
+            helper.assertTrue(most[0] == 5 && most[1] == 3, "It was never filled up: " + most[0] + " and " + most[1]);
+        });
+    }
+
+    /** What a Supply tag is to leave stays, however much is asked for. */
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void aSupplyTagLeavesItsNumberBehind(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = player(helper, "Leaves");
+        var port = port(helper, owner, 2);
+        var furnace = furnace(helper);
+        furnace.setItem(2, new ItemStack(Items.IRON_INGOT, 40));
+        var asks = chest(helper, owner, INGOTS, ChestRole.REQUEST);
+        click(helper, owner, ChestRole.SUPPLY, Direction.UP);
+        rule(helper, owner, 1, com.wrights.logistics.ChestFilter.Rule.takeTag(ResourceLocation.parse("c:ingots")));
+        amount(helper, owner, 1, true, ResourceLocation.parse("c:ingots"), 10);
+        ok(helper, StorageEdits.setWant(owner, new StoragePayloads.SetWant(helper.absolutePos(INGOTS), INGOT, 64)), "the chest that asks");
+        helper.onEachTick(() -> {
+            helper.assertTrue(furnace.countItem(Items.IRON_INGOT) + asks.countItem(Items.IRON_INGOT) + carried(trips(level, port), Items.IRON_INGOT) == 40, "Ingots were lost or made");
+            helper.assertTrue(furnace.countItem(Items.IRON_INGOT) >= 10, "Too few were left: " + furnace.getItem(2));
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(asks.countItem(Items.IRON_INGOT) == 30 && trips(level, port).isEmpty(), "Not brought yet: " + asks.countItem(Items.IRON_INGOT)))
+                .thenIdle(100)
+                .thenExecute(() -> helper.assertTrue(asks.countItem(Items.IRON_INGOT) == 30, "It went on: " + asks.countItem(Items.IRON_INGOT)))
+                .thenSucceed();
+    }
+
+    /** A number on what a Machine tag puts in, and on a fuel. */
+    @GameTest(template = "test_empty", timeoutTicks = 4800)
+    public static void aMachineTagFillsUpToItsNumbers(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = player(helper, "Feeder");
+        com.wrights.research.ResearchLedger.get(level.getServer()).finish(owner.getUUID(), ResearchNode.MACHINE_FEEDING);
+        var port = port(helper, owner, 2);
+        int ore = 9;
+        var store = chest(helper, owner, ORES, ChestRole.STORAGE, new ItemStack(Items.RAW_IRON, ore), new ItemStack(Items.COAL, 20));
+        var furnace = furnace(helper);
+        ok(helper, StorageEdits.setRole(owner, new StoragePayloads.SetRole(helper.absolutePos(BLOCK), ChestRole.MACHINE)), "the machine");
+        rule(helper, owner, 0, com.wrights.logistics.ChestFilter.Rule.take(RAW_IRON));
+        amount(helper, owner, 0, false, RAW_IRON, 4);
+        amount(helper, owner, 0, false, COAL, 2);
+        int[] most = {0, 0};
+        helper.onEachTick(() -> {
+            var out = trips(level, port);
+            int iron = furnace.countItem(Items.RAW_IRON) + furnace.countItem(Items.IRON_INGOT) + carried(out, Items.RAW_IRON) + carried(out, Items.IRON_INGOT)
+                    + store.countItem(Items.RAW_IRON) + store.countItem(Items.IRON_INGOT);
+            helper.assertTrue(iron == ore, "Iron was lost or made: " + iron + " of " + ore);
+            most[0] = Math.max(most[0], furnace.getItem(0).getCount());
+            most[1] = Math.max(most[1], furnace.getItem(1).getCount());
+            helper.assertTrue(most[0] <= 4 && most[1] <= 2, "More than was set: " + furnace.getItem(0) + ", " + furnace.getItem(1));
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(store.countItem(Items.IRON_INGOT) == ore && trips(level, port).isEmpty(), "Not all back yet: " + store.countItem(Items.IRON_INGOT));
+            helper.assertTrue(most[0] == 4 && most[1] == 2, "It was never filled up: " + most[0] + " and " + most[1]);
+        });
+    }
 }
