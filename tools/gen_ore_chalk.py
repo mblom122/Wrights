@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The chalk drawings on the Basic Research Lab for Ore Ping and the Metals Lens: eleven pictures each, drawn line by line.
+"""The chalk drawings on the Basic Research Lab for Ore Ping, the Metals Lens and Head Boost: eleven pictures each, drawn line by line.
 
     py -3 tools/gen_ore_chalk.py
 
@@ -42,6 +42,23 @@ LENS = [(CHALK, ring(46, 36, 17, 17)), (CHALK, ring(46, 36, 14, 14)), (CHALK, pa
         (ORANGE, cube(46, 36)), (ORANGE, line(84, 24, 90, 24) + line(82, 34, 92, 34) + line(84, 44, 90, 44))]
 
 
+def box(x, y, w=6):
+    return path((x, y - 3), (x + w, y), (x, y + 3), (x - w, y), (x, y - 3)) + path((x - w, y), (x - w, y + 6), (x, y + 9), (x + w, y + 6), (x + w, y)) + line(x, y + 3, x, y + 9)
+
+
+def boost(blocks, arrows):
+    """A build head with a beam to each block it does at a time, and an arrow up for each step."""
+    head = path((30, 19), (54, 19), (54, 27), (30, 27), (30, 19)) + path((34, 27), (38, 33), (46, 33), (50, 27)) + line(20, 23, 30, 23) + line(54, 23, 64, 23)
+    strokes = [(CHALK, head)]
+    for i in range(blocks):
+        x = round(42 + (i - (blocks - 1) / 2) * 16)
+        strokes += [(ORANGE, line(42 + round((x - 42) / 8), 36, x, 46)), (CHALK, box(x, 52))]
+    for i in range(arrows):
+        x = 86 + 14 * i
+        strokes.append((ORANGE, line(x, 58, x, 28) + path((x - 5, 34), (x, 28), (x + 5, 34))))
+    return strokes
+
+
 def draw(name, strokes):
     boxes = Image.open(DIR / "scanning.png").convert("RGBA")
     sheet = Image.new("RGBA", (WIDTH, HEIGHT * FRAMES), (0, 0, 0, 0))
@@ -61,3 +78,6 @@ def draw(name, strokes):
 
 draw("ore_ping", PING)
 draw("metals_lens", LENS)
+draw("work_scout_1", boost(2, 1))
+draw("work_ranger_1", boost(3, 1))
+draw("work_ranger_2", boost(4, 2))
