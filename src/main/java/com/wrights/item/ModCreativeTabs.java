@@ -40,15 +40,16 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.FORTUNE_MODULE_3.get());
                 output.accept(ModItems.SILK_TOUCH_MODULE.get());
                 output.accept(ModItems.SURVEY_MODULE.get());
-                output.accept(ModItems.PERSONAL_WRIGHTPORT.get());
-                output.accept(ModItems.ENERGY_UPGRADE.get());
-                output.accept(ModItems.BAY_UPGRADE.get());
-                ModItems.STACK_UPGRADES.forEach(upgrade -> output.accept(upgrade.get()));
-                ModItems.ORE_LENSES.forEach(lens -> output.accept(lens.get()));
                 output.accept(ModItems.SOLAR_MODULE.get());
                 output.accept(ModItems.FUEL_MODULE.get());
                 output.accept(ModItems.KINETIC_MODULE.get());
                 output.accept(ModItems.FUSION_CORE_MODULE.get());
+                // Old worlds have a few left. It stands with the other modules.
+                output.accept(ModItems.SCANNING_MODULE.get());
+                output.accept(ModItems.PERSONAL_WRIGHTPORT.get());
+                output.accept(ModItems.ENERGY_UPGRADE.get());
+                output.accept(ModItems.BAY_UPGRADE.get());
+                ModItems.ORE_LENSES.forEach(lens -> output.accept(lens.get()));
                 output.accept(ModBlocks.WRIGHTPORT_ITEM.get());
                 output.accept(ModBlocks.BASIC_RESEARCH_LAB_ITEM.get());
                 output.accept(ModBlocks.RESEARCH_LAB_ITEM.get());
@@ -63,6 +64,7 @@ public final class ModCreativeTabs {
                 output.accept(ModBlocks.BEAM_LINK_ITEM.get());
                 ModBlocks.SOLAR_PANEL_ITEMS.forEach(panel -> output.accept(panel.get()));
                 ModBlocks.ROLE_CHEST_ITEMS.forEach(chest -> output.accept(chest.get()));
+                ModItems.STACK_UPGRADES.forEach(upgrade -> output.accept(upgrade.get()));
                 ModItems.SAMPLES.forEach(sample -> output.accept(sample.get()));
             })
             .build());

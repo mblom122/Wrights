@@ -17,9 +17,7 @@ import com.wrights.client.WrightportScreen;
 import com.wrights.client.MenuFrame;
 import com.wrights.item.ModItems;
 
-import com.wrights.drone.AssemblyPlan;
 import com.wrights.drone.Loadout;
-import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
 import com.wrights.recipe.AssemblerRecipe;
@@ -37,7 +35,6 @@ import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.registration.IExtraIngredientRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.ISubtypeRegistration;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
@@ -85,26 +82,14 @@ public class WrightsJeiPlugin implements IModPlugin {
         }
     }
 
-    /** No wright has a recipe. A text says which assembler makes each tier, and how. */
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         registration.addRecipes(CrystalCategory.TYPE, List.of(new CrystalCategory.Growing()));
         for (AssemblerRecipe.Maker maker : AssemblerRecipe.Maker.values()) {
             registration.addRecipes(ComponentCategory.type(maker), maker.makes(net.minecraft.client.Minecraft.getInstance().level));
         }
-        registration.addIngredientInfo(WrightItem.tierStack(WrightTier.SCOUT), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.scout"));
-        registration.addIngredientInfo(new ItemStack(ModBlocks.COAL_GENERATOR_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.coal_generator"));
-        registration.addIngredientInfo(new ItemStack(ModBlocks.CRYSTAL_GENERATOR_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.crystal_generator"));
-        registration.addIngredientInfo(new ItemStack(ModBlocks.BEAM_LINK_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.beam_link"));
-        registration.addIngredientInfo(new ItemStack(ModBlocks.ENERGY_CABLE_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.energy_cable"));
-        registration.addIngredientInfo(new ItemStack(ModBlocks.RESONANCE_CABLE_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.resonance_cable"));
-        registration.addIngredientInfo(new ItemStack(com.wrights.item.ModItems.OVERDRIVE_CORE.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.overdrive_core"));
-        registration.addIngredientInfo(ModBlocks.SOLAR_PANEL_ITEMS.stream().map(panel -> new ItemStack(panel.get())).toList(), VanillaTypes.ITEM_STACK,
-                Component.translatable("jei.wrights.solar_panel"));
-        for (int tier = WrightTier.RANGER; tier <= WrightTier.APEX; tier++) {
-            Component text = Component.translatable(tier <= AssemblyPlan.BASIC_TOP ? "jei.wrights.upgrade" : "jei.wrights.upgrade_advanced", Component.translatable(WrightTier.nameKey(tier)),
-                    Component.translatable(WrightTier.nameKey(tier - 1)), Component.translatable(PartSlot.CHASSIS.fittedKey(tier)));
-            registration.addIngredientInfo(List.of(WrightItem.tierStack(tier), new ItemStack(PartSlot.CHASSIS.item(tier))), VanillaTypes.ITEM_STACK, text);
+        for (JeiTexts.Info info : JeiTexts.all()) {
+            registration.addIngredientInfo(info.items(), VanillaTypes.ITEM_STACK, info.text());
         }
     }
 
