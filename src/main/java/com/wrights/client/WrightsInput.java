@@ -37,7 +37,6 @@ public final class WrightsInput {
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_B,
             "key.categories.wrights");
-
     /** Shift + the menu key. With Shift held the game gives the press to this one alone. */
     static final KeyMapping PORT = new KeyMapping(
             "key.wrights.personal_port",
@@ -46,10 +45,19 @@ public final class WrightsInput {
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_B,
             "key.categories.wrights");
+    /** Does what the pick key does while Shift is held, for a player who wants a key of its own for it. Bound to nothing at first. */
+    static final KeyMapping LAST_TOOL = new KeyMapping(
+            "key.wrights.last_tool",
+            KeyConflictContext.IN_GAME,
+            InputConstants.UNKNOWN,
+            "key.categories.wrights");
 
     /** Ticks Shift is held before its menu opens, so a quick sneak shows nothing. */
     private static final int HOLD_MENU_TICKS = 5;
     static final HoldMenu HOLD_MENU = new HoldMenu(HoldMenuTree::build);
+    static final RecentModes RECENT = new RecentModes();
+    /** Ticks between two looks at the tool in use, for {@link #RECENT}. */
+    private static final int RECENT_TICKS = 5;
     private static final HoldMenuPress ATTACK_PRESS = new HoldMenuPress();
     private static final HoldMenuPress BACK_PRESS = new HoldMenuPress();
     private static final HoldMenuPress USE_PRESS = new HoldMenuPress();
@@ -80,6 +88,7 @@ public final class WrightsInput {
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(MENU);
         event.register(PORT);
+        event.register(LAST_TOOL);
     }
 
     @SubscribeEvent
@@ -248,8 +257,24 @@ public final class WrightsInput {
         controlWas = control;
         boolean shift = held && minecraft.screen == null && minecraft.player.isAlive() && minecraft.player.isShiftKeyDown();
         if (!shift || slot != holdSlot) {
+            boolean letGo = held && slot == holdSlot && minecraft.screen == null && minecraft.player.isAlive();
             holdSlot = slot;
-            closeHoldMenu();
+            if (HOLD_MENU.isOpen()) {
+                // Only letting go of Shift switches; a screen or another hotbar slot leaves the tool as it is.
+                String tool = RECENT.take(HoldMenuTree::usable);
+                if (letGo && tool != null) {
+                    switchTool(tool);
+                }
+                closeHoldMenu();
+                if (held) {
+                    RECENT.use(HoldMenuTree.used());
+                }
+            } else {
+                closeHoldMenu();
+                if (held && minecraft.screen == null && minecraft.player.tickCount % RECENT_TICKS == 0) {
+                    RECENT.watch(HoldMenuTree.used());
+                }
+            }
             return;
         }
         if (!HOLD_MENU.isOpen()) {
@@ -259,7 +284,7 @@ public final class WrightsInput {
             } else if (++shiftTicks >= HOLD_MENU_TICKS) {
                 openHoldMenu(minecraft, controlHeld());
             }
-        } else if (controlPressed && HOLD_MENU.level() > 0) {
+        } else if (controlPressed && (HOLD_MENU.level() > 0 || RECENT.marked() != null)) {
             // Ctrl goes straight out to the tools. The player can go in again without letting go of it.
             openHoldMenu(minecraft, true);
         }
@@ -272,10 +297,13 @@ public final class WrightsInput {
 
     /** @param top at the first level, else at the level of the tool in use */
     private static void openHoldMenu(Minecraft minecraft, boolean top) {
+        RECENT.cancel();
         if (HOLD_MENU.isOpen()) {
             UiSounds.play(com.wrights.sound.ModSounds.UI_SELECT);
         } else {
             UiSounds.play(com.wrights.sound.ModSounds.UI_OPEN, UiSounds.DISCREET);
+            // What the player stands with now. What the scroll wheel passes from here on does not count.
+            RECENT.use(HoldMenuTree.used());
         }
         if (top) {
             HOLD_MENU.openTop();
@@ -292,10 +320,77 @@ public final class WrightsInput {
 
     private static void closeHoldMenu() {
         shiftTicks = 0;
+        RECENT.cancel();
         if (HOLD_MENU.isOpen()) {
             HOLD_MENU.close();
             HoldMenuHud.closed();
         }
+    }
+
+    /**
+     * With Shift held the pick key goes back through the tools used last, one for each press, and letting go of Shift
+     * switches to the marked one. The press is taken before the game or another tool of the controller sees it.
+     */
+    private static void takeRecentKey(Minecraft minecraft) {
+        if (minecraft.player == null || minecraft.screen != null || !minecraft.player.isShiftKeyDown() || !minecraft.player.isAlive()
+                || minecraft.player.isSpectator() || !com.wrights.item.ControllerItem.isHeld(minecraft.player)) {
+            while (LAST_TOOL.consumeClick()) {
+                // It means nothing without Shift and the controller.
+            }
+            return;
+        }
+        int picks = 0;
+        int own = 0;
+        while (minecraft.options.keyPickItem.consumeClick()) {
+            picks++;
+        }
+        while (LAST_TOOL.consumeClick()) {
+            own++;
+        }
+        // Both can be on the same button, and one press is one step.
+        for (int i = Math.max(picks, own); i > 0; i--) {
+            if (!HOLD_MENU.isOpen()) {
+                // A fast press and a slow one mean the same. Also over a chest: this press is not the chest's.
+                holdSlot = minecraft.player.getInventory().selected;
+                openHoldMenu(minecraft, false);
+            }
+            stepRecent(1);
+        }
+    }
+
+    /** @param way 1 for further back, -1 for the other way */
+    private static void stepRecent(int way) {
+        if (WrightsClientState.mode == WrightsClientState.Mode.SAVING) {
+            HoldMenuHud.say(Component.translatable("hud.wrights.recent_saving"));
+            UiSounds.play(com.wrights.sound.ModSounds.UI_DENY);
+        } else if (RECENT.step(way, HoldMenuTree.used(), HoldMenuTree::usable)) {
+            UiSounds.play(com.wrights.sound.ModSounds.UI_SELECT);
+        } else {
+            HoldMenuHud.say(Component.translatable("hud.wrights.recent_none"));
+            UiSounds.play(com.wrights.sound.ModSounds.UI_DENY);
+        }
+    }
+
+    private static void switchTool(String path) {
+        if (!path.equals(HoldMenuTree.used())) {
+            HoldMenuTree.choose(path);
+        }
+        // The row of tools has just shown it.
+        WrightsClientState.styleHudTicks = 0;
+        WrightsClientState.styleAnnounce = false;
+    }
+
+    /** The tools used last that can be used now, the one in use first. */
+    static java.util.List<HoldMenuTree.Recent> recentTools() {
+        java.util.List<HoldMenu.Entry> tree = HoldMenuTree.build();
+        return RECENT.list(HoldMenuTree.used(), path -> HoldMenuTree.recent(tree, path) != null).stream().map(path -> HoldMenuTree.recent(tree, path))
+                .filter(java.util.Objects::nonNull).toList();
+    }
+
+    /** The name of the key that goes back through them: the player's own for it, or the pick key. Null when both are bound to nothing. */
+    @org.jetbrains.annotations.Nullable
+    static Component recentKey() {
+        return LAST_TOOL.isUnbound() ? pickKey() : LAST_TOOL.getTranslatedKeyMessage();
     }
 
     /**
@@ -325,9 +420,10 @@ public final class WrightsInput {
         }
         boolean open = HOLD_MENU.isOpen() && game.screen == null;
         // Ctrl + Shift + right-click is still the tool's options page.
+        boolean recent = open && RECENT.marked() != null;
         HoldMenuPress.Result result = event.isAttack()
                 ? ATTACK_PRESS.click(open, true)
-                : USE_PRESS.click(open, !optionsClick());
+                : USE_PRESS.click(open, recent || !optionsClick());
         if (result == HoldMenuPress.Result.PASS) {
             // A left-click lets go of one thing, and the block behind is not hit however long it is held.
             if (event.isAttack() && !open) {
@@ -351,6 +447,18 @@ public final class WrightsInput {
         }
         event.setCanceled(true);
         event.setSwingHand(false);
+        if (result == HoldMenuPress.Result.STEP && recent) {
+            // Left takes the marked tool at once, right goes back without it. The menu shows again.
+            String tool = RECENT.take(HoldMenuTree::usable);
+            if (event.isAttack() && tool != null) {
+                switchTool(tool);
+                HOLD_MENU.open();
+                UiSounds.play(com.wrights.sound.ModSounds.UI_SELECT);
+            } else {
+                UiSounds.play(com.wrights.sound.ModSounds.UI_LEVEL_OUT);
+            }
+            return;
+        }
         if (result == HoldMenuPress.Result.STEP) {
             if (event.isUseItem()) {
                 if (HOLD_MENU.back()) {
@@ -776,6 +884,7 @@ public final class WrightsInput {
     @SubscribeEvent
     public static void onSaveKey(ClientTickEvent.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
+        takeRecentKey(minecraft);
         if (minecraft.player == null || minecraft.screen != null || !com.wrights.item.ControllerItem.isHeld(minecraft.player) || !WrightsClientState.copyUnsaved()) {
             return;
         }
@@ -1080,6 +1189,11 @@ public final class WrightsInput {
         boolean shift = minecraft.player.isShiftKeyDown();
         boolean control = InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_LEFT_CONTROL)
                 || InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_RIGHT_CONTROL);
+        if (shift && HOLD_MENU.isOpen() && RECENT.marked() != null) {
+            event.setCanceled(true);
+            stepRecent(event.getScrollDeltaY() > 0.0D ? -1 : 1);
+            return;
+        }
         if (shift && control) {
             event.setCanceled(true);
             if (!HOLD_MENU.isOpen()) {

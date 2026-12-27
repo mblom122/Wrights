@@ -72,6 +72,58 @@ final class HoldMenuTree {
         return menu.path();
     }
 
+    /** A tool in the list of those used last. {@code group} is what it lies in, or null. */
+    record Recent(String path, String icon, String groupKey, String labelKey) {
+        Component name() {
+            return groupKey == null ? Component.translatable(labelKey) : Component.translatable(groupKey).append(" > ").append(Component.translatable(labelKey));
+        }
+    }
+
+    /** That place in the menu, named by the group it was chosen in: "Shape > Box", "Dig > Quarry". Null when it is locked, gone or only holds others. */
+    static Recent recent(List<HoldMenu.Entry> tree, String path) {
+        List<HoldMenu.Entry> level = tree;
+        HoldMenu.Entry group = null;
+        HoldMenu.Entry found = null;
+        for (String id : path.split("/")) {
+            group = found;
+            found = level.stream().filter(entry -> entry.id().equals(id) && !entry.locked()).findFirst().orElse(null);
+            if (found == null) {
+                return null;
+            }
+            level = found.children();
+        }
+        return found.children().isEmpty() || path.equals("build/carry")
+                ? new Recent(path, found.icon(), group == null ? null : group.labelKey(), found.labelKey()) : null;
+    }
+
+    static boolean usable(String path) {
+        return recent(build(), path) != null;
+    }
+
+    /** The tool in use as the list of those used last keeps it, or empty. Pick up and Drop are one: only one of them is open at a time. */
+    static String used() {
+        if (WrightsClientState.mode == WrightsClientState.Mode.NONE || ControllerAim.choosing()) {
+            return "";
+        }
+        String path = inUse();
+        path = path.startsWith("build/carry/") ? "build/carry" : path;
+        return recent(build(), path) == null ? "" : path;
+    }
+
+    /** Switches to a tool from anywhere, as going to it in the menu does. */
+    static void choose(String path) {
+        choose(GAME, path);
+    }
+
+    static void choose(Source source, String path) {
+        // A form of Shape or Swap and a way to dig are settings of their tool: that comes first.
+        String tool = path.startsWith("build/shape/") ? "build/shape" : path.startsWith("build/swap/") ? "build/swap" : path.startsWith("dig/") ? "dig" : null;
+        if (tool != null && !source.on(tool)) {
+            source.pick(tool);
+        }
+        source.pick(path);
+    }
+
     /** The tool in use by the names of the menu: "Dig > Quarry". Empty with none. Read once a tick, as it is on the screen all the time. */
     static Component name() {
         var player = Minecraft.getInstance().player;

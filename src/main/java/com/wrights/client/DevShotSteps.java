@@ -584,7 +584,7 @@ final class DevShotSteps {
         player.getInventory().add(new ItemStack(net.minecraft.world.item.Items.STONE_BRICKS, 64));
     }
 
-    private static ToolPage toolPage(String tool) {
+    static ToolPage toolPage(String tool) {
         boolean dig = !List.of("shape", "place", "copy", "swap", "mirror").contains(tool);
         com.wrights.WrightsClientConfig.setShapeMaterials(List.of(new com.wrights.blueprint.ShapeMaterials.Entry(net.minecraft.world.item.Items.STONE_BRICKS, 1)));
         return new ToolPage(dig ? "dig" : "build", tool, HoldMenuTree::build, MainMenu::open);

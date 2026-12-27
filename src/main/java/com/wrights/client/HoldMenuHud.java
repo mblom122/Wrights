@@ -35,6 +35,11 @@ final class HoldMenuHud {
     }
 
     static void draw(GuiGraphics graphics, HoldMenu menu) {
+        List<HoldMenuTree.Recent> recent = WrightsInput.recentTools();
+        if (WrightsInput.RECENT.marked() != null && recent.size() > 1) {
+            quick(graphics, recent);
+            return;
+        }
         List<HoldMenu.Entry> entries = menu.entries();
         List<HoldMenu.Level> parents = menu.parents();
         int selected = menu.selected();
@@ -42,16 +47,8 @@ final class HoldMenuHud {
             return;
         }
         HoldMenuLayout layout = HoldMenuLayout.of(graphics.guiWidth(), graphics.guiHeight(), entries.size(),
-                parents.stream().mapToInt(level -> level.entries().size()).toArray());
-        // Hotbar items sit in front of anything drawn flat after them; the menu goes over them.
-        graphics.flush();
-        RenderSystem.clear(256, Minecraft.ON_OSX);
-        graphics.fillGradient(0, 0, graphics.guiWidth(), graphics.guiHeight(), HoloStyle.DIM_TOP, HoloStyle.DIM_BOTTOM);
-        graphics.pose().pushPose();
-        graphics.pose().translate(layout.originX(), layout.originY(), 0F);
-        graphics.pose().scale(layout.scale(), layout.scale(), 1F);
-        HoloDraw draw = new HoloDraw(graphics);
-        draw.beam(240, 28, 212, 222, 34);
+                parents.stream().mapToInt(level -> level.entries().size()).toArray(), parents.stream().mapToInt(HoldMenu.Level::selected).toArray());
+        HoloDraw draw = begin(graphics, layout);
         draw.fade = fade(parents);
         // The middle of the arc is farthest away.
         int[] order = IntStream.range(0, entries.size()).boxed()
@@ -79,8 +76,80 @@ final class HoldMenuHud {
             draw.centered(WrightsHud.buildModesCrewLine(), 240, titleY + 18, 300, 0.8F, HoloStyle.MUTED);
         }
         hints(draw, rows(menu.level(), WrightsInput.optionsClick(), menu.act(WrightsInput::hasSettings)), menu.level());
+        recentList(draw, recent);
         graphics.pose().popPose();
         graphics.flush();
+    }
+
+    /** Dims the screen, and sets the canvas up. The caller pops the pose. */
+    private static HoloDraw begin(GuiGraphics graphics, HoldMenuLayout layout) {
+        // Hotbar items sit in front of anything drawn flat after them; the menu goes over them.
+        graphics.flush();
+        RenderSystem.clear(256, Minecraft.ON_OSX);
+        graphics.fillGradient(0, 0, graphics.guiWidth(), graphics.guiHeight(), HoloStyle.DIM_TOP, HoloStyle.DIM_BOTTOM);
+        graphics.pose().pushPose();
+        graphics.pose().translate(layout.originX(), layout.originY(), 0F);
+        graphics.pose().scale(layout.scale(), layout.scale(), 1F);
+        HoloDraw draw = new HoloDraw(graphics);
+        draw.beam(240, 28, 212, 222, 34);
+        return draw;
+    }
+
+    /** The tools used last, in the corner across from the keys. The first is what one press of the key gives. */
+    private static void recentList(HoloDraw draw, List<HoldMenuTree.Recent> recent) {
+        Component key = WrightsInput.recentKey();
+        if (recent.size() < 2 || key == null) {
+            return;
+        }
+        HoldMenuLayout.Box at = HoldMenuLayout.RECENT;
+        float wide = Math.min(at.w() / 2F, draw.font.width(key));
+        draw.rect(at.x(), at.y(), wide + 6, 11, HoloStyle.KEY);
+        draw.graphics.flush();
+        draw.text(key, at.x() + 3, at.y() + 2, wide, 1F, HoloStyle.DARK_TEXT);
+        draw.text(Component.translatable("hud.wrights.recent_title"), at.x() + wide + 11, at.y() + 2, at.w() - wide - 11, 1F, HoloStyle.TEXT);
+        for (int i = 1; i < recent.size(); i++) {
+            float y = at.y() + 1 + i * 11;
+            draw.icon(recent.get(i).icon() + "_c", at.x(), y - 1, 13, 11, 1F);
+            draw.text(recent.get(i).name(), at.x() + 17, y + 1, at.w() - 17, 0.9F, i == 1 ? HoloStyle.TEXT : HoloStyle.MUTED);
+        }
+    }
+
+    /** While the player goes back through the tools used last: a platform for each, the one in use first. */
+    private static void quick(GuiGraphics graphics, List<HoldMenuTree.Recent> recent) {
+        HoldMenuLayout layout = HoldMenuLayout.of(graphics.guiWidth(), graphics.guiHeight(), recent.size(), new int[0]);
+        HoloDraw draw = begin(graphics, layout);
+        int marked = Math.max(0, recent.stream().map(HoldMenuTree.Recent::path).toList().indexOf(WrightsInput.RECENT.marked()));
+        for (int i = 0; i < recent.size(); i++) {
+            HoldMenuLayout.Spot spot = layout.platforms().get(i);
+            HoldMenuTree.Recent tool = recent.get(i);
+            draw.platform(spot.x(), spot.y(), spot.r(), i == marked, false);
+            draw.hologram(tool.icon(), spot.x(), spot.y(), spot.iconScale(), i == marked, false, i);
+            String front = recentFront(i, marked, recent.size());
+            if (front != null) {
+                draw.centered(Component.translatable(front), spot.x(), spot.y() + 5, spot.r() * 1.3F, 0.8F, i == marked ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
+            }
+            float y = layout.nameY(spot);
+            draw.centered(Component.translatable(tool.labelKey()), spot.x(), y, layout.nameWidth(), 1F, i == marked ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
+            if (tool.groupKey() != null) {
+                draw.centered(Component.translatable(tool.groupKey()), spot.x(), y + 10, layout.nameWidth(), 0.8F, HoloStyle.MUTED);
+            }
+        }
+        draw.controller(layout.controller());
+        draw.centered(recent.get(marked).name(), 240, 16, 440, 2F, HoloStyle.TEXT);
+        draw.centered(Component.translatable("hud.wrights.recent_let_go"), 240, 34, 300, 1F, HoloStyle.LIGHT_CYAN);
+        hints(draw, recentRows(), 0);
+        graphics.pose().popPose();
+        graphics.flush();
+    }
+
+    /** The words on the front of a platform in the row of tools used last, or null for none. */
+    static String recentFront(int index, int marked, int count) {
+        return index == marked ? null : index == 0 ? "hud.wrights.recent_now" : index == (marked + 1) % count ? "hud.wrights.recent_next" : null;
+    }
+
+    static List<String[]> recentRows() {
+        return List.of(new String[] {"recent", "recent"}, new String[] {"scroll", "pick"}, new String[] {"left_click", "choose"},
+                new String[] {"right_click", "recent_back"}, new String[] {"let_go", "use"});
     }
 
     private static float fade(List<HoldMenu.Level> parents) {
@@ -127,8 +196,11 @@ final class HoldMenuHud {
 
     private static void parent(HoloDraw draw, HoldMenuLayout.Box box, HoldMenu.Entry entry, boolean opened) {
         draw.button(box.x(), box.y(), box.w(), box.h(), opened, false);
-        draw.icon(entry.icon() + (entry.locked() ? "_g" : "_c"), box.x() + 5, box.y() + 2, 17, 14, 1F);
-        draw.text(Component.translatable(entry.labelKey()), box.x() + 25, box.y() + 5, box.w() - 29, 1F,
+        // What was opened is bigger than the buttons beside it, not only lit.
+        float big = box.h() / 18F;
+        draw.icon(entry.icon() + (entry.locked() ? "_g" : "_c"), box.x() + 5, box.y() + 2 * big, 17 * big, 14 * big, 1F);
+        float left = 8 + 17 * big;
+        draw.text(Component.translatable(entry.labelKey()), box.x() + left, box.y() + (box.h() - 8 * big) / 2F, box.w() - left - 4, big,
                 entry.locked() ? HoloStyle.MUTED : opened ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
     }
 
@@ -181,11 +253,12 @@ final class HoldMenuHud {
 
     private static void hints(HoloDraw draw, List<String[]> rows, int level) {
         // Under the lowest button of each level.
-        float top = level == 0 ? 186 : level == 1 ? 203 : 212;
+        float top = level == 0 ? 186 : level == 1 ? 205 : 212;
         float pitch = Math.min(15F, (268F - top) / rows.size());
         float y = 268F - pitch * rows.size();
         for (int i = 0; i < rows.size(); i++) {
-            Component key = Component.translatable("hud.wrights.hold_key_" + rows.get(i)[0]);
+            Component key = rows.get(i)[0].equals("recent") && WrightsInput.recentKey() != null ? WrightsInput.recentKey()
+                    : Component.translatable("hud.wrights.hold_key_" + rows.get(i)[0]);
             int width = draw.font.width(key) + 6;
             draw.rect(8, y, width, 11, i == 0 ? HoloStyle.CYAN : HoloStyle.KEY);
             draw.graphics.flush();

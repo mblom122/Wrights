@@ -43,6 +43,29 @@ final class DevShotStepsMenus {
                 HoldMenuHud.say(net.minecraft.network.chat.Component.translatable(WrightsInput.noSettings(WrightsInput.HOLD_MENU.path())));
             }
         });
+        shift(steps, "hold_top", MineTool.QUARRY, Blocks.STONE, () -> {
+            recent();
+            WrightsInput.HOLD_MENU.openTop();
+        });
+        shift(steps, "hold_forms", MineTool.QUARRY, Blocks.STONE, () -> {
+            recent();
+            HoldMenuTree.choose("build/shape/dome");
+            WrightsInput.HOLD_MENU.open();
+        });
+        for (int presses : new int[] {1, 3}) {
+            shift(steps, "hold_recent_" + presses, MineTool.QUARRY, Blocks.STONE, () -> {
+                recent();
+                Minecraft game = Minecraft.getInstance();
+                for (int i = 0; i < presses; i++) {
+                    net.minecraft.client.KeyMapping.click(game.options.keyPickItem.getKey());
+                }
+            });
+        }
+        // What Shift + B does: the key itself needs a real Shift.
+        steps.put("port_key", new Step(DevShotSteps::personal, () -> WrightsInput.openPersonalPort(Minecraft.getInstance().player), () -> { }));
+        // The controller is on another place of the hotbar, and a tool is chosen in the menu.
+        steps.put("hotbar_page", new Step(DevShotStepsMenus::onHotbar, () -> { }, () -> DevShotSteps.menuPage(DevShotSteps.toolPage("shape"))));
+        steps.put("hotbar_chosen", new Step(DevShotStepsMenus::onHotbar, () -> { }, () -> DevShotSteps.toolPage("shape").action().run().run()));
         shift(steps, "hold_bed", MineTool.QUARRY, Blocks.RED_BED, () -> { });
         shift(steps, "hold_bell", MineTool.QUARRY, Blocks.BELL, () -> { });
         shift(steps, "hold_chest", MineTool.QUARRY, Blocks.CHEST, () -> { });
@@ -86,6 +109,19 @@ final class DevShotStepsMenus {
             }
             DevShotSteps.research(player, true, ResearchNode.values());
         }, () -> { }, () -> DevShotSteps.menuPage("wrights")));
+    }
+
+    private static void onHotbar(ServerPlayer player, BlockPos pos) {
+        stand(player, pos, Blocks.STONE);
+        player.getInventory().setItem((player.getInventory().selected + 4) % 9, new ItemStack(ModItems.CONTROLLER.get()));
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+    }
+
+    /** Five tools used one after the other, the quarry last. */
+    private static void recent() {
+        for (String path : new String[] {"wrights/link", "storage/dump", "build/shape/dome", "build/place/bridge", "dig/quarry"}) {
+            WrightsInput.RECENT.use(path);
+        }
     }
 
     private static void quick(Map<String, Step> steps, String name, Runnable open) {

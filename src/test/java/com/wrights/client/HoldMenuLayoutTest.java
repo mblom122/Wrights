@@ -23,6 +23,10 @@ class HoldMenuLayoutTest {
                 for (int second = 1; second <= 6; second++) {
                     check.accept(platforms + " in " + second + " in " + tools,
                             HoldMenuLayout.of(480, 270, platforms, new int[] {tools, second}));
+                    for (int open = 0; open < tools; open++) {
+                        check.accept(platforms + " in " + second + " in " + tools + " with " + open + " open",
+                                HoldMenuLayout.of(480, 270, platforms, new int[] {tools, second}, new int[] {open, open % second}));
+                    }
                 }
             }
         }
@@ -91,6 +95,41 @@ class HoldMenuLayoutTest {
         assertEquals(List.of(6, 4), layout.parents().stream().map(List::size).toList());
         // The tools sit below the level that was opened from them.
         assertTrue(layout.parents().get(0).get(2).y() > layout.parents().get(1).get(1).y());
+    }
+
+    @Test
+    void theOpenedButtonIsBiggerThanTheOthersInItsRow() {
+        for (int open = 0; open < 6; open++) {
+            for (List<Box> row : HoldMenuLayout.of(480, 270, 4, new int[] {6, 6}, new int[] {open, open}).parents()) {
+                Box big = row.get(open);
+                for (Box box : row) {
+                    assertTrue(box == big || big.w() > box.w() * 1.3F && big.h() > box.h() * 1.3F && box.w() >= 62, open + " " + box + " " + big);
+                }
+            }
+        }
+    }
+
+    /** The list of tools used last stands clear of the buttons, the platforms and the controller. */
+    @Test
+    void theToolsUsedLastHaveACornerOfTheirOwn() {
+        inside("used last", HoldMenuLayout.RECENT);
+        for (int second = 1; second <= 6; second++) {
+            for (int open = 0; open < 6; open++) {
+                for (int[] rows : new int[][] {{}, {6}, {6, second}}) {
+                    int[] opened = rows.length == 0 ? rows : rows.length == 1 ? new int[] {open} : new int[] {open, open % second};
+                    for (int platforms = 1; platforms <= 10; platforms++) {
+                        HoldMenuLayout layout = HoldMenuLayout.of(480, 270, platforms, rows, opened);
+                        List<Box> boxes = names(layout);
+                        layout.platforms().forEach(spot -> boxes.add(plate(spot)));
+                        layout.parents().forEach(boxes::addAll);
+                        boxes.add(layout.controller());
+                        for (Box box : boxes) {
+                            assertFalse(overlap(HoldMenuLayout.RECENT, box), rows.length + " rows, " + open + " open: " + box);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @Test

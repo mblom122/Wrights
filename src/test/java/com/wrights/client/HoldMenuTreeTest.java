@@ -344,4 +344,79 @@ class HoldMenuTreeTest {
             }
         }
     }
+
+    private HoldMenuTree.Recent recent(String path) {
+        return HoldMenuTree.recent(HoldMenuTree.build(player), path);
+    }
+
+    @Test
+    void aToolUsedLastIsNamedByWhatItLiesIn() {
+        assertEquals(new HoldMenuTree.Recent("dig/quarry", "pit", "hud.wrights.hold_dig", "hud.wrights.mine_quarry"), recent("dig/quarry"));
+        assertEquals("hud.wrights.tool_shape", recent("build/shape/box").groupKey());
+        assertEquals(null, recent("jobs").groupKey());
+    }
+
+    @Test
+    void whatIsLockedGoneOrOnlyAGroupIsNotOffered() {
+        assertEquals(null, recent("build"));
+        assertEquals(null, recent("build/shape"));
+        assertEquals(null, recent("build/nothing"));
+        player.locks.put("build/shape", "research");
+        assertEquals(null, recent("build/shape/box"));
+        player.off.add("dig");
+        assertEquals(null, recent("dig/quarry"));
+    }
+
+    /** Only one of Pick up and Drop is open at a time, so they are remembered as one. */
+    @Test
+    void moveBlockIsOfferedWhateverIsCarried() {
+        player.locks.put("build/carry/pick_up", "full");
+        assertEquals("hud.wrights.main_carry", recent("build/carry").labelKey());
+    }
+
+    /** Whatever is in use before: going back to any place in the menu ends in that place. */
+    @Test
+    void everyToolCanBeGoneBackToFromEveryOther() {
+        List<String> all = new ArrayList<>();
+        leaves(HoldMenuTree.build(player), "", all);
+        assertTrue(all.size() > 30);
+        for (String from : all) {
+            for (String to : all) {
+                player.using = from;
+                player.picked.clear();
+                HoldMenuTree.choose(player, to);
+                assertEquals(to, player.picked.getLast());
+                // A form is only a setting: its tool must be in use, now or before.
+                String tool = to.substring(0, Math.max(0, to.lastIndexOf('/')));
+                if (to.startsWith("build/shape/") || to.startsWith("build/swap/") || to.startsWith("dig/")) {
+                    assertTrue(from.startsWith(tool + "/") ? player.picked.size() == 1 : player.picked.equals(List.of(tool, to)), from + " to " + to + ": " + player.picked);
+                } else {
+                    assertEquals(1, player.picked.size(), from + " to " + to);
+                }
+            }
+        }
+    }
+
+    private static void leaves(List<Entry> entries, String before, List<String> all) {
+        for (Entry entry : entries) {
+            if (entry.children().isEmpty()) {
+                all.add(before + entry.id());
+            }
+            leaves(entry.children(), before + entry.id() + "/", all);
+        }
+    }
+
+    @Test
+    void theRowOfToolsUsedLastSaysWhichIsInUseAndWhichComesNext() {
+        assertEquals("hud.wrights.recent_now", HoldMenuHud.recentFront(0, 1, 5));
+        assertEquals(null, HoldMenuHud.recentFront(1, 1, 5));
+        assertEquals("hud.wrights.recent_next", HoldMenuHud.recentFront(2, 1, 5));
+        assertEquals("hud.wrights.recent_now", HoldMenuHud.recentFront(0, 4, 5));
+        for (String key : List.of("recent_now", "recent_next", "recent_title", "recent_let_go", "recent_none", "recent_saving")) {
+            assertTrue(com.wrights.TestLang.has("hud.wrights." + key), key);
+        }
+        for (String[] row : HoldMenuHud.recentRows()) {
+            assertTrue(com.wrights.TestLang.has("hud.wrights.hold_key_" + row[0]) && com.wrights.TestLang.has("hud.wrights.hold_do_" + row[1]), row[1]);
+        }
+    }
 }
