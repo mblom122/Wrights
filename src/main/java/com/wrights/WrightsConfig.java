@@ -143,7 +143,7 @@ public final class WrightsConfig {
     public static final ModConfigSpec.EnumValue<Travel> TRAVEL_TO_JOB = BUILDER
             .comment(
                     "How a wright reaches a job.",
-                    "FLY leaves the wrightport, or your back, and flies to the job. With the Wormhole research it takes a portal there.",
+                    "FLY leaves the wrightport, or your back, and flies to the job. With the Wormhole research it goes by the portals of two wrightports when that is clearly quicker. An Apex with the Apex Wormhole research takes a portal there.",
                     "TELEPORT appears at the job.")
             .defineEnum("travelToJob", Travel.FLY);
 
@@ -159,7 +159,7 @@ public final class WrightsConfig {
     public static final ModConfigSpec.EnumValue<Travel> TRAVEL_HOME = BUILDER
             .comment(
                     "How a wright comes home when the job is done.",
-                    "FLY returns from the job to the wrightport, or to your back. With the Wormhole research it takes a portal, however far it is.",
+                    "FLY returns from the job to the wrightport, or to your back. With the Wormhole research it goes by the portals of two wrightports when that is clearly quicker. An Apex with the Apex Wormhole research takes a portal, however far it is.",
                     "TELEPORT appears above the wrightport, or above you, and docks.",
                     "Even on FLY, a return farther than about 160 blocks (outside tracking / render range) snaps high above the dock.")
             .defineEnum("travelHome", Travel.FLY);

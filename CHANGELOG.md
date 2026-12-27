@@ -27,12 +27,11 @@
 ### Changes
 
 - **Wormholes are now research.** Until you have them, wrights rise out of a Wrightport and fly the whole way there and back, over hills and houses.
-  - **Wormhole** (Vector age, needs the Vector Rotor Assembly) opens the portal above your placed Wrightports, for wrights of every tier. **In worlds you already have, your wrights fly until you research it.** Wrights that are in a portal when you update come out as they should.
-  - **Apex Wormhole** (Apex age) is the last upgrade for wrights. It needs Wormhole, all four Apex parts and Apex Head Boost at 3/11. An Apex then opens its own small portals, wherever it is: between places of work, to chests and to its next job.
-  - **Wormhole** works from the Personal Wrightport too, for wrights of every tier. They come out of the port on your back and go into a small portal behind you, and come home the same way. It moves with you and is never in front of your eyes.
-  - **A portal trip is now always quicker than flying.** It takes half a second to work and under a second home, however far it is, and a little longer with the Personal Wrightport. It costs the same power as flying.
-  - **Wormhole** also takes wrights of every tier from one of your Wrightports to another. On a long way between two places of work or two chests, a wright flies to the nearest port, goes in through its portal, and comes out at the port nearest to where it is going. The Personal Wrightport you wear counts too. It does so only when that is clearly quicker than flying straight.
-  - Wrights no longer open a portal beside a chest or a place of work to get to the next one. Only an Apex with **Apex Wormhole** does that. The others go by your Wrightports, or fly.
+  - **Wormhole** (Vector age, needs the Vector Rotor Assembly) takes wrights of every tier from one of your Wrightports to another by portal, on the way to work, home and between chests. A wright goes in at the nearest port and comes out at the port nearest to where it is going, only when that is clearly quicker than flying. With one port it flies. **In worlds you already have, your wrights fly until you research it.** Wrights that are in a portal when you update come out as they should.
+  - **Apex Wormhole** (Apex age) is the last upgrade for wrights. It needs Wormhole, all four Apex parts and Apex Head Boost at 3/11. An Apex then opens portals wherever it is: from its port to its work and home, between places of work, to chests and to its next job.
+  - The Personal Wrightport you wear counts as one of your ports. The small portal is behind you, moves with you and is never in front of your eyes.
+  - The time in the portals is about a second however far it is. An Apex with **Apex Wormhole** is at work in half a second and home in under one, and a little later with the Personal Wrightport. It costs the same power as flying.
+  - Wrights no longer open a portal at a chest or a place of work, also not on the way from their port and home. Only an Apex with **Apex Wormhole** does that.
   - Network version 43: the server and every player need this version.
   - An Apex uses its own portals for ways longer than 28 blocks. On shorter ones flying is as quick or quicker. Change it with `apexWormholeBlocks` in the server config.
 - **Tidy your inventory with the Personal Wrightport.** Press **Tidy** in its window to keep your inventory, your hotbar or both in order together with your storage.
@@ -131,7 +130,7 @@
   - Network version 33: the server and every player need this version.
 - **Wrights' own chests join a Wrightport by themselves.** Storage, Dump, Supply and Request chests that stood there before the port join it when it is placed, and in worlds from before when the port loads. An ordinary chest still has to be tagged again.
 - A bound chest that is also a Dump or Supply chest is filled as it should. Digging could say that it was full while it was empty.
-- **Wrights leave a placed Wrightport through a portal.** A wright rises out of the port, goes up into a portal above it, and comes out of another one where it works. It comes home the same way.
+- **Portals above a placed Wrightport.** A wright that goes by portal rises out of the port and up into a portal above it, and comes home down through it. This needs research, see Wormholes above.
   - The block above the port must be free. Grass, torches and other things you can walk through are fine. With a solid block there the wrights stay in the port, and the port and the waiting job say "Needs a free block above the port". Wrights from your other ports take the work, and it goes on by itself when the block is gone.
   - **In worlds you already have, a port right under a ceiling sends no wrights until the block above it is free.** Wrights that are out still come home to it, and nothing is lost.
   - The Personal Wrightport works as before. The Advanced Assembler may have a block right above it.
