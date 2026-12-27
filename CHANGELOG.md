@@ -65,6 +65,7 @@
 - **Stronger Beams and Stronger Overdrive are projects with two levels.** They were Beam Links II and III, and Resonance Overdrive II and III. Resonance Overdrive I is now called Resonance Overdrive. What they give and cost is the same.
   - Everything you have researched, begun or put in the queue is kept, for these and for Head Boost. The old names still work in `/wrights research`.
   - Network version 42: the server and every player need this version.
+- **No names lie half under a button on the research map any more**, at the Research Lab and on the Research page. A name that a button or the open card would cover is left out until you move the map.
 - **A Scout does one block, then the next.** It rests a fifth of a second between blocks, so you see each one by itself. Before, it did 20 blocks a second and it looked like two or three at once. Flowers and sand on top of a block now go before the block under them.
 - **Better wrights build much faster.** Wrights now pick the place where they reach the most blocks also when they build and undo, as they already did when digging. Before, an Apex placed only about four blocks from each place and was no faster than a Vector.
 - **The light of Tempest and Apex wrights ends on top of the block they hold.** Before, it went through the block to its bottom. It fits slabs, carpets and other low blocks too.
