@@ -67,7 +67,7 @@ final class MainMenu {
             // A question that came up by itself, and not a place the player went to.
             return;
         }
-        if (!way.isEmpty() && way.getFirst() instanceof TagPage) {
+        if (trail.front() instanceof TagPage) {
             // The settings of a block have a window of their own.
             return;
         }
