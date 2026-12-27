@@ -126,9 +126,9 @@ public final class ResearchLine {
         settle(mask, age);
     }
 
-    /** Puts a level last, if the player will not have it already by then. */
+    /** Puts a level last, if the player will not have it already by then. A project of one level that is done goes out in {@link #settle}. */
     private boolean join(ResearchNode.Level saved, ResearchSet mask) {
-        boolean joins = ResearchQueue.coming(mask, target, waiting).level(saved.node()) < saved.level();
+        boolean joins = saved.node().levels() == 1 ? !has(saved.node()) : ResearchQueue.coming(mask, target, waiting).level(saved.node()) < saved.level();
         if (joins) {
             waiting.add(saved.node());
         }
