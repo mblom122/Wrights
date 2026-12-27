@@ -147,15 +147,15 @@ def cable_state(name, core_on=False):
     write(ASSETS / "blockstates" / f"{name}.json", {"multipart": parts})
 
 
-def cable_item(big=1.6):
+def cable_item(big=1.6, hand=0.9):
     """In the hand and in a slot a cable is a straight piece, drawn larger than a block would be: it is thin."""
     return {
         "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [big] * 3},
         "fixed": {"rotation": [0, 90, 0], "translation": [0, 0, 0], "scale": [big] * 3},
         "ground": {"translation": [0, 2, 0], "scale": [0.6, 0.6, 0.6]},
         "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.7, 0.7, 0.7]},
-        "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 3, 0], "scale": [0.9, 0.9, 0.9]},
-        "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [0.9, 0.9, 0.9]}}
+        "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 3, 0], "scale": [hand] * 3},
+        "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [hand] * 3}}
 
 
 def energy_cable():
@@ -213,7 +213,7 @@ def resonance_cable():
     # In a slot it is shown lit, so its light can be told from the Energy Cable's.
     lit = by(lambda n: "line_" not in n and n != "core_gem" or "_on_" in n)
     write(ASSETS / "models" / "item" / f"{name}.json", model({**plain, "line": path + "line", "gem": path + "gem"},
-            [element(e, keys, e["name"].startswith((P + "line_", P + "core_on"))) for e in lit], display=cable_item(1.4)))
+            [element(e, keys, e["name"].startswith((P + "line_", P + "core_on"))) for e in lit], display=cable_item(1.4, 0.65)))
     print(f"{name}: core of {len(core)}, arm of {len(arm)} parts, item of {len(lit)}")
 
 
