@@ -75,7 +75,7 @@ class AgesTest {
     @Test
     void theWormholesComeInTheirOrder() {
         assertEquals(List.of(APEX_WORMHOLE), WORMHOLE.opens());
-        assertEquals(List.of(WORMHOLE, CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX), APEX_WORMHOLE.needs());
+        assertEquals(List.of(WORMHOLE, CHASSIS_APEX, ROTOR_APEX, CORE_APEX, WORK_APEX_3), APEX_WORMHOLE.needs());
         assertTrue(APEX_WORMHOLE.opens().isEmpty());
         assertEquals(Branch.WRIGHTS, WORMHOLE.branch());
         assertEquals(Branch.WRIGHTS, APEX_WORMHOLE.branch());
