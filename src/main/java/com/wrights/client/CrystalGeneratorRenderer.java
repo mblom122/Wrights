@@ -181,7 +181,19 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
         }
 
         if (core) {
-            driveGlow(buffers.getBuffer(RenderType.lightning()), pose, now, glow, breath);
+            // The parts first: this light leaves no depth, so what is drawn after it would cover it.
+            if (buffers instanceof MultiBufferSource.BufferSource source) {
+                source.endBatch(Sheets.cutoutBlockSheet());
+            }
+            VertexConsumer shine = buffers.getBuffer(BeamLight.GLOW);
+            driveGlow(shine, pose, now, glow, breath);
+            Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+            if (glow > 0.01F && camera.getPosition().distanceToSqr(generator.getBlockPos().getCenter()) < DRIVE_SEEN * DRIVE_SEEN) {
+                strands(shine, pose, now, glow, over);
+                if (shown != null) {
+                    lightning(shine, pose, now, glow, over, CrystalLook.of(shown), generator.getBlockPos().asLong(), camera);
+                }
+            }
         }
         if (glow > 0.01F) {
             dim(buffers, pose, glow);
@@ -190,12 +202,6 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
             strips(out, pose, now, glow, over, camera);
             if (shown != null) {
                 lasers(out, pose, now, glow, over, shown, camera);
-            }
-            if (core && camera.getPosition().distanceToSqr(generator.getBlockPos().getCenter()) < DRIVE_SEEN * DRIVE_SEEN) {
-                strands(out, pose, now, glow, over);
-                if (shown != null) {
-                    lightning(out, pose, now, glow, over, CrystalLook.of(shown), generator.getBlockPos().asLong(), camera);
-                }
             }
             pose.translate(0.0F, PLASMA_HEIGHT, 0.0F);
             float strong = over ? 1.3F : 1.0F;
@@ -261,7 +267,7 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
                 float b = (float) (piece + 1) / STRAND_PIECES;
                 float lightA = glow * strand(a, beat);
                 float lightB = glow * strand(b, beat);
-                ribbon(out, pose, start, a, b, 0.55F, argb(0.45F * lightA, DRIVE), argb(0.45F * lightB, DRIVE));
+                ribbon(out, pose, start, a, b, 0.6F, argb(0.6F * lightA, DRIVE), argb(0.6F * lightB, DRIVE));
                 ribbon(out, pose, start, a, b, 0.14F, argb(0.9F * lightA, DRIVE_WHITE), argb(0.9F * lightB, DRIVE_WHITE));
             }
         }
