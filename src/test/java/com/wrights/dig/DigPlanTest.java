@@ -22,9 +22,9 @@ class DigPlanTest {
     }
 
     @Test
-    void aScoutTakesTwelveTicksForThreeStones() {
+    void aScoutTakesTwelveTicksForAStone() {
         DigPlan plan = plan(DigMode.KEEP, 300, 4, digger("A", WrightTier.SCOUT, 0, 0));
-        assertEquals(100 * 12, plan.ticks());
+        assertEquals(300 * 12, plan.ticks());
         assertEquals(300L * WrightTier.energyCost(200, 1, 1, 1), plan.energy());
         assertEquals(WrightTier.energyCost(200, 1, 1, 1), plan.each());
     }
@@ -73,7 +73,7 @@ class DigPlanTest {
         assertEquals(-1, plan.ticks());
         assertEquals(-1, plan.energy());
         assertEquals(1, plan.crew().size());
-        assertEquals(5, plan.perSecond(), 1e-6, "Three blocks in twelve ticks");
+        assertEquals(20 / 12.0, plan.perSecond(), 1e-6, "One block in twelve ticks");
     }
 
     @Test

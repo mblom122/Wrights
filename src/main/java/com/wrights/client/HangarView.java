@@ -421,7 +421,7 @@ final class HangarView extends PortPicks {
             case CHASSIS -> WrightTier.called(parts.chassis());
             case CORE -> text("number_core", stats.energy());
             case ROTOR -> text("number_rotor", stats.speed());
-            case FABRICATOR -> text("number_fabricator", stats.work());
+            case FABRICATOR -> text(stats.work() == 1 ? "number_fabricator_one" : "number_fabricator", stats.work());
         };
     }
 

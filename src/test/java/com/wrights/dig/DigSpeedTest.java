@@ -60,8 +60,9 @@ class DigSpeedTest {
     /** So many blocks at a time, each its own ticks: what the Dig page says a job takes. */
     @Test
     void theTimeForAWholeJob() {
-        // 640 stone with one Scout: 3 at a time, 12 ticks each round.
-        assertEquals(Math.ceilDiv(640, 3) * 12, DigSpeed.jobTicks(640, 1.5F, new int[] {WrightTier.SCOUT}));
+        // 640 stone with one Scout: one at a time, 12 ticks each. A Ranger takes 4 at a time, 8 ticks each round.
+        assertEquals(640 * 12, DigSpeed.jobTicks(640, 1.5F, new int[] {WrightTier.SCOUT}));
+        assertEquals(640 / 4 * 8, DigSpeed.jobTicks(640, 1.5F, new int[] {WrightTier.RANGER}));
         assertTrue(DigSpeed.jobTicks(640, 1.5F, new int[] {WrightTier.SCOUT, WrightTier.TEMPEST}) < DigSpeed.jobTicks(640, 1.5F, new int[] {WrightTier.TEMPEST}));
         assertEquals(0, DigSpeed.jobTicks(0, 1.5F, new int[] {WrightTier.SCOUT}));
         assertEquals(-1, DigSpeed.jobTicks(10, 1.5F, new int[0]), "Nobody digs");

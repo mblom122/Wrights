@@ -73,15 +73,14 @@ public final class WrightTier {
 
     /**
      * Cell actions one wright may do in a tick (place, mine, void, exchange, or undo).
-     * Basic is 1; Apex is 19, matching the full reach sphere.
+     * A Scout does one and Apex 19, its full reach. Each tier between gains a little more than the one before it.
      */
     public static int actionsPerTick(int tier) {
         return switch (clamp(tier)) {
-            case BASIC -> 1;
-            case SCOUT -> 3;
-            case RANGER -> 7;
-            case VECTOR -> 11;
-            case TEMPEST -> 15;
+            case BASIC, SCOUT -> 1;
+            case RANGER -> 4;
+            case VECTOR -> 8;
+            case TEMPEST -> 13;
             default -> 19;
         };
     }

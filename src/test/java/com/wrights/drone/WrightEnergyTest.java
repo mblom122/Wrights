@@ -45,6 +45,19 @@ class WrightEnergyTest {
         }
     }
 
+    /** One for a Scout, all it reaches for Apex, and every step up is bigger than the last. The help says the same numbers. */
+    @Test
+    void everyTierDoesClearlyMoreEachTick() {
+        int[] each = new int[6];
+        for (int tier = WrightTier.BASIC; tier <= WrightTier.APEX; tier++) {
+            each[tier] = WrightTier.actionsPerTick(tier);
+        }
+        assertArrayEquals(new int[] {1, 1, 4, 8, 13, 19}, each);
+        assertEquals(WrightTier.operationReachCells(WrightTier.APEX), each[WrightTier.APEX]);
+        String help = com.wrights.TestLang.text(net.minecraft.network.chat.Component.translatable("help.wrights.parts.p_fab"));
+        assertTrue(help.contains("Scout does 1, Ranger 4, Vector 8, Tempest 13 and Apex 19."), help);
+    }
+
     /** The default costs for a wright with the same tier in every slot. Change these on purpose, not by accident. */
     @Test
     void costTableForFullyMatchedWrights() {
