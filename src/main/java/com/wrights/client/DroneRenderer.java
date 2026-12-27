@@ -36,8 +36,8 @@ public class DroneRenderer extends EntityRenderer<DroneEntity> {
             return;
         }
         PortPortal.Look look = PortPortal.look(entity, partialTick);
-        if (entity.portalStage().hidden()) {
-            // Between the portals. The one it went into still closes.
+        if (entity.portalStage().hidden() || look != null && look.up() >= look.portal()) {
+            // Between the portals, or still wholly behind the one it comes out of. The one it went into still closes.
             PortPortal.draw(entity, partialTick, pose, buffers);
             return;
         }

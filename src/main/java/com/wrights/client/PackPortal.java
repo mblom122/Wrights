@@ -185,11 +185,13 @@ final class PackPortal {
                 d -> d.packOwner() == entity.getId())) {
             float inside = drone.portal(1.0F);
             boolean in = drone.returning();
-            boolean known = wearer.passing.containsKey(drone.getId());
+            // Out and in are two passages: by portal a wright can be back before the first is forgotten.
+            int passage = in ? drone.getId() : ~drone.getId();
+            boolean known = wearer.passing.containsKey(passage);
             if (known) {
-                wearer.passing.put(drone.getId(), tick);
+                wearer.passing.put(passage, tick);
             } else if (in ? inside >= IN_START && inside < 1.0F : inside > 0.0F) {
-                wearer.passing.put(drone.getId(), tick);
+                wearer.passing.put(passage, tick);
                 float perPart = (ANIM_GONE - ANIM_TOUCH) / (GONE - TOUCH);
                 float from = in ? ANIM_TOUCH + (inside - TOUCH) * perPart : ANIM_LENGTH - ANIM_GONE + (GONE - inside) * perPart;
                 float rate = perPart * 20.0F / drone.ringTicks();
