@@ -143,20 +143,23 @@ public final class WrightsConfig {
     public static final ModConfigSpec.EnumValue<Travel> TRAVEL_TO_JOB = BUILDER
             .comment(
                     "How a wright reaches a job.",
-                    "FLY leaves the wrightport, or your back, and flies to the job. With the Wormhole research it takes the portal of the wrightport.",
+                    "FLY leaves the wrightport, or your back, and flies to the job. With the Wormhole research it takes a portal there.",
                     "TELEPORT appears at the job.")
             .defineEnum("travelToJob", Travel.FLY);
 
     public static final ModConfigSpec.IntValue APEX_WORMHOLE_BLOCKS = BUILDER
             .comment(
                     "With the Apex Wormhole research an Apex goes through a wormhole of its own when it has farther than this many blocks to go.",
-                    "An Apex flies 32 blocks in 8 ticks, and a wormhole takes 6 or 7 however far it is, so with less than that it is no faster.")
-            .defineInRange("apexWormholeBlocks", 32, 4, 512);
+                    "An Apex flies 28 blocks in 6 ticks, and a wormhole takes 6 however far it is, so for a shorter way flying is as quick or quicker.")
+            .defineInRange("apexWormholeBlocks", 28, 4, 512);
+    public static final ModConfigSpec.IntValue APEX_WORMHOLE_LEVELS = BUILDER
+            .comment("Leave this alone. It remembers that apexWormholeBlocks has been moved from its old default (32) to the new one once.")
+            .defineInRange("apexWormholeLevels", 0, 0, 1);
 
     public static final ModConfigSpec.EnumValue<Travel> TRAVEL_HOME = BUILDER
             .comment(
                     "How a wright comes home when the job is done.",
-                    "FLY returns from the job to the wrightport, or to your back.",
+                    "FLY returns from the job to the wrightport, or to your back. With the Wormhole research it takes a portal, however far it is.",
                     "TELEPORT appears above the wrightport, or above you, and docks.",
                     "Even on FLY, a return farther than about 160 blocks (outside tracking / render range) snaps high above the dock.")
             .defineEnum("travelHome", Travel.FLY);
@@ -670,7 +673,7 @@ public final class WrightsConfig {
     }
 
     public static int apexWormholeBlocks() {
-        return read(APEX_WORMHOLE_BLOCKS, 32);
+        return read(APEX_WORMHOLE_BLOCKS, 28);
     }
 
     public static boolean flyToJob() {
@@ -784,6 +787,22 @@ public final class WrightsConfig {
         unsaved |= movedPrices();
         unsaved |= movedCrystalLevels();
         unsaved |= movedBeamLinkLevels();
+        unsaved |= movedApexWormhole();
+    }
+
+    /**
+     * As {@link #movedPrices()}, for the way from which an Apex takes its own wormhole: still the old default (32) becomes the new
+     * one. One the owner of the server chose stays. False when that was done before.
+     */
+    public static boolean movedApexWormhole() {
+        if (APEX_WORMHOLE_LEVELS.get() > 0) {
+            return false;
+        }
+        if (APEX_WORMHOLE_BLOCKS.get() == 32) {
+            APEX_WORMHOLE_BLOCKS.set(APEX_WORMHOLE_BLOCKS.getDefault());
+        }
+        APEX_WORMHOLE_LEVELS.set(1);
+        return true;
     }
 
     /**

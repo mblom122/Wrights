@@ -27,9 +27,11 @@
 ### Changes
 
 - **Wormholes are now research.** Until you have them, wrights rise out of a Wrightport and fly the whole way there and back, over hills and houses.
-  - **Wormhole** (Vector age, needs the Vector Rotor Assembly) opens the portal above your placed Wrightports, for wrights of every tier, as it was before. **In worlds you already have, your wrights fly until you research it.** Wrights that are in a portal when you update come out as they should.
-  - **Apex Wormhole** (Apex age) is the last upgrade for wrights. It needs Wormhole and all four Apex parts. An Apex then opens its own small portals, wherever it is: between places of work, to chests, to its next job and home. Also from the Personal Wrightport.
-  - An Apex uses its own portals for ways longer than 32 blocks. On shorter ones flying is just as fast. Change it with `apexWormholeBlocks` in the server config.
+  - **Wormhole** (Vector age, needs the Vector Rotor Assembly) opens the portal above your placed Wrightports, for wrights of every tier. **In worlds you already have, your wrights fly until you research it.** Wrights that are in a portal when you update come out as they should.
+  - **Apex Wormhole** (Apex age) is the last upgrade for wrights. It needs Wormhole and all four Apex parts. An Apex then opens its own small portals, wherever it is: between places of work, to chests and to its next job.
+  - **Wormhole** works from the Personal Wrightport too, for wrights of every tier. They come out of the port on your back and go into a small portal behind you, and come home the same way. It moves with you and is never in front of your eyes.
+  - **A portal trip is now always quicker than flying.** It takes half a second to work and under a second home, however far it is, and a little longer with the Personal Wrightport. It costs the same power as flying.
+  - An Apex uses its own portals for ways longer than 28 blocks. On shorter ones flying is as quick or quicker. Change it with `apexWormholeBlocks` in the server config.
 - **Tidy your inventory with the Personal Wrightport.** Press **Tidy** in its window to keep your inventory, your hotbar or both in order together with your storage.
   - Each slot is Free, Locked or Keep. Things in a Free slot go to your storage. A Locked slot is never touched. A Keep slot holds the amount of one item that you choose: too many are sent away, and missing ones are fetched.
   - Press **Tidy now**, or turn on **Tidy by itself**. It is off until you turn it on, and waits while you have a window open.

@@ -9,6 +9,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.wrights.drone.WrightHomes.WornPack;
 import com.wrights.entity.DroneEntity;
 
 import net.minecraft.client.Minecraft;
@@ -115,6 +116,11 @@ final class PackPortal {
         return new Field(feet.add(center.yRot(yaw)), new Vec3(0.0D, 0.0D, -1.0D).yRot(yaw), px);
     }
 
+    /** Where a wright hovers behind that wearer, as {@link com.wrights.drone.WrightHomes.WornPack#door} but smooth between two ticks. */
+    static Vec3 door(LivingEntity entity, float partialTick) {
+        return feet(entity, partialTick).add(new Vec3(0.0D, WornPack.DOOR_Y, -WornPack.DOOR_DEPTH).yRot(-bodyYaw(entity, partialTick)));
+    }
+
     private static Vec3 feet(LivingEntity entity, float partialTick) {
         return new Vec3(Mth.lerp(partialTick, entity.xOld, entity.getX()), Mth.lerp(partialTick, entity.yOld, entity.getY()),
                 Mth.lerp(partialTick, entity.zOld, entity.getZ()));
@@ -186,7 +192,7 @@ final class PackPortal {
                 wearer.passing.put(drone.getId(), tick);
                 float perPart = (ANIM_GONE - ANIM_TOUCH) / (GONE - TOUCH);
                 float from = in ? ANIM_TOUCH + (inside - TOUCH) * perPart : ANIM_LENGTH - ANIM_GONE + (GONE - inside) * perPart;
-                float rate = perPart * 20.0F / (in ? DroneEntity.PACK_IN_TICKS : DroneEntity.PACK_OUT_TICKS);
+                float rate = perPart * 20.0F / drone.ringTicks();
                 if (wearer.plays.size() >= MAX_PLAYS) {
                     wearer.plays.remove(0);
                 }

@@ -52,6 +52,9 @@ public class DroneRenderer extends EntityRenderer<DroneEntity> {
         if (inside > 0.0F && entity.packOwner() >= 0) {
             Vec3 feet = new Vec3(Mth.lerp(partialTick, entity.xOld, entity.getX()), Mth.lerp(partialTick, entity.yOld, entity.getY()),
                     Mth.lerp(partialTick, entity.zOld, entity.getZ()));
+            if (look != null) {
+                feet = feet.add(look.aside());
+            }
             Vec3 middle = feet.add(0.0D, MIDDLE, 0.0D);
             PackPortal.Flight flight = PackPortal.flight(entity, inside, middle, yaw, partialTick);
             if (flight != null) {

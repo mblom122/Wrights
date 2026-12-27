@@ -6,16 +6,15 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * How far a wright is on its way between a placed wrightport and a place of work, for a player who has the Wormhole research
- * ({@link Wormholes}). It goes through a portal above the port and another one over the work, and is out of sight between them
- * for as long as the flight would have taken. An Apex with a wormhole of its own {@link #slip slips} through two small ones, and
- * is there almost at once. Without the research a wright flies, and is on such a trip only to {@link #skip} land that sleeps. The wright
+ * How far a wright is on its way between a wrightport and a place of work, for a player who has the Wormhole research
+ * ({@link Wormholes}). It goes through a portal above a placed port, or a small one behind the back of the player who wears one,
+ * and another one over the work. That takes the same short time however far it is, and is quicker than a flight of any length. An
+ * Apex with a wormhole of its own {@link #slip slips} through two small ones from wherever it is. Without the research a wright flies, and is on such a trip only to {@link #skip} land that sleeps. The wright
  * ({@link com.wrights.entity.DroneEntity}) asks each tick what to do. Nothing here knows the world, so it can be tested alone.
  */
 public final class PortalTrip {
@@ -27,19 +26,31 @@ public final class PortalTrip {
     public static final double OPEN_Y = 0.8D;
     /** The same for the small ones an Apex opens by itself. */
     public static final double SLIP_Y = 0.5D;
+    /** How far over a wright behind its player's back the portal there opens: lower than the player's eyes. */
+    public static final double PACK_Y = 0.5D;
 
     /** Ticks a wright waits in the port, so that the roof is open before it comes. */
     static final int WAIT = 1;
     public static final int RISE = 6;
     public static final int ARRIVE = 7;
-    public static final int ENTER = 7;
-    public static final int DOWN = 11;
+    public static final int ENTER = 6;
+    public static final int DOWN = 9;
+    /** From inside a worn port out through its ring, and then up through the portal behind the player. */
+    public static final int PACK_OUT = 11;
+    /** Out of that portal, and in through the ring. */
+    public static final int PACK_IN = 14;
+    /** Ticks the ring takes of {@link #PACK_OUT}, at its start, and of {@link #PACK_IN}, at its end. */
+    private static final int RING_OUT = 7;
+    private static final int RING_IN = 9;
+    /** Ticks the portal takes of the same two, at the other end. The two parts meet in one tick. */
+    private static final int LIFT = 5;
+    private static final int DROP = 6;
     public static final int SLIP_IN = 3;
     public static final int SLIP_OUT = 5;
-    /** The least it is out of sight. The portal behind it closes in that time. */
-    static final int AWAY = 3;
-    /** So long before it comes into sight it is put where it is going. */
-    static final int MOVE = 2;
+    /** The least it is out of sight. */
+    static final int AWAY = 2;
+    /** So long before it comes into sight it is put where it is going. The players' computers need that one tick. */
+    static final int MOVE = 1;
     /** Wrights from one port go through its portal one after another, so many ticks apart, and the last never waits longer than that. */
     private static final int GAP = 1;
     private static final int LONGEST_WAIT = 2;
@@ -64,7 +75,11 @@ public final class PortalTrip {
         /** Into the small portal an Apex opens where it is. */
         SLIP_IN,
         /** Out of the small portal beside the place it goes to. */
-        SLIP_OUT;
+        SLIP_OUT,
+        /** Out of the port a player wears, and into the portal behind that player. */
+        PACK_OUT,
+        /** Out of the portal behind the player, and into the port the player wears. */
+        PACK_IN;
 
         /** Nothing of the wright is to be seen. */
         public boolean hidden() {
@@ -72,7 +87,7 @@ public final class PortalTrip {
         }
 
         public boolean portal() {
-            return this == RISE || this == ARRIVE || this == ENTER || this == DOWN || slips();
+            return this == RISE || this == ARRIVE || this == ENTER || this == DOWN || slips() || pack();
         }
 
         /** The portal is one of the small ones an Apex opens by itself. */
@@ -80,9 +95,38 @@ public final class PortalTrip {
             return this == SLIP_IN || this == SLIP_OUT;
         }
 
+        /** It is behind the player who wears its port, and moves with that player. */
+        public boolean pack() {
+            return this == PACK_OUT || this == PACK_IN;
+        }
+
         /** It goes into the portal, and not out of it. */
         public boolean in() {
-            return this == RISE || this == ENTER || this == SLIP_IN;
+            return this == RISE || this == ENTER || this == SLIP_IN || this == PACK_OUT;
+        }
+
+        /** Ticks of this stage before its portal begins to open. */
+        public int before() {
+            return this == PACK_OUT ? PortalTrip.PACK_OUT - LIFT : 0;
+        }
+
+        /** Ticks it takes to go through the portal. */
+        public int through() {
+            return this == PACK_OUT ? LIFT : this == PACK_IN ? DROP : ticks();
+        }
+
+        /** Ticks it takes to go through the ring of a worn port. */
+        public int ring() {
+            return this == PACK_OUT ? RING_OUT : this == PACK_IN ? RING_IN : 0;
+        }
+
+        /** How far it is into a worn port after that many ticks: 0 behind the player, 1 gone inside. */
+        public float inside(float ticks) {
+            return switch (this) {
+                case PACK_OUT -> Math.clamp(1.0F - ticks / RING_OUT, 0.0F, 1.0F);
+                case PACK_IN -> Math.clamp((ticks - (PortalTrip.PACK_IN - RING_IN)) / RING_IN, 0.0F, 1.0F);
+                default -> 0.0F;
+            };
         }
 
         /** It can work already: it is there, and only the picture of it still comes out of the portal. */
@@ -103,6 +147,8 @@ public final class PortalTrip {
                 case DOWN -> PortalTrip.DOWN;
                 case SLIP_IN -> PortalTrip.SLIP_IN;
                 case SLIP_OUT -> PortalTrip.SLIP_OUT;
+                case PACK_OUT -> PortalTrip.PACK_OUT;
+                case PACK_IN -> PortalTrip.PACK_IN;
                 default -> 1;
             };
         }
@@ -130,20 +176,20 @@ public final class PortalTrip {
         SKIP
     }
 
-    private static final Map<GlobalPos, Long> NEXT = new HashMap<>();
+    private static final Map<Object, Long> NEXT = new HashMap<>();
 
     private Stage stage = Stage.NONE;
     private Kind kind = Kind.PORT;
     private int left;
     /** Ticks it is out of sight after this stage. */
     private int away = AWAY;
-    /** Ticks it is still seen on its way out, or waits. */
-    private int spent;
     private boolean home;
     /** It is at the port and not at the place of work. */
     private boolean atPort;
     /** It goes from one place of work to another: the end it starts at counts as the port, but is none. */
     private boolean hops;
+    /** The port is the one a player wears, wherever that player is by now. */
+    private boolean pack;
     @Nullable
     private BlockPos port;
     @Nullable
@@ -175,9 +221,14 @@ public final class PortalTrip {
         return on() && kind == Kind.SLIP;
     }
 
-    /** Whether it can stay where it is when the other end sleeps by now. One from a port cannot: it waits. */
+    /** Whether it can stay where it is when the other end sleeps by now. One in a placed port cannot: it waits. */
     public boolean canStay() {
-        return kind != Kind.PORT;
+        return kind != Kind.PORT || pack;
+    }
+
+    /** It is at the port a player wears, and has to be kept behind that player: in sight, or waiting inside. */
+    public boolean atPack() {
+        return on() && pack && atPort;
     }
 
     /** The end at the place of work. */
@@ -196,8 +247,12 @@ public final class PortalTrip {
         return ticks;
     }
 
-    /** How long a wright has to wait for its turn at the portal of that port. It takes that turn. */
-    public static int turn(GlobalPos port, long now) {
+    /**
+     * How long a wright has to wait for its turn at the portal of that port. It takes that turn.
+     *
+     * @param port the place of a placed port, or the id of the player who wears one
+     */
+    public static int turn(Object port, long now) {
         if (NEXT.size() > 64) {
             NEXT.values().removeIf(next -> next <= now || next > now + LONGEST_WAIT + GAP);
         }
@@ -220,11 +275,16 @@ public final class PortalTrip {
         this.home = false;
         this.atPort = true;
         this.hops = false;
+        this.pack = false;
         this.kind = Kind.PORT;
-        int wait = WAIT + turn;
         this.away = AWAY;
-        this.spent = free ? wait + RISE : 0;
-        set(free ? Stage.WAIT : Stage.AWAY, free ? wait : away);
+        set(free ? Stage.WAIT : Stage.AWAY, free ? WAIT + turn : away);
+    }
+
+    /** Leaves the port a player wears. */
+    public void leavePack(BlockPos player, Vec3 far, int turn) {
+        leave(player, far, turn, true);
+        this.pack = true;
     }
 
     /**
@@ -259,6 +319,7 @@ public final class PortalTrip {
         this.home = false;
         this.atPort = true;
         this.hops = true;
+        this.pack = false;
         this.kind = kind;
     }
 
@@ -269,44 +330,38 @@ public final class PortalTrip {
         }
     }
 
-    /** Told when it starts: ticks until it can work. It takes longer only when the portals need more. */
-    public void takes(int usual) {
-        away = Math.max(AWAY, usual - spent);
-        if (stage == Stage.AWAY && atPort && !home) {
-            left = away;
-        }
-    }
-
     /**
      * Turns home, from wherever it is.
      *
-     * @param at    where it is now
-     * @param usual ticks the way may take. It takes longer only when the portals need more.
+     * @param port the placed port, or null for the one its player wears
+     * @param at   where it is now
      */
-    public void goHome(BlockPos port, Vec3 at, int usual) {
+    public void goHome(@Nullable BlockPos port, Vec3 at) {
         if (hops) {
             // It was at a place of work all the time.
             atPort = false;
             hops = false;
         }
         this.kind = Kind.PORT;
-        boolean there = on() && atPort && port.equals(this.port);
+        boolean toPack = port == null;
+        boolean there = on() && atPort && toPack == pack && (toPack || port.equals(this.port));
         boolean hidden = stage.hidden();
         boolean inside = stage == Stage.WAIT;
-        boolean lands = stage == Stage.DOWN;
-        this.port = port.immutable();
+        boolean lands = stage == Stage.DOWN || stage == Stage.PACK_IN;
+        this.port = toPack ? BlockPos.containing(at) : port.immutable();
+        this.pack = toPack;
         this.home = true;
         if (there) {
             if (inside) {
                 // It has not left yet.
-                set(Stage.DOWN, 1);
+                set(lands(), 1);
             } else if (!lands) {
-                set(Stage.AWAY, MOVE);
+                set(Stage.AWAY, AWAY);
             }
             return;
         }
         this.far = on() && atPort ? far : at;
-        this.away = Math.max(AWAY, usual - ENTER - DOWN);
+        this.away = AWAY;
         if (hidden || atPort && on()) {
             set(Stage.AWAY, AWAY);
         } else {
@@ -317,9 +372,22 @@ public final class PortalTrip {
         }
     }
 
-    /** Only the last part: out of the portal and down into the port, after that many ticks. */
-    public void land(BlockPos port, int after) {
+    private Stage lands() {
+        return pack ? Stage.PACK_IN : Stage.DOWN;
+    }
+
+    private Stage rises() {
+        return pack ? Stage.PACK_OUT : Stage.RISE;
+    }
+
+    /**
+     * Only the last part: out of the portal and into the port, after that many ticks.
+     *
+     * @param pack the port is the one worn by the player who is there
+     */
+    public void land(BlockPos port, boolean pack, int after) {
         this.port = port.immutable();
+        this.pack = pack;
         this.far = null;
         this.kind = Kind.PORT;
         this.home = true;
@@ -336,8 +404,8 @@ public final class PortalTrip {
         this.away = AWAY;
         if (far == null || stage == Stage.ENTER) {
             clear();
-        } else if (stage == Stage.DOWN) {
-            set(Stage.RISE, RISE);
+        } else if (stage == lands()) {
+            set(rises(), rises().ticks());
         } else {
             set(Stage.AWAY, atPort ? AWAY : 1);
         }
@@ -350,7 +418,7 @@ public final class PortalTrip {
         if (left > 0) {
             left--;
         }
-        if (stage == Stage.AWAY && atPort != home && left <= early()) {
+        if (stage == Stage.AWAY && atPort != home && left <= MOVE) {
             return Step.MOVE;
         }
         if (left > 0) {
@@ -358,10 +426,10 @@ public final class PortalTrip {
         }
         switch (stage) {
             case WAIT -> {
-                set(Stage.RISE, RISE);
+                set(rises(), rises().ticks());
                 return Step.RISES;
             }
-            case RISE, ENTER, SLIP_IN -> {
+            case RISE, ENTER, SLIP_IN, PACK_OUT -> {
                 set(Stage.AWAY, away);
                 return Step.GO;
             }
@@ -378,12 +446,7 @@ public final class PortalTrip {
     public void moved() {
         atPort = home;
         hops = false;
-        left = Math.max(left, early());
-    }
-
-    /** The small portals are quick: one tick is enough for the players' computers to see it moved while it is out of sight. */
-    private int early() {
-        return kind == Kind.SLIP ? 1 : MOVE;
+        left = Math.max(left, MOVE);
     }
 
     /** It stays out of sight until it can be put at the other end. */
@@ -400,7 +463,8 @@ public final class PortalTrip {
             set(Stage.SLIP_OUT, SLIP_OUT);
             return;
         }
-        set(home ? Stage.DOWN : Stage.ARRIVE, home ? DOWN : ARRIVE);
+        Stage next = home ? lands() : Stage.ARRIVE;
+        set(next, next.ticks());
     }
 
     public void clear() {
@@ -409,6 +473,7 @@ public final class PortalTrip {
         left = 0;
         atPort = false;
         hops = false;
+        pack = false;
     }
 
     private void set(Stage stage, int ticks) {
@@ -429,6 +494,9 @@ public final class PortalTrip {
         tag.putBoolean("AtPort", atPort);
         if (hops) {
             tag.putBoolean("Hops", true);
+        }
+        if (pack) {
+            tag.putBoolean("Pack", true);
         }
         if (kind != Kind.PORT) {
             tag.putString("Kind", kind.name());
@@ -459,6 +527,7 @@ public final class PortalTrip {
             default -> Kind.PORT;
         };
         away = Math.clamp(tag.getInt("Away"), kind == Kind.SLIP ? 1 : AWAY, LONGEST);
+        pack = on() && kind == Kind.PORT && tag.getBoolean("Pack");
         atPort = on() && tag.getBoolean("AtPort");
         hops = atPort && tag.getBoolean("Hops");
     }

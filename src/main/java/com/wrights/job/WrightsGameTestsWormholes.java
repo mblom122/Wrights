@@ -78,7 +78,7 @@ public final class WrightsGameTestsWormholes {
     // ------------------------------------------------------------------ one wright, flown by hand
 
     /** A long strip of land in the air, and a wright that is moved tick by tick as a job does it. */
-    private static final class Strip {
+    static final class Strip {
         final GameTestHelper helper;
         final ServerLevel level;
         final BlockPos corner;
@@ -170,7 +170,7 @@ public final class WrightsGameTestsWormholes {
             };
         }
 
-        private void tick(DroneEntity drone) {
+        void tick(DroneEntity drone) {
             seen.add(drone.portalStage());
             drone.tick();
             seen.add(drone.portalStage());
@@ -211,7 +211,7 @@ public final class WrightsGameTestsWormholes {
         }
     }
 
-    private static final int[] WAYS = {3, 5, 8, 12, 16, 20, 24, 28, 32, 33, 36, 40, 48, 56, 64};
+    private static final int[] WAYS = {3, 5, 8, 12, 16, 18, 20, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 36, 40, 48, 56, 64};
 
     /** The numbers behind the limit. Over it an Apex must save time by its wormhole, every time. */
     @GameTest(template = "test_empty", timeoutTicks = 1200)
@@ -241,6 +241,85 @@ public final class WrightsGameTestsWormholes {
             saved.forEach((way, ticks) -> strip.check(!Wormholes.far(way) || ticks >= 1, way + " blocks by wormhole save " + ticks + " ticks"));
             strip.check(saved.get(64) >= 4, "64 blocks save only " + saved.get(64));
         });
+    }
+
+    /** Ticks out and home for each tier, flown and through the portals, from a placed port and from the one a player wears. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void throughAPortalItIsQuicker(GameTestHelper helper) {
+        var strip = new Strip(helper, 8).chunks(0, 15);
+        strip.go(() -> {
+            WrightsGameTestsCarryFollow.wear(strip.player, new ItemStack(com.wrights.item.ModItems.PERSONAL_WRIGHTPORT.get()));
+            BlockPos port = strip.port(4);
+            Vec3 stand = strip.at(8.5D, 0.0D);
+            var ledger = ResearchLedger.get(strip.level.getServer());
+            StringBuilder table = new StringBuilder("TRIPS port, blocks, tier: out flown > portal, home flown > portal");
+            List<String> slow = new ArrayList<>();
+            for (boolean worn : new boolean[] {false, true}) {
+                for (int way : new int[] {8, 16, 32, 64, 224}) {
+                    for (int tier = 1; tier <= 5; tier++) {
+                        int[] ticks = new int[4];
+                        for (int portal = 0; portal < 2; portal++) {
+                            ledger.forget(strip.player.getUUID(), ResearchNode.WORMHOLE);
+                            if (portal == 1) {
+                                research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE);
+                            }
+                            strip.player.setPos(stand);
+                            noTurns();
+                            Vec3 work = worn ? stand.add(way, 1.0D, 0.0D) : WrightHomes.hatch(port).add(way, 0.0D, 0.0D);
+                            var drone = strip.wright(tier, work);
+                            if (worn) {
+                                drone.departFromPlayer(strip.player, work, 0, 1);
+                            } else {
+                                drone.departFromBlock(port, work, 0, 1);
+                            }
+                            ticks[portal] = strip.out(drone, work);
+                            drone.flyHome(strip.player, 0, 1, worn ? null : port);
+                            ticks[2 + portal] = strip.home(drone);
+                        }
+                        String line = (worn ? "worn, " : "placed, ") + way + ", " + tier + ": " + ticks[0] + " > " + ticks[1] + ", " + ticks[2] + " > " + ticks[3];
+                        table.append("\n").append(line);
+                        if (ticks[1] >= ticks[0] || ticks[3] >= ticks[2] || tier <= 3 && (ticks[1] * 3 > ticks[0] * 2 || ticks[3] * 3 > ticks[2] * 2)) {
+                            slow.add(line);
+                        }
+                    }
+                }
+            }
+            WrightsMod.LOGGER.info(table.toString());
+            WrightsGameTestsCarryFollow.wear(strip.player, ItemStack.EMPTY);
+            strip.check(slow.isEmpty(), "A portal saves too little: " + slow);
+        });
+    }
+
+    /** The old limit in an existing settings file becomes the new one once. What the owner of a server chose stays. */
+    @GameTest(template = "test_empty")
+    public static void theOldLimitMovesOnce(GameTestHelper helper) {
+        int first = WrightsConfig.APEX_WORMHOLE_BLOCKS.get();
+        try {
+            WrightsConfig.APEX_WORMHOLE_LEVELS.set(0);
+            WrightsConfig.APEX_WORMHOLE_BLOCKS.set(32);
+            helper.assertTrue(WrightsConfig.movedApexWormhole() && WrightsConfig.apexWormholeBlocks() == 28 && WrightsConfig.APEX_WORMHOLE_LEVELS.get() == 1,
+                    "The old limit became " + WrightsConfig.apexWormholeBlocks());
+            WrightsConfig.APEX_WORMHOLE_BLOCKS.set(32);
+            helper.assertTrue(!WrightsConfig.movedApexWormhole() && WrightsConfig.apexWormholeBlocks() == 32, "Moved twice");
+            WrightsConfig.APEX_WORMHOLE_LEVELS.set(0);
+            WrightsConfig.APEX_WORMHOLE_BLOCKS.set(50);
+            helper.assertTrue(WrightsConfig.movedApexWormhole() && WrightsConfig.apexWormholeBlocks() == 50, "A chosen limit was moved");
+        } finally {
+            WrightsConfig.APEX_WORMHOLE_BLOCKS.set(first);
+            WrightsConfig.APEX_WORMHOLE_LEVELS.set(1);
+        }
+        helper.succeed();
+    }
+
+    /** Forgets who went through a portal. All trips of a test set out in one tick, and would wait for each other. */
+    private static void noTurns() {
+        try {
+            var turns = com.wrights.drone.PortalTrip.class.getDeclaredField("NEXT");
+            turns.setAccessible(true);
+            ((Map<?, ?>) turns.get(null)).clear();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Opens its wormhole for a way of any length, to measure it. */
@@ -504,29 +583,30 @@ public final class WrightsGameTestsWormholes {
                     strip.check(!strip.seen.contains(Stage.SLIP_IN) || tier == 5 && step == 2, "Tier " + tier + " with " + step + " projects took a wormhole of its own");
                     strip.check(strip.seen.contains(Stage.DOWN) == step > 0, "Tier " + tier + " with " + step + " projects came home as " + strip.seen);
                     int flight = com.wrights.drone.PortalTrip.flight(work.distanceTo(WrightHomes.hatch(port)), tier);
-                    strip.check(step == 2 && tier == 5 || home >= flight * 8 / 10, "Home after " + home + " ticks, and the flight takes " + flight);
+                    strip.check(step == 0 ? home >= flight * 8 / 10 : home < flight, "Home after " + home + " ticks, and the flight takes " + flight);
                 }
             }
         });
     }
 
-    /** From the port a player wears and back to it, while the player goes on. An Apex takes its wormhole both ways when it is far. */
+    /** From the port a player wears and back to it, while the player goes on: flying without research, else every tier by portal. */
     @GameTest(template = "test_empty", timeoutTicks = 1200)
     public static void fromThePortAPlayerWears(GameTestHelper helper) {
         var strip = new Strip(helper, 7).chunks(0, 5);
         strip.go(() -> {
             Vec3 work = strip.at(74.5D, 3.5D);
+            WrightsGameTestsCarryFollow.wear(strip.player, new ItemStack(com.wrights.item.ModItems.PERSONAL_WRIGHTPORT.get()));
             for (int step = 0; step < 3; step++) {
                 if (step > 0) {
                     research(strip.level, strip.player.getUUID(), step == 1 ? ResearchNode.WORMHOLE : ResearchNode.APEX_WORMHOLE);
                 }
                 for (int tier : new int[] {1, 4, 5}) {
-                    boolean slips = step == 2 && tier == 5;
+                    boolean portal = step > 0;
                     strip.player.setPos(strip.at(8.5D, 0.0D));
                     var drone = strip.wright(tier, work);
                     drone.departFromPlayer(strip.player, work, 0, 1);
                     strip.out(drone, work);
-                    strip.check(strip.seen.contains(Stage.SLIP_IN) == slips && !strip.seen.contains(Stage.RISE), "Tier " + tier + " with " + step + " projects left as " + strip.seen);
+                    strip.check(strip.seen.contains(Stage.PACK_OUT) == portal && strip.seen.contains(Stage.ARRIVE) == portal && !strip.seen.contains(Stage.SLIP_IN) && !strip.seen.contains(Stage.RISE), "Tier " + tier + " with " + step + " projects left as " + strip.seen);
                     strip.seen.clear();
                     drone.flyHome(strip.player, 0, 1, null);
                     strip.watch = one -> {
@@ -536,7 +616,7 @@ public final class WrightsGameTestsWormholes {
                     };
                     strip.home(drone);
                     strip.watch = one -> { };
-                    strip.check(strip.seen.contains(Stage.SLIP_IN) == slips && !strip.seen.contains(Stage.DOWN), "Tier " + tier + " with " + step + " projects came home as " + strip.seen);
+                    strip.check(strip.seen.contains(Stage.ENTER) == portal && strip.seen.contains(Stage.PACK_IN) == portal && !strip.seen.contains(Stage.SLIP_IN) && !strip.seen.contains(Stage.DOWN), "Tier " + tier + " with " + step + " projects came home as " + strip.seen);
                 }
             }
         });

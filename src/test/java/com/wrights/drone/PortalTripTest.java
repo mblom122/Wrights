@@ -33,7 +33,7 @@ class PortalTripTest {
                 trip.moved();
                 hidden = 0;
             } else if (step == Step.EMERGE) {
-                assertTrue(hidden >= PortalTrip.MOVE - 1, "It is seen at once after it was moved");
+                assertTrue(hidden >= PortalTrip.MOVE, "It is seen at once after it was moved");
                 trip.emerge();
             } else if (step == Step.DONE) {
                 return seen;
@@ -43,16 +43,128 @@ class PortalTripTest {
         return fail("It never ends: " + seen);
     }
 
+    /** Ticks until it can work. */
+    private static int until(PortalTrip trip) {
+        int ticks = 0;
+        while (trip.leaving()) {
+            switch (trip.tick()) {
+                case MOVE -> trip.moved();
+                case EMERGE -> trip.emerge();
+                default -> {
+                }
+            }
+            ticks++;
+        }
+        return ticks;
+    }
+
     @Test
-    void outTakesAsLongAsItDid() {
-        for (int usual : new int[] {40, 60, 150}) {
+    void outTakesTheSameHoweverFarItIs() {
+        for (double way : new double[] {0, 60, 5000}) {
             var trip = new PortalTrip();
-            trip.leave(PORT, FAR, 0, true);
-            trip.takes(usual);
+            trip.leave(PORT, FAR.add(way, 0, 0), 0, true);
             int[] ticks = {0};
             assertEquals(List.of(Stage.WAIT, Stage.RISE, Stage.AWAY, Stage.ARRIVE), go(trip, ticks));
-            assertEquals(usual + PortalTrip.ARRIVE, ticks[0], 1);
+            assertEquals(PortalTrip.WAIT + PortalTrip.RISE + PortalTrip.AWAY + PortalTrip.ARRIVE, ticks[0]);
             assertFalse(trip.on());
+        }
+    }
+
+    /** From the port a player wears it goes out behind that player, and comes home the same way. */
+    @Test
+    void theSameFromAPortThatIsWorn() {
+        var trip = new PortalTrip();
+        trip.leavePack(PORT, FAR, 1);
+        assertTrue(trip.atPack() && trip.leaving() && trip.canStay());
+        int[] ticks = {0};
+        assertEquals(List.of(Stage.WAIT, Stage.PACK_OUT, Stage.AWAY, Stage.ARRIVE), go(trip, ticks));
+        assertEquals(PortalTrip.WAIT + 1 + PortalTrip.PACK_OUT + PortalTrip.AWAY + PortalTrip.ARRIVE, ticks[0]);
+        assertFalse(trip.atPack());
+        trip.goHome(null, FAR);
+        assertFalse(trip.atPack());
+        ticks[0] = 0;
+        assertEquals(List.of(Stage.ENTER, Stage.AWAY, Stage.PACK_IN), go(trip, ticks));
+        assertEquals(PortalTrip.ENTER + PortalTrip.AWAY + PortalTrip.PACK_IN, ticks[0]);
+        trip.land(PORT, true, 2);
+        assertEquals(List.of(Stage.AWAY, Stage.PACK_IN), go(trip, new int[1]));
+        // Without a port that is worn it is no trip to one.
+        trip.leave(PORT, FAR, 0, true);
+        assertFalse(trip.atPack() || trip.canStay());
+        trip.goHome(PORT, FAR);
+        assertEquals(Stage.DOWN, go(trip, new int[1]).getLast());
+    }
+
+    /** In every tick of the way out and home: saved, called home, to the other kind of port too, and sent out again. */
+    @Test
+    void aWornPortInEveryTick() {
+        for (boolean home : new boolean[] {false, true}) {
+            for (int after = 0; after < 30; after++) {
+                var trip = new PortalTrip();
+                if (home) {
+                    trip.goHome(null, FAR);
+                } else {
+                    trip.leavePack(PORT, FAR, 0);
+                }
+                for (int i = 0; i < after; i++) {
+                    switch (trip.tick()) {
+                        case MOVE -> trip.moved();
+                        case EMERGE -> trip.emerge();
+                        default -> {
+                        }
+                    }
+                }
+                var saved = trip.save();
+                if (saved == null) {
+                    assertFalse(trip.on());
+                    continue;
+                }
+                for (int what = 0; what < 4; what++) {
+                    var loaded = new PortalTrip();
+                    loaded.load(saved);
+                    assertEquals(trip.stage(), loaded.stage());
+                    assertEquals(trip.atPack(), loaded.atPack());
+                    String when = "home " + home + " after " + after + ", " + what;
+                    int[] ticks = {0};
+                    switch (what) {
+                        case 0 -> assertEquals(home ? Stage.PACK_IN : Stage.ARRIVE, go(loaded, ticks).getLast(), when);
+                        case 1 -> {
+                            loaded.goHome(null, FAR);
+                            assertEquals(Stage.PACK_IN, go(loaded, ticks).getLast(), when);
+                        }
+                        case 2 -> {
+                            loaded.goHome(PORT, FAR);
+                            assertEquals(Stage.DOWN, go(loaded, ticks).getLast(), when);
+                        }
+                        default -> {
+                            loaded.again();
+                            assertFalse(loaded.home(), when);
+                            if (loaded.on()) {
+                                assertEquals(Stage.ARRIVE, go(loaded, ticks).getLast(), when);
+                            }
+                        }
+                    }
+                    assertTrue(ticks[0] <= 32, when + ": " + ticks[0]);
+                    assertFalse(loaded.on() || loaded.atPack());
+                }
+            }
+        }
+    }
+
+    /** It is drawn by these numbers: inside at one end, clear of the ring before the portal takes it, and never back and forth. */
+    @Test
+    void theRingAndThePortalBehindAPlayerFollowOnEachOther() {
+        for (Stage stage : new Stage[] {Stage.PACK_OUT, Stage.PACK_IN}) {
+            assertEquals(stage.in() ? 1.0F : 0.0F, stage.inside(0));
+            assertEquals(stage.in() ? 0.0F : 1.0F, stage.inside(stage.ticks()));
+            for (int tick = 1; tick <= stage.ticks(); tick++) {
+                assertTrue(stage.in() ? stage.inside(tick) <= stage.inside(tick - 1) : stage.inside(tick) >= stage.inside(tick - 1));
+            }
+            int rests = stage.in() ? stage.before() + 1 : stage.through() - 1;
+            assertEquals(0.0F, stage.inside(rests), 1.0E-6F);
+            assertTrue(stage.pack() && stage.portal() && !stage.hidden() && !stage.atPort() && !stage.slips() && !stage.there());
+        }
+        for (Stage stage : Stage.values()) {
+            assertTrue(stage.pack() || stage.before() == 0 && stage.ring() == 0 && stage.through() == stage.ticks() && stage.inside(3) == 0.0F);
         }
     }
 
@@ -74,30 +186,19 @@ class PortalTripTest {
             }
             var loaded = new PortalTrip();
             loaded.load(called.save());
-            loaded.goHome(PORT, FAR, 0);
+            loaded.goHome(PORT, FAR);
             List<Stage> home = go(loaded, new int[1]);
             assertEquals(List.of(Stage.AWAY, Stage.DOWN), home.subList(home.size() - 2, home.size()), "After " + gone);
         }
     }
 
-    /** The old way took ten ticks at the port and the flight after that. Nobody may wait longer than that for its first block. */
+    /** Without a portal it takes ten ticks at the port, and then the flight. */
     @Test
-    void theShortestWayIsNoSlowerThanTheOldOne() {
+    void theShortestWayIsQuickerThanAFlight() {
         for (int turn = 0; turn <= 2; turn++) {
             var trip = new PortalTrip();
             trip.leave(PORT, FAR, turn, true);
-            trip.takes(10);
-            int ticks = 0;
-            while (trip.leaving()) {
-                switch (trip.tick()) {
-                    case MOVE -> trip.moved();
-                    case EMERGE -> trip.emerge();
-                    default -> {
-                    }
-                }
-                ticks++;
-            }
-            assertEquals(10 + turn, ticks);
+            assertEquals(9 + turn, until(trip));
         }
         assertEquals(0, PortalTrip.flight(-1.0D, 1));
         assertEquals(16, PortalTrip.flight(8.0D, 1));
@@ -127,19 +228,20 @@ class PortalTripTest {
     }
 
     @Test
-    void homeTakesAsLongAsTheFlight() {
-        var trip = new PortalTrip();
-        trip.goHome(PORT, FAR, 90);
-        int[] ticks = {0};
-        assertEquals(List.of(Stage.ENTER, Stage.AWAY, Stage.DOWN), go(trip, ticks));
-        assertEquals(90, ticks[0], 1);
+    void homeTakesTheSameHoweverFarItIs() {
+        for (double way : new double[] {0, 60, 5000}) {
+            var trip = new PortalTrip();
+            trip.goHome(PORT, FAR.add(way, 0, 0));
+            int[] ticks = {0};
+            assertEquals(List.of(Stage.ENTER, Stage.AWAY, Stage.DOWN), go(trip, ticks));
+            assertEquals(PortalTrip.ENTER + PortalTrip.AWAY + PortalTrip.DOWN, ticks[0]);
+        }
     }
 
     @Test
     void aBlockedPortIsLeftWithoutAPortal() {
         var trip = new PortalTrip();
         trip.leave(PORT, FAR, 0, false);
-        trip.takes(40);
         assertEquals(List.of(Stage.AWAY, Stage.ARRIVE), go(trip, new int[1]));
     }
 
@@ -148,11 +250,10 @@ class PortalTripTest {
         for (int after : new int[] {0, 1, 5, 11, 13}) {
             var trip = new PortalTrip();
             trip.leave(PORT, FAR, 0, true);
-            trip.takes(60);
             for (int i = 0; i < after; i++) {
                 trip.tick();
             }
-            trip.goHome(PORT, FAR, 60);
+            trip.goHome(PORT, FAR);
             int[] ticks = {0};
             assertEquals(Stage.DOWN, go(trip, ticks).getLast());
             assertTrue(ticks[0] <= PortalTrip.DOWN + PortalTrip.AWAY, "after " + after + ": " + ticks[0]);
@@ -163,7 +264,7 @@ class PortalTripTest {
     void newWorkOnTheWayHomeTakesItBackOut() {
         for (int after = 0; after < 40; after++) {
             var trip = new PortalTrip();
-            trip.goHome(PORT, FAR, 30);
+            trip.goHome(PORT, FAR);
             for (int i = 0; i < after && trip.on(); i++) {
                 switch (trip.tick()) {
                     case MOVE -> trip.moved();
@@ -185,7 +286,6 @@ class PortalTripTest {
         for (int after = 0; after < 60; after++) {
             var trip = new PortalTrip();
             trip.leave(PORT, FAR, 0, true);
-            trip.takes(60);
             for (int i = 0; i < after; i++) {
                 switch (trip.tick()) {
                     case MOVE -> trip.moved();
@@ -216,16 +316,7 @@ class PortalTripTest {
             var trip = new PortalTrip();
             trip.slip(PORT, FAR.add(way, 0, 0));
             assertTrue(trip.leaving() && trip.slips() && trip.canStay());
-            int until = 0;
-            while (trip.leaving()) {
-                switch (trip.tick()) {
-                    case MOVE -> trip.moved();
-                    case EMERGE -> trip.emerge();
-                    default -> {
-                    }
-                }
-                until++;
-            }
+            int until = until(trip);
             assertTrue(until <= PortalTrip.SLIP_IN + 3, "It can work after " + until);
             assertEquals(Stage.SLIP_OUT, trip.stage());
         }
@@ -294,7 +385,7 @@ class PortalTripTest {
                 assertTrue(loaded.canStay());
                 var called = new PortalTrip();
                 called.load(saved);
-                called.goHome(PORT.offset(100, 0, 0), FAR, 0);
+                called.goHome(PORT.offset(100, 0, 0), FAR);
                 assertFalse(called.slips() || called.canStay());
                 assertEquals(Stage.DOWN, go(called, new int[1]).getLast(), "After " + after);
                 for (int i = 0; i < 100 && loaded.on(); i++) {
