@@ -1204,8 +1204,9 @@ public final class WrightsInput {
             scrollHoldMenu(event.getScrollDeltaY(), true);
             return;
         }
-        // Tagging chests: plain scroll picks the role while a chest is looked at.
-        if (StorageClicks.scrollPicksRole(true, control, shift, HOLD_MENU.isOpen()) && StorageTool.scroll(minecraft, event.getScrollDeltaY() > 0.0D ? -1 : 1)) {
+        // Tagging chests: plain scroll picks the role, wherever the player looks.
+        if (StorageClicks.scrollPicksRole(true, control, shift, HOLD_MENU.isOpen()) && StorageTool.scroll(minecraft, event.getScrollDeltaY() > 0.0D ? -1 : 1,
+                StorageClicks.scrollsAnywhere(minecraft.player.getMainHandItem().getItem() instanceof com.wrights.item.ControllerItem, shift))) {
             event.setCanceled(true);
             return;
         }

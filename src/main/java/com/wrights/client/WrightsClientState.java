@@ -796,6 +796,7 @@ public final class WrightsClientState {
             case LINK -> 6;
             case MINE -> 7;
             case CARRY -> 8;
+            case STORAGE -> 9;
             default -> 0;
         };
         if (modeId == 0) {
@@ -1035,6 +1036,10 @@ public final class WrightsClientState {
             enterCarry();
             return;
         }
+        if (last == 9 && StorageTool.usable()) {
+            enterStorage();
+            return;
+        }
         if (last == 2 && WrightsConfig.allowPlace()) {
             java.util.UUID id = net.minecraft.Util.NIL_UUID;
             String raw = com.wrights.WrightsClientConfig.LAST_BUILD.get();
@@ -1214,13 +1219,14 @@ public final class WrightsClientState {
         rememberMode();
     }
 
-    /** Tagging chests: what each one is for when the wrights sort. Not kept as the last task between games. */
+    /** Tagging chests: what each one is for when the wrights sort. */
     public static void enterStorage() {
         leaveCapture();
         mode = Mode.STORAGE;
         clearBuildAims();
         clearPortChestAim();
         updateFlags();
+        rememberMode();
     }
 
     public static void enterCarry() {

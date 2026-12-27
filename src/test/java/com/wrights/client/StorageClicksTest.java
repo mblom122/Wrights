@@ -111,6 +111,10 @@ class StorageClicksTest {
         assertEquals(false, StorageClicks.scrollPicksRole(true, false, true, true));
         assertEquals(false, StorageClicks.scrollPicksRole(true, true, false, false));
         assertEquals(false, StorageClicks.scrollPicksRole(false, false, false, false));
+        // In the air too, but there Shift opens the menu, and a controller in the other hand leaves the wheel to the hotbar.
+        assertEquals(true, StorageClicks.scrollsAnywhere(true, false));
+        assertEquals(false, StorageClicks.scrollsAnywhere(true, true));
+        assertEquals(false, StorageClicks.scrollsAnywhere(false, false));
     }
 
     @Test

@@ -80,6 +80,43 @@ class ClientSessionTest {
         assertTrue(cells.view().isEmpty());
     }
 
+    /** To another place on the hotbar and back, and out of the world and in again: the tool that was in hand comes back. */
+    @Test
+    void everyToolComesBackWhenTheControllerDoes() {
+        com.wrights.TestConfigs.fresh();
+        java.util.Map<WrightsClientState.Mode, Runnable> tools = new java.util.LinkedHashMap<>();
+        tools.put(WrightsClientState.Mode.JOBS, WrightsClientState::enterJobs);
+        tools.put(WrightsClientState.Mode.STORAGE, WrightsClientState::enterStorage);
+        tools.put(WrightsClientState.Mode.INFO, WrightsClientState::enterInfo);
+        tools.put(WrightsClientState.Mode.LINK, WrightsClientState::enterLink);
+        tools.put(WrightsClientState.Mode.MINE, WrightsClientState::enterMine);
+        tools.forEach((mode, enter) -> {
+            com.wrights.research.Research.acceptClient(com.wrights.research.ResearchSet.EMPTY, 1);
+            enter.run();
+            assertEquals(mode, WrightsClientState.mode);
+            WrightsClientState.noteUnequipped();
+            assertEquals(WrightsClientState.Mode.NONE, WrightsClientState.mode);
+            WrightsClientState.tryResume();
+            assertEquals(mode, WrightsClientState.mode, "another place on the hotbar and back");
+            WrightsClientState.noteUnequipped();
+            disconnect();
+            com.wrights.research.Research.acceptClient(com.wrights.research.ResearchSet.EMPTY, 1);
+            WrightsClientState.tryResume();
+            assertEquals(mode, WrightsClientState.mode, "another game");
+        });
+    }
+
+    @Test
+    void theStorageRoleIsWrittenDown() {
+        com.wrights.TestConfigs.fresh();
+        StorageTool.pick(3);
+        assertEquals(3, com.wrights.WrightsClientConfig.LAST_ROLE.get());
+        assertEquals(com.wrights.logistics.ChestRole.REQUEST, StorageTool.pick().role());
+        StorageTool.pick(-1);
+        assertEquals(5, com.wrights.WrightsClientConfig.LAST_ROLE.get());
+        StorageTool.pick(1);
+    }
+
     private static UUID addJob(String dimension) {
         UUID id = UUID.randomUUID();
         JobGhosts cells = new JobGhosts(2);

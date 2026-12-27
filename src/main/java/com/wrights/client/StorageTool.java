@@ -36,7 +36,8 @@ public final class StorageTool {
     static final String WAIT_MARK = "\u26A0";
     static final int WAIT_WARN = 0xFFFFD24A;
     static final int WAIT_TOLD = 0xFFB8C4D0;
-    private static int picked = 1;
+    /** The place in the row, or -1 before it is read from the settings. */
+    private static int picked = -1;
     private static BlockPos askedAt;
     /** A second left-click within this long takes away a tag that carries settings. */
     private static final long WARN_MILLIS = 3000L;
@@ -200,6 +201,9 @@ public final class StorageTool {
     }
 
     static int picked() {
+        if (picked < 0) {
+            picked = Math.floorMod(com.wrights.WrightsClientConfig.lastRole(), ROLES.length);
+        }
         return picked;
     }
 
@@ -222,29 +226,44 @@ public final class StorageTool {
         return hit.getBlockPos();
     }
 
-    /** Plain scroll over a chest moves along the row of roles. False when the scroll is not for this. */
+    /** Plain scroll over a chest. */
     static boolean scroll(Minecraft minecraft, int direction) {
+        return scroll(minecraft, direction, false);
+    }
+
+    /**
+     * Plain scroll with the task on moves along the row of roles. False when the scroll is not for this.
+     *
+     * @param anywhere also with no chest looked at: see {@link StorageClicks#scrollsAnywhere}
+     */
+    static boolean scroll(Minecraft minecraft, int direction, boolean anywhere) {
         BlockPos pos = aimed(minecraft);
-        if (pos == null) {
+        if (pos == null && !(anywhere && active())) {
             return false;
         }
-        if (fixedRole(minecraft.level, pos) != null) {
+        if (pos != null && fixedRole(minecraft.level, pos) != null) {
             // Its role is built in. The scroll is taken, so that it does not move the hotbar instead, and changes nothing.
             return true;
         }
-        picked = Math.floorMod(picked + direction, ROLES.length);
+        pick(picked() + direction);
+        if (pos == null) {
+            // The row of roles is not on the screen there, so a line says which it is now.
+            WrightsClientState.styleHudTicks = WrightsClientState.STYLE_HUD_TICKS;
+            WrightsClientState.styleAnnounce = true;
+        }
         UiSounds.play(ModSounds.UI_SELECT);
         return true;
     }
 
     /** What the row has picked. */
     static StorageClicks.Pick pick() {
-        return StorageClicks.Pick.of(ROLES[picked]);
+        return StorageClicks.Pick.of(ROLES[picked()]);
     }
 
     /** Picks a place in the row: the roles in order, and "No tag" last. */
     static void pick(int index) {
         picked = Math.floorMod(index, ROLES.length);
+        com.wrights.WrightsClientConfig.setLastRole(picked);
     }
 
     /** The container at a block as the click rules see it. */

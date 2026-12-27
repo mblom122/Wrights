@@ -112,6 +112,14 @@ final class StorageClicks {
     }
 
     /**
+     * Whether that scroll also picks the role with no container looked at. With Shift it opens the Shift menu instead,
+     * and with the controller only in the other hand it moves along the hotbar.
+     */
+    static boolean scrollsAnywhere(boolean mainHand, boolean shift) {
+        return mainHand && !shift;
+    }
+
+    /**
      * The roles the settings offer for a container: the four of a chest, or the one built into a chest of the mod's
      * own, and Machine as well on a block that is one.
      */
