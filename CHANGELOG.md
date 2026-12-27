@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Info is straight in the Shift menu.** It is in the first row, where the group "Wrights" was. That group is gone.
+- **The tag page says what to do now.** A click on an item you have just added no longer unpicks it.
 - **A new screen for the tag of a block.** Hold the Controller and press Shift + right-click on a chest or a machine.
   - A machine is shown folded out, with its six sides. Click a side to use it. Each side says what goes in or out.
   - Say which items a tag is about: click or drag them in your inventory, drag them from JEI, search in all items, or choose a group such as all planks. Your own items are not used up.

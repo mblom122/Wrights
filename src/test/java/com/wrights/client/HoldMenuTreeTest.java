@@ -71,14 +71,13 @@ class HoldMenuTreeTest {
 
     @Test
     void everyLevelIsInTheOrderThingsAreUnlocked() {
-        assertEquals(List.of("wrights", "jobs", "build", "dig", "storage", "routines", "link"), ids(level()));
+        assertEquals(List.of("info", "jobs", "build", "dig", "storage", "routines", "link"), ids(level()));
         assertEquals(List.of("dump", "storage", "supply", "request", "machine", "none"), ids(level("storage")));
         assertEquals(List.of("place", "shape", "copy", "swap", "mirror", "carry"), ids(level("build")));
         assertEquals(List.of("to_me", "bridge", "stairs_up", "stairs_down"), ids(level("build", "place")));
         assertEquals(10, level("build", "shape").size());
         assertEquals(List.of("floor", "wall", "pillar", "beam", "circle"), ids(level("build", "swap")));
         assertEquals(List.of("blocks", "blueprints"), ids(level("build", "mirror")));
-        assertEquals(List.of("info"), ids(level("wrights")));
         assertEquals(List.of("harvest"), ids(level("routines")));
         assertEquals(List.of("pick_up", "drop"), ids(level("build", "carry")));
         assertEquals(List.of("quarry", "tunnel", "stairs_down", "stairs_up", "scan", "mine_ores", "look_ore"), ids(level("dig")));
@@ -103,9 +102,9 @@ class HoldMenuTreeTest {
 
     @Test
     void lockedEntriesComeLastOnTheFirstAndThirdLevelToo() {
-        player.locks.put("wrights", "research");
+        player.locks.put("info", "research");
         player.locks.put("dig/quarry", "research");
-        assertEquals(List.of("jobs", "build", "dig", "storage", "routines", "link", "wrights"), ids(level()));
+        assertEquals(List.of("jobs", "build", "dig", "storage", "routines", "link", "info"), ids(level()));
         assertEquals("quarry", ids(level("dig")).getLast());
     }
 
@@ -123,7 +122,7 @@ class HoldMenuTreeTest {
         for (String path : List.of("build/shape", "build/copy", "build/swap", "build/mirror", "dig")) {
             player.locks.put(path, "research");
         }
-        assertEquals(List.of("wrights", "jobs", "build", "storage", "routines", "link", "dig"), ids(level()));
+        assertEquals(List.of("info", "jobs", "build", "storage", "routines", "link", "dig"), ids(level()));
         assertEquals(List.of("place", "carry", "shape", "copy", "swap", "mirror"), ids(level("build")));
         assertFalse(level().get(0).locked());
     }
@@ -147,7 +146,7 @@ class HoldMenuTreeTest {
 
     @Test
     void aGroupWithNothingInItIsHidden() {
-        player.off.addAll(List.of("build/mirror/blocks", "build/mirror/blueprints", "jobs", "wrights/info", "link", "storage", "routines/harvest", "build/carry"));
+        player.off.addAll(List.of("build/mirror/blocks", "build/mirror/blueprints", "jobs", "info", "link", "storage", "routines/harvest", "build/carry"));
         assertEquals(List.of("place", "shape", "copy", "swap"), ids(level("build")));
         assertEquals(List.of("build", "dig"), ids(level()));
         player.off.addAll(List.of("build/place", "build/shape", "build/copy", "build/swap"));
@@ -174,11 +173,25 @@ class HoldMenuTreeTest {
     }
 
     @Test
-    void wrightsIsInfoAndLeavesPickThemselves() {
-        find(level(), "wrights").select().run();
+    void leavesPickThemselves() {
+        find(level(), "info").select().run();
         find(level("build", "place"), "bridge").select().run();
         find(level(), "link").select().run();
-        assertEquals(List.of("wrights/info", "build/place/bridge", "link"), player.picked);
+        assertEquals(List.of("info", "build/place/bridge", "link"), player.picked);
+    }
+
+    /** Info stands in the first row by itself, where the group that held only it stood. */
+    @Test
+    void infoIsADirectChoiceAndTheServerCanHideIt() {
+        Entry info = level().getFirst();
+        assertEquals("info", info.id());
+        assertEquals(List.of(), info.children());
+        assertEquals("tower", info.icon());
+        assertEquals(new HoldMenuTree.Recent("info", "tower", null, "hud.wrights.main_info"), recent("info"));
+        assertFalse(ids(level()).contains("wrights"));
+        player.off.add("info");
+        assertFalse(ids(level()).contains("info"));
+        assertEquals(null, recent("info"));
     }
 
     @Test
@@ -239,7 +252,7 @@ class HoldMenuTreeTest {
 
     @Test
     void theMenuOpensOnEveryOtherToolToo() {
-        for (String tool : List.of("dig/quarry", "dig/mine_ores", "dig/look_ore", "jobs", "wrights/info", "storage/dump", "storage/none", "routines/harvest", "link")) {
+        for (String tool : List.of("dig/quarry", "dig/mine_ores", "dig/look_ore", "jobs", "info", "storage/dump", "storage/none", "routines/harvest", "link")) {
             player.using = tool;
             HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));
             menu.open();
@@ -271,7 +284,7 @@ class HoldMenuTreeTest {
     @Test
     void theToolInUseIsNamedAsInTheMenu() {
         Map.of("dig/quarry", "Dig > Quarry", "build/copy/corners", "Build > Copy > Two corners", "build/swap/floor", "Build > Swap > Floor",
-                "build/copy", "Build > Copy", "build/carry/pick_up", "Build > Move block > Pick up", "routines/harvest", "Routines > Harvest", "link", "Link", "storage/supply", "Storage > Supply")
+                "build/copy", "Build > Copy", "build/carry/pick_up", "Build > Move block > Pick up", "routines/harvest", "Routines > Harvest", "link", "Link", "info", "Info", "storage/supply", "Storage > Supply")
                 .forEach((path, name) -> {
                     player.using = path;
                     assertEquals(name, com.wrights.TestLang.text(HoldMenuTree.name(() -> HoldMenuTree.build(player))));
@@ -295,7 +308,7 @@ class HoldMenuTreeTest {
     /** With any tool in use, Shift + left-click opens its quick settings. Only these have none. */
     @Test
     void everyToolOpensItsQuickSettingsWithOneClick() {
-        List<String> without = List.of("wrights/info", "jobs", "build/carry/pick_up", "build/carry/drop", "storage/dump", "storage/storage", "storage/supply", "storage/request", "storage/machine", "storage/none");
+        List<String> without = List.of("info", "jobs", "build/carry/pick_up", "build/carry/drop", "storage/dump", "storage/storage", "storage/supply", "storage/request", "storage/machine", "storage/none");
         for (String path : leaves(level(), "")) {
             player.using = path;
             HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));

@@ -47,6 +47,18 @@ final class DevShotStepsMenus {
             recent();
             WrightsInput.HOLD_MENU.openTop();
         });
+        // The first row with Info marked, at each GUI scale.
+        for (int[] size : new int[][] {{1280, 720, 2}, {1920, 1080, 3}, {1920, 1080, 4}}) {
+            shift(steps, "hold_info_scale" + size[2], MineTool.QUARRY, Blocks.STONE, () -> {
+                Minecraft game = Minecraft.getInstance();
+                game.getWindow().setWindowed(size[0], size[1]);
+                game.options.guiScale().set(size[2]);
+                game.resizeDisplay();
+                recent();
+                WrightsInput.HOLD_MENU.openTop();
+                DevShotStepsChests.pick("info");
+            });
+        }
         shift(steps, "hold_forms", MineTool.QUARRY, Blocks.STONE, () -> {
             recent();
             HoldMenuTree.choose("build/shape/dome");

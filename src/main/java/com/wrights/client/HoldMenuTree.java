@@ -37,7 +37,7 @@ final class HoldMenuTree {
         /** It is in use, or something inside it is. */
         boolean on(String path);
 
-        /** Id of the entry last used inside a group that is not a tool itself (Build, Wrights, Routines), or null. */
+        /** Id of the entry last used inside a group that is not a tool itself (Build, Routines), or null. */
         String last(String path);
 
         void pick(String path);
@@ -149,8 +149,7 @@ final class HoldMenuTree {
 
     static List<HoldMenu.Entry> build(Source source) {
         return level(
-                folder(source, "wrights", "hud.wrights.hold_wrights", "drone", level(
-                        leaf(source, "wrights/info", "hud.wrights.main_info", "tower"))),
+                leaf(source, "info", "hud.wrights.main_info", "tower"),
                 leaf(source, "jobs", "hud.wrights.main_jobs", "parts"),
                 folder(source, "build", "hud.wrights.main_build", "house", level(
                         tool(source, "build/place", "hud.wrights.tool_place", "path", level(
@@ -318,7 +317,7 @@ final class HoldMenuTree {
                 case "build/mirror/blocks" -> WrightsConfig.allowMirrorBlocks();
                 case "build/mirror/blueprints" -> WrightsConfig.allowMirrorBlueprints();
                 case "jobs" -> WrightsConfig.allowJobs();
-                case "wrights/info" -> WrightsConfig.allowInfo();
+                case "info" -> WrightsConfig.allowInfo();
                 case "link" -> WrightsConfig.allowLink();
                 case "storage" -> StorageTool.allowed();
                 case "routines/harvest" -> WrightsConfig.allowMining();
@@ -370,11 +369,10 @@ final class HoldMenuTree {
                 case "build/mirror" -> WrightsClientState.mirrorToolActive();
                 case "build/mirror/blocks" -> WrightsClientConfig.mirrorBlocks();
                 case "build/mirror/blueprints" -> !WrightsClientConfig.mirrorBlocks();
-                case "wrights" -> main == INFO;
                 case "routines" -> harvesting();
                 case "routines/harvest" -> harvesting();
                 case "jobs" -> main == JOBS;
-                case "wrights/info" -> main == INFO;
+                case "info" -> main == INFO;
                 case "link" -> main == LINK;
                 case "storage" -> main == STORAGE;
                 case "build/carry" -> main == CARRY;
@@ -390,9 +388,6 @@ final class HoldMenuTree {
 
         @Override
         public String last(String path) {
-            if (path.equals("wrights")) {
-                return "info";
-            }
             if (path.equals("routines")) {
                 return "harvest";
             }
@@ -439,7 +434,7 @@ final class HoldMenuTree {
                 case "build/mirror/blocks" -> WrightsClientState.selectMirrorTool();
                 case "build/mirror/blueprints" -> WrightsClientState.selectMirrorPlans();
                 case "jobs" -> WrightsClientState.enterJobs();
-                case "wrights/info" -> WrightsClientState.enterInfo();
+                case "info" -> WrightsClientState.enterInfo();
                 case "link" -> WrightsClientState.enterLink();
                 case "storage" -> WrightsClientState.enterStorage();
                 case "routines/harvest" -> {

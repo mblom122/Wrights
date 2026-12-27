@@ -98,7 +98,7 @@ final class ToolClicks {
         if (!blueprint && (path.equals("build/copy/use") || path.equals("build/mirror/blueprints"))) {
             return "blueprints";
         }
-        if (path.equals("wrights/info")) {
+        if (path.equals("info")) {
             return "stock";
         }
         if (path.equals("routines/harvest")) {
@@ -106,7 +106,7 @@ final class ToolClicks {
         }
         String[] ids = path.split("/");
         return switch (ids[0]) {
-            case "build", "wrights", "routines" -> ids.length > 1 ? ids[1] : null;
+            case "build", "routines" -> ids.length > 1 ? ids[1] : null;
             case "dig", "jobs", "storage", "link" -> ids[0];
             default -> null;
         };

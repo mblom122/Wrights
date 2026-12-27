@@ -114,7 +114,7 @@ class ToolClicksTest {
         assertEquals("dig", ToolClicks.page("dig/scan", false));
         assertEquals("harvest_tool", ToolClicks.page("routines/harvest", false));
         assertEquals("storage", ToolClicks.page("storage/dump", false));
-        assertEquals("stock", ToolClicks.page("wrights/info", false));
+        assertEquals("stock", ToolClicks.page("info", false));
         assertEquals("link", ToolClicks.page("link", false));
         assertEquals("jobs", ToolClicks.page("jobs", false));
         org.junit.jupiter.api.Assertions.assertNull(ToolClicks.page("", false));
