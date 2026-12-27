@@ -96,6 +96,7 @@ public final class BlueprintNetwork {
         // 39: Middle-click in Link mode clears the links of a block, and the label of a Beam Link is sent what it sends on; an unsaved copy is saved with a name from the editor; the screen of a port is told of a job that waits for a change of work.
         // 40: A block with sides has a tag for each: sent with the tags near a player, changed by one new message, and named by the changes to rules, fuels and request lines.
         // 41: A port is told which wrights the player can put in, and puts in the one that is picked.
+        // 41: What a Beam Link says to Jade has one number more: how many links beam to it.
         PayloadRegistrar registrar = event.registrar("41");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);

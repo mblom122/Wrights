@@ -246,9 +246,10 @@ public final class WrightsGameTestsBeamNet {
             int sum = machines.stream().mapToInt(WrightsGameTestsBeamNet::held).sum();
             helper.assertTrue(sum == 10_000 && machines.stream().allMatch(machine -> held(machine) == 3_333 || held(machine) == 3_334) && held(source) == 5_000_000 - 10_000,
                     "Over a beam of the first level came " + sum);
-            // The same two links, with the beam the other one's.
-            a.disconnect(hub.getBlockPos());
-            hub.connect(a.getBlockPos());
+            // The same two links, placed by the other player: it is the link the beam comes from that counts.
+            helper.getLevel().setBlock(a.getBlockPos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            a = column.link(1, Direction.NORTH, BeamMode.SEND, high);
+            a.connect(hub.getBlockPos());
             BeamNets.pass(a);
             sum = machines.stream().mapToInt(WrightsGameTestsBeamNet::held).sum();
             helper.assertTrue(sum == 110_000 && machines.stream().allMatch(machine -> held(machine) >= 36_666 && held(machine) <= 36_668) && held(source) == 5_000_000 - 110_000,
@@ -607,13 +608,14 @@ public final class WrightsGameTestsBeamNet {
             b.connect(column.link(3, Direction.SOUTH, BeamMode.RECEIVE, owner).getBlockPos());
             b.connect(column.link(5, Direction.SOUTH, BeamMode.RECEIVE, owner).getBlockPos());
             BeamNets.pass(a);
-            helper.assertTrue(held(both) == 6_000 && held(single) == 3_000 && held(source) == 0, "Three links shared 9,000 as " + held(both) + " and " + held(single));
+            // Each takes half. The first shares its 4,500 between its machine and the second link, and that one its 6,750 between its two.
+            helper.assertTrue(held(both) == 2_250 + 3_375 && held(single) == 3_375 && held(source) == 0, "Three links shared 9,000 as " + held(both) + " and " + held(single));
             // The block with two links has room for 100 in all, not for 100 through each.
             both.power().set(both.power().getMaxEnergyStored() - 100);
             source.buffer().add(9_000);
             BeamNets.pass(a);
-            helper.assertTrue(held(both) == both.power().getMaxEnergyStored() && held(single) == 3_000 + 8_900 && held(source) == 0 && a.carry() + b.carry() == 0,
-                    "With room for 100 the other got " + (held(single) - 3_000) + ", and the links kept " + (a.carry() + b.carry()));
+            helper.assertTrue(held(both) == both.power().getMaxEnergyStored() && held(single) == 3_375 + 8_900 && held(source) == 0 && a.carry() + b.carry() == 0,
+                    "With room for 100 the other got " + (held(single) - 3_375) + ", and the links kept " + (a.carry() + b.carry()));
         });
         column.clear();
         helper.succeed();
@@ -648,28 +650,54 @@ public final class WrightsGameTestsBeamNet {
         });
     }
 
-    /** Between two Send links power goes where it is needed, also against the way they were joined. */
+    /** A Send link from an older world, as it was saved then: only where its beams go. */
+    private static void older(BeamLinkBlockEntity link, ServerPlayer owner, BlockPos... targets) {
+        CompoundTag old = new CompoundTag();
+        old.putUUID("Owner", owner.getUUID());
+        old.putLongArray("Targets", java.util.Arrays.stream(targets).mapToLong(BlockPos::asLong).toArray());
+        link.loadWithComponents(old, link.getLevel().registryAccess());
+    }
+
+    /**
+     * In older worlds power went over the beams of Send links any way it was needed. They keep the way they were joined, and only one that
+     * could never carry anything that way, and always carried power the other way, is turned round.
+     */
     @GameTest(template = "test_empty")
-    public static void theBeamShowsWhichWayThePowerGoes(GameTestHelper helper) {
+    public static void beamsOfAnOlderWorldKeepTheirWayAndOnlyOnesThatWentBackwardsAreTurned(GameTestHelper helper) {
         var owner = player(helper, ResearchNode.BEAM_LINKS);
         var column = new Column(helper);
         guarded(column, () -> {
-            column.stone(1);
-            column.generator(3, FULL);
-            column.machine(5);
-            var hub = column.link(1, Direction.NORTH, BeamMode.SEND, owner);
-            var giver = column.link(3, Direction.NORTH, BeamMode.SEND, owner);
-            var r = column.link(5, Direction.NORTH, BeamMode.RECEIVE, owner);
-            // Both beams are the hub's, and the power comes to it over the first of them.
-            hub.connect(giver.getBlockPos());
-            hub.connect(r.getBlockPos());
-            BeamNets.pass(hub);
-            tick(hub);
-            helper.assertTrue(hub.live(giver.getBlockPos()) && hub.back(giver.getBlockPos()) && hub.live(r.getBlockPos()) && !hub.back(r.getBlockPos()), "The beams show the wrong way");
-            var registries = helper.getLevel().registryAccess();
-            var shown = new BeamLinkBlockEntity(hub.getBlockPos(), hub.getBlockState());
-            shown.loadWithComponents(hub.getUpdateTag(registries), registries);
-            helper.assertTrue(shown.back(giver.getBlockPos()) && !shown.back(r.getBlockPos()), "The client is not told which way");
+            // Joined from the machine's end: the hub to the next hub, that one to the generator, and the first to the machine.
+            var source = column.generator(1, 30_000);
+            column.stone(3);
+            column.stone(5);
+            var machine = column.machine(7);
+            var giver = column.link(1, Direction.NORTH, BeamMode.SEND, owner);
+            var near = column.link(3, Direction.NORTH, BeamMode.SEND, owner);
+            var far = column.link(5, Direction.NORTH, BeamMode.SEND, owner);
+            var r = column.link(7, Direction.NORTH, BeamMode.RECEIVE, owner);
+            older(near, owner, giver.getBlockPos());
+            older(far, owner, near.getBlockPos(), r.getBlockPos());
+            BeamNets.pass(far);
+            helper.assertTrue(giver.targets().equals(List.of(near.getBlockPos())) && near.targets().equals(List.of(far.getBlockPos())) && far.targets().equals(List.of(r.getBlockPos())),
+                    "They beam to " + giver.targets() + ", " + near.targets() + " and " + far.targets());
+            helper.assertTrue(held(machine) == 10_000 && held(source) == 20_000, "Over the old beams came " + held(machine));
+            // With power on both ends the way they were joined stays, also after another save. Two joined now are never turned.
+            var second = column.generator(9, 0);
+            var other = column.link(9, Direction.NORTH, BeamMode.SEND, owner);
+            var end = column.link(9, Direction.SOUTH, BeamMode.SEND, owner);
+            older(other, owner, giver.getBlockPos());
+            BeamNets.pass(other);
+            other = reload(helper.getLevel(), other);
+            helper.assertTrue(other.targets().equals(List.of(giver.getBlockPos())) && giver.targets().size() == 1, "A beam between two generators was turned");
+            column.stone(11);
+            var idle = column.link(11, Direction.NORTH, BeamMode.SEND, owner);
+            var dark = column.link(11, Direction.SOUTH, BeamMode.RECEIVE, owner);
+            idle.connect(end.getBlockPos());
+            idle.connect(dark.getBlockPos());
+            idle = reload(helper.getLevel(), idle);
+            BeamNets.pass(idle);
+            helper.assertTrue(idle.targets().equals(List.of(end.getBlockPos(), dark.getBlockPos())) && end.targets().isEmpty() && held(second) == 0, "A beam that was joined now was turned");
         });
         column.clear();
         helper.succeed();

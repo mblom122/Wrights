@@ -1,7 +1,9 @@
 package com.wrights.client;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.joml.Vector3f;
 
@@ -31,7 +33,8 @@ import com.wrights.power.PowerJoint;
  * What moves and shines on a Beam Link: its four arms, which lean in on a Send link and stand out on a Receive link and fold from one
  * to the other when it changes, the soft glow round its crystal, and a beam to each link it sends to, also from a Receive link that
  * sends on. A beam is always seen. While power goes through it, it is a bright bar in a wider, clear one, both pulsing, and small white blocks
- * run along it the way the power goes. While nothing does, it is only a thin line. It goes through the middle of each
+ * run along it the way the power goes. While nothing does, it is only a thin, dim line, and much smaller and dimmer blocks, further apart,
+ * creep along it the way the power would go. It goes through the middle of each
  * block on its way, with square turns when the two links are not in line. While a Send link sends, small blocks of light run up its
  * arms and into its crystal, and become the beam.
  */
@@ -44,7 +47,15 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
     /** Half the width of the bright bar, of the clear one round it, and of a beam with no power in it, in blocks. */
     private static final float CORE_HALF = 0.025F;
     private static final float SHELL_HALF = 0.08F;
-    private static final float IDLE_HALF = 0.008F;
+    private static final float IDLE_HALF = 0.006F;
+    private static final float IDLE_LINE = 0.45F;
+    /** The same as for the white blocks below, for a beam with no power in it. They are drawn only this near the player, in blocks. */
+    private static final float IDLE_BLOCK_LONG = 0.045F;
+    private static final float IDLE_BLOCK_HALF = 0.018F;
+    private static final float IDLE_BLOCKS_APART = 1.5F;
+    private static final float IDLE_BLOCK_SPEED = 0.03F;
+    private static final float IDLE_BLOCK_LIGHT = 0.7F;
+    private static final float IDLE_BLOCKS_SEEN = 48.0F;
     /** How much of its width a beam gains and loses in a pulse, and how many ticks a pulse lasts. */
     private static final float PULSE_WIDTH = 0.22F;
     private static final float PULSE_TICKS = 24.0F;
@@ -76,6 +87,13 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
     private static final float ARM_OUT = 1.95F / 16.0F;
     private static final float ARM_UP = 3.85F / 16.0F;
 
+    /** From one link to another, and which way each of them faces: that is all the turns of a beam depend on. They are kept for the next picture. */
+    private record Way(BlockPos way, Direction from, Direction to) {
+    }
+
+    private static final Map<Way, List<int[]>> PATHS = new HashMap<>();
+    private static final int PATHS_KEPT = 4096;
+
     public BeamLinkRenderer(BlockEntityRendererProvider.Context context) {
     }
 
@@ -100,11 +118,15 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
             BlockState there = level.getBlockState(target);
             Direction facing = there.getBlock() instanceof BeamLinkBlock ? there.getValue(BeamLinkBlock.FACING) : Direction.UP;
             BlockPos way = target.subtract(pos);
-            List<int[]> path = BeamPath.corners(new int[] {way.getX(), way.getY(), way.getZ()}, steps(link.facing()), steps(facing));
+            List<int[]> path = path(way, link.facing(), facing);
             List<Leg> ends = new ArrayList<>(2);
             end(ends, new BlockPos(0, 0, 0), link.facing(), sink);
             end(ends, way, facing, sink(level, target, facing));
-            beam(buffers, pose, link.back(target) ? path.reversed() : path, ends, link.live(target), pulse, time);
+            if (link.live(target)) {
+                beam(buffers, pose, path, ends, pulse, time);
+            } else {
+                atRest(buffers, pose, path, ends, time, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(pos.getX(), pos.getY(), pos.getZ()).toVector3f());
+            }
         }
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         if (eye.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) < GLOW_SEEN * GLOW_SEEN) {
@@ -119,6 +141,13 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
             glow(buffers.getBuffer(BeamLight.GLOW), pose, tip(link.facing()), CRYSTAL, strong);
             pose.popPose();
         }
+    }
+
+    private static List<int[]> path(BlockPos way, Direction from, Direction to) {
+        if (PATHS.size() > PATHS_KEPT) {
+            PATHS.clear();
+        }
+        return PATHS.computeIfAbsent(new Way(way, from, to), key -> BeamPath.corners(new int[] {way.getX(), way.getY(), way.getZ()}, steps(from), steps(to)));
     }
 
     /** How far a link is sunk into its block, in blocks. */
@@ -163,15 +192,36 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
         pose.popPose();
     }
 
-    /** One beam, from the middle of the link's block that gives to the middle of the other's. The clear bar is drawn last, over what is inside it. */
-    private static void beam(MultiBufferSource buffers, PoseStack pose, List<int[]> path, List<Leg> ends, boolean live, float pulse, float time) {
+    /**
+     * A beam with no power in it: a thin line, and small dim blocks that creep along it the way the power would go. The line is one bar
+     * for each leg, and blocks far from the player's {@code eye} are left out, so a long beam costs no more than a short one.
+     */
+    private static void atRest(MultiBufferSource buffers, PoseStack pose, List<int[]> path, List<Leg> ends, float time, Vector3f eye) {
         PoseStack.Pose at = pose.last();
         VertexConsumer out = buffers.getBuffer(BeamLight.BODY);
-        if (!live) {
-            line(out, at, path, IDLE_HALF, argb(CORE, 0.6F));
-            ends.forEach(end -> bar(out, at, end, 0.0F, end.length, IDLE_HALF, argb(CORE, 0.6F), false, false));
-            return;
+        line(out, at, path, IDLE_HALF, argb(CORE, IDLE_LINE));
+        ends.forEach(end -> bar(out, at, end, 0.0F, end.length, IDLE_HALF, argb(CORE, IDLE_LINE), false, false));
+        float first = time * IDLE_BLOCK_SPEED % IDLE_BLOCKS_APART;
+        float gone = 0.0F;
+        for (int i = 1; i < path.size(); i++) {
+            Leg leg = Leg.of(path.get(i - 1), path.get(i));
+            Vector3f there = new Vector3f(eye).sub(leg.from);
+            float beside = there.dot(leg.along);
+            float away = there.lengthSquared() - beside * beside;
+            float near = away < IDLE_BLOCKS_SEEN * IDLE_BLOCKS_SEEN ? Mth.sqrt(IDLE_BLOCKS_SEEN * IDLE_BLOCKS_SEEN - away) : 0.0F;
+            float from = Math.max(0.0F, beside - near);
+            float to = Math.min(leg.length, beside + near);
+            for (float middle = first + Mth.ceil((gone + from - first) / IDLE_BLOCKS_APART) * IDLE_BLOCKS_APART - gone; near > 0.0F && middle < to; middle += IDLE_BLOCKS_APART) {
+                bar(out, at, leg, Math.max(0.0F, middle - IDLE_BLOCK_LONG), Math.min(leg.length, middle + IDLE_BLOCK_LONG), IDLE_BLOCK_HALF, argb(CORE, IDLE_BLOCK_LIGHT), true, true);
+            }
+            gone += leg.length;
         }
+    }
+
+    /** One beam, from the middle of the link's block that gives to the middle of the other's. The clear bar is drawn last, over what is inside it. */
+    private static void beam(MultiBufferSource buffers, PoseStack pose, List<int[]> path, List<Leg> ends, float pulse, float time) {
+        PoseStack.Pose at = pose.last();
+        VertexConsumer out = buffers.getBuffer(BeamLight.BODY);
         float wide = 1.0F + PULSE_WIDTH * (2.0F * pulse - 1.0F);
         line(out, at, path, CORE_HALF * wide, argb(CORE, 0.85F));
         ends.forEach(end -> bar(out, at, end, 0.0F, end.length, CORE_HALF * wide, argb(CORE, 0.85F), false, false));

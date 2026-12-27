@@ -237,7 +237,13 @@ public final class BeamNets {
 
     /** Whether a link that is loaded beams to {@code link}. */
     static boolean aimedAt(BeamLinkBlockEntity link) {
-        return known(link) && world(link.getLevel()).aimedAt.containsKey(link.getBlockPos().asLong());
+        return aims(link) > 0;
+    }
+
+    /** How many loaded links beam to {@code link}. */
+    public static int aims(BeamLinkBlockEntity link) {
+        LongArrayList owners = known(link) ? world(link.getLevel()).aimedAt.get(link.getBlockPos().asLong()) : null;
+        return owners == null ? 0 : owners.size();
     }
 
     /** The links that beam to {@code link}, as far as they are loaded. */
@@ -256,17 +262,34 @@ public final class BeamNets {
         return owners;
     }
 
-    /** Whether the two are joined already, straight or over other links. */
-    static boolean joinedTo(BeamLinkBlockEntity one, BeamLinkBlockEntity other) {
-        // The second look may be the one that finds the network, so the first is asked for again.
-        of(one);
-        return of(other) == of(one);
-    }
-
-    /** The Receive link that sends on to {@code link}, or to those it shares its power with. Null when none does. */
-    @Nullable
-    static BeamLinkBlockEntity feeder(BeamLinkBlockEntity link) {
-        return of(link).feeder(link);
+    /**
+     * Whether power that comes to {@code from} can go on to {@code to}, over any number of links that are loaded. A beam straight from
+     * the one to the other does not count: that one is about to be turned round.
+     */
+    static boolean leads(BeamLinkBlockEntity from, BeamLinkBlockEntity to) {
+        if (!known(from) || !known(to)) {
+            return false;
+        }
+        World world = world(from.getLevel());
+        long goal = to.getBlockPos().asLong();
+        LongOpenHashSet seen = new LongOpenHashSet();
+        List<BeamLinkBlockEntity> open = new ArrayList<>();
+        open.add(from);
+        seen.add(from.getBlockPos().asLong());
+        for (int head = 0; head < open.size(); head++) {
+            BeamLinkBlockEntity at = open.get(head);
+            for (BlockPos target : at.targets()) {
+                long next = target.asLong();
+                if (next == goal && at != from) {
+                    return true;
+                }
+                BeamLinkBlockEntity link = next == goal ? null : world.links.get(next);
+                if (link != null && seen.add(next)) {
+                    open.add(link);
+                }
+            }
+        }
+        return false;
     }
 
     /** The links that are being found, each with a number, and those that belong to them but are not loaded. */
@@ -287,8 +310,8 @@ public final class BeamNets {
     }
 
     /**
-     * Goes from link to link over the beams, from {@code start}, and makes trees of what it finds ({@link BeamPlan}). The links are
-     * put in the order of their places first, so it does not matter which of them ticked first or was loaded first: the trees are
+     * Goes from link to link over the beams, from {@code start}, and puts what it finds in order ({@link BeamPlan}). The links are
+     * put in the order of their places first, so it does not matter which of them ticked first or was loaded first: what comes out is
      * always the same. A beam that would close a ring is left out, so power never goes round. A beam that is longer than its owner
      * reaches, or whose other end is not loaded, is left out and kept. A beam to a place where no link is any more is forgotten.
      */
@@ -350,6 +373,9 @@ public final class BeamNets {
             }
             return build(level, world, start, false);
         }
+        if (search.away.isEmpty() && turnOld(found, owners, ends)) {
+            return build(level, world, start, again);
+        }
         BeamNet net = plant(level, search, owners.toIntArray(), slots.toIntArray(), ends.toIntArray());
         for (int i = 0; i < net.size(); i++) {
             BeamLinkBlockEntity link = net.link(i);
@@ -394,24 +420,16 @@ public final class BeamNets {
             slot[at] = slots[b];
         }
         BeamPlan plan = new BeamPlan(send, from, to);
+        int[] place = new int[size];
         BeamLinkBlockEntity[] links = new BeamLinkBlockEntity[size];
-        BeamLinkBlockEntity[] beamOwner = new BeamLinkBlockEntity[size];
-        int[] beamSlot = new int[size];
-        long[] cap = new long[size];
         boolean[] source = new boolean[size];
         LongOpenHashSet givers = new LongOpenHashSet();
         for (int i = 0; i < size; i++) {
+            place[plan.order[i]] = i;
             links[i] = sorted[plan.order[i]];
             source[i] = send[plan.order[i]];
             if (source[i]) {
                 givers.add(links[i].hostPos().asLong());
-            }
-            int beam = plan.beam[i];
-            beamSlot[i] = -1;
-            if (beam >= 0) {
-                beamOwner[i] = sorted[from[beam]];
-                beamSlot[i] = slot[beam];
-                cap[i] = WrightsConfig.beamLinkPerTick(beamOwner[i].tier());
             }
         }
         boolean[] sink = new boolean[size];
@@ -419,6 +437,106 @@ public final class BeamNets {
             // A network does not feed the block it takes from: that would only move power round.
             sink[i] = !source[i] && !givers.contains(links[i].hostPos().asLong());
         }
-        return new BeamNet(level, links, plan.parent, cap, plan.onward, source, sink, beamOwner, beamSlot, search.away.toArray(new BlockPos[0]));
+        int used = 0;
+        long[] cap = new long[beams];
+        for (int b = 0; b < beams; b++) {
+            if (plan.used[b]) {
+                cap[used] = WrightsConfig.beamLinkPerTick(sorted[from[b]].tier());
+                from[used] = place[from[b]];
+                to[used] = place[to[b]];
+                slot[used++] = slot[b];
+            }
+        }
+        BeamFlow flow = new BeamFlow(size, Arrays.copyOf(from, used), Arrays.copyOf(to, used), Arrays.copyOf(cap, used));
+        return new BeamNet(level, links, flow, source, sink, Arrays.copyOf(slot, used), search.away.toArray(new BlockPos[0]));
+    }
+
+    /**
+     * Beams of a Send link from before beams had one way: power went over them wherever it was needed. They keep the way they were
+     * joined, except one that comes from a link with no power at all to a link that has some, when somebody behind the first gets none
+     * otherwise: that one always carried power the other way, and is turned round. Done once, when all of the network is loaded.
+     * Returns whether any was turned.
+     */
+    private static boolean turnOld(List<BeamLinkBlockEntity> found, IntArrayList owners, IntArrayList ends) {
+        boolean old = false;
+        for (BeamLinkBlockEntity link : found) {
+            old |= link.hasOld();
+        }
+        if (!old) {
+            return false;
+        }
+        int[] from = owners.toIntArray();
+        int[] to = ends.toIntArray();
+        boolean[] powered = new boolean[found.size()];
+        for (int i = 0; i < powered.length; i++) {
+            powered[i] = found.get(i).mode() == BeamMode.SEND && found.get(i).mayGive();
+        }
+        spread(powered, from, to);
+        boolean[] turned = new boolean[from.length];
+        boolean any = false;
+        for (int b = 0; b < from.length; b++) {
+            BeamLinkBlockEntity owner = found.get(from[b]);
+            BeamLinkBlockEntity target = found.get(to[b]);
+            if (turned[b] || powered[from[b]] || !powered[to[b]] || !owner.old(target.getBlockPos()) || !reaches(target, owner.getBlockPos()) || !darkBehind(found, from, to, powered, b)) {
+                continue;
+            }
+            int first = from[b];
+            from[b] = to[b];
+            to[b] = first;
+            turned[b] = true;
+            any = true;
+            spread(powered, from, to);
+            // One that was looked at before may be next to power now.
+            b = -1;
+        }
+        for (int b = 0; b < from.length; b++) {
+            if (turned[b]) {
+                BeamLinkBlockEntity owner = found.get(to[b]);
+                BeamLinkBlockEntity target = found.get(from[b]);
+                owner.disconnect(target.getBlockPos());
+                target.connect(owner.getBlockPos());
+            }
+        }
+        for (BeamLinkBlockEntity link : found) {
+            link.settleOld();
+        }
+        return any;
+    }
+
+    /** All that is behind one with power has power too. */
+    private static void spread(boolean[] powered, int[] from, int[] to) {
+        boolean more = true;
+        while (more) {
+            more = false;
+            for (int b = 0; b < from.length; b++) {
+                if (powered[from[b]] && !powered[to[b]]) {
+                    powered[to[b]] = true;
+                    more = true;
+                }
+            }
+        }
+    }
+
+    /** Whether a Receive link that gets no power is joined to the link that beam {@code but} comes from, in any way but over that beam. */
+    private static boolean darkBehind(List<BeamLinkBlockEntity> found, int[] from, int[] to, boolean[] powered, int but) {
+        boolean[] seen = new boolean[powered.length];
+        seen[from[but]] = true;
+        boolean more = true;
+        while (more) {
+            more = false;
+            for (int b = 0; b < from.length; b++) {
+                if (b != but && seen[from[b]] != seen[to[b]]) {
+                    seen[from[b]] = true;
+                    seen[to[b]] = true;
+                    more = true;
+                }
+            }
+        }
+        for (int i = 0; i < seen.length; i++) {
+            if (seen[i] && !powered[i] && found.get(i).mode() == BeamMode.RECEIVE) {
+                return true;
+            }
+        }
+        return false;
     }
 }

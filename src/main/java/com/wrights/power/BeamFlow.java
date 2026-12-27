@@ -1,145 +1,132 @@
 package com.wrights.power;
 
+import java.util.Arrays;
+
 /**
- * The sums of a group of Beam Links that are joined by the beams of Send links, for one tick: who gives how much, who gets how much,
- * and what each beam carries. A network where Receive links send on has several such groups: {@link BeamTree} puts them together. No
- * game classes here, so it can be tested on its own.
+ * The sums of one network of Beam Links for one tick: who gives how much, who gets how much, and what each beam carries. No game
+ * classes here, so it can be tested on its own.
  * <p>
- * The links form a tree: link 0 is its root, and every other link has one beam towards the root, to a link with a lower number.
- * (A beam that would close a ring is left out by whoever builds the tree, so power can never go round.) Each beam carries at most
- * its own limit in a tick, counted as what goes one way less what goes the other.
+ * Every beam goes one way: from the link that was clicked first to the other one. The links come in an order where each beam goes to
+ * a higher number, so power can never go round. ({@link BeamPlan} makes that order, and leaves out a beam that would close a ring.)
+ * Any number of beams may meet in one link.
  * <p>
- * It moves as much as can be moved. Power is matched as near to where it is made as it can be, so a generator and a machine on the
- * same side of a narrow beam are not held back by it. Those that take get even shares: one with less room than its share gets
- * what it has room for and the others share the rest. Where a beam's limit holds a branch back, that branch shares what gets
- * through. Those that give are asked for even shares too. Nothing is made and nothing is lost: what is taken is what is given. What
- * does not divide goes round: the next time others get the odd ones.
+ * All links follow the same rule, Send or Receive. What comes to a link, over all beams to it and from its own block together, goes to
+ * its own block first as far as that takes power, and the rest goes in even shares over the beams from it. A beam that can use less
+ * than its share leaves the rest to the others. A link that needs less than all it could get asks its own block and each beam to it for
+ * even shares. No beam carries more than its limit in a tick.
+ * <p>
+ * It moves as much as can be moved: when the even shares leave a block with too little while there is power that could reach it, beams
+ * that help somebody who has another way are used for that one instead. No block gets less by it. Nothing is made and
+ * nothing is lost: what is taken is what is given. What does not divide goes round: the next time others get the odd ones.
  * <p>
  * Nothing is allocated in {@link #solve()}.
  */
 public final class BeamFlow {
-    private final int size;
-    private final int[] parent;
-    private final long[] cap;
-    /** The children of link i are {@code child[childStart[i]]} to {@code child[childStart[i + 1] - 1]}. */
-    private final int[] childStart;
-    private final int[] child;
-    /** How many links that give, and that take, there are in the part of the tree that hangs under each link, itself counted. */
-    private final int[] sources;
-    private final int[] sinks;
-    /** The links that give, and the links that take. */
-    private final int[] givers;
-    private final int[] takers;
+    /** How often the shares are worked out again with what is left. Where no beams meet, the first time is nearly always enough. */
+    private static final int ROUNDS = 6;
+    /** How many ways round are looked for in a tick at most, so that a huge network cannot hold up the game. */
+    private static final int WAYS = 64;
 
-    /** Set before {@link #solve()}: what each link could give in this tick, and what it could take. */
+    private final int size;
+    private final int[] from;
+    private final int[] to;
+    private final long[] cap;
+    /** The beams from link i are {@code outs[outStart[i]]} to {@code outs[outStart[i + 1] - 1]}, and the same for those to it. */
+    private final int[] outStart;
+    private final int[] outs;
+    private final int[] inStart;
+    private final int[] ins;
+
+    /** Set before {@link #solve()}: what the block of each link could give in this tick, and what it could take. */
     public final long[] supply;
     public final long[] demand;
-    /** Read after {@link #solve()}: what each link gives and gets, and what its beam carries: over 0 from the root's side to it. */
+    /** Read after {@link #solve()}: what the block of each link gives and gets, and what each beam carries. */
     public final long[] taken;
     public final long[] given;
     public final long[] flow;
 
-    private final long[] avail;
+    /** What each link could still give and take, and what each beam could still carry. */
+    private final long[] left;
     private final long[] need;
-    private final long[] matched;
-    private final long[] up;
-    private final long[] down;
-    /** What is matched inside the part of the tree under each link, itself counted. */
-    private final long[] inside;
-    /** The even share of each link that takes, and of all that take under it; and the same for those that give. */
-    private final long[] wantIn;
-    private final long[] fairIn;
-    private final long[] wantOut;
-    private final long[] fairOut;
-    // For sharing between a link and its children.
+    private final long[] free;
+    /** The most that could come over each beam, what the link it goes to asks for over it, and what each link asks its own block for. */
+    private final long[] could;
+    private final long[] asked;
+    private final long[] own;
+    private final boolean[] wants;
+    // For sharing at one link.
     private final long[] room;
-    private final long[] target;
     private final long[] weight;
     private final long[] out;
-    private final long[] extra;
-    /** Whose turn it is to get, or to be asked for, the odd ones: in all, and where the links behind a narrow beam share. */
-    private int turnIn;
-    private int turnOut;
-    private final int[] turnsIn;
+    /** For each link: whose turn it is to get, and to be asked for, the odd ones. */
     private final int[] turnsOut;
+    private final int[] turnsIn;
+    // For looking for a way round: how each link was come to (a beam, or -1 - beam against its way, or START), and the queue.
+    private static final int START = Integer.MAX_VALUE;
+    private static final int UNSEEN = Integer.MIN_VALUE;
+    private final int[] via;
+    private final int[] queue;
 
     /**
-     * @param parent the link each link's beam goes to; -1 for link 0, and lower than the link's own number for all others
-     * @param cap    the most each link's beam to its parent carries in a tick
-     * @param source whether each link gives power
-     * @param sink   whether each link takes power
+     * @param size how many links there are
+     * @param from the link each beam comes from
+     * @param to   the link each beam goes to, with a higher number
+     * @param cap  the most each beam carries in a tick
      */
-    public BeamFlow(int[] parent, long[] cap, boolean[] source, boolean[] sink) {
-        size = parent.length;
-        this.parent = parent.clone();
-        this.cap = new long[size];
-        childStart = new int[size + 1];
-        child = new int[Math.max(0, size - 1)];
-        sources = new int[size];
-        sinks = new int[size];
-        for (int i = 0; i < size; i++) {
-            if (i == 0 ? parent[i] != -1 : parent[i] < 0 || parent[i] >= i) {
-                throw new IllegalArgumentException("link " + i + " hangs on " + parent[i]);
+    public BeamFlow(int size, int[] from, int[] to, long[] cap) {
+        this.size = size;
+        this.from = from.clone();
+        this.to = to.clone();
+        this.cap = cap.clone();
+        int beams = from.length;
+        for (int b = 0; b < beams; b++) {
+            if (from[b] < 0 || from[b] >= to[b] || to[b] >= size) {
+                throw new IllegalArgumentException("a beam from link " + from[b] + " to " + to[b] + " of " + size);
             }
-            this.cap[i] = Math.max(0L, cap[i]);
-            sources[i] = source[i] ? 1 : 0;
-            sinks[i] = sink[i] ? 1 : 0;
-            if (i > 0) {
-                childStart[parent[i] + 1]++;
-            }
+            this.cap[b] = Math.max(0L, cap[b]);
         }
-        givers = listed(source);
-        takers = listed(sink);
+        outStart = new int[size + 1];
+        outs = listed(this.from, outStart);
+        inStart = new int[size + 1];
+        ins = listed(this.to, inStart);
         int most = 0;
         for (int i = 0; i < size; i++) {
-            most = Math.max(most, childStart[i + 1]);
-            childStart[i + 1] += childStart[i];
-        }
-        int[] next = new int[size];
-        for (int i = 1; i < size; i++) {
-            child[childStart[parent[i]] + next[parent[i]]++] = i;
-        }
-        for (int i = size - 1; i > 0; i--) {
-            sources[parent[i]] += sources[i];
-            sinks[parent[i]] += sinks[i];
+            most = Math.max(most, Math.max(outStart[i + 1] - outStart[i], inStart[i + 1] - inStart[i]));
         }
         supply = new long[size];
         demand = new long[size];
         taken = new long[size];
         given = new long[size];
-        flow = new long[size];
-        avail = new long[size];
+        flow = new long[beams];
+        left = new long[size];
         need = new long[size];
-        matched = new long[size];
-        up = new long[size];
-        down = new long[size];
-        inside = new long[size];
-        wantIn = new long[size];
-        fairIn = new long[size];
-        wantOut = new long[size];
-        fairOut = new long[size];
+        free = new long[beams];
+        could = new long[beams];
+        asked = new long[beams];
+        own = new long[size];
+        wants = new boolean[size];
         room = new long[most + 1];
-        target = new long[most + 1];
         weight = new long[most + 1];
+        Arrays.fill(weight, 1L);
         out = new long[most + 1];
-        extra = new long[most + 1];
-        turnsIn = new int[size];
         turnsOut = new int[size];
+        turnsIn = new int[size];
+        via = new int[size];
+        queue = new int[size];
     }
 
-    private static int[] listed(boolean[] is) {
-        int count = 0;
-        for (boolean one : is) {
-            if (one) {
-                count++;
-            }
+    /** The beams at each link, by one of their ends, in the order they were given. Fills {@code start}. */
+    private static int[] listed(int[] end, int[] start) {
+        for (int link : end) {
+            start[link + 1]++;
         }
-        int[] list = new int[count];
-        count = 0;
-        for (int i = 0; i < is.length; i++) {
-            if (is[i]) {
-                list[count++] = i;
-            }
+        for (int i = 1; i < start.length; i++) {
+            start[i] += start[i - 1];
+        }
+        int[] next = start.clone();
+        int[] list = new int[end.length];
+        for (int b = 0; b < end.length; b++) {
+            list[next[end[b]]++] = b;
         }
         return list;
     }
@@ -148,44 +135,36 @@ public final class BeamFlow {
         return size;
     }
 
-    public int parent(int link) {
-        return parent[link];
+    public int beams() {
+        return from.length;
     }
 
-    public long cap(int link) {
-        return cap[link];
+    public int from(int beam) {
+        return from[beam];
     }
 
-    /** What link 0 could take in from outside, over all that the links here can give themselves. Read from {@link #supply} and {@link #demand}. */
-    long wanted() {
-        for (int i = 0; i < size; i++) {
-            avail[i] = sources[i] > 0 ? Math.max(0L, supply[i]) : 0L;
-            need[i] = sinks[i] > 0 ? Math.max(0L, demand[i]) : 0L;
-        }
-        meet();
-        return need[0] - matched[0];
+    public int to(int beam) {
+        return to[beam];
     }
 
-    /** From the ends in: what meets at each link, and what is left over to go through its beam, one way or the other. Returns all that meets. */
-    private long meet() {
-        long total = 0;
-        for (int i = 0; i < size; i++) {
-            inside[i] = 0;
-        }
+    public long cap(int beam) {
+        return cap[beam];
+    }
+
+    /** Looks through {@link #demand}: after this, {@link #wanted} knows which links have use for power. */
+    void look() {
         for (int i = size - 1; i >= 0; i--) {
-            long m = Math.min(avail[i], need[i]);
-            matched[i] = m;
-            inside[i] += m;
-            total += m;
-            if (i > 0) {
-                up[i] = Math.min(cap[i], avail[i] - m);
-                down[i] = Math.min(cap[i], need[i] - m);
-                avail[parent[i]] += up[i];
-                need[parent[i]] += down[i];
-                inside[parent[i]] += inside[i];
+            boolean use = demand[i] > 0;
+            for (int k = outStart[i]; k < outStart[i + 1] && !use; k++) {
+                use = wants[to[outs[k]]] && cap[outs[k]] > 0;
             }
+            wants[i] = use;
         }
-        return total;
+    }
+
+    /** Whether a block that power from {@code link} comes to had room when it was last looked at. */
+    boolean wanted(int link) {
+        return wants[link];
     }
 
     /** Works out {@link #taken}, {@link #given} and {@link #flow} from {@link #supply} and {@link #demand}. Returns all that moves. */
@@ -193,173 +172,183 @@ public final class BeamFlow {
         long allSupply = 0;
         long allDemand = 0;
         for (int i = 0; i < size; i++) {
-            long s = sources[i] > 0 ? Math.max(0L, supply[i]) : 0L;
-            long d = sinks[i] > 0 ? Math.max(0L, demand[i]) : 0L;
-            supply[i] = s;
-            demand[i] = d;
-            avail[i] = s;
-            need[i] = d;
+            left[i] = Math.max(0L, supply[i]);
+            need[i] = Math.max(0L, demand[i]);
+            allSupply += left[i];
+            allDemand += need[i];
             taken[i] = 0;
             given[i] = 0;
-            flow[i] = 0;
-            allSupply += s;
-            allDemand += d;
         }
-        if (allSupply <= 0 || allDemand <= 0) {
-            return 0;
+        System.arraycopy(cap, 0, free, 0, cap.length);
+        Arrays.fill(flow, 0L);
+        long most = Math.min(allSupply, allDemand);
+        long total = 0;
+        for (int round = 0; round < ROUNDS && total < most; round++) {
+            long moved = share();
+            if (moved <= 0) {
+                break;
+            }
+            total += moved;
         }
-        long total = meet();
-        if (total <= 0) {
-            return 0;
+        for (int way = 0; way < WAYS && total < most; way++) {
+            long moved = wayRound();
+            if (moved <= 0) {
+                break;
+            }
+            total += moved;
         }
-        // The even shares, were no beam too narrow: of each link, and of each part of the tree.
-        // Only for the side that has more than moves: the other gives or gets all it can, and no shares are asked for.
-        if (total < allDemand) {
-            turnIn = after(turnIn, shares(total, demand, takers, wantIn, fairIn, turnIn));
-        }
-        if (total < allSupply) {
-            turnOut = after(turnOut, shares(total, supply, givers, wantOut, fairOut, turnOut));
-        }
-        // From the root out: each link shares what goes through it between itself and its children.
+        return total;
+    }
+
+    /** Shares out what is left of the power among those that still need some. Returns what was moved. */
+    private long share() {
+        // From where it is made out: the most that could come over each beam, past the blocks on the way that take their part first.
         for (int i = 0; i < size; i++) {
-            long through = flow[i];
-            long giving = matched[i] + Math.max(0L, -through);
-            long getting = matched[i] + Math.max(0L, through);
-            int from = childStart[i];
-            int count = childStart[i + 1] - from;
+            long comes = left[i];
+            for (int k = inStart[i]; k < inStart[i + 1]; k++) {
+                comes += could[ins[k]];
+            }
+            long on = Math.max(0L, comes - need[i]);
+            for (int k = outStart[i]; k < outStart[i + 1]; k++) {
+                could[outs[k]] = Math.min(free[outs[k]], on);
+            }
+        }
+        // From the ends in: what each link has use for, there and further on, and whom it asks for it. Never more in all than it can use.
+        for (int i = size - 1; i >= 0; i--) {
+            long use = need[i];
+            for (int k = outStart[i]; k < outStart[i + 1]; k++) {
+                use += asked[outs[k]];
+            }
+            int first = inStart[i];
+            int count = inStart[i + 1] - first;
             if (count == 0) {
-                // The end of a branch has nobody to share with.
-                taken[i] = giving;
-                given[i] = getting;
+                own[i] = Math.min(use, left[i]);
                 continue;
             }
-            if (giving >= avail[i]) {
-                taken[i] = supply[i];
-                for (int k = 0; k < count; k++) {
-                    flow[child[from + k]] = -up[child[from + k]];
-                }
-            } else if (giving > 0) {
-                room[0] = supply[i];
-                target[0] = wantOut[i];
-                weight[0] = 1;
-                for (int k = 0; k < count; k++) {
-                    int c = child[from + k];
-                    room[k + 1] = up[c];
-                    target[k + 1] = Math.max(0L, fairOut[c] - inside[c]);
-                    weight[k + 1] = Math.max(1, sources[c]);
-                }
-                turnsOut[i] = after(turnsOut[i], spread(giving, count + 1, turnsOut[i]));
-                taken[i] = out[0];
-                for (int k = 0; k < count; k++) {
-                    flow[child[from + k]] = -out[k + 1];
-                }
-            } else {
-                for (int k = 0; k < count; k++) {
-                    flow[child[from + k]] = 0;
-                }
+            if (count == 1 && left[i] == 0) {
+                own[i] = 0;
+                asked[ins[first]] = Math.min(use, could[ins[first]]);
+                continue;
             }
-            if (getting >= need[i]) {
-                given[i] = demand[i];
+            room[0] = left[i];
+            for (int k = 0; k < count; k++) {
+                room[k + 1] = could[ins[first + k]];
+            }
+            turnsIn[i] = after(turnsIn[i], fill(use, room, weight, out, count + 1, turnsIn[i]));
+            own[i] = out[0];
+            for (int k = 0; k < count; k++) {
+                asked[ins[first + k]] = out[k + 1];
+            }
+        }
+        // And out again: its own block first, and the rest in even shares over its beams. All that comes was asked for, so none is left over.
+        long total = 0;
+        for (int i = 0; i < size; i++) {
+            long here = own[i];
+            left[i] -= here;
+            taken[i] += here;
+            for (int k = inStart[i]; k < inStart[i + 1]; k++) {
+                // What came over that beam in this round.
+                here += could[ins[k]];
+            }
+            long uses = Math.min(here, need[i]);
+            need[i] -= uses;
+            given[i] += uses;
+            total += uses;
+            long on = here - uses;
+            int first = outStart[i];
+            int count = outStart[i + 1] - first;
+            if (count == 1) {
+                out[0] = on;
+            } else if (count > 1) {
                 for (int k = 0; k < count; k++) {
-                    flow[child[from + k]] += down[child[from + k]];
+                    room[k] = asked[outs[first + k]];
                 }
-            } else if (getting > 0) {
-                room[0] = demand[i];
-                target[0] = wantIn[i];
-                weight[0] = 1;
-                for (int k = 0; k < count; k++) {
-                    int c = child[from + k];
-                    room[k + 1] = down[c];
-                    target[k + 1] = Math.max(0L, fairIn[c] - inside[c]);
-                    weight[k + 1] = Math.max(1, sinks[c]);
-                }
-                turnsIn[i] = after(turnsIn[i], spread(getting, count + 1, turnsIn[i]));
-                given[i] = out[0];
-                for (int k = 0; k < count; k++) {
-                    flow[child[from + k]] += out[k + 1];
-                }
+                turnsOut[i] = after(turnsOut[i], fill(on, room, weight, out, count, turnsOut[i]));
+            }
+            for (int k = 0; k < count; k++) {
+                int b = outs[first + k];
+                could[b] = out[k];
+                flow[b] += out[k];
+                free[b] -= out[k];
             }
         }
         return total;
     }
 
-    /** Where the odd ones start the next time: after the last that got one now. */
-    static int after(int turn, long odd) {
-        return (int) ((turn + odd) & Integer.MAX_VALUE);
-    }
-
     /**
-     * Shares {@code total}, which is less than all there is in {@code most}, evenly between the links in {@code list}, none getting
-     * more than it has there: one with less than its share gets what it has, and the others share the rest. The shares add up to
-     * {@code total} exactly. {@code own} gets each link's share, and {@code under} the shares of the part of the tree under it.
-     * Returns how many odd ones there were; they go to the links from number {@code turn} on, of those that have room.
+     * Looks for a way from a block that still has power to one that needs some, also against a beam that carries power: that beam then
+     * carries less, and the link it went to gets as much from the block with power to spare. Returns what was moved.
      */
-    private long shares(long total, long[] most, int[] list, long[] own, long[] under, int turn) {
-        long left = total;
-        int count = 0;
-        for (int i : list) {
-            if (most[i] > 0) {
-                count++;
-                own[i] = -1;
-            } else {
-                own[i] = 0;
+    private long wayRound() {
+        int end = 0;
+        for (int i = 0; i < size; i++) {
+            via[i] = UNSEEN;
+            if (left[i] > 0) {
+                via[i] = START;
+                queue[end++] = i;
             }
         }
-        long level = 0;
-        boolean less = true;
-        while (less && count > 0) {
-            level = left / count;
-            less = false;
-            for (int i : list) {
-                if (own[i] < 0 && most[i] <= level) {
-                    own[i] = most[i];
-                    left -= most[i];
-                    count--;
-                    less = true;
+        for (int head = 0; head < end; head++) {
+            int at = queue[head];
+            if (need[at] > 0) {
+                return over(at);
+            }
+            for (int k = outStart[at]; k < outStart[at + 1]; k++) {
+                int b = outs[k];
+                if (free[b] > 0 && via[to[b]] == UNSEEN) {
+                    via[to[b]] = b;
+                    queue[end++] = to[b];
+                }
+            }
+            for (int k = inStart[at]; k < inStart[at + 1]; k++) {
+                int b = ins[k];
+                if (flow[b] > 0 && via[from[b]] == UNSEEN) {
+                    via[from[b]] = -1 - b;
+                    queue[end++] = from[b];
                 }
             }
         }
-        // Those that are left all have room for one more.
-        long odd = count > 0 ? left - level * count : 0;
-        int at = count > 0 ? count - turn % count : 0;
-        for (int i : list) {
-            if (own[i] < 0) {
-                own[i] = at++ % count < odd ? level + 1 : level;
-            }
-        }
-        System.arraycopy(own, 0, under, 0, size);
-        for (int i = size - 1; i > 0; i--) {
-            under[parent[i]] += under[i];
-        }
-        return odd;
+        return 0;
     }
 
-    /**
-     * Shares {@code amount} between the first {@code count} of {@link #room} into {@link #out}: first what each would get of the
-     * even share, as far as it has room; then, when that is too much, less of it, and when it is too little, more. Returns how many odd
-     * ones were handed out, from number {@code turn} on.
-     */
-    private long spread(long amount, int count, int turn) {
-        long sum = 0;
-        for (int k = 0; k < count; k++) {
-            target[k] = Math.min(room[k], target[k]);
-            sum += target[k];
-        }
-        if (sum > amount) {
-            return fill(amount, target, weight, out, count, turn);
-        } else if (sum == amount) {
-            System.arraycopy(target, 0, out, 0, count);
-            return 0;
-        } else {
-            for (int k = 0; k < count; k++) {
-                room[k] -= target[k];
+    /** Moves all that goes over the way that was found to {@code last}. */
+    private long over(int last) {
+        long amount = need[last];
+        int at = last;
+        while (via[at] != START) {
+            int b = via[at];
+            if (b >= 0) {
+                amount = Math.min(amount, free[b]);
+                at = from[b];
+            } else {
+                amount = Math.min(amount, flow[-1 - b]);
+                at = to[-1 - b];
             }
-            long odd = fill(amount - sum, room, weight, extra, count, turn);
-            for (int k = 0; k < count; k++) {
-                out[k] = target[k] + extra[k];
-            }
-            return odd;
         }
+        amount = Math.min(amount, left[at]);
+        left[at] -= amount;
+        taken[at] += amount;
+        at = last;
+        while (via[at] != START) {
+            int b = via[at];
+            if (b >= 0) {
+                flow[b] += amount;
+                free[b] -= amount;
+                at = from[b];
+            } else {
+                flow[-1 - b] -= amount;
+                free[-1 - b] += amount;
+                at = to[-1 - b];
+            }
+        }
+        need[last] -= amount;
+        given[last] += amount;
+        return amount;
+    }
+
+    /** Where the odd ones start the next time: after the last that got one now. */
+    static int after(int turn, long odd) {
+        return (int) ((turn + odd) & Integer.MAX_VALUE);
     }
 
     /**

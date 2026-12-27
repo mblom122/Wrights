@@ -22,7 +22,7 @@ import snownee.jade.api.ITooltip;
 import snownee.jade.api.StreamServerDataProvider;
 import snownee.jade.api.config.IPluginConfig;
 
-/** Whether a Beam Link sends or receives, what it is joined to, how large its network is, how much goes through it and how far it reaches. */
+/** Whether a Beam Link sends or receives, how many links beam to it and it beams to, how large its network is, how much goes through it and how far it reaches. */
 public enum BeamLinkJadeProvider implements IBlockComponentProvider, StreamServerDataProvider<BlockAccessor, BeamLinkJadeProvider.Status> {
     INSTANCE;
 
@@ -34,11 +34,12 @@ public enum BeamLinkJadeProvider implements IBlockComponentProvider, StreamServe
                 buf.writeVarInt(status.tier());
                 buf.writeVarInt(status.network());
                 buf.writeVarInt(status.on());
+                buf.writeVarInt(status.from());
             },
-            buf -> new Status(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
+            buf -> new Status(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
 
-    /** What only the server knows: what goes through it, how many beams it owns, its level, how many links its network has, and what a Receive link sends on. */
-    public record Status(int rate, int links, int tier, int network, int on) {
+    /** What only the server knows: what goes through it, how many beams it owns, its level, how many links its network has, what a Receive link sends on, and how many links beam to it. */
+    public record Status(int rate, int links, int tier, int network, int on, int from) {
     }
 
     @Override
@@ -54,8 +55,11 @@ public enum BeamLinkJadeProvider implements IBlockComponentProvider, StreamServe
             return;
         }
         boolean sends = mode == BeamMode.SEND || status.links() > 0;
-        if (sends) {
-            tooltip.add(Component.translatable(mode == BeamMode.SEND ? "jade.wrights.beam_link_links" : "jade.wrights.beam_link_links_on", status.links()));
+        if (status.from() > 0) {
+            tooltip.add(Component.translatable("jade.wrights.beam_link_from", status.from()));
+        }
+        if (status.links() > 0) {
+            tooltip.add(Component.translatable("jade.wrights.beam_link_to", status.links()));
         }
         if (status.network() > 1) {
             tooltip.add(Component.translatable("jade.wrights.beam_link_network", status.network()));
@@ -77,7 +81,8 @@ public enum BeamLinkJadeProvider implements IBlockComponentProvider, StreamServe
 
     @Override
     public @Nullable Status streamData(BlockAccessor accessor) {
-        return accessor.getBlockEntity() instanceof BeamLinkBlockEntity link ? new Status(link.rate(), link.targets().size(), link.tier(), com.wrights.power.BeamNets.size(link), link.rateOn()) : null;
+        return accessor.getBlockEntity() instanceof BeamLinkBlockEntity link ? new Status(link.rate(), link.targets().size(), link.tier(), com.wrights.power.BeamNets.size(link), link.rateOn(),
+                com.wrights.power.BeamNets.aims(link)) : null;
     }
 
     @Override

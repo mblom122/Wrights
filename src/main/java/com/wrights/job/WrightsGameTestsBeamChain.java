@@ -226,7 +226,7 @@ public final class WrightsGameTestsBeamChain {
             guarded(column, () -> {
                 var first = rig.link(1);
                 helper.assertTrue(active(first) && active(rig.link(3)) && !active(rig.link(2)), "The wrong links are lit");
-                helper.assertTrue(rig.send.live(rig.at(1)) && first.live(rig.at(3)) && !first.live(rig.at(2)) && !first.back(rig.at(3)), "The wrong beams are lit");
+                helper.assertTrue(rig.send.live(rig.at(1)) && first.live(rig.at(3)) && !first.live(rig.at(2)), "The wrong beams are lit");
                 helper.assertTrue(first.rate() == 10_000 && first.rateOn() == 6_000 && rig.link(3).rate() == 6_000 && rig.link(3).rateOn() == 0,
                         "The first says " + first.rate() + " with " + first.rateOn() + " sent on, and the third " + rig.link(3).rate());
                 var registries = helper.getLevel().registryAccess();
@@ -241,37 +241,137 @@ public final class WrightsGameTestsBeamChain {
 
     // ------------------------------------------------------------------ joining by hand
 
+    /** The first click is where the power comes from and the second where it goes, for each two kinds of links. */
     @GameTest(template = "test_empty")
-    public static void clicksJoinReceiveLinksTheWayThePowerComes(GameTestHelper helper) {
+    public static void theFirstClickIsFromAndTheSecondIsTo(GameTestHelper helper) {
+        var owner = player(helper, ResearchNode.BEAM_LINKS);
+        var column = new Column(helper);
+        guarded(column, () -> {
+            for (BeamMode first : BeamMode.values()) {
+                for (BeamMode second : BeamMode.values()) {
+                    column.stone(1);
+                    column.stone(3);
+                    var one = column.link(1, Direction.NORTH, first, owner);
+                    var two = column.link(3, Direction.NORTH, second, owner);
+                    String what = first + " to " + second + ": ";
+                    helper.assertTrue(BeamLinking.click(owner, one) == Result.PICKED && BeamLinking.click(owner, two) == Result.CONNECTED && one.targets().equals(List.of(two.getBlockPos())) && two.targets().isEmpty(),
+                            what + "the beam does not go from the first to the second");
+                    helper.assertTrue(BeamLinking.click(owner, two) == Result.PICKED && BeamLinking.click(owner, one) == Result.TURNED && two.targets().equals(List.of(one.getBlockPos())) && one.targets().isEmpty(),
+                            what + "the other order did not turn the beam round");
+                    BeamLinking.click(owner, two);
+                    helper.assertTrue(BeamLinking.click(owner, one) == Result.DISCONNECTED && two.targets().isEmpty() && one.targets().isEmpty(), what + "the same two clicks did not part them");
+                    column.clear();
+                }
+            }
+        });
+        column.clear();
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aClickThatClosesARingIsRefused(GameTestHelper helper) {
         var owner = player(helper, ResearchNode.BEAM_LINKS);
         var column = new Column(helper);
         guarded(column, () -> {
             var rig = new Rig(column, owner, FULL, 4);
             rig.send.connect(rig.at(1));
-            // The one with power sends on, also when it is clicked last.
-            BeamLinking.click(owner, rig.link(2));
-            helper.assertTrue(BeamLinking.click(owner, rig.link(1)) == Result.CONNECTED && rig.link(1).targets().equals(List.of(rig.at(2))) && rig.link(2).targets().isEmpty(), "The beam goes the wrong way");
-            BeamLinking.click(owner, rig.link(2));
-            helper.assertTrue(BeamLinking.click(owner, rig.link(3)) == Result.CONNECTED && rig.link(2).targets().equals(List.of(rig.at(3))), "The second does not send on to the third");
-            // Round in a ring, and past one: nothing changes.
+            for (int number = 1; number <= 2; number++) {
+                BeamLinking.click(owner, rig.link(number));
+                helper.assertTrue(BeamLinking.click(owner, rig.link(number + 1)) == Result.CONNECTED, "Link " + number + " was not joined to the next");
+            }
             BeamLinking.click(owner, rig.link(3));
             helper.assertTrue(BeamLinking.click(owner, rig.link(1)) == Result.RING && rig.link(3).targets().isEmpty(), "A ring of Receive links was joined");
+            BeamLinking.click(owner, rig.link(3));
+            helper.assertTrue(BeamLinking.click(owner, rig.send) == Result.RING && rig.link(3).targets().isEmpty(), "A ring through a Send link was joined");
+            // A second way to the same link is no ring. Turned round, it would close one, so it stays.
             BeamLinking.click(owner, rig.link(1));
-            helper.assertTrue(BeamLinking.click(owner, rig.link(3)) == Result.RING && rig.link(1).targets().size() == 1, "A second way to the same link was joined");
-            // From another line: the third gets its power from the second already.
+            helper.assertTrue(BeamLinking.click(owner, rig.link(3)) == Result.CONNECTED && rig.link(1).targets().size() == 2, "A second way to the same link was refused");
+            BeamLinking.click(owner, rig.link(3));
+            helper.assertTrue(BeamLinking.click(owner, rig.link(1)) == Result.RING && rig.link(3).targets().isEmpty() && rig.link(1).targets().size() == 2, "The beam was turned into a ring, or is gone");
+            // A second line into the third: both count.
             var other = column.link(9, Direction.SOUTH, BeamMode.RECEIVE, owner);
             column.link(1, Direction.SOUTH, BeamMode.SEND, owner).connect(other.getBlockPos());
             BeamLinking.click(owner, other);
-            helper.assertTrue(BeamLinking.click(owner, rig.link(3)) == Result.FED && other.targets().isEmpty(), "Two Receive links send on to the same one");
-            BeamLinking.click(owner, other);
-            helper.assertTrue(BeamLinking.click(owner, rig.link(4)) == Result.CONNECTED, "One that gets nothing was not joined");
+            helper.assertTrue(BeamLinking.click(owner, rig.link(3)) == Result.CONNECTED && other.targets().equals(List.of(rig.at(3))), "Two lines do not meet in one link");
             // Changed to Send, a link lets go of what it sent on to, and keeps the beam to it.
             BeamLinking.change(owner, rig.link(2));
-            helper.assertTrue(rig.link(2).mode() == BeamMode.SEND && rig.link(2).targets().isEmpty() && rig.link(1).targets().equals(List.of(rig.at(2))) && BeamNets.size(rig.link(3)) == 1,
-                    "After the change it beams to " + rig.link(2).targets());
+            helper.assertTrue(rig.link(2).mode() == BeamMode.SEND && rig.link(2).targets().isEmpty() && rig.link(1).targets().contains(rig.at(2)), "After the change it beams to " + rig.link(2).targets());
         });
         column.clear();
         helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ links that help each other
+
+    /**
+     * Send link A beams to Receive link B, and B on to Send link C, which sits on a generator of its own and beams to two machines. B's
+     * machine is filled first. What is left helps C, within what each beam carries. Everything is added up after each go.
+     */
+    @GameTest(template = "test_empty")
+    public static void aReceiveLinkThatBeamsToASendLinkHelpsIt(GameTestHelper helper) {
+        var owner = player(helper, ResearchNode.BEAM_LINKS);
+        var column = new Column(helper);
+        guarded(column, () -> {
+            var rig = new Rig(column, owner, 0, 3);
+            var own = column.generator(9, 0);
+            var c = column.link(9, Direction.NORTH, BeamMode.SEND, owner);
+            rig.send.connect(rig.at(1));
+            BeamLinking.click(owner, rig.link(1));
+            helper.assertTrue(BeamLinking.click(owner, c) == Result.CONNECTED, "A Receive link was not joined to a Send link");
+            c.connect(rig.at(2));
+            c.connect(rig.at(3));
+            // What the two generators hold before each go, what the machine at B has room for, and what the three machines get.
+            int[][] goes = {{9_000, 2_000, 1_000, 1_000, 5_000, 5_000}, {0, 2_000, 1_000, 0, 1_000, 1_000}, {9_000, 0, 0, 0, 4_500, 4_500}, {9_000, 2_000, 50_000, 9_000, 1_000, 1_000},
+                    {50_000, 50_000, 0, 0, 10_000, 10_000}};
+            for (int[] go : goes) {
+                own.buffer().take(Integer.MAX_VALUE);
+                own.buffer().add(go[1]);
+                rig.source.buffer().take(Integer.MAX_VALUE);
+                rig.source.buffer().add(go[0]);
+                rig.machines.forEach(machine -> machine.power().set(0));
+                rig.room(1, go[2]);
+                int[] before = rig.machines.stream().mapToInt(WrightsGameTestsBeamNet::held).toArray();
+                BeamNets.pass(c);
+                int[] got = new int[3];
+                for (int i = 0; i < 3; i++) {
+                    got[i] = held(rig.machines.get(i)) - before[i];
+                }
+                String what = "With " + go[0] + " and " + go[1] + " they got " + Arrays.toString(got);
+                helper.assertTrue(got[0] == go[3] && got[1] == go[4] && got[2] == go[5], what);
+                helper.assertTrue(held(rig.source) + held(own) + got[0] + got[1] + got[2] == go[0] + go[1] && rig.send.carry() + c.carry() + rig.link(1).carry() == 0, what + ", and power was made or lost");
+            }
+            tick(rig.link(1));
+            helper.assertTrue(rig.link(1).live(c.getBlockPos()), "The beam from the Receive link to the Send link is dark");
+        });
+        column.clear();
+        helper.succeed();
+    }
+
+    /** The same in the running game, for some seconds, with cables' pushes and all: what was put in is what is there, every tick. */
+    @GameTest(template = "test_empty", timeoutTicks = 200)
+    public static void linesThatMeetNeitherMakeNorLosePower(GameTestHelper helper) {
+        var owner = player(helper, ResearchNode.BEAM_LINKS);
+        var column = new Column(helper);
+        var rig = new Rig(column, owner, FULL, 3);
+        var own = column.generator(9, FULL);
+        var c = column.link(9, Direction.NORTH, BeamMode.SEND, owner);
+        rig.send.connect(rig.at(1));
+        rig.send.connect(rig.at(2));
+        rig.link(1).connect(c.getBlockPos());
+        rig.link(2).connect(c.getBlockPos());
+        c.connect(rig.at(3));
+        // Past the clicks, a beam that closes a ring.
+        rig.link(3).connect(rig.at(1));
+        helper.onEachTick(() -> guarded(column, () -> {
+            int all = held(rig.source) + held(own) + rig.send.carry() + c.carry() + rig.links.stream().mapToInt(BeamLinkBlockEntity::carry).sum() + rig.machines.stream().mapToInt(WrightsGameTestsBeamNet::held).sum();
+            helper.assertTrue(all == 2 * FULL, "Of " + 2 * FULL + " there is " + all);
+        }));
+        helper.runAtTickTime(80, () -> {
+            guarded(column, () -> helper.assertTrue(held(rig.source) == 0 && held(own) < FULL && held(rig.machines.get(0)) + held(rig.machines.get(1)) > 0 && held(rig.machines.get(2)) > 0,
+                    "The generators hold " + held(rig.source) + " and " + held(own) + ", and the machines " + rig.machines.stream().map(WrightsGameTestsBeamNet::held).toList()));
+            column.clear();
+            helper.succeed();
+        });
     }
 
     // ------------------------------------------------------------------ rings, saves and chunks
@@ -385,7 +485,7 @@ public final class WrightsGameTestsBeamChain {
                     case 0 -> {
                         if (!level.isLoaded(spots[1])) {
                             helper.assertTrue(BeamNets.size(send) == 2 && BeamNets.size(third) == 1 && first.targets().equals(List.of(spots[1].above())), "The line has " + BeamNets.size(send) + " links with one away");
-                            // Seen from here the third gets no power, so it is told by hand to send on to the first.
+                            // A click would join them too: from here nobody can see that it is a ring.
                             third.connect(spots[0].above());
                             stage[0] = 1;
                             since[0] = 0;

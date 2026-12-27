@@ -360,8 +360,8 @@ public final class WrightsGameTestsBeamLink {
         ResearchLedger.get(helper.getLevel().getServer()).finish(owner.getUUID(), ResearchNode.BEAM_LINKS_2);
         links = tower(helper, owner, 64);
         try {
-            BeamLinking.click(owner, links[1]);
-            helper.assertTrue(BeamLinking.click(owner, links[0]) == Result.CONNECTED, "64 blocks is out of reach with the research");
+            BeamLinking.click(owner, links[0]);
+            helper.assertTrue(BeamLinking.click(owner, links[1]) == Result.CONNECTED, "64 blocks is out of reach with the research");
             helper.assertTrue(links[0].tier() == 2, "The link does not know its owner's research");
         } finally {
             clear(helper, 64);
@@ -454,14 +454,16 @@ public final class WrightsGameTestsBeamLink {
         var receive = link(helper, RECEIVE, Direction.NORTH, BeamMode.RECEIVE, owner);
         var second = link(helper, RECEIVE_2, Direction.UP, BeamMode.RECEIVE, owner);
         helper.assertTrue(BeamLinking.click(owner, send) == Result.PICKED && BeamLinking.click(owner, send) == Result.CANCELLED, "A second click on the same link did not let go");
-        // Two Receive links: the first sends on to the second. The same two clicks, in any order, part them.
+        // Two Receive links: the first sends on to the second. The same two clicks part them.
         helper.assertTrue(BeamLinking.click(owner, receive) == Result.PICKED && BeamLinking.click(owner, second) == Result.CONNECTED && receive.targets().equals(List.of(second.getBlockPos())),
                 "Two Receive links were not joined");
-        BeamLinking.click(owner, second);
-        helper.assertTrue(BeamLinking.click(owner, receive) == Result.DISCONNECTED && receive.targets().isEmpty() && second.targets().isEmpty(), "Two Receive links were not parted");
-        // Either one first.
         BeamLinking.click(owner, receive);
-        helper.assertTrue(BeamLinking.click(owner, send) == Result.CONNECTED, "Receive first, then Send, did not join");
+        helper.assertTrue(BeamLinking.click(owner, second) == Result.DISCONNECTED && receive.targets().isEmpty() && second.targets().isEmpty(), "Two Receive links were not parted");
+        // The first is always where the power comes from. The two in the other order turn the beam round.
+        BeamLinking.click(owner, receive);
+        helper.assertTrue(BeamLinking.click(owner, send) == Result.CONNECTED && receive.targets().equals(List.of(send.getBlockPos())) && send.targets().isEmpty(), "Receive first, then Send, beams the wrong way");
+        BeamLinking.click(owner, send);
+        helper.assertTrue(BeamLinking.click(owner, receive) == Result.TURNED && send.targets().equals(List.of(receive.getBlockPos())) && receive.targets().isEmpty(), "The other order did not turn the beam round");
         BeamLinking.click(owner, send);
         helper.assertTrue(BeamLinking.click(owner, second) == Result.CONNECTED && send.targets().size() == 2, "A second Receive link was not joined");
         BeamLinking.click(owner, send);
@@ -491,10 +493,14 @@ public final class WrightsGameTestsBeamLink {
         helper.assertTrue(BeamLinking.click(owner, receive) == Result.CONNECTED && BeamNets.size(first) == 3, "The chain has " + BeamNets.size(first) + " links");
         pass(first);
         helper.assertTrue(held(machine) == 10_000, "Over the chain came " + held(machine));
-        // The other way round parts them: there is no second beam back.
+        // The other way round turns the beam: there is never a second one back. The generator's power now goes nowhere.
         BeamLinking.click(owner, second);
-        helper.assertTrue(BeamLinking.click(owner, first) == Result.DISCONNECTED && first.targets().isEmpty() && second.targets().equals(List.of(receive.getBlockPos())),
-                "The same two clicks, the other way round, did not part them");
+        helper.assertTrue(BeamLinking.click(owner, first) == Result.TURNED && first.targets().isEmpty() && second.targets().equals(List.of(receive.getBlockPos(), first.getBlockPos())),
+                "The same two clicks, the other way round, did not turn the beam");
+        pass(first);
+        helper.assertTrue(held(machine) == 10_000 && BeamNets.size(first) == 3, "Power went back over a beam");
+        BeamLinking.click(owner, second);
+        helper.assertTrue(BeamLinking.click(owner, first) == Result.DISCONNECTED, "The same two clicks did not part them");
         pass(first);
         helper.assertTrue(held(machine) == 10_000 && BeamNets.size(first) == 1 && BeamNets.size(second) == 2, "Power went over a beam that is gone");
         helper.succeed();
@@ -521,8 +527,8 @@ public final class WrightsGameTestsBeamLink {
         helper.assertTrue(BeamLinking.picking(owner), "The controller did not pick the link");
         DigitalBinder.bind(owner, to, false);
         helper.assertTrue(!BeamLinking.picking(owner) && send.targets().equals(List.of(to)), "The controller did not join them");
-        DigitalBinder.bind(owner, to, false);
         DigitalBinder.bind(owner, from, false);
+        DigitalBinder.bind(owner, to, false);
         helper.assertTrue(!BeamLinking.picking(owner) && send.targets().isEmpty(), "The same two clicks did not part them");
         // One with the controller, the other with empty hands.
         DigitalBinder.bind(owner, from, false);

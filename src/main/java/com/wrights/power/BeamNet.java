@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import org.jetbrains.annotations.Nullable;
-
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
@@ -22,7 +20,7 @@ import com.wrights.WrightsConfig;
  * One network of Beam Links: all the links that are joined to each other, straight or over other links, and are loaded. It is
  * found once and kept until something about it changes ({@link BeamNets}). Once in a tick, when the first of its links ticks, it
  * asks every Send link what the block it sits on lets go of and every Receive link what its block has room for, works out who
- * gets what ({@link BeamTree}), and moves it, all the way to the last link in the same tick. It holds no power itself.
+ * gets what ({@link BeamFlow}), and moves it, all the way to the last link in the same tick. It holds no power itself.
  */
 final class BeamNet {
     /** Ticks a network that moved nothing waits before it looks again: every tick at first, then less and less often. */
@@ -51,17 +49,12 @@ final class BeamNet {
 
     private final ServerLevel level;
     private final BeamLinkBlockEntity[] links;
-    private final BeamTree flow;
+    private final BeamFlow flow;
     private final boolean[] source;
     private final boolean[] sink;
-    /** For each link that hangs on another: the link that owns the beam between them, and which of its beams that is. */
-    private final BeamLinkBlockEntity[] beamOwner;
+    /** For each beam: which it is of the beams of the link it comes from. */
     private final int[] beamSlot;
-    /**
-     * The most that goes in or out at each link in a tick: what all the beams it has, its own and those to it, carry together. The
-     * beams a Receive link sends on over do not count for it, nor for a Send link one of them goes to: neither gets more by them for
-     * its own block, or gives more from it.
-     */
+    /** The most that goes in or out at each link's own block in a tick: what all the beams from a Send link, or to a Receive link, carry together. */
     private final int[] most;
     private final IEnergyStorage[] store;
     /** What each Send link has put in the pot in this pass. */
@@ -97,31 +90,27 @@ final class BeamNet {
     private int idle;
     private long looked = Long.MIN_VALUE / 2;
 
-    BeamNet(ServerLevel level, BeamLinkBlockEntity[] links, int[] parent, long[] cap, boolean[] sentOn, boolean[] source, boolean[] sink, BeamLinkBlockEntity[] beamOwner,
-            int[] beamSlot, BlockPos[] away) {
+    BeamNet(ServerLevel level, BeamLinkBlockEntity[] links, BeamFlow flow, boolean[] source, boolean[] sink, int[] beamSlot, BlockPos[] away) {
         this.level = level;
         this.links = links;
         this.source = source;
         this.sink = sink;
-        this.beamOwner = beamOwner;
         this.beamSlot = beamSlot;
         this.away = away;
-        flow = new BeamTree(parent, cap, sentOn, source, sink);
+        this.flow = flow;
         int size = links.length;
         long[] beams = new long[size];
         int takers = 0;
-        for (int i = 0; i < size; i++) {
-            if (parent[i] >= 0) {
-                if (!sentOn[i]) {
-                    beams[parent[i]] += flow.cap(i);
-                }
-                if (!sentOn[i] || !source[i]) {
-                    beams[i] += flow.cap(i);
-                }
+        for (int b = 0; b < flow.beams(); b++) {
+            if (source[flow.from(b)]) {
+                beams[flow.from(b)] += flow.cap(b);
             }
-            if (sink[i]) {
-                takers++;
+            if (!source[flow.to(b)]) {
+                beams[flow.to(b)] += flow.cap(b);
             }
+        }
+        for (boolean one : sink) {
+            takers += one ? 1 : 0;
         }
         most = new int[size];
         hostChunk = new int[size];
@@ -193,14 +182,12 @@ final class BeamNet {
         return link.place >= 0 && link.place < links.length && links[link.place] == link;
     }
 
-    /** The Receive link that sends on to {@code link}, or to those it shares with over the beams of Send links. Null when none does. */
-    @Nullable
-    BeamLinkBlockEntity feeder(BeamLinkBlockEntity link) {
-        int from = has(link) ? flow.feeder(link.place) : -1;
-        return from < 0 ? null : links[from];
+    /** Whether a beam leads on from the link at {@code place}, so that power that waits there can go out again. */
+    boolean leadsOn(int place) {
+        return source[place] && most[place] > 0;
     }
 
-    /** The most a Send link takes in a tick from what is beside it: what all its beams carry together. */
+    /** The most a Send link takes in a tick from what is beside it: what all the beams from it carry together. */
     int most(BeamLinkBlockEntity link) {
         return has(link) ? most[link.place] : 0;
     }
@@ -428,26 +415,21 @@ final class BeamNet {
             return 0;
         }
         // What the links and the beams show: each beam that carried power, and what went through each link.
-        long[] over = flow.flow;
         for (int i = 0; i < size; i++) {
-            through[i] = taken[i] + given[i];
+            through[i] = taken[i];
             onward[i] = 0;
         }
-        for (int i = size - 1; i > 0; i--) {
-            long carried = Math.abs(over[i]);
+        for (int b = 0; b < beamSlot.length; b++) {
+            long carried = flow.flow[b];
             if (carried > 0) {
-                if (beamOwner[i].mode() == BeamMode.RECEIVE) {
-                    onward[flow.parent(i)] += carried;
-                }
-                through[i] += carried;
-                through[flow.parent(i)] += carried;
-                // Over 0 it goes from the parent to this link. The beam runs backwards when that is not from its owner.
-                beamOwner[i].beamCarried(beamSlot[i], over[i] > 0 == (beamOwner[i] == links[i]), now);
+                through[flow.to(b)] += carried;
+                onward[flow.from(b)] += carried;
+                links[flow.from(b)].beamCarried(beamSlot[b], now);
             }
         }
         for (int i = 0; i < size; i++) {
             if (through[i] > 0) {
-                links[i].passed(through[i] / 2, onward[i], now);
+                links[i].passed(through[i], onward[i], now);
             }
         }
         return moved;

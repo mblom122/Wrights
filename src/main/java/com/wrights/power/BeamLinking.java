@@ -26,11 +26,10 @@ import com.wrights.WrightsMod;
 import com.wrights.network.BeamPayloads;
 
 /**
- * Joining Beam Links by hand. A right-click picks a link; a right-click on another link joins the two, or parts them when they
- * were joined already. A Send link is joined to a Receive link, or to another Send link, which makes a chain. A Receive link is
- * joined to another Receive link to send on what its own block has no room for. The beam belongs to the Send link, and between two
- * of a kind to the one that was picked first: its level says how far the beam reaches and how much it carries. A right-click on the
- * picked link itself lets go of it. What happened is said over the hotbar.
+ * Joining Beam Links by hand. The first right-click picks the link the power comes from, and the second the link it goes to, whether
+ * they send or receive. The same two clicks again part them, and the two in the other order turn the beam round. The beam belongs to
+ * the link it comes from: that one's level says how far it reaches and how much it carries. A beam that would let power go round in a
+ * ring is refused. A right-click on the picked link itself lets go of it. What happened is said over the hotbar.
  * The clicks are the same with empty hands and with the controller in Link mode, where a left-click lets go too.
  */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
@@ -40,7 +39,7 @@ public final class BeamLinking {
 
     /** What a click did. */
     public enum Result {
-        PICKED, CANCELLED, GONE, TOO_FAR, FED, RING, CONNECTED, DISCONNECTED
+        PICKED, CANCELLED, GONE, TOO_FAR, RING, CONNECTED, TURNED, DISCONNECTED
     }
 
     private BeamLinking() {
@@ -103,7 +102,7 @@ public final class BeamLinking {
         GlobalPos picked = PICKED.get(player.getUUID());
         if (picked == null) {
             hold(player, here);
-            say(player, Component.translatable("message.wrights.beam_link.picked_" + clicked.mode().getSerializedName(), at(clicked.getBlockPos())));
+            say(player, Component.translatable("message.wrights.beam_link.picked", name(clicked), at(clicked.getBlockPos())));
             return Result.PICKED;
         }
         if (picked.equals(here)) {
@@ -114,47 +113,35 @@ public final class BeamLinking {
                 || !(clicked.getLevel().getBlockEntity(picked.pos()) instanceof BeamLinkBlockEntity first)) {
             // The first one is no longer there: this click picks anew.
             hold(player, here);
-            say(player, Component.translatable("message.wrights.beam_link.gone_" + clicked.mode().getSerializedName(), at(clicked.getBlockPos())));
+            say(player, Component.translatable("message.wrights.beam_link.gone", name(clicked), at(clicked.getBlockPos())));
             return Result.GONE;
         }
         hold(player, null);
-        BeamLinkBlockEntity from = owner(first, clicked);
-        BeamLinkBlockEntity to = from == first ? clicked : first;
-        if (from.targets().contains(to.getBlockPos())) {
-            from.disconnect(to.getBlockPos());
-            say(player, Component.translatable("message.wrights.beam_link.disconnected", at(from.getBlockPos()), at(to.getBlockPos())));
+        if (first.targets().contains(clicked.getBlockPos())) {
+            first.disconnect(clicked.getBlockPos());
+            say(player, Component.translatable("message.wrights.beam_link.disconnected", at(first.getBlockPos()), at(clicked.getBlockPos())));
             clicked.getLevel().playSound(null, clicked.getBlockPos(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.BLOCKS, 0.6F, 1.2F);
             return Result.DISCONNECTED;
         }
-        Result refused = refused(player, from, to);
+        Result refused = refused(player, first, clicked);
         if (refused != null) {
             return refused;
         }
-        from.connect(to.getBlockPos());
-        String how = from.mode() == BeamMode.RECEIVE ? "connected_on" : to.mode() == BeamMode.SEND ? "connected_send" : "connected";
-        say(player, Component.translatable("message.wrights.beam_link." + how, at(from.getBlockPos()), at(to.getBlockPos())));
-        clicked.getLevel().playSound(null, clicked.getBlockPos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.8F, 1.6F);
-        return Result.CONNECTED;
+        boolean turned = clicked.targets().contains(first.getBlockPos());
+        clicked.disconnect(first.getBlockPos());
+        first.connect(clicked.getBlockPos());
+        // A Receive link has only what others beam to it. The two may have been clicked in the wrong order.
+        String how = first.mode() == BeamMode.RECEIVE && !BeamNets.aimedAt(first) ? "connected_dark" : turned ? "turned" : "connected";
+        say(player, Component.translatable("message.wrights.beam_link." + how, name(first), at(first.getBlockPos()), name(clicked), at(clicked.getBlockPos())));
+        clicked.getLevel().playSound(null, clicked.getBlockPos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.8F, turned ? 1.3F : 1.6F);
+        return turned ? Result.TURNED : Result.CONNECTED;
     }
 
-    /**
-     * Which of two links the beam between them belongs to. The one that has it, when they are joined already. Else the Send link, and
-     * between two of a kind the first one; but when only the second of two Receive links gets any power, it is that one that sends on.
-     */
-    private static BeamLinkBlockEntity owner(BeamLinkBlockEntity first, BeamLinkBlockEntity clicked) {
-        if (first.targets().contains(clicked.getBlockPos())) {
-            return first;
-        }
-        if (clicked.targets().contains(first.getBlockPos())) {
-            return clicked;
-        }
-        if (first.mode() != clicked.mode()) {
-            return first.mode() == BeamMode.SEND ? first : clicked;
-        }
-        return first.mode() == BeamMode.RECEIVE && !BeamNets.aimedAt(first) && BeamNets.aimedAt(clicked) ? clicked : first;
+    private static Component name(BeamLinkBlockEntity link) {
+        return Component.translatable(link.mode().nameKey());
     }
 
-    /** Says why the two cannot be joined. Null when they can. */
+    /** Says why power cannot be beamed from the one to the other. Null when it can. */
     @Nullable
     private static Result refused(ServerPlayer player, BeamLinkBlockEntity from, BeamLinkBlockEntity to) {
         BlockPos way = to.getBlockPos().subtract(from.getBlockPos());
@@ -163,18 +150,9 @@ public final class BeamLinking {
             say(player, Component.translatable("message.wrights.beam_link.too_far", BeamMath.distance(way.getX(), way.getY(), way.getZ()), range));
             return Result.TOO_FAR;
         }
-        if (from.mode() == BeamMode.SEND) {
-            return null;
-        }
-        // A beam of a Receive link that closed a ring, or was the second into the same links, would never carry anything.
-        if (BeamNets.joinedTo(from, to)) {
+        if (BeamNets.leads(to, from)) {
             say(player, Component.translatable("message.wrights.beam_link.ring"));
             return Result.RING;
-        }
-        BeamLinkBlockEntity feeder = BeamNets.feeder(to);
-        if (feeder != null) {
-            say(player, Component.translatable("message.wrights.beam_link.fed", at(to.getBlockPos()), at(feeder.getBlockPos())));
-            return Result.FED;
         }
         return null;
     }
