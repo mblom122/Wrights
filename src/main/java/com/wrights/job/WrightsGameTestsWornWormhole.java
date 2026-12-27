@@ -40,7 +40,7 @@ import static com.wrights.job.WrightsGameTestsDryPort.run;
 import static com.wrights.job.WrightsGameTestsPortal.flyers;
 import static com.wrights.job.WrightsGameTestsPortal.research;
 
-/** The portals of a Personal Wrightport, while its player moves, leaves, dies, or takes the port off. No wright is lost, there twice or left hanging. */
+/** The portals an Apex with its own research uses at a Personal Wrightport, while its player moves, leaves, dies, or takes the port off. No wright is lost, there twice or left hanging. */
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsWornWormhole {
@@ -103,7 +103,7 @@ public final class WrightsGameTestsWornWormhole {
     public static void whateverThePlayerDoesInEachTick(GameTestHelper helper) {
         var strip = new Strip(helper, 9).chunks(0, 5);
         strip.go(() -> {
-            research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE);
+            research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE);
             Vec3 stand = strip.at(8.5D, 0.0D);
             Vec3 work = strip.at(40.5D, 3.5D);
             for (Event event : Event.values()) {
@@ -113,7 +113,7 @@ public final class WrightsGameTestsWornWormhole {
                         ready(strip, strip.level, stand);
                         strip.player.setYRot(after * 40.0F);
                         strip.player.yBodyRot = after * 40.0F;
-                        var drone = strip.wright(1 + after % 5, work);
+                        var drone = strip.wright(5, work);
                         drone.departFromPlayer(strip.player, work, 0, 1);
                         if (home) {
                             strip.out(drone, work);
@@ -169,14 +169,14 @@ public final class WrightsGameTestsWornWormhole {
     public static void aWrightWhosePortIsGoneIsThereOnce(GameTestHelper helper) {
         var strip = new Strip(helper, 10).chunks(0, 5);
         strip.go(() -> {
-            research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE);
+            research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE);
             Vec3 stand = strip.at(8.5D, 0.0D);
             Vec3 work = strip.at(40.5D, 3.5D);
             for (Event event : Event.values()) {
                 for (int after = 0; after < 22; after++) {
                     String when = event + " after " + after;
                     ready(strip, strip.level, stand);
-                    var drone = strip.wright(3, work);
+                    var drone = strip.wright(5, work);
                     drone.departFromPlayer(strip.player, work, 0, 1);
                     strip.out(drone, work);
                     drone.strand(UUID.randomUUID(), "Atlas", net.minecraft.core.component.DataComponentPatch.EMPTY);
@@ -206,7 +206,7 @@ public final class WrightsGameTestsWornWormhole {
     public static void turnedAroundInEachTick(GameTestHelper helper) {
         var strip = new Strip(helper, 11).chunks(0, 5);
         strip.go(() -> {
-            research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE);
+            research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE);
             Vec3 stand = strip.at(8.5D, 0.0D);
             Vec3 work = strip.at(40.5D, 3.5D);
             BlockPos block = strip.port(30);
@@ -215,7 +215,7 @@ public final class WrightsGameTestsWornWormhole {
                     for (int after = 0; after < 26; after++) {
                         String when = (home ? "Sent out" : "Called home") + (other ? " to the other port" : "") + " after " + after;
                         ready(strip, strip.level, stand);
-                        var drone = strip.wright(2, work);
+                        var drone = strip.wright(5, work);
                         drone.departFromPlayer(strip.player, work, 0, 1);
                         if (home) {
                             strip.out(drone, work);
@@ -251,7 +251,7 @@ public final class WrightsGameTestsWornWormhole {
         STANDS, WALKS, TELEPORTS, LOGS_OUT, TAKES_IT_OFF
     }
 
-    /** Jobs of every kind with the wrights of a worn port, by each tier, while the player is restless. All blocks and wrights are there at the end. */
+    /** Jobs of every kind with the Apex wrights of a worn port, while the player is restless. All blocks and wrights are there at the end. */
     @GameTest(template = "test_empty", batch = "wormhole4", timeoutTicks = 6000)
     public static void jobsFromAWornPort(GameTestHelper helper) {
         Habit[] habits = Habit.values();
@@ -265,7 +265,7 @@ public final class WrightsGameTestsWornWormhole {
         Map<Yard, List<UUID>> before = new HashMap<>();
         Map<Yard, EnumSet<Stage>> seen = new HashMap<>();
         run(helper, yards, 3000, 2, (yard, i) -> {
-            int tier = 1 + i % 5;
+            int tier = 5;
             Swarm swarm = Swarm.EMPTY.addUnit(new Loadout(tier, tier, tier, tier), "Atlas").addUnit(new Loadout(tier, tier, tier, tier), "Boreas");
             ItemStack port = port(swarm);
             var fitted = com.wrights.item.PortItems.read(port);
@@ -276,7 +276,7 @@ public final class WrightsGameTestsWornWormhole {
             worn.put(yard, port);
             before.put(yard, swarm.units().stream().map(Swarm.Unit::id).sorted().toList());
             seen.put(yard, EnumSet.noneOf(Stage.class));
-            research(yard.level, yard.player.getUUID(), ResearchNode.WORMHOLE);
+            research(yard.level, yard.player.getUUID(), ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE);
             // Its player carries what is to be built.
             ItemStack stones = yard.chest().removeItemNoUpdate(0);
             yard.player.getInventory().add(stones);
@@ -325,18 +325,19 @@ public final class WrightsGameTestsWornWormhole {
         });
     }
 
-    /** One put in the port by hand comes to it by portal too, and only the picture of it: nothing is added. */
+    /** An Apex put in the port by hand comes to it by portal too when it has its research, others from above, and only the picture of it: nothing is added. */
     @GameTest(template = "test_empty", timeoutTicks = 1200)
     public static void aWrightPutInComesByPortal(GameTestHelper helper) {
         var strip = new Strip(helper, 12).chunks(0, 1);
         strip.go(() -> {
             Vec3 stand = strip.at(8.5D, 0.0D);
             for (boolean portal : new boolean[] {false, true}) {
+                research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE);
                 if (portal) {
-                    research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE);
+                    research(strip.level, strip.player.getUUID(), ResearchNode.APEX_WORMHOLE);
                 }
                 ready(strip, strip.level, stand);
-                var drone = strip.wright(1, stand);
+                var drone = strip.wright(5, stand);
                 drone.dockIn(strip.player, null, 0, 1);
                 int ticks = strip.home(drone);
                 strip.check(strip.seen.contains(Stage.PACK_IN) == portal && (!portal || ticks <= SOON), "It came as " + strip.seen + " in " + ticks);

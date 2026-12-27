@@ -71,12 +71,13 @@ public final class DroneFleet {
         bindUnit(job, drone, 0);
         job.setDroneId(drone.getUUID());
         level.addFreshEntity(drone);
+        // Its parts first: how it travels depends on them.
+        paint(drone, job);
         depart(drone, player, site, 0, 1, door, lead == null ? null : lead.homePort);
         if (lead != null) {
             lead.leaves = null;
         }
         job.setLastDronePos(drone.blockPosition());
-        paint(drone, job);
         return drone;
     }
 
@@ -124,6 +125,7 @@ public final class DroneFleet {
         hand.entityId = drone.getUUID();
         carryStrand(job, hand, drone);
         level.addFreshEntity(drone);
+        drone.setParts(hand.parts());
         depart(drone, player, site, hand.lane, hand.lanes, door, hand.homePort);
         hand.leaves = null;
         hand.lastPos = drone.blockPosition();

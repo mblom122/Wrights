@@ -54,7 +54,7 @@ import static com.wrights.job.WrightsGameTestsDryPort.FULL;
 import static com.wrights.job.WrightsGameTestsDryPort.finished;
 import static com.wrights.job.WrightsGameTestsDryPort.run;
 
-/** With the Wormhole research wrights leave a placed port through the portal above it, and only when nothing is in the way there. No wright is lost over it. */
+/** With the Apex Wormhole research an Apex leaves a placed port through the portal above it. All wrights leave it only when nothing is in the way there. No wright is lost over it. */
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsPortal {
@@ -66,7 +66,7 @@ public final class WrightsGameTestsPortal {
         for (Work work : Work.values()) {
             for (int i = 0; i < each; i++) {
                 Yard yard = new Yard(helper.getLevel(), 7300 + yards.size() * 4, 7500 + row * 8, work);
-                research(yard.level, yard.player.getUUID(), ResearchNode.WORMHOLE);
+                research(yard.level, yard.player.getUUID(), ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE);
                 yards.add(yard);
             }
         }
@@ -246,7 +246,7 @@ public final class WrightsGameTestsPortal {
         Map<Yard, Stage> at = new HashMap<>();
         Set<Yard> done = new HashSet<>();
         run(helper, yards(helper, 4, stages.length), 2500, 1, (yard, i) -> {
-            yard.port(3, FULL);
+            yard.port(5, FULL);
             note(before, yard);
             at.put(yard, stages[i % stages.length]);
         }, (yard, now) -> {
@@ -272,7 +272,7 @@ public final class WrightsGameTestsPortal {
         var level = helper.getLevel();
         WrightsGameTestsAway.keepAwake(helper);
         var player = WrightsGameTestsAssembler.login(helper);
-        research(level, player.getUUID(), ResearchNode.WORMHOLE);
+        research(level, player.getUUID(), ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE);
         BlockPos port = WrightsGameTestsAssembler.port(helper, player).getBlockPos();
         Stage[] stages = {Stage.ENTER, Stage.AWAY, Stage.DOWN, null};
         DroneEntity[] flyer = {null};
@@ -288,6 +288,7 @@ public final class WrightsGameTestsPortal {
                 level.setBlockAndUpdate(port.above(), Blocks.AIR.defaultBlockState());
                 level.setBlockAndUpdate(port.above(2), (stages[at[0]] == null ? Blocks.STONE : Blocks.AIR).defaultBlockState());
                 flyer[0] = new DroneEntity(com.wrights.entity.ModEntities.DRONE.get(), level);
+                flyer[0].setParts(new Loadout(5, 5, 5, 5));
                 // On the side that lies in the same chunk: the one beside it can be asleep, and there it hangs still.
                 flyer[0].setPos(port.getX() + ((port.getX() & 15) < 13 ? 2.5D : -1.5D), port.getY() + 1.0D, port.getZ() + 0.5D);
                 level.addFreshEntity(flyer[0]);
@@ -327,7 +328,7 @@ public final class WrightsGameTestsPortal {
         Map<Yard, Integer> off = new HashMap<>();
         EnumSet<Stage> seen = EnumSet.noneOf(Stage.class);
         run(helper, yards(helper, 5, 3), 3000, 1, (yard, i) -> {
-            yard.port(3, FULL);
+            yard.port(5, FULL);
             note(before, yard);
         }, (yard, now) -> {
             Stage wanted = List.of(Stage.RISE, Stage.AWAY, Stage.ARRIVE).get(Math.floorMod(yard.corner.getX() / 64, 3));
@@ -494,7 +495,7 @@ public final class WrightsGameTestsPortal {
         Stage[] stages = {Stage.RISE, Stage.AWAY, Stage.ARRIVE};
         int count = events.length * stages.length;
         var owner = WrightsGameTestsStorage.player(helper, "Hauler");
-        research(level, owner.getUUID(), ResearchNode.WORMHOLE);
+        research(level, owner.getUUID(), ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE);
         BlockPos[] ports = new BlockPos[count];
         int[] step = new int[count];
         int[] since = new int[count];
@@ -515,7 +516,7 @@ public final class WrightsGameTestsPortal {
                     level.setBlockAndUpdate(at, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
                     var port = (WrightportBlockEntity) level.getBlockEntity(at);
                     port.assignOwner(owner.getUUID(), "Hauler");
-                    port.setSwarm(Swarm.EMPTY.addWright(WrightsGameTestsModules.fitted(1), null));
+                    port.setSwarm(Swarm.EMPTY.addWright(WrightsGameTestsModules.fitted(5), null));
                     port.energyStorage().loadAmount(10_000);
                     level.setBlockAndUpdate(at.offset(8, 0, 0), Blocks.BARREL.defaultBlockState());
                     level.setBlockAndUpdate(at.offset(0, 0, 8), Blocks.BARREL.defaultBlockState());
@@ -566,7 +567,7 @@ public final class WrightsGameTestsPortal {
                 }
                 int carried = StorageLedger.get(level.getServer()).trips().stream().filter(one -> one.port().pos().equals(at)).mapToInt(HaulTrip::carried).sum();
                 boolean out = !level.getEntitiesOfClass(DroneEntity.class, area).isEmpty();
-                if (wrights.size() != 1 || !WrightModules.of(wrights.getFirst()).equals(WrightModules.of(WrightsGameTestsModules.fitted(1))) || stones != 6 || carried != 0 || out) {
+                if (wrights.size() != 1 || !WrightModules.of(wrights.getFirst()).equals(WrightModules.of(WrightsGameTestsModules.fitted(5))) || stones != 6 || carried != 0 || out) {
                     wrong.add(name + wrights.size() + " wrights, " + stones + " stones, carried " + carried + ", out " + out);
                 }
             }

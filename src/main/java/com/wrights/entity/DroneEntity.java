@@ -107,7 +107,7 @@ public class DroneEntity extends Entity {
     private int openedBehind = -1;
     /** Ticks to pass the force field of a worn port without a portal, going home and leaving. */
     private static final int PACK_IN_TICKS = 28;
-    private static final int PACK_OUT_TICKS = 24;
+    public static final int PACK_OUT_TICKS = 24;
     /** Ticks a wright stays, unseen, inside a worn port before it is put away. */
     private static final int PACK_SETTLE_TICKS = 4;
     /** The way into a placed port without a portal: down through the roof, and a moment on its floor. */
@@ -247,7 +247,15 @@ public class DroneEntity extends Entity {
     public void continueTo(UUID jobId) {
         setReturning(false);
         forgetWay();
-        this.trip.again();
+        if (this.trip.home() && this.trip.crosses()) {
+            // From the port it is at now. It chooses its way to the new work there.
+            if (this.trip.inside() && this.homePort != null) {
+                placeAt(PortHops.outside(this.homePort), this.getYRot());
+            }
+            this.trip.clear();
+        } else {
+            this.trip.again();
+        }
         syncStage();
         this.returnTicks = 0;
         this.dockPhase = 0;
@@ -309,21 +317,31 @@ public class DroneEntity extends Entity {
     private static int lastDockHeight = -1;
 
     /**
-     * Leaves the personal port, aimed at the work site. With the Wormhole research it goes out through the ring and into a portal
-     * behind the player, and comes out of another one at the work site. Without it, it flies.
+     * Leaves the personal port, aimed at the work site. An Apex with its own research goes out through the ring and into a portal
+     * behind the player, and comes out of another one at the work site. With the Wormhole research every wright does so when it can
+     * come out of a placed port near the work. Else it flies.
      */
     public void departFromPlayer(ServerPlayer player, Vec3 work, int lane, int lanes) {
         setHomePort(null);
         this.worksFor = player.getUUID();
         this.cruises = true;
         Vec3 from = WrightHomes.doorApproach(player);
-        if (this.level() instanceof ServerLevel server && server.isPositionEntityTicking(BlockPos.containing(from))
-                && server.isPositionEntityTicking(BlockPos.containing(work)) && Wormholes.ports(server, this.worksFor)) {
-            this.trip.leavePack(player.blockPosition(), work, PortalTrip.turn(player.getUUID(), server.getGameTime()));
-            stayBehind(server, player);
-            syncStage();
-            return;
+        if (this.level() instanceof ServerLevel server) {
+            boolean own = server.isPositionEntityTicking(BlockPos.containing(from)) && server.isPositionEntityTicking(BlockPos.containing(work)) && opens(server);
+            PortHops.End out = own ? null : PortHops.leave(server, this.worksFor, PortHops.WORN, work, rotor());
+            if (own || out != null) {
+                int turn = PortalTrip.turn(player.getUUID(), server.getGameTime());
+                if (own) {
+                    this.trip.leavePack(player.blockPosition(), work, turn);
+                } else {
+                    this.trip.leaveFor(player.blockPosition(), out.spot(server, this.worksFor), true, out.worn(), turn);
+                }
+                stayBehind(server, player);
+                syncStage();
+                return;
+            }
         }
+        straightTo(work);
         launchToward(from, work, lane, lanes, player.getYRot());
         this.launchTicks = PACK_OUT_TICKS;
         setPackOwner(player.getId());
@@ -337,8 +355,9 @@ public class DroneEntity extends Entity {
     }
 
     /**
-     * Leaves a placed wrightport. With the Wormhole research it goes through the portal above it, and comes out of another one
-     * at the work site. Without it, it rises out of the roof and flies.
+     * Leaves a placed wrightport. An Apex with its own research goes through the portal above it, and comes out of another one at
+     * the work site. With the Wormhole research every wright does so when it can come out of another port near the work. Else it rises
+     * out of the roof and flies.
      *
      * @param from the port it leaves
      * @param home the port it comes back to, which can be another one
@@ -352,7 +371,10 @@ public class DroneEntity extends Entity {
         this.cruises = true;
         boolean awake = server.isPositionEntityTicking(from);
         // Where a chunk is loaded but sleeps, the way through the portal would stand still, so it flies as far as it can.
-        if (!awake || !server.isPositionEntityTicking(BlockPos.containing(work)) || !Wormholes.ports(server, this.worksFor)) {
+        boolean own = awake && server.isPositionEntityTicking(BlockPos.containing(work)) && opens(server);
+        PortHops.End out = own ? null : PortHops.leave(server, this.worksFor, new PortHops.End(from.immutable()), work, rotor());
+        if (!own && out == null) {
+            straightTo(work);
             launchToward(WrightHomes.lip(from), work, lane, lanes, 0.0F);
             if (awake) {
                 this.risesTo = this.position();
@@ -368,7 +390,11 @@ public class DroneEntity extends Entity {
         placeAt(hatch, yaw);
         boolean free = WrightHomes.canLaunch(server, from);
         int turn = free ? PortalTrip.turn(GlobalPos.of(server.dimension(), from), server.getGameTime()) : 0;
-        this.trip.leave(from, work, turn, free);
+        if (own) {
+            this.trip.leave(from, work, turn, free);
+        } else {
+            this.trip.leaveFor(from, out.spot(server, this.worksFor), false, out.worn(), turn);
+        }
         syncStage();
     }
 
@@ -403,6 +429,18 @@ public class DroneEntity extends Entity {
     /** So near a player's back it goes into the portal there. The player may be walking. */
     private static final double AT_PACK = 1.0D;
 
+    /** Whether it is an Apex that opens portals wherever it is. All others use only those of the ports. */
+    private boolean opens(ServerLevel server) {
+        return Wormholes.slips(server, worksFor(), parts());
+    }
+
+    /** It has chosen to fly there. */
+    private void straightTo(Vec3 goal) {
+        forgetWay();
+        this.goal = goal;
+        this.choseAgo = 0;
+    }
+
     private void forgetWay() {
         this.goal = null;
         this.way = null;
@@ -422,16 +460,41 @@ public class DroneEntity extends Entity {
             this.goal = target;
             this.choseAgo = 0;
             this.turn = -1;
-            this.way = PortHops.choose(server, player, this.position(), target, rotor());
-            if (this.way != null) {
-                Vec3 first = this.way.in().spot(server, player);
-                this.wayLeft = 40 + 2 * PortalTrip.flown(first == null ? 0.0D : first.distanceTo(this.position()), rotor());
-                this.cruises = true;
-            }
+            setOut(server, player, PortHops.choose(server, player, this.position(), target, rotor()));
         }
-        if (this.way == null) {
+        if (this.way == null || !atFirst(server, player)) {
+            return this.way != null;
+        }
+        PortHops.Way now = this.way;
+        this.way = null;
+        this.turn = -1;
+        // Things may have changed on the way to here, and one end or both may be a player who walks.
+        if (!now.open(server, player) || !now.quicker(server, player, this.position(), target, rotor())) {
             return false;
         }
+        this.cruises = true;
+        this.trip.cross(this.blockPosition(), now.out().spot(server, player), now.in().worn(), now.out().worn());
+        goesIn(server, now);
+        return true;
+    }
+
+    private void goesIn(ServerLevel server, PortHops.Way now) {
+        portSound(server, now.in().worn(), true);
+        stayBehind(server, wearer(server));
+        syncStage();
+    }
+
+    private void setOut(ServerLevel server, @Nullable UUID player, @Nullable PortHops.Way way) {
+        this.way = way;
+        if (way != null) {
+            Vec3 first = way.in().spot(server, player);
+            this.wayLeft = 40 + 2 * PortalTrip.flown(first == null ? 0.0D : first.distanceTo(this.position()), rotor());
+            this.cruises = true;
+        }
+    }
+
+    /** One step to the first of the two ports. Whether it is there and may go in. When it cannot get there it has no {@link #way} any more. */
+    private boolean atFirst(ServerLevel server, @Nullable UUID player) {
         Vec3 in = this.way.in().spot(server, player);
         if (in == null || --this.wayLeft < 0) {
             // The port is gone, or its player is too quick.
@@ -444,7 +507,7 @@ public class DroneEntity extends Entity {
             if (!pass(server, in, step)) {
                 fly(server, in, step);
             }
-            return true;
+            return false;
         }
         if (this.turn < 0) {
             this.turn = PortalTrip.turn(this.way.in().key(server, player), server.getGameTime());
@@ -452,20 +515,47 @@ public class DroneEntity extends Entity {
         if (this.turn > 0) {
             this.turn--;
             moveToward(in, AT_PACK);
-            return true;
+            return false;
+        }
+        return true;
+    }
+
+    @Nullable
+    private PortHops.Way wayHome(ServerLevel server) {
+        if (!WrightsConfig.flyHome()) {
+            return null;
+        }
+        ServerPlayer player = wearer(server);
+        if (this.homePort == null && player == null) {
+            return null;
+        }
+        double away = this.position().distanceTo(this.homePort != null ? WrightHomes.hatch(this.homePort) : WrightHomes.behindPlayer(player));
+        // To a player so far away it does not fly the whole way, see flyHome.
+        double straight = this.homePort == null && away > HOME_SNAP_BLOCKS ? SNAP_LIFT : away;
+        return PortHops.home(server, this.ownerId, new PortHops.End(this.homePort), this.position(), straight, rotor());
+    }
+
+    /** Home by way of another port, when that is clearly quicker: to that port, in through its portal and out of that of its own. Whether that was its step in this tick. */
+    private boolean homeByPorts(ServerLevel server) {
+        if (this.dockPhase > 0 || this.trip.leaving()) {
+            return false;
+        }
+        if (this.goal == null) {
+            // It was on its way home when the world was saved.
+            this.goal = this.position();
+            setOut(server, this.ownerId, wayHome(server));
+        }
+        if (this.way == null || !atFirst(server, this.ownerId)) {
+            return this.way != null;
         }
         PortHops.Way now = this.way;
         this.way = null;
         this.turn = -1;
-        // Things may have changed on the way to here, and one end or both may be a player who walks.
-        if (!now.open(server, player) || !now.quicker(server, player, this.position(), target, rotor())) {
+        if (!now.equals(wayHome(server))) {
             return false;
         }
-        this.cruises = true;
-        this.trip.cross(this.blockPosition(), now.out().spot(server, player), now.in().worn(), now.out().worn());
-        portSound(server, now.in().worn(), true);
-        stayBehind(server, wearer(server));
-        syncStage();
+        this.trip.homeBy(this.homePort, this.position(), now.in().worn());
+        goesIn(server, now);
         return true;
     }
 
@@ -474,6 +564,10 @@ public class DroneEntity extends Entity {
         PortHops.End out = this.trip.toPack() ? PortHops.WORN : PortHops.under(this.trip.far());
         Vec3 at = out.open(server, worksFor()) ? out.spot(server, worksFor()) : null;
         if (at == null) {
+            if (this.trip.inside() && this.trip.port() != null) {
+                // It has just left that port, and comes out over its roof.
+                placeAt(PortHops.outside(this.trip.port()), this.getYRot());
+            }
             this.trip.back();
             return;
         }
@@ -651,7 +745,7 @@ public class DroneEntity extends Entity {
         this.launchTicks = LAUNCH_TICKS;
     }
 
-    private static final int LAUNCH_TICKS = 10;
+    public static final int LAUNCH_TICKS = 10;
 
     /** On its way out. Its work waits until it is there. In a chunk that is loaded but sleeps nothing counts down, so there it leaves at once, or its job would wait for ever. */
     public boolean launching() {
@@ -705,7 +799,8 @@ public class DroneEntity extends Entity {
         this.setJobId(null);
         setWorkStatus(ItemStack.EMPTY, ItemStack.EMPTY, WAIT_HOME);
         setHomePort(port);
-        if (port != null && !(this.level() instanceof ServerLevel server && Wormholes.ports(server, player.getUUID()))) {
+        boolean own = this.level() instanceof ServerLevel server && opens(server);
+        if (port != null && !own) {
             Vec3 above = above(port, nextDockHeight(), slot, count);
             placeAt(above, player.getYRot());
             this.returnLimit = returnBudget(WrightHomes.hatch(port));
@@ -718,7 +813,7 @@ public class DroneEntity extends Entity {
             this.returnLimit = returnBudget(this.position());
             return;
         }
-        if (this.level() instanceof ServerLevel server && Wormholes.ports(server, player.getUUID())) {
+        if (own && this.level() instanceof ServerLevel server) {
             this.trip.land(player.blockPosition(), true, PortalTrip.turn(player.getUUID(), server.getGameTime()));
             stayBehind(server, player);
             syncStage();
@@ -756,7 +851,13 @@ public class DroneEntity extends Entity {
      */
     private static final double HOME_SNAP_BLOCKS = 160.0D;
 
-    /** Returns to the personal port (behind the player), or to a placed wrightport: through the portals with the research, else flying. */
+    /** A wright that comes home to a player from farther away is put at most so high above that player. */
+    private static final double SNAP_LIFT = 35.0D;
+
+    /**
+     * Returns to the personal port (behind the player), or to a placed wrightport. An Apex with its own research goes through a portal
+     * where it is. All others fly, by way of another port when that is clearly quicker.
+     */
     public void flyHome(ServerPlayer player, int slot, int count, @Nullable BlockPos port) {
         setReturning(true);
         forgetWay();
@@ -775,7 +876,8 @@ public class DroneEntity extends Entity {
         setHomePort(port);
         Vec3 dock = port != null ? WrightHomes.hatch(port) : WrightHomes.behindPlayer(player);
         double dist = this.position().distanceTo(dock);
-        if (this.level() instanceof ServerLevel server && Wormholes.ports(server, this.ownerId)) {
+        // One that leaves this port, or is between two, is at a portal already.
+        if (this.level() instanceof ServerLevel server && (opens(server) || (this.trip.at(port) || this.trip.crosses()) && new PortHops.End(port).open(server, this.ownerId))) {
             this.trip.goHome(port, this.position());
             stayBehind(server, player);
             syncStage();
@@ -787,6 +889,10 @@ public class DroneEntity extends Entity {
         }
         this.trip.clear();
         syncStage();
+        if (this.level() instanceof ServerLevel server) {
+            this.goal = dock;
+            setOut(server, this.ownerId, wayHome(server));
+        }
         if (port != null) {
             // The whole way, however long it is. In teleport mode only the last part.
             if (!WrightsConfig.flyHome()) {
@@ -800,7 +906,7 @@ public class DroneEntity extends Entity {
         }
         // Prefer flying from the job. Snap high above the dock only when teleport mode is on, or the
         // run home is outside entity tracking / render range.
-        boolean snap = !WrightsConfig.flyHome() || dist > HOME_SNAP_BLOCKS && !(this.level() instanceof ServerLevel server && Wormholes.slips(server, this.ownerId, parts()));
+        boolean snap = !WrightsConfig.flyHome() || dist > HOME_SNAP_BLOCKS && this.way == null;
         if (snap) {
             Vec3 above = returnAbove(player, slot, count, dist > HOME_SNAP_BLOCKS);
             this.moveTo(above.x, above.y, above.z, player.getYRot(), 0.0F);
@@ -1223,7 +1329,7 @@ public class DroneEntity extends Entity {
             if (this.homePort != null) {
                 if (this.trip.home()) {
                     travelHome(serverLevel, player);
-                } else {
+                } else if (!homeByPorts(serverLevel)) {
                     flyToPort(serverLevel, player);
                 }
                 return;
@@ -1234,6 +1340,9 @@ public class DroneEntity extends Entity {
             }
             if (this.trip.home()) {
                 travelToPack(serverLevel, player);
+                return;
+            }
+            if (homeByPorts(serverLevel)) {
                 return;
             }
             // Fresh pack pose each tick so turning / walking keeps the door line locked.
@@ -1432,6 +1541,7 @@ public class DroneEntity extends Entity {
             default -> {
             }
         }
+        stayBehind(level, player);
         syncStage();
     }
 

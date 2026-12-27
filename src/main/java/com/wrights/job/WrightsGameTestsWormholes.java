@@ -64,7 +64,7 @@ import static com.wrights.job.WrightsGameTestsPortal.research;
 import static com.wrights.job.WrightsGameTestsPortal.stones;
 
 /**
- * How wrights travel without research, with Wormhole and with Apex Wormhole: who flies, who takes a portal, and that nobody and
+ * How wrights travel with one port without research, with Wormhole, which is only for ways between two ports, and an Apex with Apex Wormhole: who flies, who takes a portal, and that nobody and
  * nothing is lost or there twice.
  */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -243,7 +243,7 @@ public final class WrightsGameTestsWormholes {
         });
     }
 
-    /** Ticks out and home for each tier, flown and through the portals, from a placed port and from the one a player wears. */
+    /** Ticks out and home for an Apex, flown and through its own portals, from a placed port and from the one a player wears. */
     @GameTest(template = "test_empty", timeoutTicks = 1200)
     public static void throughAPortalItIsQuicker(GameTestHelper helper) {
         var strip = new Strip(helper, 8).chunks(0, 15);
@@ -256,12 +256,12 @@ public final class WrightsGameTestsWormholes {
             List<String> slow = new ArrayList<>();
             for (boolean worn : new boolean[] {false, true}) {
                 for (int way : new int[] {8, 16, 32, 64, 224}) {
-                    for (int tier = 1; tier <= 5; tier++) {
+                    for (int tier : new int[] {5}) {
                         int[] ticks = new int[4];
                         for (int portal = 0; portal < 2; portal++) {
-                            ledger.forget(strip.player.getUUID(), ResearchNode.WORMHOLE);
+                            ledger.forget(strip.player.getUUID(), ResearchNode.APEX_WORMHOLE);
                             if (portal == 1) {
-                                research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE);
+                                research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE);
                             }
                             strip.player.setPos(stand);
                             noTurns();
@@ -278,7 +278,7 @@ public final class WrightsGameTestsWormholes {
                         }
                         String line = (worn ? "worn, " : "placed, ") + way + ", " + tier + ": " + ticks[0] + " > " + ticks[1] + ", " + ticks[2] + " > " + ticks[3];
                         table.append("\n").append(line);
-                        if (ticks[1] >= ticks[0] || ticks[3] >= ticks[2] || tier <= 3 && (ticks[1] * 3 > ticks[0] * 2 || ticks[3] * 3 > ticks[2] * 2)) {
+                        if (ticks[1] >= ticks[0] || ticks[3] >= ticks[2]) {
                             slow.add(line);
                         }
                     }
@@ -348,10 +348,11 @@ public final class WrightsGameTestsWormholes {
                 }
                 for (int tier = 1; tier <= 5; tier++) {
                     String who = "Tier " + tier + " with " + step + " projects";
+                    boolean own = step == 2 && tier == 5;
                     var drone = strip.wright(tier, first);
                     drone.departFromBlock(port, first, 0, 1);
                     strip.out(drone, first);
-                    strip.check(strip.seen.contains(Stage.RISE) == step > 0 && strip.seen.contains(Stage.ARRIVE) == step > 0, who + " left as " + strip.seen);
+                    strip.check(strip.seen.contains(Stage.RISE) == own && strip.seen.contains(Stage.ARRIVE) == own, who + " left as " + strip.seen);
                     strip.seen.clear();
                     strip.out(drone, near);
                     strip.check(!strip.seen.contains(Stage.SLIP_IN), who + " took a wormhole for a short way");
@@ -362,15 +363,16 @@ public final class WrightsGameTestsWormholes {
                     strip.seen.clear();
                     drone.flyHome(strip.player, 0, 1, port);
                     int home = strip.home(drone);
-                    strip.check(strip.seen.contains(Stage.DOWN) == step > 0, who + " came home as " + strip.seen);
+                    strip.check(strip.seen.contains(Stage.DOWN) == own && (own || strip.seen.stream().noneMatch(Stage::portal)), who + " came home as " + strip.seen);
                     strip.check(step < 2 || tier < 5 || home < 30, "An Apex took " + home + " ticks home");
                 }
             }
             // One with a lesser part is no Apex.
             var mixed = strip.wright(5, first);
+            mixed.setParts(new Loadout(5, 4, 5, 5));
             mixed.departFromBlock(port, first, 0, 1);
             strip.out(mixed, first);
-            mixed.setParts(new Loadout(5, 4, 5, 5));
+            strip.check(strip.seen.stream().noneMatch(Stage::portal), "One with a Tempest part left as " + strip.seen);
             strip.seen.clear();
             strip.out(mixed, far);
             strip.check(!strip.seen.contains(Stage.SLIP_IN), "One with a Tempest part took a wormhole");
@@ -486,13 +488,13 @@ public final class WrightsGameTestsWormholes {
             for (int what = 0; what < 3; what++) {
                 for (int after = 0; after < 90; after++) {
                     BlockPos port = strip.port(4);
-                    var drone = strip.wright(3, work);
+                    var drone = strip.wright(5, work);
                     int[] left = {after};
                     int kind = what;
                     strip.watch = one -> {
                         if (left[0]-- == 0) {
                             if (kind == 0) {
-                                research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE);
+                                research(strip.level, strip.player.getUUID(), ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE);
                             } else if (kind == 1) {
                                 strip.level.setBlock(port, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
                             } else {
@@ -509,7 +511,7 @@ public final class WrightsGameTestsWormholes {
                     strip.watch = one -> { };
                     strip.check(home < 150, "Home after " + home);
                     strip.check(strip.seen.contains(Stage.DOWN) != flies, "Event " + kind + " after " + after + ": it came home as " + strip.seen);
-                    ledger.forget(strip.player.getUUID(), ResearchNode.WORMHOLE);
+                    ledger.forget(strip.player.getUUID(), ResearchNode.APEX_WORMHOLE);
                     strip.level.setBlock(port.above(2), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
             }
@@ -581,15 +583,16 @@ public final class WrightsGameTestsWormholes {
                     strip.watch = one -> { };
                     WrightsMod.LOGGER.info("WORMHOLE past {} blocks with {} projects, tier {}: out {} home {} ticks", 14 * 16, step, tier, there, home);
                     strip.check(!strip.seen.contains(Stage.SLIP_IN) || tier == 5 && step == 2, "Tier " + tier + " with " + step + " projects took a wormhole of its own");
-                    strip.check(strip.seen.contains(Stage.DOWN) == step > 0, "Tier " + tier + " with " + step + " projects came home as " + strip.seen);
+                    boolean own = tier == 5 && step == 2;
+                    strip.check(strip.seen.contains(Stage.DOWN) == own && (own || strip.seen.stream().noneMatch(Stage::portal)), "Tier " + tier + " with " + step + " projects came home as " + strip.seen);
                     int flight = com.wrights.drone.PortalTrip.flight(work.distanceTo(WrightHomes.hatch(port)), tier);
-                    strip.check(step == 0 ? home >= flight * 8 / 10 : home < flight, "Home after " + home + " ticks, and the flight takes " + flight);
+                    strip.check(!own ? home >= flight * 8 / 10 : home < flight, "Home after " + home + " ticks, and the flight takes " + flight);
                 }
             }
         });
     }
 
-    /** From the port a player wears and back to it, while the player goes on: flying without research, else every tier by portal. */
+    /** From the port a player wears and back to it, while the player goes on: only an Apex with its own research by portal. */
     @GameTest(template = "test_empty", timeoutTicks = 1200)
     public static void fromThePortAPlayerWears(GameTestHelper helper) {
         var strip = new Strip(helper, 7).chunks(0, 5);
@@ -601,7 +604,7 @@ public final class WrightsGameTestsWormholes {
                     research(strip.level, strip.player.getUUID(), step == 1 ? ResearchNode.WORMHOLE : ResearchNode.APEX_WORMHOLE);
                 }
                 for (int tier : new int[] {1, 4, 5}) {
-                    boolean portal = step > 0;
+                    boolean portal = step == 2 && tier == 5;
                     strip.player.setPos(strip.at(8.5D, 0.0D));
                     var drone = strip.wright(tier, work);
                     drone.departFromPlayer(strip.player, work, 0, 1);
@@ -634,7 +637,7 @@ public final class WrightsGameTestsWormholes {
         return yards;
     }
 
-    /** Jobs of every kind with ports that work together: with no research, with Wormhole, and with it finished on the way. */
+    /** Jobs of every kind with ports that work together: with no research, with both projects, and with Wormhole finished on the way. Only an Apex opens a portal at its work. */
     @GameTest(template = "test_empty", batch = "wormhole1", timeoutTicks = 6000)
     public static void jobsWithAndWithoutTheResearch(GameTestHelper helper) {
         Map<Yard, List<UUID>> before = new HashMap<>();
@@ -649,10 +652,13 @@ public final class WrightsGameTestsWormholes {
             yard.port(3, FULL);
             note(before, yard);
             if (i % 3 == 1) {
-                research(yard.level, yard.player.getUUID(), ResearchNode.WORMHOLE);
+                research(yard.level, yard.player.getUUID(), ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE);
             }
         }, (yard, now) -> {
-            flyers(yard).forEach(drone -> seen.get(yard).add(drone.portalStage()));
+            flyers(yard).forEach(drone -> {
+                seen.get(yard).add(drone.portalStage());
+                helper.assertTrue(kind.get(yard) == 1 && drone.parts().rotor() == 5 || !WrightsGameTestsPortHops.awayFromPorts(drone), "A portal away from a port, at " + drone.position());
+            });
             if (kind.get(yard) == 2 && yard.changed() >= 2 && found.add(yard)) {
                 research(yard.level, yard.player.getUUID(), ResearchNode.WORMHOLE);
             }
@@ -661,7 +667,7 @@ public final class WrightsGameTestsWormholes {
             boolean out = stages.contains(Stage.ARRIVE);
             boolean right = switch (kind.get(yard)) {
                 case 0 -> stages.stream().noneMatch(Stage::portal);
-                case 1 -> out;
+                case 1 -> out || i % 2 == 1;
                 default -> found.contains(yard);
             };
             if (!right || stages.contains(Stage.SLIP_IN)) {
@@ -818,7 +824,7 @@ public final class WrightsGameTestsWormholes {
             for (int i = 0; i < count; i++) {
                 helper.assertTrue(done[i] > 0, "Not carried: " + i);
                 boolean slip = projects[i] == 2 && tiers[i] == 5;
-                helper.assertTrue(seen.get(i).contains(Stage.SLIP_IN) == slip && seen.get(i).contains(Stage.RISE) == projects[i] > 0, "Owner " + i + " travelled as " + seen.get(i));
+                helper.assertTrue(seen.get(i).contains(Stage.SLIP_IN) == slip && seen.get(i).contains(Stage.RISE) == slip, "Owner " + i + " travelled as " + seen.get(i));
             }
             WrightsMod.LOGGER.info("WORMHOLE hauling 64 over 44 blocks, tiers {} with {} projects: {} ticks", tiers, projects, done);
             for (int i = 0; i < count; i++) {

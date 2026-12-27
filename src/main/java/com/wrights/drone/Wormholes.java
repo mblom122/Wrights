@@ -14,19 +14,20 @@ import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
 /**
- * Who may travel by wormhole. Without research every wright flies the whole way. The Wormhole research gives all wrights the
- * portals of the wrightports, placed and worn ({@link PortalTrip}), and the way from one port to another ({@link PortHops}). The Apex Wormhole research lets an Apex open one by itself, wherever it is.
+ * Who may travel by wormhole. Without research every wright flies the whole way. The Wormhole research lets all wrights go from one
+ * wrightport to another, placed or worn ({@link PortHops}), and nowhere else. The Apex Wormhole research lets an Apex travel by
+ * portal everywhere: from its port to its work, home, and between any two places.
  */
 public final class Wormholes {
     private Wormholes() {
     }
 
-    /** Whether the wrights of that player leave their ports, come home to them and go from one to another by portal. */
+    /** Whether the wrights of that player go from one of their ports to another by portal. */
     public static boolean ports(ServerLevel level, @Nullable UUID owner) {
         return has(level, owner, ResearchNode.WORMHOLE);
     }
 
-    /** Whether a wright with those parts opens its own wormholes. Only a whole Apex can. */
+    /** Whether a wright with those parts opens portals wherever it is, at its work too. Only a whole Apex can. */
     public static boolean slips(ServerLevel level, @Nullable UUID owner, Loadout parts) {
         return parts.chassis() >= WrightTier.APEX && parts.rotor() >= WrightTier.APEX && parts.fabricator() >= WrightTier.APEX && parts.core() >= WrightTier.APEX
                 && has(level, owner, ResearchNode.APEX_WORMHOLE);

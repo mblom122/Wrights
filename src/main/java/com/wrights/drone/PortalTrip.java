@@ -11,12 +11,12 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * How far a wright is on its way between a wrightport and a place of work, for a player who has the Wormhole research
- * ({@link Wormholes}). It goes through a portal above a placed port, or a small one behind the back of the player who wears one,
- * and another one over the work. That takes the same short time however far it is, and is quicker than a flight of any length. An
- * Apex with a wormhole of its own {@link #slip slips} through two small ones from wherever it is. Between two places of work it may
- * {@link #cross} from one port to another ({@link PortHops}), in through the portal of the first and out of the portal of the second.
- * Land that sleeps is {@link #skip skipped} without a portal. The wright
+ * How far a wright is on its way through two portals ({@link Wormholes}). With the Wormhole research every wright may go from one
+ * wrightport to another ({@link PortHops}): through a portal above a placed port, or a small one behind the back of the player who
+ * wears one, and out of that of the other port. It does so when it {@link #leaveFor leaves} its port, comes {@link #homeBy home} to it
+ * or {@link #cross crosses} between two places of work. Only an Apex with the Apex Wormhole research also {@link #leave goes} from its
+ * port to a portal over its work and {@link #goHome back}, and {@link #slip slips} through two small ones from wherever it is. All that
+ * takes the same short time however far it is. Land that sleeps is {@link #skip skipped} without a portal. The wright
  * ({@link com.wrights.entity.DroneEntity}) asks each tick what to do. Nothing here knows the world, so it can be tested alone.
  */
 public final class PortalTrip {
@@ -311,6 +311,21 @@ public final class PortalTrip {
         set(free ? Stage.WAIT : Stage.AWAY, free ? WAIT + turn : away);
     }
 
+    /**
+     * Leaves its port for another one, out through that one's portal.
+     *
+     * @param port    where the port stands, or the player who wears it
+     * @param far     where it comes out, below the portal of the other port
+     * @param pack    it leaves the port a player wears
+     * @param packFar the other one is that
+     */
+    public void leaveFor(BlockPos port, Vec3 far, boolean pack, boolean packFar, int turn) {
+        leave(port, far, turn, true);
+        this.pack = pack;
+        this.packFar = packFar;
+        this.kind = Kind.CROSS;
+    }
+
     /** Leaves the port a player wears. */
     public void leavePack(BlockPos player, Vec3 far, int turn) {
         leave(player, far, turn, true);
@@ -365,6 +380,36 @@ public final class PortalTrip {
         this.kind = kind;
     }
 
+    /**
+     * Home from another port, below whose portal it is now.
+     *
+     * @param port    its own placed port, or null for the one its player wears
+     * @param packFar the port it is at now is one that a player wears
+     */
+    public void homeBy(@Nullable BlockPos port, Vec3 at, boolean packFar) {
+        between(BlockPos.containing(at), at, Kind.CROSS);
+        this.pack = packFar;
+        Stage enter = packFar ? Stage.PACK_ENTER : Stage.ENTER;
+        set(enter, enter.ticks());
+        goHome(port, at);
+    }
+
+    /** It is in the port it left or below its roof, and not outside. */
+    public boolean inside() {
+        return on() && atPort && !hops && !pack;
+    }
+
+    /** It leaves that port, or lands in it. */
+    public boolean at(@Nullable BlockPos port) {
+        return on() && atPort && !hops && (port == null ? pack : !pack && port.equals(this.port));
+    }
+
+    /** The placed port it left or lands in. */
+    @Nullable
+    public BlockPos port() {
+        return port;
+    }
+
     /** Its work is somewhere else by now. It comes out there, when it has not been put at the other end yet. */
     public void aim(Vec3 far) {
         if (out() && atPort && kind != Kind.SKIP && kind != Kind.CROSS) {
@@ -379,20 +424,26 @@ public final class PortalTrip {
      * @param at   where it is now
      */
     public void goHome(@Nullable BlockPos port, Vec3 at) {
+        boolean there = at(port);
+        boolean toPack = port == null;
+        // Between two ports it is at one of them now, and goes in there.
+        boolean crosses = crosses();
+        boolean goesIn = crosses && stage.in();
+        boolean fromPack = crosses && (atPort ? pack : packFar);
+        if (!crosses) {
+            this.kind = Kind.PORT;
+        }
         if (hops) {
-            // It was at a place of work all the time.
+            // It was outside a port all the time.
             atPort = false;
             hops = false;
         }
-        this.kind = Kind.PORT;
-        boolean toPack = port == null;
-        boolean there = on() && atPort && toPack == pack && (toPack || port.equals(this.port));
+        Vec3 back = !crosses && on() && atPort ? far : at;
         boolean hidden = stage.hidden();
         boolean inside = stage == Stage.WAIT;
         boolean lands = stage == Stage.DOWN || stage == Stage.PACK_IN;
         this.port = toPack ? BlockPos.containing(at) : port.immutable();
         this.pack = toPack;
-        this.packFar = false;
         this.home = true;
         if (there) {
             if (inside) {
@@ -403,16 +454,16 @@ public final class PortalTrip {
             }
             return;
         }
-        this.far = on() && atPort ? far : at;
+        this.packFar = fromPack;
+        this.far = back;
         this.away = AWAY;
-        if (hidden || atPort && on()) {
+        if (hidden || atPort && on() && !goesIn) {
             set(Stage.AWAY, AWAY);
-        } else {
-            set(Stage.ENTER, ENTER);
+        } else if (!goesIn) {
+            Stage enter = fromPack ? Stage.PACK_ENTER : Stage.ENTER;
+            set(enter, enter.ticks());
         }
-        if (stage == Stage.ENTER) {
-            this.atPort = false;
-        }
+        this.atPort = false;
     }
 
     private Stage lands() {
@@ -574,12 +625,13 @@ public final class PortalTrip {
             }
         }
         left = Math.clamp(tag.getInt("Left"), 0, LONGEST);
-        kind = !on() || home ? Kind.PORT : switch (tag.getString("Kind")) {
+        kind = !on() ? Kind.PORT : switch (tag.getString("Kind")) {
             case "SLIP" -> Kind.SLIP;
             case "SKIP" -> Kind.SKIP;
             case "CROSS" -> Kind.CROSS;
             default -> Kind.PORT;
         };
+        kind = home && kind != Kind.CROSS ? Kind.PORT : kind;
         away = Math.clamp(tag.getInt("Away"), kind == Kind.SLIP ? 1 : AWAY, LONGEST);
         pack = on() && (kind == Kind.PORT || kind == Kind.CROSS) && tag.getBoolean("Pack");
         packFar = kind == Kind.CROSS && tag.getBoolean("PackFar");

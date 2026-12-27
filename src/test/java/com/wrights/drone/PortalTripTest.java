@@ -224,7 +224,8 @@ class PortalTripTest {
                     assertTrue(loaded.crosses() && loaded.leaving());
                     if (what > 0) {
                         loaded.goHome(what == 1 ? null : PORT, FAR);
-                        assertFalse(loaded.crosses() || loaded.toPack());
+                        assertTrue(loaded.home());
+                        assertNotEquals(loaded.stage(), Stage.WAIT);
                     }
                     Stage end = what == 1 ? Stage.PACK_IN : what == 2 ? Stage.DOWN : to ? Stage.PACK_ARRIVE : Stage.ARRIVE;
                     assertEquals(end, go(loaded, new int[1]).getLast(), when);
@@ -240,6 +241,81 @@ class PortalTripTest {
             trip.back();
             assertEquals(from, trip.atPack());
             assertEquals(from ? Stage.PACK_ARRIVE : Stage.ARRIVE, go(trip, new int[1]).getLast());
+        }
+    }
+
+    /** Out from its own port through another, and home by that one, in every tick: saved, called home and turned. It is always moved to where it comes out. */
+    @Test
+    void outAndHomeByAnotherPort() {
+        for (int ports = 0; ports < 4; ports++) {
+            boolean own = ports % 2 == 1;
+            boolean other = ports > 1;
+            BlockPos home = own ? null : PORT;
+            var trip = new PortalTrip();
+            trip.leaveFor(PORT, FAR, own, other, 1);
+            assertTrue(trip.leaving() && trip.crosses() && trip.at(home));
+            assertEquals(!own, trip.inside());
+            assertEquals(List.of(Stage.WAIT, own ? Stage.PACK_OUT : Stage.RISE, Stage.AWAY, other ? Stage.PACK_ARRIVE : Stage.ARRIVE), go(trip, new int[1]));
+            trip.homeBy(home, FAR, other);
+            assertTrue(trip.home() && trip.crosses() && !trip.inside());
+            assertEquals(other, trip.atPack());
+            assertEquals(List.of(other ? Stage.PACK_ENTER : Stage.ENTER, Stage.AWAY, own ? Stage.PACK_IN : Stage.DOWN), go(trip, new int[1]));
+            for (boolean back : new boolean[] {false, true}) {
+                for (int after = 0; after < 32; after++) {
+                    var one = new PortalTrip();
+                    if (back) {
+                        one.homeBy(home, FAR, other);
+                    } else {
+                        one.leaveFor(PORT, FAR, own, other, 0);
+                    }
+                    for (int i = 0; i < after; i++) {
+                        switch (one.tick()) {
+                            case MOVE -> one.moved();
+                            case EMERGE -> one.emerge();
+                            default -> {
+                            }
+                        }
+                    }
+                    var saved = one.save();
+                    if (saved == null) {
+                        continue;
+                    }
+                    String when = "ports " + ports + (back ? " home" : " out") + " after " + after;
+                    var loaded = new PortalTrip();
+                    loaded.load(saved);
+                    assertEquals(one.stage(), loaded.stage(), when);
+                    assertEquals(one.atPack(), loaded.atPack(), when);
+                    assertEquals(one.home(), loaded.home(), when);
+                    assertTrue(loaded.crosses(), when);
+                    var called = new PortalTrip();
+                    called.load(saved);
+                    assertEquals(back ? own ? Stage.PACK_IN : Stage.DOWN : other ? Stage.PACK_ARRIVE : Stage.ARRIVE, go(loaded, new int[1]).getLast(), when);
+                    for (BlockPos to : new BlockPos[] {home, PORT.offset(60, 0, 0)}) {
+                        var turned = new PortalTrip();
+                        turned.load(saved);
+                        boolean there = turned.at(to);
+                        turned.goHome(to, FAR);
+                        assertTrue(turned.home(), when);
+                        boolean moved = false;
+                        while (turned.on()) {
+                            switch (turned.tick()) {
+                                case MOVE -> {
+                                    moved = true;
+                                    turned.moved();
+                                }
+                                case EMERGE -> {
+                                    assertTrue(moved || there, when + " it lands in a port where it is not");
+                                    turned.emerge();
+                                    assertEquals(to == null ? Stage.PACK_IN : Stage.DOWN, turned.stage(), when);
+                                }
+                                default -> {
+                                }
+                            }
+                        }
+                        assertTrue(moved || there, when);
+                    }
+                }
+            }
         }
     }
 
