@@ -8,7 +8,7 @@
   - Run machine is the first choice for a furnace: click it, click your raw iron, and wrights do the rest. It needs the research Machine Feeding, and the page says so.
   - The page warns when something cannot go in at the side you chose, and says which sides take it.
   - The research Chest Tags is now called Chest Rules. What you have researched stays. The lines of a filter are no longer called rules.
-- **The scroll wheel is free again in Storage mode.** It goes along your hotbar as usual. Hold Shift and scroll to change the role.
+- **The scroll wheel is free again in Storage mode.** It goes along your hotbar as usual. Hold Shift and scroll to change the type of rule.
 - **A wright you put in close by is just there.** No portal and no flight when you stand at the Wrightport or use your Personal Wrightport. Wrights still fly in when you do it from far away.
 - **Pick any item for a slot on the Tidy page.** Set an empty slot to Keep, or press **Keep another item**, and a list opens under the slots: what you carry, or all items with a search field. You can also drag an item from JEI onto a slot. Your own items are not used up.
   - What lies in the slot goes to your storage, and the new item is fetched at once. If the storage has no room, it stays there and the page says why.
