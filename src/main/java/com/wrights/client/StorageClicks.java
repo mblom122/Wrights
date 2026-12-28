@@ -197,19 +197,12 @@ final class StorageClicks {
     }
 
     /**
-     * Whether a scroll picks the role in the Storage task's row: over a container, without Ctrl, and with Shift only
-     * while the Shift menu is not showing, where a scroll is the menu's.
+     * Whether a scroll in the Storage task picks the role in its row, on a block and in the air alike. Only with Shift:
+     * the plain wheel moves along the hotbar as always. With the Shift menu showing the scroll is the menu's, and with
+     * Ctrl it opens that menu at the first level.
      */
-    static boolean scrollPicksRole(boolean container, boolean control, boolean shift, boolean menuOpen) {
-        return container && !control && !(shift && menuOpen);
-    }
-
-    /**
-     * Whether that scroll also picks the role with no container looked at. With Shift it opens the Shift menu instead,
-     * and with the controller only in the other hand it moves along the hotbar.
-     */
-    static boolean scrollsAnywhere(boolean mainHand, boolean shift) {
-        return mainHand && !shift;
+    static boolean wheelPicksRole(boolean shift, boolean control, boolean menuOpen) {
+        return shift && !control && !menuOpen;
     }
 
     /**

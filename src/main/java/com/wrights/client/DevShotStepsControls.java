@@ -136,13 +136,13 @@ final class DevShotStepsControls {
         }, StorageTool::active));
         for (int i = 1; i <= 3; i++) {
             int role = i;
-            moves.add(new Move("scroll in the air " + i, () -> scroll(-1), () -> StorageTool.picked() == role && game.player.getInventory().selected == before));
+            moves.add(new Move("shift and scroll in the air " + i, () -> shiftScroll(-1), () -> StorageTool.picked() == role && game.player.getInventory().selected == before));
         }
-        moves.add(new Move("another place in the hotbar", () -> key(GLFW.GLFW_KEY_1 + (before + 3) % 9), () -> game.player.getInventory().selected != before && !StorageTool.active()));
+        moves.add(new Move("the plain wheel goes along the hotbar", () -> scroll(-1), () -> game.player.getInventory().selected != before && !StorageTool.active()));
         moves.add(new Move("and back", () -> key(GLFW.GLFW_KEY_1 + before), () -> StorageTool.active() && StorageTool.picked() == 3));
         moves.add(new Move("over a block", () -> {
             game.player.setXRot(4);
-            scroll(1);
+            shiftScroll(1);
         }, () -> StorageTool.active() && StorageTool.picked() == 2));
         moves.add(new Move("out of the world and in again", DevShotStepsControls::relog, StorageTool::active));
         moves.add(new Move("the same role", () -> { }, () -> StorageTool.active() && StorageTool.picked() == 2));
@@ -217,6 +217,12 @@ final class DevShotStepsControls {
 
     private static void shift(boolean down) {
         Minecraft.getInstance().options.keyShift.setDown(down);
+    }
+
+    private static void shiftScroll(double way) {
+        shift(true);
+        scroll(way);
+        shift(false);
     }
 
     /** Pressed and let go of at once, as the window tells it. */

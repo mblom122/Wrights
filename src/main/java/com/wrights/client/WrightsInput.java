@@ -65,6 +65,8 @@ public final class WrightsInput {
     private static int holdSlot = -1;
     /** The Shift menu was closed by a choice in it, and stays away until Shift is let go of. */
     private static boolean menuDone;
+    /** Shift + scroll has picked a Storage role, so holding that Shift on does not bring up the menu. */
+    private static boolean roleScrolled;
     /** Whether Ctrl was held a tick ago. */
     private static boolean controlWas;
 
@@ -262,6 +264,7 @@ public final class WrightsInput {
         boolean shift = held && minecraft.screen == null && minecraft.player.isAlive() && minecraft.player.isShiftKeyDown();
         if (!shift || slot != holdSlot) {
             menuDone = false;
+            roleScrolled = false;
             boolean letGo = held && slot == holdSlot && minecraft.screen == null && minecraft.player.isAlive();
             holdSlot = slot;
             if (HOLD_MENU.isOpen()) {
@@ -286,7 +289,7 @@ public final class WrightsInput {
             if (!ControllerAim.shiftOpensMenu(overBlockOfItsOwn(minecraft), ControllerAim.choosing(), controlHeld())) {
                 // Over a chest Shift + right-click is the chest's settings; the menu stays away. Ctrl + Shift opens it anywhere.
                 shiftTicks = 0;
-            } else if (!menuDone && ++shiftTicks >= HOLD_MENU_TICKS) {
+            } else if (!menuDone && (!roleScrolled || controlHeld()) && ++shiftTicks >= HOLD_MENU_TICKS) {
                 openHoldMenu(minecraft, controlHeld());
             }
         } else if (controlPressed && (HOLD_MENU.level() > 0 || RECENT.marked() != null)) {
@@ -1212,10 +1215,10 @@ public final class WrightsInput {
             scrollHoldMenu(event.getScrollDeltaY(), true);
             return;
         }
-        // Tagging chests: plain scroll picks the role, wherever the player looks.
-        if (StorageClicks.scrollPicksRole(true, control, shift, HOLD_MENU.isOpen()) && StorageTool.scroll(minecraft, event.getScrollDeltaY() > 0.0D ? -1 : 1,
-                StorageClicks.scrollsAnywhere(minecraft.player.getMainHandItem().getItem() instanceof com.wrights.item.ControllerItem, shift))) {
+        // Tagging chests: Shift + scroll picks the role, wherever the player looks. The plain wheel is the hotbar's.
+        if (StorageClicks.wheelPicksRole(shift, control, HOLD_MENU.isOpen()) && StorageTool.scroll(minecraft, event.getScrollDeltaY() > 0.0D ? -1 : 1)) {
             event.setCanceled(true);
+            roleScrolled = true;
             return;
         }
         if (control) {

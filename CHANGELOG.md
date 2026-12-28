@@ -8,6 +8,7 @@
   - Run machine is the first choice for a furnace: click it, click your raw iron, and wrights do the rest. It needs the research Machine Feeding, and the page says so.
   - The page warns when something cannot go in at the side you chose, and says which sides take it.
   - The research Chest Tags is now called Chest Rules. What you have researched stays. The lines of a filter are no longer called rules.
+- **The scroll wheel is free again in Storage mode.** It goes along your hotbar as usual. Hold Shift and scroll to change the role.
 - **Info is straight in the Shift menu.** It is in the first row, where the group "Wrights" was. That group is gone.
 - **Jobs is no longer in the Shift menu.** There was nothing to do with it there. Press B and open Jobs as before. Look at a job with Info to see how far it is.
 - **The page of a block says what to do now.** A click on an item you have just added no longer unpicks it.

@@ -228,19 +228,13 @@ public final class StorageTool {
         return hit.getBlockPos();
     }
 
-    /** Plain scroll over a chest. */
-    static boolean scroll(Minecraft minecraft, int direction) {
-        return scroll(minecraft, direction, false);
-    }
-
     /**
-     * Plain scroll with the task on moves along the row of roles. False when the scroll is not for this.
-     *
-     * @param anywhere also with no chest looked at: see {@link StorageClicks#scrollsAnywhere}
+     * Shift + scroll with the task on moves along the row of roles, see {@link StorageClicks#wheelPicksRole}. False
+     * when the task is not on, and the scroll is not for this.
      */
-    static boolean scroll(Minecraft minecraft, int direction, boolean anywhere) {
+    static boolean scroll(Minecraft minecraft, int direction) {
         BlockPos pos = aimed(minecraft);
-        if (pos == null && !(anywhere && active())) {
+        if (pos == null && !active()) {
             return false;
         }
         if (pos != null && fixedRole(minecraft.level, pos) != null) {

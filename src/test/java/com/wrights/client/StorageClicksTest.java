@@ -40,17 +40,15 @@ class StorageClicksTest {
     }
 
     @Test
-    void aScrollOverAContainerPicksTheRoleWithShiftTooWhileTheMenuIsNotShowing() {
-        assertEquals(true, StorageClicks.scrollPicksRole(true, false, false, false));
-        assertEquals(true, StorageClicks.scrollPicksRole(true, false, true, false));
-        // With the Shift menu showing a scroll is the menu's, and Ctrl + scroll is another tool's.
-        assertEquals(false, StorageClicks.scrollPicksRole(true, false, true, true));
-        assertEquals(false, StorageClicks.scrollPicksRole(true, true, false, false));
-        assertEquals(false, StorageClicks.scrollPicksRole(false, false, false, false));
-        // In the air too, but there Shift opens the menu, and a controller in the other hand leaves the wheel to the hotbar.
-        assertEquals(true, StorageClicks.scrollsAnywhere(true, false));
-        assertEquals(false, StorageClicks.scrollsAnywhere(true, true));
-        assertEquals(false, StorageClicks.scrollsAnywhere(false, false));
+    void onlyShiftAndTheWheelPickTheRole() {
+        assertEquals(true, StorageClicks.wheelPicksRole(true, false, false));
+        // The plain wheel moves along the hotbar, on a block and in the air alike.
+        assertEquals(false, StorageClicks.wheelPicksRole(false, false, false));
+        // With the Shift menu showing a scroll is the menu's.
+        assertEquals(false, StorageClicks.wheelPicksRole(true, false, true));
+        // Ctrl + Shift + scroll opens the menu, and Ctrl + scroll is another tool's.
+        assertEquals(false, StorageClicks.wheelPicksRole(true, true, false));
+        assertEquals(false, StorageClicks.wheelPicksRole(false, true, false));
     }
 
     @Test
