@@ -11,7 +11,9 @@
 - **The items of a rule are a list.** Each line has a picture, the name, its numbers with - and +, and a cross to take it off. The list is sorted by name. Drop an item anywhere on it. Only a Storage chest keeps an order of your own.
 - **Everything or My picks.** Rules that take things out have a switch over the list. Your picks and their numbers are remembered while Everything is on. You can say what is never taken, and how many of each kind stay. A rule without items takes everything, as before.
   - A whole chest with Empty it or Supply has the same list now.
-- **The signs over your blocks show what each rule is about.** A picture of the first item in its list, or a star for everything.
+  - Coal and other dark items can be seen in all lists and on the signs.
+  - The search field for items is ready to type in at once.
+- **The signs over your blocks show what each rule is about.** A picture of the first item in its list, or a star for everything. On a furnace with several rules you see the picture of each, also when there is room for one short line only.
   - Network version 45: the server and every player need this version. Nothing in your world has to be set up again.
 - **Tags on blocks are now called rules, and each rule stands by itself.** A furnace shows its rules as a list: 1, 2, 3 and so on. Click one, and you see only its sides and its items. Nothing in your world has to be set up again.
   - "+ New rule" adds an empty rule and asks what it should do. It starts on a side that suits it and has no rule yet: ore at the top, coal at a side, and what comes out at the bottom.

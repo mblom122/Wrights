@@ -947,7 +947,8 @@ final class StoragePage implements MenuPage {
                     : Component.translatable("menu.wrights.storage_item_both_tip", itemName, count, WrightsUi.count(item.chests()), WrightsUi.count(item.digital()));
         };
         MenuParts.Part part = parts.add("total/" + item.item(), cell, (draw, at, hover) -> {
-            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_TOP, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM,
+            // As light as in the other lists, or coal is not seen.
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ITEM_ON_TOP : HoloStyle.ITEM_TOP, on ? HoloStyle.ITEM_ON_BOTTOM : HoloStyle.ITEM_BOTTOM,
                     on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
             draw.item(new ItemStack(BuiltInRegistries.ITEM.get(item.item())), at.x() + at.w() / 2F, at.y() + 7, 12);
             Component short_ = Component.literal(shortCount(many));

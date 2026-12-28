@@ -277,9 +277,8 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
                 Choice choice = shown.get(start + i);
                 boolean inTray = indexInSelected(choice) >= 0;
                 boolean over = mouseX >= x && mouseX < x + CELL && mouseY >= y && mouseY < y + CELL;
-                if (inTray) {
-                    graphics.fill(x, y, x + CELL, y + CELL, HoloStyle.ON_FILL);
-                }
+                // Light enough that black blocks are seen.
+                graphics.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, inTray ? HoloStyle.ITEM_ON_BOTTOM : HoloStyle.ITEM_BOTTOM);
                 if (over) {
                     WrightsUi.border(graphics, x, y, CELL, CELL, HoloStyle.CYAN);
                     hovered = choice;

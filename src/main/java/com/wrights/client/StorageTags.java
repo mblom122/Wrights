@@ -40,6 +40,8 @@ final class StorageTags {
     private static final float MOST = 3.0F;
     private static final int LINE = 10;
     private static final int BACK = 0xD0040810;
+    /** Behind the picture of an item it is lighter, or coal and other dark things are not seen. */
+    private static final int PICTURE_BACK = 0xD05A6880;
     /** How large the picture before a line is: as high as the line. */
     static final int PICTURE = 10;
     /** Between two rules on one line. */
@@ -309,7 +311,7 @@ final class StorageTags {
         var matrix = pose.last().pose();
         float[][] corners = {{left - 1, y - 1}, {left - 1, y + LINE - 1}, {left + PICTURE + 1, y + LINE - 1}, {left + PICTURE + 1, y - 1}};
         for (float[] corner : corners) {
-            strip.addVertex(matrix, corner[0], corner[1], 0.0F).setColor(BACK).setLight(LightTexture.FULL_BRIGHT);
+            strip.addVertex(matrix, corner[0], corner[1], 0.0F).setColor(sign.item() == null ? BACK : PICTURE_BACK).setLight(LightTexture.FULL_BRIGHT);
         }
         if (sign.item() == null) {
             Component star = Component.literal(EVERYTHING);
