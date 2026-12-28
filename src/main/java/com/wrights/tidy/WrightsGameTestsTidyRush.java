@@ -156,4 +156,30 @@ public final class WrightsGameTestsTidyRush {
         CompoundTag saved = TidyTrips.get(player.server).save(new CompoundTag(), registries);
         return !saved.getList("trips", 10).isEmpty() && saved.equals(TidyTrips.load(saved.copy(), registries).save(new CompoundTag(), registries));
     }
+
+    /** What the first of the player's wrights does next, or an empty text when none is out. */
+    public static String step(ServerPlayer player) {
+        List<TidyTrip> trips = TidyTrips.get(player.server).of(player.getUUID());
+        return trips.isEmpty() ? "" : trips.getFirst().step().name();
+    }
+
+    /** How many of exactly this the wrights hold or the player's pile has. */
+    public static int with(ServerPlayer player, ItemStack like) {
+        TidyTrips book = TidyTrips.get(player.server);
+        return java.util.stream.Stream.concat(book.of(player.getUUID()).stream().flatMap(trip -> java.util.stream.Stream.of(trip.away, trip.got, trip.back)).flatMap(List::stream).map(TidyTrip.Load::stack),
+                book.pile(player.getUUID()).stream()).filter(stack -> ItemStack.isSameItemSameComponents(stack, like)).mapToInt(ItemStack::getCount).sum();
+    }
+
+    /** The world's book of flights as it is after the server went down now and came up again. */
+    public static void reload(ServerPlayer player) {
+        var registries = player.registryAccess();
+        TidyTrips back = TidyTrips.load(TidyTrips.get(player.server).save(new CompoundTag(), registries), registries);
+        back.setDirty();
+        player.server.overworld().getDataStorage().set(TidyTrips.DATA_ID, back);
+    }
+
+    /** What happens to this player's flights when the server is stopped. */
+    public static void stop(ServerPlayer player) {
+        TidyFleet.settleAll(player);
+    }
 }
