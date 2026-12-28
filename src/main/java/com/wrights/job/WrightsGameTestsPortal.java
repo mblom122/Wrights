@@ -15,6 +15,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -494,8 +495,12 @@ public final class WrightsGameTestsPortal {
         String[] events = {"broken", "blocked", "unloaded"};
         Stage[] stages = {Stage.RISE, Stage.AWAY, Stage.ARRIVE};
         int count = events.length * stages.length;
-        var owner = WrightsGameTestsStorage.player(helper, "Hauler");
-        research(level, owner.getUUID(), ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE);
+        // One owner for each port. Ports of one owner share their chests, and a wright whose chest is not loaded would bring its load to the next port's.
+        List<ServerPlayer> owners = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            owners.add(WrightsGameTestsStorage.player(helper, "Hauler" + i));
+            research(level, owners.get(i).getUUID(), ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE);
+        }
         BlockPos[] ports = new BlockPos[count];
         int[] step = new int[count];
         int[] since = new int[count];
@@ -512,10 +517,12 @@ public final class WrightsGameTestsPortal {
                     }
                 }
                 begun[0] = true;
-                for (BlockPos at : ports) {
+                for (int i = 0; i < count; i++) {
+                    BlockPos at = ports[i];
+                    ServerPlayer owner = owners.get(i);
                     level.setBlockAndUpdate(at, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
                     var port = (WrightportBlockEntity) level.getBlockEntity(at);
-                    port.assignOwner(owner.getUUID(), "Hauler");
+                    port.assignOwner(owner.getUUID(), "Hauler" + i);
                     port.setSwarm(Swarm.EMPTY.addWright(WrightsGameTestsModules.fitted(5), null));
                     port.energyStorage().loadAmount(10_000);
                     level.setBlockAndUpdate(at.offset(8, 0, 0), Blocks.BARREL.defaultBlockState());
@@ -572,9 +579,10 @@ public final class WrightsGameTestsPortal {
                 }
             }
             helper.assertTrue(wrong.isEmpty(), String.join(" / ", wrong));
-            for (BlockPos at : ports) {
+            for (int i = 0; i < count; i++) {
+                BlockPos at = ports[i];
                 for (BlockPos pos : List.of(at.offset(8, 0, 0), at.offset(0, 0, 8))) {
-                    StorageNets.untag(owner, level, pos, true);
+                    StorageNets.untag(owners.get(i), level, pos, true);
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
                 }
                 level.setBlock(at.above(2), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
