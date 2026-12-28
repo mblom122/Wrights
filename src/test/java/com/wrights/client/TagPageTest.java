@@ -189,7 +189,7 @@ class TagPageTest {
         assertEquals("Takes Raw Iron (all but 8) out of these sides: top, bottom and brings it to your storage.",
                 says(page, side(1, TOP | BOTTOM, ChestRole.DUMP, ChestFilter.rules(List.of(Rule.take(IRON))).withAmount(false, IRON, 8))));
         assertEquals("Builds and other chests may take everything but Coal out of it.", says(page, side(1, SideTag.ALL, ChestRole.SUPPLY, ChestFilter.rules(List.of(Rule.not(COAL))))));
-        assertEquals("Puts in 16 Raw Iron. Burns Coal, charcoal. Takes out what it makes.",
+        assertEquals("Puts in 16 Raw Iron. Burns charcoal, Coal. Takes out what it makes.",
                 says(page, side(0, SideTag.ALL, ChestRole.MACHINE, ChestFilter.rules(List.of(Rule.take(IRON))).withAmount(false, IRON, 16))));
     }
 
