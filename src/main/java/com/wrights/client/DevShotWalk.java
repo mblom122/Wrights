@@ -84,6 +84,16 @@ final class DevShotWalk {
     static void roll(double x, double y, int turns) {
         for (int i = 0; i < Math.abs(turns); i++) {
             DevShotStepsChests.roll(x, y, Integer.signum(turns));
+            if (Minecraft.getInstance().screen instanceof MenuFrame frame) {
+                // The page is listed anew once for each picture, and the next turn goes on from there.
+                try {
+                    var list = MenuFrame.class.getDeclaredMethod("list");
+                    list.setAccessible(true);
+                    list.invoke(frame);
+                } catch (ReflectiveOperationException e) {
+                    WrightsMod.LOGGER.error("QA walk: FAULT the page is not listed", e);
+                }
+            }
         }
     }
 

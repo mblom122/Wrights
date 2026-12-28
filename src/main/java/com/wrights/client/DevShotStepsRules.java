@@ -133,6 +133,7 @@ final class DevShotStepsRules {
                 move("a chest that is kept filled", () -> game.setScreen(TagPage.screen(at("request")))),
                 move("a Dump Chest", () -> game.setScreen(TagPage.screen(at("dump chest")))),
                 move("Storage, with the furnace", () -> StorageTool.openPage(DevShotStepsChests.base.offset(0, 0, 6))),
+                move("the end of the chests", () -> DevShotWalk.roll(100, 100, -30)),
                 tap("the furnace in Storage", "chest/" + at("furnace").toShortString()),
                 move("Logistics", () -> game.setScreen(MainMenu.at("logistics"))),
                 move("closed", () -> game.setScreen(null)));
