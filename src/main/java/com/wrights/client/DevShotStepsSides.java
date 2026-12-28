@@ -94,6 +94,10 @@ final class DevShotStepsSides {
                     DevShotStepsChests.tapPart("back");
                     DevShotStepsChests.tapPart("tag/1");
                 }),
+                Map.entry("another type for it", () -> DevShotStepsChests.tapPart("change")),
+                Map.entry("or not", () -> DevShotStepsChests.tapPart("cancel")),
+                Map.entry("coal where it cannot go in", () -> PacketDistributor.sendToServer(new StoragePayloads.SetAmount(at, 1, false, ResourceLocation.parse("minecraft:coal"), 8))),
+                Map.entry("and gone again", () -> PacketDistributor.sendToServer(new StoragePayloads.SetAmount(at, 1, false, ResourceLocation.parse("minecraft:coal"), 0))),
                 Map.entry("a machine", () -> {
                     PacketDistributor.sendToServer(StoragePayloads.SideEdit.remove(furnace, 2));
                     PacketDistributor.sendToServer(StoragePayloads.SideEdit.remove(furnace, 3));

@@ -351,7 +351,7 @@ class TagPageTest {
     @Test
     void whatCannotGoInAtTheSideIsSaid() {
         tag = sides(side(1, TOP, ChestRole.REQUEST, ChestFilter.request(Map.of(COAL, 8))));
-        assertEquals("Coal cannot go in here. Click a side that takes it: front, right, back, left.", TestLang.text(page().wrong(tag.tags().getFirst())));
+        assertEquals("Coal cannot go in here. Click a side that takes it: front, left, back, right.", TestLang.text(page().wrong(tag.tags().getFirst())));
         assertNull(page().wrong(side(1, TOP, ChestRole.REQUEST, ChestFilter.request(Map.of(IRON, 8)))));
         assertNull(page().wrong(side(1, SideTag.ALL, ChestRole.REQUEST, ChestFilter.request(Map.of(IRON, 8, COAL, 8)))));
         MenuChecks.page(parts(page()).all());
