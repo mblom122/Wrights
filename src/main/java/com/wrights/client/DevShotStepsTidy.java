@@ -59,64 +59,75 @@ final class DevShotStepsTidy {
 
     /** Wrights at work for the Tidy page as the player sees them, with no screen open: from the port they wear, and from a placed one. */
     private static void flights(Map<String, Step> steps, Step room) {
-        for (boolean worn : new boolean[] {true, false}) {
-            for (boolean behind : worn ? new boolean[] {false, true} : new boolean[] {false}) {
-                String name = "tidy_flight_" + (behind ? "behind" : worn ? "worn" : "placed");
-                steps.put(name, new Step((player, pos) -> {
-                    room.setup().accept(player, pos);
-                    var level = player.serverLevel();
-                    level.setDayTime(6000L);
-                    level.setWeatherParameters(20000, 0, false, false);
-                    var far = pos.offset(1, 0, 5);
-                    for (var at : net.minecraft.core.BlockPos.betweenClosed(pos.offset(-6, -1, -4), pos.offset(6, 5, 9))) {
-                        level.setBlockAndUpdate(at, (at.getY() < pos.getY() ? net.minecraft.world.level.block.Blocks.SMOOTH_STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState());
+        for (String kind : new String[] {"worn", "behind", "placed", "apex", "wall"}) {
+            boolean worn = !kind.equals("placed");
+            boolean behind = kind.equals("behind");
+            String name = "tidy_flight_" + kind;
+            steps.put(name, new Step((player, pos) -> {
+                room.setup().accept(player, pos);
+                var level = player.serverLevel();
+                level.setDayTime(6000L);
+                level.setWeatherParameters(20000, 0, false, false);
+                var far = pos.offset(1, 0, 5);
+                for (var at : net.minecraft.core.BlockPos.betweenClosed(pos.offset(-6, -1, -4), pos.offset(6, 5, 9))) {
+                    level.setBlockAndUpdate(at, (at.getY() < pos.getY() ? net.minecraft.world.level.block.Blocks.SMOOTH_STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState());
+                }
+                level.setBlockAndUpdate(far, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
+                if (level.getBlockEntity(far) instanceof net.minecraft.world.Container chest) {
+                    chest.setItem(0, new ItemStack(Items.BREAD, 64));
+                }
+                var bound = net.minecraft.core.GlobalPos.of(level.dimension(), far);
+                com.wrights.blueprint.BlueprintSessions.get(player).setSupply(far, bound.dimension());
+                com.wrights.schematic.SchematicLibrary.get(player.server).setSupply(player.getUUID(), bound);
+                com.wrights.logistics.StorageNets.playerChestBound(player, bound);
+                if (worn && !kind.equals("apex")) {
+                    // Those of the first tiers fly all the way. An Apex goes through a portal.
+                    ItemStack pack = new ItemStack(com.wrights.item.ModItems.PERSONAL_WRIGHTPORT.get());
+                    com.wrights.drone.Swarm.write(pack, com.wrights.drone.Swarm.EMPTY.addUnit(com.wrights.drone.Loadout.SCOUT, "").addUnit(new com.wrights.drone.Loadout(3, 3, 3, 3), ""));
+                    top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(handler -> handler.setEquippedCurio(com.wrights.drone.Wrightports.SLOT, 0, pack));
+                }
+                if (kind.equals("wall")) {
+                    for (var at : net.minecraft.core.BlockPos.betweenClosed(pos.offset(-3, 0, 0), pos.offset(3, 3, 0))) {
+                        level.setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState());
                     }
-                    level.setBlockAndUpdate(far, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
-                    if (level.getBlockEntity(far) instanceof net.minecraft.world.Container chest) {
-                        chest.setItem(0, new ItemStack(Items.BREAD, 64));
+                }
+                if (!worn) {
+                    // The worn one has no wrights, so those of the placed one go.
+                    top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(handler -> handler.setEquippedCurio(com.wrights.drone.Wrightports.SLOT, 0, new ItemStack(com.wrights.item.ModItems.PERSONAL_WRIGHTPORT.get())));
+                    var home = pos.offset(-3, 0, 3);
+                    level.setBlockAndUpdate(home, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
+                    if (level.getBlockEntity(home) instanceof com.wrights.block.WrightportBlockEntity port) {
+                        port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+                        port.setSwarm(com.wrights.drone.Swarm.EMPTY.addUnit(com.wrights.drone.Loadout.SCOUT, "").addUnit(new com.wrights.drone.Loadout(3, 3, 3, 3), ""));
+                        port.energyStorage().loadAmount(port.energyCapacity());
                     }
-                    var bound = net.minecraft.core.GlobalPos.of(level.dimension(), far);
-                    com.wrights.blueprint.BlueprintSessions.get(player).setSupply(far, bound.dimension());
-                    com.wrights.schematic.SchematicLibrary.get(player.server).setSupply(player.getUUID(), bound);
-                    com.wrights.logistics.StorageNets.playerChestBound(player, bound);
-                    if (!worn) {
-                        // The worn one has no wrights, so those of the placed one go.
-                        top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(handler -> handler.setEquippedCurio(com.wrights.drone.Wrightports.SLOT, 0, new ItemStack(com.wrights.item.ModItems.PERSONAL_WRIGHTPORT.get())));
-                        var home = pos.offset(-3, 0, 3);
-                        level.setBlockAndUpdate(home, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
-                        if (level.getBlockEntity(home) instanceof com.wrights.block.WrightportBlockEntity port) {
-                            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
-                            port.setSwarm(com.wrights.drone.Swarm.EMPTY.addUnit(com.wrights.drone.Loadout.SCOUT, "").addUnit(new com.wrights.drone.Loadout(3, 3, 3, 3), ""));
-                            port.energyStorage().loadAmount(port.energyCapacity());
-                        }
-                    }
-                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    player.teleportTo(level, pos.getX() + 0.5, pos.getY(), pos.getZ() - 1.5, 0F, 8F);
-                    level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(24)).forEach(net.minecraft.world.entity.Entity::discard);
-                }, () -> {
-                    Minecraft game = Minecraft.getInstance();
-                    game.setScreen(null);
-                    game.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-                    game.getToasts().clear();
-                    game.options.setCameraType(behind ? net.minecraft.client.CameraType.THIRD_PERSON_BACK : net.minecraft.client.CameraType.FIRST_PERSON);
-                }, () -> DevShots.burst(60, 4, shot -> {
-                    if (shot == 1) {
-                        // By themselves, as Tidy now asks for its page to be open.
-                        DevShots.server((player, pos) -> {
-                            var book = com.wrights.tidy.TidyBook.get(player.server);
-                            book.put(player.getUUID(), book.open(player).with(com.wrights.tidy.TidyRules.Switch.AUTO_TIDY, true).with(com.wrights.tidy.TidyRules.Switch.AUTO_FILL, true));
-                        });
-                    }
-                    DevShots.server((player, pos) -> player.serverLevel().getEntitiesOfClass(com.wrights.entity.DroneEntity.class, player.getBoundingBox().inflate(24)).forEach(drone -> {
-                        var from = drone.position().subtract(player.getEyePosition());
-                        WrightsMod.LOGGER.info("QA flight: {} shot {} wright {} at {}, {}, {} from the eyes, {}", name, shot, drone.getId(), String.format("%.1f", from.x), String.format("%.1f", from.y),
-                                String.format("%.1f", from.z), drone.carried());
-                    }));
-                    if (shot == 59) {
-                        Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
-                    }
-                })));
-            }
+                }
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                player.teleportTo(level, pos.getX() + 0.5, pos.getY(), pos.getZ() - 1.5, 0F, 8F);
+                level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(24)).forEach(net.minecraft.world.entity.Entity::discard);
+            }, () -> {
+                Minecraft game = Minecraft.getInstance();
+                game.setScreen(null);
+                game.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+                game.getToasts().clear();
+                game.options.setCameraType(behind ? net.minecraft.client.CameraType.THIRD_PERSON_BACK : net.minecraft.client.CameraType.FIRST_PERSON);
+            }, () -> DevShots.burst(60, 4, shot -> {
+                if (shot == 1) {
+                    // By themselves, as Tidy now asks for its page to be open.
+                    DevShots.server((player, pos) -> {
+                        var book = com.wrights.tidy.TidyBook.get(player.server);
+                        book.put(player.getUUID(), book.open(player).with(com.wrights.tidy.TidyRules.Switch.AUTO_TIDY, true).with(com.wrights.tidy.TidyRules.Switch.AUTO_FILL, true));
+                    });
+                }
+                DevShots.server((player, pos) -> player.serverLevel().getEntitiesOfClass(com.wrights.entity.DroneEntity.class, player.getBoundingBox().inflate(24)).forEach(drone -> {
+                    var from = drone.position().subtract(player.getEyePosition());
+                    WrightsMod.LOGGER.info("QA flight: {} shot {} wright {} at {}, {}, {} from the eyes, {}", name, shot, drone.getId(), String.format("%.1f", from.x), String.format("%.1f", from.y),
+                            String.format("%.1f", from.z), drone.carried());
+                }));
+                if (shot == 59) {
+                    Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                }
+            })));
         }
     }
 
