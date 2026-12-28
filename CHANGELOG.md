@@ -27,6 +27,7 @@
 - **The scroll wheel is free again in Storage mode.** It goes along your hotbar as usual. Hold Shift and scroll to change the type of rule.
 - **You see your wrights tidy.** Tidy now, Auto tidy, Auto fill and another item for a slot are now done by a wright. It leaves the Wrightport you wear, or else a placed one near you, flies to your storage, and comes back to you with what was missing.
   - You need a wright for it, in a port you wear or in a placed one nearby. It must be free, and may Carry on the Crew page. It takes no power.
+  - It takes and hands over things in front of you, where you see it, and never through a wall.
   - A wright carries as much as its Fabricator lets it, and goes again until all is done. A click sends as many wrights as there is work for. Auto tidy and Auto fill send one at a time, and never one that a job waits for.
   - The Tidy page shows what is on its way, and says so when it waits for a free wright.
   - Nothing is lost when you leave, die, go to another dimension or take the port off on the way.

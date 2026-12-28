@@ -11,6 +11,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -53,9 +55,13 @@ public final class TidyFleet {
     private static final double HOVER = 1.15;
     private static final double ARRIVE_SQR = 0.36;
     /** The player moves, so there it need not come as close. */
-    private static final double AT_PLAYER_SQR = 4;
+    private static final double AT_PLAYER_SQR = 9;
     /** It stays for a moment, so that it is seen what it does. */
     private static final int PAUSE = 5;
+    /** Ahead of the player, as the cosine of how far it is to the side. */
+    private static final double IN_VIEW = 0.65;
+    /** So near behind the player it rises to pass over them. */
+    private static final double OVERHEAD_SQR = 16;
     /** How often it is looked at whether the wright may still fly. */
     private static final int CHECK = 5;
     /** As far as a place in another dimension is counted, in blocks. */
@@ -238,7 +244,7 @@ public final class TidyFleet {
             }
             work.arrive();
         } else if (step != Step.DONE) {
-            if (!flown(drone, beside(player, trip), AT_PLAYER_SQR) || step == Step.TAKE && !trip.asked && TidyPort.occupied(player)) {
+            if (!atPlayer(player, drone, beside(player, trip)) || step == Step.TAKE && !trip.asked && TidyPort.occupied(player)) {
                 return;
             }
             if (step == Step.TAKE) {
@@ -363,10 +369,29 @@ public final class TidyFleet {
         return Vec3.atCenterOf(pos).add(0, HOVER, 0);
     }
 
-    /** Over the player's shoulder. Several do not fly into each other. */
+    /**
+     * In front of the player, a little to one side, so that they see what it takes and brings. Several do not fly into each other.
+     * In a narrow place it is this side of the wall.
+     */
     private static Vec3 beside(ServerPlayer player, TidyTrip trip) {
-        double turn = Math.floorMod(trip.unit.hashCode(), 8) * Math.PI / 4;
-        return player.position().add(Math.cos(turn), player.getBbHeight() + 0.4, Math.sin(turn));
+        int place = Math.floorMod(trip.unit.hashCode(), 8);
+        float side = (place % 2 == 0 ? 1 : -1) * (place / 2 % 2 == 0 ? 24F : 40F);
+        Vec3 eyes = player.getEyePosition();
+        Vec3 way = Vec3.directionFromRotation(0F, player.getYRot() + side).scale(place < 4 ? 2.2 : 3.2).add(0, 0.3, 0);
+        var wall = player.level().clip(new ClipContext(eyes, eyes.add(way), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        double free = wall.getType() == HitResult.Type.MISS ? way.length() : Math.max(0, wall.getLocation().distanceTo(eyes) - 0.6);
+        return eyes.add(way.normalize().scale(free));
+    }
+
+    /** Flies on to the player, and tells whether it is there. One that comes from behind goes on over their head until they see it. */
+    private static boolean atPlayer(ServerPlayer player, DroneEntity drone, Vec3 spot) {
+        Vec3 from = drone.position().subtract(player.getEyePosition());
+        double ahead = from.multiply(1, 0, 1).normalize().dot(Vec3.directionFromRotation(0F, player.getYRot()));
+        if (ahead > IN_VIEW && from.lengthSqr() <= AT_PLAYER_SQR && player.hasLineOfSight(drone) || drone.distanceToSqr(spot) <= ARRIVE_SQR) {
+            return true;
+        }
+        flown(drone, ahead < 0 && from.horizontalDistanceSqr() < OVERHEAD_SQR ? spot.add(0, 1.4, 0) : spot, 0);
+        return false;
     }
 
     /** Flies on, and tells whether it is there. */

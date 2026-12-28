@@ -212,6 +212,39 @@ public final class WrightsGameTestsTidyFly {
         });
     }
 
+    /** The chest is behind the player. The wright comes round to where they look before it hands over what it brings. */
+    @GameTest(template = "test_empty", timeoutTicks = LONG)
+    public static void whatItBringsIsHandedOverInFrontOfThePlayer(GameTestHelper helper) {
+        Trip trip = fetch(helper);
+        Vec3 chest = Vec3.atBottomCenterOf(helper.absolutePos(CHEST));
+        Vec3 away = chest.add(0, 0, 5);
+        trip.player.closeContainer();
+        trip.player.moveTo(away.x, away.y, away.z, 0F, 0F);
+        trip.once(() -> trip.player.getInventory().countItem(Items.TORCH) == 16, () -> {
+            DroneEntity drone = TidyFleet.flyers(trip.player.server, trip.player.getUUID()).getFirst();
+            Vec3 from = drone.position().subtract(trip.player.getEyePosition());
+            trip.check(from.z > 0.3 && Math.abs(from.x) <= from.z * 1.3 && Math.abs(from.y) < 1.7 && from.length() < 4, "It is at " + from + " from the eyes of a player who looks south");
+            trip.end();
+        });
+    }
+
+    /** With a wall between the player and the chest it comes through to their side before it hands anything over. */
+    @GameTest(template = "test_empty", timeoutTicks = LONG)
+    public static void nothingIsHandedOverThroughAWall(GameTestHelper helper) {
+        for (BlockPos at : BlockPos.betweenClosed(CHEST.offset(-3, 0, 3), CHEST.offset(3, 3, 3))) {
+            helper.setBlock(at, net.minecraft.world.level.block.Blocks.OAK_PLANKS);
+        }
+        Trip trip = fetch(helper);
+        Vec3 away = Vec3.atBottomCenterOf(helper.absolutePos(CHEST)).add(0, 0, 5);
+        trip.player.closeContainer();
+        trip.player.moveTo(away.x, away.y, away.z, 180F, 0F);
+        trip.once(() -> trip.player.getInventory().countItem(Items.TORCH) == 16, () -> {
+            DroneEntity drone = TidyFleet.flyers(trip.player.server, trip.player.getUUID()).getFirst();
+            trip.check(trip.player.hasLineOfSight(drone), "It is behind the wall, at " + drone.position().subtract(trip.player.getEyePosition()) + " from the eyes");
+            trip.end();
+        });
+    }
+
     /** Five small stacks are one load for one wright, and clicking again orders nothing twice. */
     @GameTest(template = "test_empty")
     public static void smallThingsGoTogetherAndNothingIsOrderedTwice(GameTestHelper helper) {
