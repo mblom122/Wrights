@@ -390,6 +390,9 @@ public final class WrightsClientConfig {
     public static final ModConfigSpec.IntValue PORT_PANEL_CORNER = BUILDER
             .comment("The corner of that panel. 0 top left, 1 top right, 2 bottom left, 3 bottom right. It moves aside for what is there already.")
             .defineInRange("portPanelCorner", 0, 0, 3);
+    public static final ModConfigSpec.BooleanValue TIDY_BUTTON = BUILDER
+            .comment("Show a small button in your inventory that opens the Tidy page, while you wear or carry a Personal Wrightport.")
+            .define("tidyButton", true);
 
     static final ModConfigSpec SPEC = BUILDER.build();
 

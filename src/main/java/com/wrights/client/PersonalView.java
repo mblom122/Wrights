@@ -111,7 +111,8 @@ final class PersonalView extends PortPicks {
         return tidying() && tidy.wheel(x, y, turn);
     }
 
-    private void tidy() {
+    /** Shows the page that tidies the inventory. */
+    void tidy() {
         while (back()) {
             continue;
         }

@@ -83,8 +83,9 @@ final class SettingsViews {
                             new Choice("port_corner", "menu.wrights.set_port_corner", "menu.wrights.set_port_corner_tip", 2,
                                     java.util.stream.IntStream.range(0, CORNERS.length).mapToObj(corner -> new Option("menu.wrights.corner_" + CORNERS[corner],
                                             WrightsClientConfig.PORT_PANEL_CORNER.get() == corner, () -> WrightsClientConfig.setPortPanelCorner(corner))).toList())),
-                    List.of(note("menu.wrights.set_places", 1), new MenuSetting.Places(false, () -> show.accept(ModePlaceScreen::new))),
-                    reset(WrightsClientConfig.KEY_HINTS, WrightsClientConfig.MENU_RETURN, WrightsClientConfig.PORT_PANEL, WrightsClientConfig.PORT_PANEL_CORNER, WrightsClientConfig.HUD_MODE, WrightsClientConfig.HUD_MODE_X, WrightsClientConfig.HUD_MODE_Y));
+                    List.of(flip("tidy_button", "menu.wrights.set_tidy_button", "menu.wrights.set_tidy_button_tip", WrightsClientConfig.TIDY_BUTTON),
+                            note("menu.wrights.set_places", 1), new MenuSetting.Places(false, () -> show.accept(ModePlaceScreen::new))),
+                    reset(WrightsClientConfig.KEY_HINTS, WrightsClientConfig.MENU_RETURN, WrightsClientConfig.PORT_PANEL, WrightsClientConfig.PORT_PANEL_CORNER, WrightsClientConfig.TIDY_BUTTON, WrightsClientConfig.HUD_MODE, WrightsClientConfig.HUD_MODE_X, WrightsClientConfig.HUD_MODE_Y));
         };
     }
 

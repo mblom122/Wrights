@@ -41,7 +41,26 @@ final class DevShotStepsTidy {
                     tap("picked, with a full chest", "pick_1"),
                     tap("Tidy now", "tidy_now"),
                     over("the slot under the pointer", "place_9"))));
+            steps.put("inventory_tidy_scale" + scale, DevShotWalk.at(scale, "inventory_tidy_scale" + scale, 14, room.setup(),
+                    () -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)), () -> List.of(
+                            move("the button under the pointer", DevShotStepsTidy::pointAtButton),
+                            move("the recipe book beside it", () -> {
+                                if (Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inventory) {
+                                    inventory.getRecipeBookComponent().toggleVisibility();
+                                    inventory.resize(Minecraft.getInstance(), inventory.width, inventory.height);
+                                }
+                            }),
+                            move("a click on it", () -> button().ifPresent(TidyButton::onPress)))));
         }
+    }
+
+    private static java.util.Optional<TidyButton> button() {
+        var screen = Minecraft.getInstance().screen;
+        return screen == null ? java.util.Optional.empty() : screen.children().stream().filter(TidyButton.class::isInstance).map(TidyButton.class::cast).findFirst();
+    }
+
+    private static void pointAtButton() {
+        button().ifPresent(button -> DevShotWalk.point(button.getX() + TidyButton.SIZE / 2.0, button.getY() + TidyButton.SIZE / 2.0));
     }
 
     private static List<Move> walk() {

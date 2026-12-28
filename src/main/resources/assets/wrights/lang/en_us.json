@@ -3908,6 +3908,8 @@
   "menu.wrights.set_places_modes": "Click to move the key help.",
   "menu.wrights.set_port_panel": "Wrightport panel",
   "menu.wrights.set_port_panel_tip": "While you wear a Personal Wrightport, a small panel shows its power, its wrights, the Fusion Core and the job they are on.",
+  "menu.wrights.set_tidy_button": "Tidy button",
+  "menu.wrights.set_tidy_button_tip": "While you wear or carry a Personal Wrightport, a small button in your inventory opens the Tidy page.",
   "menu.wrights.set_port_corner": "Corner of that panel",
   "menu.wrights.set_port_corner_tip": "It moves aside for what is there already, such as the chat.",
   "menu.wrights.corner_top_left": "Top left",

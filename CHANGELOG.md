@@ -29,6 +29,7 @@
   - The Tidy page shows what is on its way, and says so when it waits for a free wright.
   - Nothing is lost when you leave, die, go to another dimension or take the port off on the way.
   - Network version 45: the server and every player need this version.
+- **A Tidy button in your inventory.** It opens the Tidy page straight away while you wear or carry a Personal Wrightport. You can turn it off in Settings, under Screen.
 - **A wright you put in close by is just there.** No portal and no flight when you stand at the Wrightport or use your Personal Wrightport. Wrights still fly in when you do it from far away. Wrights that come out of a chest or digital storage always fly in.
 - **Pick any item for a slot on the Tidy page.** Set an empty slot to Keep, or press **Keep another item**, and a list opens under the slots: what you carry, or all items with an empty search field. You can also drag an item from JEI onto a slot. Your own items are not used up.
   - A search shows the item with just that name first: "glass" gives Glass before all the coloured ones.

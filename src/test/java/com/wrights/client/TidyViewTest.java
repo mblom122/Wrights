@@ -312,6 +312,16 @@ class TidyViewTest {
         }
     }
 
+    /** In the game's inventory: clear of the crafting squares, the button of the recipe book and the 27 places. */
+    @Test
+    void theButtonInTheInventoryCoversNothing() {
+        Area button = new Area(TidyButton.X, TidyButton.Y, TidyButton.SIZE, TidyButton.SIZE);
+        for (Area other : List.of(new Area(97, 17, 36, 36), new Area(149, 23, 26, 26), new Area(104, 61, 20, 18), new Area(76, 61, 18, 18), new Area(7, 83, 162, 76))) {
+            assertFalse(button.x() < other.x() + other.w() && other.x() < button.x() + button.w() && button.y() < other.y() + other.h() && other.y() < button.y() + button.h(), other.toString());
+        }
+        assertTrue(button.x() + button.w() <= 172 && TidyButton.CREATIVE_X + TidyButton.SIZE <= 172 && TidyButton.CREATIVE_Y + TidyButton.SIZE <= 53);
+    }
+
     private static Optional<GlobalPos> at(boolean here, int x) {
         return Optional.of(GlobalPos.of(here ? net.minecraft.world.level.Level.OVERWORLD : net.minecraft.world.level.Level.NETHER, new BlockPos(x, 64, 3)));
     }

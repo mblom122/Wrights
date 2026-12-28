@@ -45,6 +45,13 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
     @Nullable
     private EditBox search;
     private int tidyTicks;
+    /** Until then a port that opens shows the Tidy page first, in milliseconds. */
+    private static long tidyUntil;
+
+    /** The port that is about to open shows the Tidy page first. */
+    static void tidyNext() {
+        tidyUntil = Util.getMillis() + 3000L;
+    }
 
     public PersonalHangarScreen(PersonalHangarMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -61,6 +68,10 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
             search.setHint(Component.translatable("menu.wrights.search").withColor(HoloStyle.MUTED & 0xFFFFFF));
             search.setMaxLength(32);
             search.setResponder(typed -> tidy.searched());
+            if (Util.getMillis() < tidyUntil) {
+                view.tidy();
+            }
+            tidyUntil = 0L;
         }
     }
 
