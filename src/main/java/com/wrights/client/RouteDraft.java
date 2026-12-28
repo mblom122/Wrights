@@ -126,11 +126,6 @@ final class RouteDraft implements ItemPicks {
     }
 
     @Override
-    public GlobalPos near() {
-        return home;
-    }
-
-    @Override
     public boolean has(ChestFilter.Rule rule) {
         return what.contains(rule);
     }

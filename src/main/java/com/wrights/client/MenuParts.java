@@ -276,16 +276,38 @@ final class MenuParts {
 
     /** Text over as many lines as fit in the area. */
     Part wrapped(Area area, Component text, float scale, int color) {
+        return wrapped(area, List.of(text), scale, color);
+    }
+
+    /** The first of these that there is room for. When even the last one is too long it ends with dots. */
+    Part wrapped(Area area, List<Component> texts, float scale, int color) {
         return add("text", area, (draw, at, hover) -> {
-            float y = at.y();
-            for (var line : draw.font.split(text, Math.max(10, (int) (at.w() / scale)))) {
-                if (y + 8 * scale > at.y() + at.h() + 0.5F) {
-                    break;
+            int wide = Math.max(10, (int) (at.w() / scale));
+            int most = Math.max(1, 1 + (int) ((at.h() + 0.5F - 8 * scale) / (10 * scale)));
+            Component text = texts.stream().filter(one -> draw.font.split(one, wide).size() <= most).findFirst().orElse(texts.getLast());
+            var lines = draw.font.split(text, wide);
+            for (int i = 0; i < Math.min(most, lines.size()); i++) {
+                var line = lines.get(i);
+                float y = at.y() + i * 10 * scale;
+                if (i == most - 1 && lines.size() > most) {
+                    int dots = draw.font.width("...");
+                    line = shorter(draw.font, line, wide - dots);
+                    draw.line(Component.literal("...").getVisualOrderText(), at.x() + Math.min(draw.font.width(line), wide - dots) * scale, y, scale, color);
                 }
                 draw.line(line, at.x(), y, scale, color);
-                y += 10 * scale;
             }
         });
+    }
+
+    /** As much of the line as is so wide. */
+    private static net.minecraft.util.FormattedCharSequence shorter(net.minecraft.client.gui.Font font, net.minecraft.util.FormattedCharSequence line, int wide) {
+        return out -> {
+            float[] used = new float[1];
+            return line.accept((place, style, letter) -> {
+                used[0] += font.width(net.minecraft.util.FormattedCharSequence.codepoint(letter, style));
+                return used[0] > wide || out.accept(place, style, letter);
+            });
+        };
     }
 
     Part panel(Area area, int edge) {

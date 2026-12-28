@@ -334,12 +334,18 @@ final class TagPage implements MenuPage {
         return all;
     }
 
-    /** The lines of the list as they are shown: by name, but for a Storage chest, where the first that fits decides. */
-    private List<Named> listed(SideTag tag, boolean fuel) {
+    /** What the rule names as a player reads it: by name, but for a Storage chest, where the first that fits decides. */
+    private List<Named> sorted(SideTag tag, boolean fuel) {
         List<Named> all = named(tag, fuel);
         if (tag.role() != ChestRole.STORAGE) {
             all.sort(java.util.Comparator.comparing(one -> called(one.rule()), com.wrights.logistics.FilterSummary.BY_NAME));
         }
+        return all;
+    }
+
+    /** The lines of the list as they are shown. */
+    private List<Named> listed(SideTag tag, boolean fuel) {
+        List<Named> all = sorted(tag, fuel);
         // With everything the picks are only remembered. What is never taken still counts.
         return everything(tag) ? all.stream().filter(one -> !one.rule().take()).toList() : all;
     }
@@ -429,36 +435,46 @@ final class TagPage implements MenuPage {
         return tag.everySide() ? text("where_all") : text(Integer.bitCount(tag.sides()) == 1 ? "where_one" : "where_many", desk.block().names(tag.sides()));
     }
 
-    private String list(List<String> names) {
-        String all = String.join(", ", names.subList(0, Math.min(3, names.size())));
-        return names.size() > 3 ? world.say("menu.wrights.rule_more", all, names.size() - 3) : all;
+    private String list(List<String> names, int most) {
+        String all = String.join(", ", names.subList(0, Math.min(most, names.size())));
+        return names.size() > most ? world.say("menu.wrights.rule_more", all, names.size() - most) : all;
     }
 
     /** What the tag does, in one plain sentence: "Keeps 32 Coal in the top side." */
     Component says(SideTag tag) {
-        List<Named> named = named(tag, false);
+        return says(tag, 3, true);
+    }
+
+    /**
+     * @param most  so many items are named, and the rest are counted
+     * @param waits also says what it waits for, which stands on the line under it too
+     */
+    private Component says(SideTag tag, int most, boolean waits) {
+        List<Named> named = sorted(tag, false);
         Component where = where(tag);
         if (tag.role() == ChestRole.STORAGE) {
             return switch (tag.filter().mode()) {
                 case ANY -> text("says_any");
-                case REMEMBER -> tag.filter().items().isEmpty() ? text("says_remember") : text("says_remembers", list(tag.filter().items().stream().map(world::itemName).toList()));
+                case REMEMBER -> tag.filter().items().isEmpty() ? text("says_remember") : text("says_remembers", list(tag.filter().items().stream().map(world::itemName).toList(), most));
                 case PICK -> StoragePage.plain(tag.filter(), world);
             };
         }
         if (tag.role() == ChestRole.REQUEST) {
-            return named.isEmpty() ? text("says_request_none", where) : text("says_request", list(named.stream().map(one -> world.say("menu.wrights.tag_so_many", one.count(), called(one.rule()))).toList()), where);
+            return named.isEmpty() ? text("says_request_none", where) : text("says_request", list(named.stream().map(one -> world.say("menu.wrights.tag_so_many", one.count(), called(one.rule()))).toList(), most), where);
         }
         if (tag.role() == ChestRole.MACHINE) {
             MutableComponent all = Component.empty();
             List<String> takes = named.stream().filter(one -> one.rule().take()).map(one -> one.count() > 0 ? world.say("menu.wrights.tag_so_many", one.count(), called(one.rule())) : called(one.rule())).toList();
-            all.append(takes.isEmpty() ? text("says_machine_none") : text("says_machine", list(takes)));
-            List<String> burnt = named(tag, true).stream().map(one -> one.count() > 0 ? world.say("menu.wrights.tag_so_many", one.count(), called(one.rule())) : called(one.rule())).toList();
+            all.append(takes.isEmpty() ? text("says_machine_none") : text("says_machine", list(takes, most)));
+            List<String> burnt = sorted(tag, true).stream().map(one -> one.count() > 0 ? world.say("menu.wrights.tag_so_many", one.count(), called(one.rule())) : called(one.rule())).toList();
             if ((tag.sides() & SideTag.AROUND) != 0) {
-                all.append(" ").append(burnt.isEmpty() ? text("says_fuel_none") : text("says_fuel", list(burnt)));
+                all.append(" ").append(burnt.isEmpty() ? text("says_fuel_none") : text("says_fuel", list(burnt, most)));
             }
             if (tag.on(Direction.DOWN)) {
                 all.append(" ").append(text("says_machine_out"));
-                waits(all, tag);
+                if (waits) {
+                    waits(all, tag);
+                }
             }
             return all;
         }
@@ -470,9 +486,9 @@ final class TagPage implements MenuPage {
         }
         int leave = tag.filter().taking().leave();
         String all = leave > 0 ? world.say("menu.wrights.tag_everything_leaves", leave) : world.say("menu.wrights.tag_everything");
-        String what = everything ? nots.isEmpty() ? all : leave > 0 ? world.say("menu.wrights.tag_but_not", all, list(nots)) : world.say("menu.wrights.tag_all_but", list(nots)) : nots.isEmpty() ? list(takes) : world.say("menu.wrights.tag_but_not", list(takes), list(nots));
+        String what = everything ? nots.isEmpty() ? all : leave > 0 ? world.say("menu.wrights.tag_but_not", all, list(nots, most)) : world.say("menu.wrights.tag_all_but", list(nots, most)) : nots.isEmpty() ? list(takes, most) : world.say("menu.wrights.tag_but_not", list(takes, most), list(nots, most));
         MutableComponent says = text(tag.role() == ChestRole.DUMP ? "says_dump" : "says_supply", what, where).copy();
-        if (tag.role() == ChestRole.DUMP) {
+        if (waits && tag.role() == ChestRole.DUMP) {
             waits(says, tag);
         }
         return says;
@@ -535,7 +551,9 @@ final class TagPage implements MenuPage {
         head(parts, tag);
         Component wrong = wrong(tag);
         Component says = wrong != null ? wrong : says(tag);
-        parts.wrapped(new Area(X, 58, W, 20), says, 0.9F, wrong != null ? StorageTool.WAIT_WARN : HoloStyle.TEXT).tip(says);
+        // With long names it says less, so that the sentence has an end. All of it is under the pointer.
+        parts.wrapped(new Area(X, 58, W, 20), wrong != null ? List.of(wrong) : List.of(says, says(tag, 3, false), says(tag, 2, false), says(tag, 1, false)), 0.9F,
+                wrong != null ? StorageTool.WAIT_WARN : HoloStyle.TEXT).tip(says);
         if (tag.role() == ChestRole.STORAGE) {
             ChestFilter.Mode[] modes = {ChestFilter.Mode.ANY, ChestFilter.Mode.REMEMBER, ChestFilter.Mode.PICK};
             List<Area> places = QuickEditLayout.split(new Area(X, 79, W, 18), modes.length, 3);
@@ -918,7 +936,7 @@ final class TagPage implements MenuPage {
                 }).tip(text(fuel ? "into_fuel_tip" : "into_feed_tip"));
             }
         } else {
-            parts.text(new Area(X, y + 4, LIST_W - (tag.role() == ChestRole.STORAGE ? 0 : 80), 9), text("slots_" + tag.role().id()), 0.9F, HoloStyle.LIGHT_CYAN);
+            parts.text(new Area(X, y + 5, LIST_W - (tag.role() == ChestRole.STORAGE ? 0 : 80), 9), text("slots_" + tag.role().id()), 0.9F, HoloStyle.LIGHT_CYAN);
         }
         if (tag.role() == ChestRole.DUMP && !everything) {
             head(parts, FIRST, y, "wait_for", "wait_one_tip");
@@ -1068,7 +1086,7 @@ final class TagPage implements MenuPage {
         Component stays = one.fuel() ? text("kinds_fuel") : rule.tag() ? text("kinds_is") : tag.role() == ChestRole.REQUEST && tag.id() == 0 ? text("kinds_whole") : !rule.take() ? text("kinds_not") : null;
         parts.button("kinds", new Area(X, y, 94, ROW), text("kinds"), kinds, () -> kinds = !kinds).tip(text("kinds_tip", name)).lock(stays);
         if (ruled) {
-            parts.button("flip", new Area(X + 97, y, 52, ROW), text(rule.take() ? "takes" : "never"), !rule.take(), () -> {
+            parts.button("flip", new Area(X + 97, y, 52, ROW), text("never"), !rule.take(), () -> {
                 picked = new Named(false, rule.flipped(), 0, one.index());
                 desk.send(RuleEdit.flip(desk.at(), one.index()).on(tag.id()));
             }).tip(text(rule.take() ? "takes_tip" : "never_tip", name));
@@ -1118,7 +1136,8 @@ final class TagPage implements MenuPage {
         List<ItemStack> carried = desk.carried();
         boolean fuel = fuel(tag);
         Component full = full(tag, fuel);
-        List<Named> named = named(tag, fuel);
+        // Those in the list that is shown have a light edge: with everything on, the remembered picks are not in use.
+        List<Named> named = everything(tag) ? List.of() : named(tag, fuel);
         for (int i = 0; i < 36; i++) {
             int row = i < 9 ? 3 : i / 9 - 1;
             Area cell = new Area(BAG_X + i % 9 * BAG_CELL, BAG_Y + row * BAG_CELL + (row == 3 ? 2 : 0), BAG_CELL - 1, BAG_CELL - 1);
@@ -1204,7 +1223,7 @@ final class TagPage implements MenuPage {
     }
 
     private void search(boolean fuel, boolean groups) {
-        choose(groups, fuel ? "search_fuel" : "search_title", fuel ? ChestTag.MAX_FUELS : ChestFilter.MAX_RULES, tag -> everything(tag) ? List.of() : named(tag, fuel), (tag, rule) -> add(tag, fuel, rule));
+        choose(groups, groups ? "search_groups" : fuel ? "search_fuel" : "search_title", fuel ? ChestTag.MAX_FUELS : ChestFilter.MAX_RULES, tag -> everything(tag) ? List.of() : named(tag, fuel), (tag, rule) -> add(tag, fuel, rule));
     }
 
     /** Items that are never taken, whatever else is. */
@@ -1246,11 +1265,6 @@ final class TagPage implements MenuPage {
             @Override
             public int most() {
                 return most;
-            }
-
-            @Override
-            public GlobalPos near() {
-                return null;
             }
         }, groups));
     }

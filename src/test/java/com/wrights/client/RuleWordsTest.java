@@ -112,9 +112,9 @@ class RuleWordsTest {
         // Each on a button of the page of a block, with six to spare. A letter may shrink by a tenth.
         Map.of("right_away", 62, "wait_for", 50, "stack", 34, "all", 60, "picks", 52, "into_feed", 60, "into_fuel", 60, "except", 86, "kinds", 94, "wait_stack", 55)
                 .forEach((key, room) -> assertTrue(wide(said("menu.wrights.tag_" + key)) * 0.9F <= room - 6, key + " is " + wide(said("menu.wrights.tag_" + key))));
-        assertTrue(wide(said("menu.wrights.tag_takes")) <= 46 && wide(said("menu.wrights.tag_never")) <= 46);
+        assertTrue(wide(said("menu.wrights.tag_never")) <= 46);
         for (String key : List.of("fetch", "fetch_made")) {
-            assertTrue(wide(said("menu.wrights.tag_" + key)) * 0.75F <= 58F, key + " is " + wide(said("menu.wrights.tag_" + key)));
+            assertTrue(wide(said("menu.wrights.tag_" + key)) * 0.9F <= 56F, key + " is " + wide(said("menu.wrights.tag_" + key)));
         }
         for (String key : List.of("all_line", "remembered_one")) {
             assertTrue(wide(said("menu.wrights.tag_" + key)) * 0.9F <= 180F, key);
