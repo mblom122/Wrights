@@ -3,6 +3,7 @@ package com.wrights.tidy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
@@ -17,7 +18,8 @@ import com.wrights.tidy.TidyRules.Place;
 
 /**
  * Tidies a player's inventory against the storage of their Personal Wrightport and of their placed ports around them, as {@link TidyRules} say. Only the 36 places of the
- * inventory and the hotbar are looked at, never armour, the off hand, a worn port or the place in the hand.
+ * inventory and the hotbar are looked at, never armour, the off hand or a worn port. The place in the hand can be filled up, but nothing is
+ * taken out of it, unless the player picks another item for it.
  *
  * <p>An item leaves its place first and what the storage did not take comes back to it at once, so none is lost and none is there twice.
  */
@@ -41,7 +43,9 @@ public final class InventoryTidy {
         /** There is no storage here, and the player's placed ports are too far away. */
         FAR_PORTS,
         /** The chest that takes an item, or that has a kept one, is too far away. */
-        FAR;
+        FAR,
+        /** A port, a wright or the controller lies where something else should be kept. */
+        STAYS;
 
         public String id() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -49,7 +53,7 @@ public final class InventoryTidy {
 
         /** Whether the item it is about is part of what is said. */
         public boolean names() {
-            return this == FULL || this == REFUSED || this == SHORT || this == FAR;
+            return this == FULL || this == REFUSED || this == SHORT || this == FAR || this == STAYS;
         }
 
         static Trouble of(Problem problem) {
@@ -104,6 +108,8 @@ public final class InventoryTidy {
     private final TidyRules rules;
     private final OwnStorage storage;
     private int most;
+    /** The place the player picked an item for. It is seen to also in the hand and in a part that is off. */
+    private int asked = -1;
     private int stored;
     private int fetched;
     private Trouble trouble = Trouble.NONE;
@@ -117,22 +123,19 @@ public final class InventoryTidy {
         this.most = most;
     }
 
-    /** Whether anything lies where it should not, or a kept item is short. It only looks at the inventory. */
-    static boolean wants(Inventory bag, TidyRules rules) {
+    /** Whether there is something to send away, or a kept item is short, for those that are asked about. It only looks at the inventory. */
+    static boolean wants(Inventory bag, TidyRules rules, boolean tidy, boolean fill) {
         for (int slot = 0; slot < TidyRules.PLACES; slot++) {
-            if (!open(bag, rules, slot)) {
-                continue;
-            }
             Place place = rules.place(slot);
             ItemStack there = bag.items.get(slot);
-            if (place.keeps() && (there.isEmpty() || place.keeps(there) && there.getCount() < place.count()) || extra(rules, place, there) > 0) {
+            if (fill && rules.covers(slot) && missing(place, there) > 0 || tidy && open(bag, rules, slot) && extra(rules, place, there) > 0) {
                 return true;
             }
         }
         return false;
     }
 
-    /** Whether this place may be touched now. */
+    /** Whether something may be taken out of this place now. */
     private static boolean open(Inventory bag, TidyRules rules, int slot) {
         return rules.covers(slot) && slot != bag.selected && rules.place(slot).mode() != Mode.LOCKED;
     }
@@ -140,6 +143,11 @@ public final class InventoryTidy {
     /** How many of what lies in that place should not be there. */
     private static int extra(TidyRules rules, Place place, ItemStack there) {
         return there.isEmpty() || rules.stays(there) ? 0 : place.keeps(there) ? Math.max(0, there.getCount() - place.count()) : there.getCount();
+    }
+
+    /** How many a kept place is short of, or 0 when something else lies there. */
+    private static int missing(Place place, ItemStack there) {
+        return !place.keeps() || !there.isEmpty() && !place.keeps(there) ? 0 : Math.max(0, place.count() - there.getCount());
     }
 
     private static Trouble whole(OwnStorage storage) {
@@ -153,11 +161,33 @@ public final class InventoryTidy {
     }
 
     /**
-     * Tidies once. Nothing moves when there is no storage that can be used.
+     * Tidies and fills once. Nothing moves when there is no storage that can be used.
      *
      * @param most how many times something may go to or from the storage. What finds no room does not count, so it never keeps the rest waiting
      */
     public static Result run(ServerPlayer player, TidyRules rules, int most) {
+        return run(player, rules, most, true, true);
+    }
+
+    /**
+     * @param tidy what should not be there goes to the storage
+     * @param fill the places that keep an item are filled from the storage. What the player carries loose goes there first in any case
+     */
+    static Result run(ServerPlayer player, TidyRules rules, int most, boolean tidy, boolean fill) {
+        return run(player, rules, most, work -> work.all(tidy, fill));
+    }
+
+    /**
+     * The player picked an item for this place: what else lies there goes to the storage, and then the place is filled. What finds no
+     * room stays there, and nothing is fetched.
+     */
+    public static Result pick(ServerPlayer player, TidyRules rules, int slot) {
+        Result result = run(player, rules, Integer.MAX_VALUE, work -> work.one(slot));
+        return result.trouble() == Trouble.NONE || !result.stays().isEmpty() ? result
+                : new Result(result.stored(), result.fetched(), result.trouble(), result.about(), result.went(), List.of(new Stay(slot, result.trouble())));
+    }
+
+    private static Result run(ServerPlayer player, TidyRules rules, int most, Consumer<InventoryTidy> work) {
         OwnStorage storage = OwnStorage.of(player);
         Trouble whole = whole(storage);
         if (whole != Trouble.NONE) {
@@ -165,7 +195,7 @@ public final class InventoryTidy {
         }
         InventoryTidy tidy = new InventoryTidy(player, rules, storage, most);
         try {
-            tidy.all();
+            work.accept(tidy);
         } finally {
             tidy.bag.setChanged();
             player.inventoryMenu.broadcastChanges();
@@ -175,9 +205,36 @@ public final class InventoryTidy {
         return new Result(tidy.stored, tidy.fetched, tidy.trouble, tidy.about, List.copyOf(went), List.copyOf(tidy.stays));
     }
 
-    private void all() {
+    private void one(int slot) {
+        asked = slot;
+        ItemStack there = bag.items.get(slot);
+        if (!there.isEmpty() && !rules.place(slot).keeps(there)) {
+            if (TidyRules.always(there)) {
+                trouble(slot, Trouble.STAYS, there);
+                return;
+            }
+            // Also a tool: the player asked for this place.
+            store(slot, there.getCount());
+            if (!bag.items.get(slot).isEmpty()) {
+                return;
+            }
+        }
+        gather(slot);
+        fetch(slot);
+    }
+
+    /** Fills a kept place with what the player carries loose. */
+    private void gather(int slot) {
+        for (int from = 0; from < TidyRules.PLACES && missing(slot) > 0; from++) {
+            if (from != slot) {
+                shift(from, slot);
+            }
+        }
+    }
+
+    private void all(boolean tidy, boolean fill) {
         // What lies in the place of a kept item goes first, so that there is room for it.
-        for (int slot = 0; slot < TidyRules.PLACES; slot++) {
+        for (int slot = 0; tidy && slot < TidyRules.PLACES; slot++) {
             Place place = rules.place(slot);
             if (place.keeps() && open(bag, rules, slot) && !place.keeps(bag.items.get(slot))) {
                 store(slot);
@@ -185,30 +242,21 @@ public final class InventoryTidy {
         }
         // What the player already carries fills the kept places before the storage does.
         for (int slot = 0; slot < TidyRules.PLACES; slot++) {
-            for (int from = 0; from < TidyRules.PLACES && missing(slot) > 0; from++) {
-                if (from != slot) {
-                    shift(from, slot);
-                }
-            }
+            gather(slot);
         }
-        for (int slot = 0; slot < TidyRules.PLACES; slot++) {
+        for (int slot = 0; tidy && slot < TidyRules.PLACES; slot++) {
             if (open(bag, rules, slot)) {
                 store(slot);
             }
         }
-        for (int slot = 0; slot < TidyRules.PLACES; slot++) {
+        for (int slot = 0; fill && slot < TidyRules.PLACES; slot++) {
             fetch(slot);
         }
     }
 
-    /** How many a kept place is short of, or 0 when something else lies there. */
+    /** The same for a place that may be filled now. More of the item in the hand disturbs nothing. */
     private int missing(int slot) {
-        Place place = rules.place(slot);
-        ItemStack there = bag.items.get(slot);
-        if (!place.keeps() || !open(bag, rules, slot) || !there.isEmpty() && !place.keeps(there)) {
-            return 0;
-        }
-        return Math.max(0, place.count() - there.getCount());
+        return slot == asked || rules.covers(slot) ? missing(rules.place(slot), bag.items.get(slot)) : 0;
     }
 
     private void shift(int from, int to) {
@@ -224,8 +272,10 @@ public final class InventoryTidy {
     }
 
     private void store(int slot) {
-        ItemStack there = bag.items.get(slot);
-        int count = extra(rules, rules.place(slot), there);
+        store(slot, extra(rules, rules.place(slot), bag.items.get(slot)));
+    }
+
+    private void store(int slot, int count) {
         if (count == 0 || most <= 0) {
             return;
         }

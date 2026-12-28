@@ -19,6 +19,8 @@ import com.wrights.sound.ModSounds;
 abstract class HoloContainerScreen<T extends AbstractContainerMenu> extends AbstractContainerScreen<T> implements JeiPreview {
     protected final MenuParts parts = new MenuParts();
     protected MenuLayout layout = MenuLayout.of(HoldMenuLayout.WIDTH, HoldMenuLayout.HEIGHT);
+    /** The canvas stands at the left, with room for JEI beside it. */
+    private boolean beside;
     /** The press began on something of this screen, so the places hear nothing of its end. */
     private boolean ownPress;
 
@@ -46,10 +48,20 @@ abstract class HoloContainerScreen<T extends AbstractContainerMenu> extends Abst
         return MenuLayout.WINDOW;
     }
 
+    /** Whether things are dragged onto the canvas from JEI now, which needs room beside it. */
+    protected boolean besideJei() {
+        return false;
+    }
+
     @Override
     protected void init() {
         super.init();
-        layout = MenuLayout.of(this.width, this.height);
+        place();
+    }
+
+    private void place() {
+        beside = besideJei();
+        layout = beside && net.neoforged.fml.ModList.get().isLoaded("jei") ? MenuLayout.beside(this.width, this.height, MenuFrame.JEI_ROOM) : MenuLayout.of(this.width, this.height);
         leftPos = Math.round(layout.left() / layout.scale());
         topPos = Math.round(layout.top() / layout.scale());
     }
@@ -62,6 +74,9 @@ abstract class HoloContainerScreen<T extends AbstractContainerMenu> extends Abst
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (beside != besideJei()) {
+            place();
+        }
         renderTransparentBackground(graphics);
         double x = local(mouseX) - leftPos;
         double y = local(mouseY) - topPos;
@@ -184,6 +199,11 @@ abstract class HoloContainerScreen<T extends AbstractContainerMenu> extends Abst
 
     // ------------------------------------------------------------------ room for JEI
 
+    /** What JEI leaves free. */
+    protected Area jeiArea() {
+        return beside ? MenuLayout.WINDOW : window();
+    }
+
     @Override
     public float jeiFactor() {
         return 1F;
@@ -191,22 +211,22 @@ abstract class HoloContainerScreen<T extends AbstractContainerMenu> extends Abst
 
     @Override
     public int jeiLeft() {
-        return (int) layout.toScreenX(window().x());
+        return (int) layout.toScreenX(jeiArea().x());
     }
 
     @Override
     public int jeiTop() {
-        return (int) layout.toScreenY(window().y());
+        return (int) layout.toScreenY(jeiArea().y());
     }
 
     @Override
     public int jeiWidth() {
-        return Math.round(window().w() * layout.scale());
+        return Math.round(jeiArea().w() * layout.scale());
     }
 
     @Override
     public int jeiHeight() {
-        return Math.round(window().h() * layout.scale());
+        return Math.round(jeiArea().h() * layout.scale());
     }
 
     @Override

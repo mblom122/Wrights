@@ -30,7 +30,7 @@ public final class MenuFrame extends Screen implements JeiPreview {
 
     private static final int NOTICE_TIME = 3000;
     /** The narrowest JEI's list still shows five items beside each other. */
-    private static final int JEI_ROOM = 112;
+    static final int JEI_ROOM = 112;
     /** Tips and text over item pictures. */
     private static final float OVER = 200F;
 
@@ -190,10 +190,7 @@ public final class MenuFrame extends Screen implements JeiPreview {
 
     /** Where JEI can drop an item in the window. */
     public List<GhostSpot> ghostSpots() {
-        List<GhostSpot> spots = new ArrayList<>();
-        trail.now().ghosts().forEach((at, put) -> spots.add(new GhostSpot(jeiOnWindow((int) Math.round(layout.toScreenX(at.x())), (int) Math.round(layout.toScreenY(at.y())),
-                Math.round(at.w() * layout.scale()), Math.round(at.h() * layout.scale())), put)));
-        return spots;
+        return GhostSpot.of(this, layout, trail.now().ghosts());
     }
 
     /** Coming back from another screen, such as the block picker. */

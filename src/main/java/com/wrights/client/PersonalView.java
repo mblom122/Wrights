@@ -101,6 +101,16 @@ final class PersonalView extends PortPicks {
         return tidying && !adding.isOpen() && !choosing.isOpen() && !picking.isOpen();
     }
 
+    /** Where JEI can drop an item. */
+    Map<Area, java.util.function.Consumer<net.minecraft.world.item.ItemStack>> ghosts() {
+        return tidying() ? tidy.ghosts(tidyLook.get()) : Map.of();
+    }
+
+    /** The mouse wheel. True when it turned a page. */
+    boolean wheel(double x, double y, double turn) {
+        return tidying() && tidy.wheel(x, y, turn);
+    }
+
     private void tidy() {
         while (back()) {
             continue;
@@ -112,7 +122,8 @@ final class PersonalView extends PortPicks {
     @Override
     boolean back() {
         if (tidying()) {
-            tidying = false;
+            // The list of items to pick from closes first.
+            tidying = tidy.back();
             return true;
         }
         return super.back();
@@ -229,7 +240,7 @@ final class PersonalView extends PortPicks {
             } else if (picking.isOpen()) {
                 picking.parts(over, cover.x(), cover.y(), wright, does);
             } else if (tidying) {
-                tidy.parts(over, tidyLook.get(), this::back);
+                tidy.parts(over, tidyLook.get(), () -> tidying = false);
             } else if (working) {
                 over.panel(BAG, HoloStyle.CYAN);
                 WorkPick.parts(over, BAG, wright, does::work);

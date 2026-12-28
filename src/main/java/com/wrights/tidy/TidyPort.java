@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -29,12 +30,12 @@ import com.wrights.tidy.TidyRules.Place;
  */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
 public final class TidyPort {
-    /** How often it is tidied by itself, in ticks. */
-    static final int EVERY = 100;
+    /** How often it is tidied and filled by itself, in ticks. */
+    static final int EVERY = 40;
     /** How many times something goes to or from the storage each of those times. */
     static final int STEPS = 9;
-    /** So long it waits when something was in the way and the inventory is as it was. */
-    static final int REST = 600;
+    /** So long it waits when something was in the way and the inventory is as it was. Short, as nothing tells when the storage gets more. */
+    static final int REST = 100;
     /** The least time between two clicks on the button, in ticks. */
     static final int CLICK = 5;
 
@@ -69,7 +70,7 @@ public final class TidyPort {
         }
     }
 
-    /** Sets what one place is for. */
+    /** Sets what one place is for. When it is to keep another item than before, the place is cleared and filled at once. */
     public static void place(ServerPlayer player, int slot, Place place) {
         if (!may(player)) {
             return;
@@ -79,8 +80,14 @@ public final class TidyPort {
             return;
         }
         TidyBook book = TidyBook.get(player.server);
-        book.put(player.getUUID(), book.open(player).with(slot, place));
+        TidyRules before = book.open(player);
+        TidyRules rules = before.with(slot, place);
+        book.put(player.getUUID(), rules);
         seen(player).until = Integer.MIN_VALUE;
+        ItemStack there = player.getInventory().items.get(slot);
+        if (place.keeps() && !before.place(slot).keeps(place.item()) && (!place.keeps(there) || there.getCount() < place.count())) {
+            tell(player, false, true, InventoryTidy.pick(player, rules, slot));
+        }
     }
 
     private static boolean large(ServerPlayer player, ItemStack item) {
@@ -101,6 +108,7 @@ public final class TidyPort {
         int tick = player.server.getTickCount();
         if (may(player) && (seen.clicked == Integer.MIN_VALUE || tick - seen.clicked >= CLICK)) {
             seen.clicked = tick;
+            seen.until = Integer.MIN_VALUE;
             tell(player, false, true, InventoryTidy.run(player, TidyBook.get(player.server).open(player), Integer.MAX_VALUE));
         }
     }
@@ -123,15 +131,24 @@ public final class TidyPort {
         }
     }
 
-    /** Tidies a little, when the player wants that and nothing they do now can be disturbed. True when something moved. */
+    /** The player may have put something in a chest, so it is worth another try. */
+    @SubscribeEvent
+    public static void onClose(PlayerContainerEvent.Close event) {
+        Seen seen = SEEN.get(event.getEntity().getUUID());
+        if (seen != null && event.getEntity() instanceof ServerPlayer) {
+            seen.until = Integer.MIN_VALUE;
+        }
+    }
+
+    /** Tidies and fills a little, when the player wants that and nothing they do now can be disturbed. True when something moved. */
     public static boolean auto(ServerPlayer player) {
         TidyRules rules = TidyBook.get(player.server).of(player.getUUID());
-        if (rules == null || !rules.auto() || !player.isAlive() || player.isSpectator() || player.isUsingItem()) {
+        if (rules == null || !rules.autoTidy() && !rules.autoFill() || !player.isAlive() || player.isSpectator() || player.isUsingItem()) {
             return false;
         }
         Seen seen = seen(player);
         if (seen.looking || player.containerMenu != player.inventoryMenu || !player.inventoryMenu.getCarried().isEmpty()
-                || !InventoryTidy.wants(player.getInventory(), rules)) {
+                || !InventoryTidy.wants(player.getInventory(), rules, rules.autoTidy(), rules.autoFill())) {
             return false;
         }
         int tick = player.server.getTickCount();
@@ -139,7 +156,7 @@ public final class TidyPort {
         if (seen.until != Integer.MIN_VALUE && tick < seen.until && looks == seen.rested || WrightportPlaces.list(player).isEmpty()) {
             return false;
         }
-        Result result = InventoryTidy.run(player, rules, STEPS);
+        Result result = InventoryTidy.run(player, rules, STEPS, rules.autoTidy(), rules.autoFill());
         boolean moved = result.stored() + result.fetched() > 0;
         // The same again would come of it until the storage or the inventory has changed.
         seen.until = result.trouble() == Trouble.NONE || moved ? Integer.MIN_VALUE : tick + REST;

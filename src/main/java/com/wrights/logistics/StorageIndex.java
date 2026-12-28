@@ -59,6 +59,8 @@ public final class StorageIndex {
     private static final Map<GlobalPos, Long> LOOKED = new HashMap<>();
     /** So long a chest that was full is taken to be full still. */
     private static final int FRESH_TICKS = 100;
+    /** The same for one that had none of an item somebody asks for. */
+    private static final int AGAIN_TICKS = 20;
     private static final List<GlobalPos> ROUND = new ArrayList<>();
     private static int roundVersion = -1;
     private static int cursor;
@@ -95,6 +97,19 @@ public final class StorageIndex {
             look(server, ledger, pos);
         }
         return !hasRoom(of(pos), stack);
+    }
+
+    /** Whether none of this lies in the chest. One that had none is looked at again after a second, as somebody may have put some in since. */
+    static boolean none(MinecraftServer server, StorageLedger ledger, GlobalPos pos, Item item) {
+        if (!of(pos).reachable() || of(pos).count(item) > 0) {
+            return false;
+        }
+        ServerLevel level = server.getLevel(pos.dimension());
+        long ago = level == null ? -1L : level.getGameTime() - LOOKED.getOrDefault(pos, Long.MIN_VALUE / 2);
+        if (ago < 0L || ago >= AGAIN_TICKS) {
+            look(server, ledger, pos);
+        }
+        return of(pos).reachable() && of(pos).count(item) == 0;
     }
 
     /** What is not known counts as room: the chest is asked itself. */

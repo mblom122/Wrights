@@ -512,7 +512,7 @@ public final class WrightsGameTestsTidyPorts {
             home.check(other.countItem(Items.COBBLESTONE) == 10 && home.has(Items.COBBLESTONE) == 0, "Not in the chest that is left");
             // Nothing for the dead.
             home.bag(9, Items.COBBLESTONE, 10);
-            TidyBook.get(home.player.server).put(home.player.getUUID(), free().with(TidyRules.Switch.AUTO, true));
+            TidyBook.get(home.player.server).put(home.player.getUUID(), free().with(TidyRules.Switch.AUTO_TIDY, true));
             PersonalHangars.open(home.player, new WrightportPlaces.Spot(WrightportPlaces.BAG, CARRIED));
             home.player.setHealth(0F);
             home.guest.send(new TidyPayloads.Now());
@@ -556,7 +556,7 @@ public final class WrightsGameTestsTidyPorts {
     public static void itStartsAgainWhenThePlayerComesToAPort(GameTestHelper helper) {
         with(helper, home -> {
             Container chest = home.chest(A, ChestRole.STORAGE, null);
-            TidyBook.get(home.player.server).put(home.player.getUUID(), free().with(TidyRules.Switch.AUTO, true));
+            TidyBook.get(home.player.server).put(home.player.getUUID(), free().with(TidyRules.Switch.AUTO_TIDY, true));
             home.bag(9, Items.COBBLESTONE, 10);
             home.stand(6);
             home.check(!TidyPort.auto(home.player), "Tidied far from the port");

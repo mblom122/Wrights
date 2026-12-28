@@ -1,8 +1,12 @@
 package com.wrights.client;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.IntFunction;
+import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
 
@@ -50,6 +54,12 @@ final class TidyView {
 
         /** Lights up a chest or a port in the world. */
         void show(BlockPos block);
+
+        /** Draws the field where the player types what to look for. */
+        void field(HoloDraw draw, Area at, boolean hover);
+
+        /** The keys go to that field, which is empty at first. */
+        void type();
     }
 
     /** What stands at the right while no place is picked. */
@@ -69,6 +79,13 @@ final class TidyView {
     record Row(Component name, Component more, boolean warns, @Nullable GlobalPos at) {
     }
 
+    /** An item that can be picked. @param stored how many lie in the player's chests, or 0 when that is not known */
+    record Offer(ItemStack item, Component name, long stored) {
+    }
+
+    /** The list to pick an item from, right under the places. */
+    private static final Area PICK = new Area(GRID_X, AREA.y() + 137, 19 * STEP, 14 + 2 * STEP + 1);
+    static final int PICKS = 38;
     private static final int ROW = 20;
     /** So many rows have room, and one less with a button under them for the rest. */
     static final int ROWS = 5;
@@ -82,9 +99,11 @@ final class TidyView {
      * @param last     what came of tidying the last time while the page is open, or null
      * @param uses     the places the storage is made of
      * @param here     the dimension the player is in, or null
+     * @param all      all items that fit what is typed
+     * @param jei      items can be dragged here from JEI
      */
     record Look(@Nullable TidyRules rules, IntFunction<ItemStack> item, int selected, @Nullable Result done, Result storage, @Nullable Result last, List<OwnStorage.Use> uses,
-            @Nullable ResourceKey<Level> here) {
+            @Nullable ResourceKey<Level> here, Supplier<List<Offer>> all, boolean jei) {
         long ports() {
             return uses.stream().filter(use -> use.kind() == OwnStorage.Kind.PORT && use.problem() == Problem.OK).count();
         }
@@ -93,8 +112,11 @@ final class TidyView {
     private final Does does;
     /** The place that shows at the right, or -1. */
     private int picked = -1;
-    /** The next click on an item says what the picked place keeps. */
+    /** The list shows, to pick what the place keeps. */
     private boolean choosing;
+    /** The list is of all items, not of those the player carries. */
+    private boolean everything;
+    private int pickPage;
     private Side side = Side.HELP;
     /** Which part of a long list shows. */
     private int page;
@@ -165,6 +187,13 @@ final class TidyView {
         for (int slot = 0; slot < TidyRules.PLACES; slot++) {
             slot(parts, look, rules, slot);
         }
+        if (picked >= 0) {
+            picked(parts, look, rules);
+        }
+        if (choosing) {
+            offers(parts, look);
+            return;
+        }
         boolean warns = warns(look);
         parts.wrapped(new Area(GRID_X, AREA.y() + 140, 166, 20), line(look), 1F, warns ? HangarView.AMBER : HoloStyle.LIGHT_CYAN).tip(warns ? line(look) : null);
         parts.button("tidy_now", new Area(GRID_X, AREA.y() + 163, 100, 20), text("now"), true, () -> {
@@ -174,12 +203,11 @@ final class TidyView {
         parts.button("tidy_uses", new Area(GRID_X + 104, AREA.y() + 163, 58, 20), text("uses"), picked < 0 && side == Side.USES, () -> turn(picked < 0 && side == Side.USES ? Side.HELP : Side.USES))
                 .tip(text("uses_tip"));
         toggle(parts, rules, Switch.TOOLS, new Area(RIGHT, AREA.y() + 154, WIDE, 13));
-        toggle(parts, rules, Switch.AUTO, new Area(RIGHT, AREA.y() + 170, WIDE, 13));
-        if (picked >= 0) {
-            picked(parts, look, rules);
-        } else if (side == Side.HELP) {
+        toggle(parts, rules, Switch.AUTO_TIDY, new Area(RIGHT, AREA.y() + 170, WIDE / 2 - 1, 13));
+        toggle(parts, rules, Switch.AUTO_FILL, new Area(RIGHT + WIDE / 2 + 1, AREA.y() + 170, WIDE / 2 - 1, 13));
+        if (picked < 0 && side == Side.HELP) {
             help(parts);
-        } else {
+        } else if (picked < 0) {
             List<Row> went = side == Side.WENT && look.last() != null ? went(look) : List.of();
             list(parts, look, went.isEmpty() ? text("uses_title") : text("went_title"), went.isEmpty() ? uses(look) : went);
         }
@@ -225,6 +253,12 @@ final class TidyView {
             rows.add(new Row(went.at().isEmpty() ? text("use_digital") : went.name(), more, false, went.at().orElse(null)));
         }
         return rows;
+    }
+
+    /** Why that place is not as the player wants it, or null. */
+    @Nullable
+    private static Stay stay(Look look, int slot) {
+        return look.last() == null ? null : look.last().stays().stream().filter(each -> each.slot() == slot && !about(look, each).isEmpty()).findFirst().orElse(null);
     }
 
     /** What a place that is not as it should be is about, or nothing when that has changed since. */
@@ -287,15 +321,15 @@ final class TidyView {
         Place place = rules.place(slot);
         ItemStack there = look.item().apply(slot);
         boolean held = slot == look.selected();
-        boolean off = !rules.covers(slot) || held;
-        var tip = name(slot).copy().append(": ").append(mode(place.mode())).append("\n").append(held ? text("held") : !rules.covers(slot) ? text("part_off") : about(place.mode()));
+        boolean off = !rules.covers(slot) || held && !place.keeps();
+        var tip = name(slot).copy().append(": ").append(mode(place.mode())).append("\n").append(!rules.covers(slot) ? text("part_off") : held ? held(place) : about(place.mode()));
         if (place.keeps()) {
             tip.append("\n").append(text("keeps", place.count(), place.item().getHoverName()));
         }
         if (!there.isEmpty() && place.mode() == Mode.FREE && rules.stays(there)) {
             tip.append("\n").append(text("stays"));
         }
-        Stay stay = look.last() == null ? null : look.last().stays().stream().filter(each -> each.slot() == slot && !about(look, each).isEmpty()).findFirst().orElse(null);
+        Stay stay = stay(look, slot);
         if (stay != null) {
             tip.append("\n").append(why(stay.why()).copy().withStyle(net.minecraft.ChatFormatting.GOLD));
         }
@@ -325,7 +359,7 @@ final class TidyView {
                     draw.text(count, at.x() + 2, at.y() + 2, wide, 0.75F, HoloStyle.CYAN);
                 }
             });
-        }).click(() -> pick(slot, there)).tip(tip.append("\n").append(text("place_tip")));
+        }).click(() -> pick(slot)).tip(tip.append("\n").append(text("place_tip")));
     }
 
     private static int edge(Mode mode) {
@@ -336,13 +370,63 @@ final class TidyView {
         };
     }
 
-    private void pick(int slot, ItemStack there) {
-        if (choosing && !there.isEmpty()) {
-            does.place(picked, Place.keep(there, slot == picked ? there.getCount() : there.getMaxStackSize()));
-        } else {
-            picked = slot;
-        }
+    private static Component held(Place place) {
+        return text(place.keeps() ? "held_keep" : "held");
+    }
+
+    private void pick(int slot) {
+        picked = slot;
         choosing = false;
+    }
+
+    /** That place is to hold a stack of this. What it holds of it already stays as it is. */
+    private void keep(int slot, ItemStack item, TidyRules rules) {
+        pick(slot);
+        if (!rules.place(slot).keeps(item)) {
+            does.place(slot, Place.stack(item));
+        }
+    }
+
+    /** Closes the list to pick from. False when it does not show. */
+    boolean back() {
+        boolean was = choosing;
+        choosing = false;
+        return was;
+    }
+
+    boolean choosing() {
+        return choosing;
+    }
+
+    /** Something else is typed. */
+    void searched() {
+        pickPage = 0;
+    }
+
+    /** Where JEI can drop an item: on each place, and on the list for the picked one. */
+    Map<Area, Consumer<ItemStack>> ghosts(Look look) {
+        TidyRules rules = look.rules();
+        if (rules == null) {
+            return Map.of();
+        }
+        Map<Area, Consumer<ItemStack>> spots = new LinkedHashMap<>();
+        for (int slot = 0; slot < TidyRules.PLACES; slot++) {
+            int at = slot;
+            spots.put(place(slot), item -> keep(at, item, rules));
+        }
+        if (choosing) {
+            spots.put(PICK, item -> keep(picked, item, rules));
+        }
+        return spots;
+    }
+
+    /** Turns the pages of the list. */
+    boolean wheel(double x, double y, double turn) {
+        if (!choosing || !PICK.has(x, y)) {
+            return false;
+        }
+        pickPage -= (int) Math.signum(turn);
+        return true;
     }
 
     /** A right-click locks a place, or frees it. True when it was on one. */
@@ -393,8 +477,14 @@ final class TidyView {
         parts.choice("mode", new Area(RIGHT, y + 14, WIDE, 20), choosing ? Mode.KEEP.ordinal() : place.mode().ordinal(), index -> choose(Mode.values()[index], place, there), names);
         int under = y + 40;
         if (choosing) {
-            parts.wrapped(new Area(RIGHT, under, WIDE, 40), text("choose"), 1F, HangarView.AMBER);
-        } else if (place.keeps()) {
+            parts.wrapped(new Area(RIGHT, under, WIDE, 30), text(look.jei() ? "choose_jei" : "choose"), 1F, HoloStyle.LIGHT_CYAN);
+            if (!there.isEmpty()) {
+                parts.wrapped(new Area(RIGHT, under + 30, WIDE, 20), text("choose_goes"), 1F, HangarView.AMBER);
+            }
+            parts.button("cancel", new Area(RIGHT, under + 51, WIDE, 14), text("cancel"), false, this::back);
+            return;
+        }
+        if (place.keeps()) {
             kept(parts, place, under);
         } else {
             parts.wrapped(new Area(RIGHT, under, WIDE, 30), about(place.mode()), 1F, HoloStyle.LIGHT_CYAN);
@@ -402,14 +492,20 @@ final class TidyView {
                 parts.wrapped(new Area(RIGHT, under + 30, WIDE, 20), text("stays"), 1F, HoloStyle.MUTED);
             }
         }
-        if (picked == look.selected() || !rules.covers(picked)) {
-            parts.wrapped(new Area(RIGHT, AREA.y() + 134, WIDE, 20), text(picked == look.selected() ? "held" : "part_off"), 1F, HangarView.AMBER);
+        Stay stay = stay(look, picked);
+        Component note = stay != null ? why(stay.why()) : !rules.covers(picked) ? text("part_off") : picked == look.selected() ? held(place) : null;
+        if (note != null) {
+            parts.wrapped(new Area(RIGHT, AREA.y() + 134, WIDE, 20), note, 1F, stay == null && place.keeps() && rules.covers(picked) ? HoloStyle.MUTED : HangarView.AMBER);
         }
     }
 
     private void choose(Mode mode, Place place, ItemStack there) {
-        choosing = mode == Mode.KEEP && !place.keeps() && there.isEmpty();
-        if (!choosing && mode != place.mode()) {
+        choosing = false;
+        if (mode == Mode.KEEP && !place.keeps() && there.isEmpty()) {
+            offer();
+            return;
+        }
+        if (mode != place.mode()) {
             does.place(picked, Place.of(mode, there, there.getCount()));
         }
     }
@@ -429,7 +525,74 @@ final class TidyView {
         });
         amount(parts, "more", new Area(RIGHT + 60, row, 20, 20), Component.literal("+"), slot, place, () -> place.count() + WrightsUi.nudgeStep());
         amount(parts, "stack", new Area(RIGHT + 86, row, WIDE - 86, 20), text("stack"), slot, place, () -> most).tip(text("stack_tip", most));
-        parts.button("other", new Area(RIGHT, row + 22, WIDE, 20), text("other"), false, () -> choosing = true).tip(text("choose"));
+        parts.button("other", new Area(RIGHT, row + 22, WIDE, 20), text("other"), false, this::offer).tip(text("other_tip"));
+    }
+
+    // ------------------------------------------------------------------ the list to pick from
+
+    private void offer() {
+        choosing = true;
+        everything = false;
+        pickPage = 0;
+    }
+
+    /** One of each kind the player carries, in the order of the places. */
+    private static List<Offer> carried(Look look) {
+        List<Offer> kinds = new ArrayList<>();
+        for (int i = 0; i < TidyRules.PLACES; i++) {
+            ItemStack there = look.item().apply((i + TidyRules.HOTBAR) % TidyRules.PLACES);
+            if (!there.isEmpty() && kinds.stream().noneMatch(one -> ItemStack.isSameItemSameComponents(one.item(), there))) {
+                kinds.add(new Offer(there.copyWithCount(1), there.getHoverName(), 0));
+            }
+        }
+        return kinds;
+    }
+
+    private void offers(MenuParts parts, Look look) {
+        List<Offer> carried = carried(look);
+        boolean all = everything || carried.isEmpty();
+        List<Offer> offers = all ? look.all().get() : carried;
+        parts.button("pick_carried", new Area(PICK.x(), PICK.y(), 60, 14), text("pick_carried"), !all, () -> tab(false)).lock(carried.isEmpty() ? text("pick_none") : null);
+        parts.button("pick_all", new Area(PICK.x() + 62, PICK.y(), 60, 14), text("pick_all"), all, () -> tab(true));
+        if (all) {
+            parts.add("pick_search", new Area(PICK.x() + 126, PICK.y(), 122, 14), does::field).click(does::type);
+        }
+        int pages = Math.max(1, Math.ceilDiv(offers.size(), PICKS));
+        pickPage = Math.clamp(pickPage, 0, pages - 1);
+        if (pages > 1) {
+            parts.button("pick_back", new Area(PICK.x() + 256, PICK.y(), 16, 14), Component.literal("<"), false, () -> pickPage--).lock(pickPage == 0 ? Component.translatable("menu.wrights.storage_first_page") : null);
+            parts.centered(new Area(PICK.x() + 274, PICK.y() + 3, 48, 9), Component.translatable("menu.wrights.storage_page", pickPage + 1, pages), 0.9F, HoloStyle.TEXT);
+            parts.button("pick_next", new Area(PICK.x() + 324, PICK.y(), 16, 14), Component.literal(">"), false, () -> pickPage++)
+                    .lock(pickPage == pages - 1 ? Component.translatable("menu.wrights.storage_last_page") : null);
+        }
+        if (offers.isEmpty()) {
+            parts.centered(new Area(PICK.x(), PICK.y() + 28, PICK.w(), 10), Component.translatable("menu.wrights.storage_no_match"), 1F, HoloStyle.MUTED);
+        }
+        for (int i = 0; i < PICKS && pickPage * PICKS + i < offers.size(); i++) {
+            offer(parts, look, offers.get(pickPage * PICKS + i), i, new Area(PICK.x() + i % 19 * STEP, PICK.y() + 15 + i / 19 * STEP, STEP - 1, STEP - 1));
+        }
+    }
+
+    private void tab(boolean all) {
+        everything = all;
+        pickPage = 0;
+        if (all) {
+            does.type();
+        }
+    }
+
+    private void offer(MenuParts parts, Look look, Offer offer, int index, Area cell) {
+        parts.add("pick_" + index, cell, (draw, at, hover) -> {
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
+            draw.item(offer.item(), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 14);
+            if (offer.stored() > 0) {
+                Component many = Component.literal(StoragePage.shortCount(offer.stored()));
+                MenuParts.overItems(draw, () -> {
+                    float wide = Math.min(at.w() - 2, draw.font.width(many) * 0.6F);
+                    draw.text(many, at.x() + at.w() - 1 - wide, at.y() + at.h() - 6, wide, 0.6F, HoloStyle.TEXT);
+                });
+            }
+        }).click(() -> keep(picked, offer.item(), look.rules())).tip(offer.name().copy().append("\n").append(text("pick_tip")));
     }
 
     private MenuParts.Part amount(MenuParts parts, String id, Area area, Component label, int slot, Place place, java.util.function.IntSupplier count) {

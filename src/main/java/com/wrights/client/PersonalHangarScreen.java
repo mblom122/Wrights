@@ -1,9 +1,16 @@
 package com.wrights.client;
 
+import java.util.List;
+import java.util.Optional;
+
+import javax.annotation.Nullable;
 
 import net.minecraft.Util;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -23,6 +30,7 @@ import com.wrights.item.PortItems;
 import com.wrights.item.PortUpgrades;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.network.StoragePayloads;
 import com.wrights.network.TidyPayloads;
 import com.wrights.tidy.TidyRules;
 
@@ -30,7 +38,14 @@ import com.wrights.tidy.TidyRules;
 public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
     private static final int PLACES = PortUpgrades.Kind.BAYS.slot() + 1;
 
-    private final PersonalView view = new PersonalView(this, new TidyView(new Tidy()), this::tidyLook);
+    private final TidyView tidy = new TidyView(new Tidy());
+    private final PersonalView view = new PersonalView(this, tidy, this::tidyLook);
+    private final ItemSearch items = new ItemSearch();
+    private List<ResourceLocation> found = List.of();
+    private List<TidyView.Offer> offers = List.of();
+    /** Where the player types which item to look for on the Tidy page. The page draws it. */
+    @Nullable
+    private EditBox search;
     private int tidyTicks;
 
     public PersonalHangarScreen(PersonalHangarMenu menu, Inventory inventory, Component title) {
@@ -42,6 +57,13 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
     protected void init() {
         super.init();
         hold(true);
+        if (search == null) {
+            search = new EditBox(font, 0, 0, 100, 10, Component.translatable("menu.wrights.search"));
+            search.setBordered(false);
+            search.setHint(Component.translatable("menu.wrights.search").withColor(HoloStyle.MUTED & 0xFFFFFF));
+            search.setMaxLength(32);
+            search.setResponder(typed -> tidy.searched());
+        }
     }
 
     @Override
@@ -96,6 +118,9 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
                 true, PortChestLine.of(chest(), minecraft.player.blockPosition()), null, WrightportBounds.personalShowing(), com.wrights.item.ControllerItem.isReady(minecraft.player), false, null, false, notice(), PortStock.RESEARCH, PortStock::upgrade, PortStock.now()),
                 FusionCore.running(port), Util.getMillis(), down);
         menu.showSlots(view.slotsShown());
+        if (typing() && !(view.tidying() && tidy.choosing())) {
+            setFocused(null);
+        }
         checkNaming();
     }
 
@@ -107,6 +132,22 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
         public void opened() {
             TidyState.forget();
             PacketDistributor.sendToServer(new TidyPayloads.Ask(true));
+            // What the chests hold comes first in the list to pick from.
+            PacketDistributor.sendToServer(new StoragePayloads.PageAsk(Optional.empty(), true, 0));
+        }
+
+        @Override
+        public void field(HoloDraw draw, Area at, boolean hover) {
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, typing() ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
+            search.setX(at.x() + 4);
+            search.setY(at.y() + 3);
+            search.setWidth(at.w() - 8);
+            search.render(draw.graphics, 0, 0, 0F);
+        }
+
+        @Override
+        public void type() {
+            setFocused(search);
         }
 
         @Override
@@ -139,7 +180,61 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
 
     private TidyView.Look tidyLook() {
         Inventory inventory = minecraft.player.getInventory();
-        return new TidyView.Look(TidyState.rules(), inventory::getItem, inventory.selected, TidyState.done(), TidyState.storage(), TidyState.last(), TidyState.uses(), minecraft.player.level().dimension());
+        return new TidyView.Look(TidyState.rules(), inventory::getItem, inventory.selected, TidyState.done(), TidyState.storage(), TidyState.last(), TidyState.uses(), minecraft.player.level().dimension(),
+                this::offers, net.neoforged.fml.ModList.get().isLoaded("jei"));
+    }
+
+    /** All items that fit what is typed. */
+    private List<TidyView.Offer> offers() {
+        List<ResourceLocation> now = items.kinds(search.getValue());
+        if (now != found) {
+            found = now;
+            offers = now.stream().map(item -> {
+                ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(item));
+                return new TidyView.Offer(stack, stack.getHoverName(), items.stored(item));
+            }).toList();
+        }
+        return offers;
+    }
+
+    private boolean typing() {
+        return search != null && getFocused() == search;
+    }
+
+    /** Where JEI can drop an item in the window. */
+    public List<GhostSpot> ghostSpots() {
+        return GhostSpot.of(this, layout, view.ghosts());
+    }
+
+    @Override
+    protected boolean besideJei() {
+        return view.tidying();
+    }
+
+    @Override
+    protected boolean pressed(double x, double y, int button) {
+        if (typing()) {
+            setFocused(null);
+        }
+        return super.pressed(x, y, button);
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int modifiers) {
+        if (!typing()) {
+            return super.keyPressed(key, scan, modifiers);
+        }
+        if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            setFocused(null);
+        } else {
+            search.keyPressed(key, scan, modifiers);
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        return view.wheel(layout.toCanvasX(mouseX), layout.toCanvasY(mouseY), scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     /** The page tells when the storage goes away or comes back while it is open. */

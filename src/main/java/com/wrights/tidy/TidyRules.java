@@ -20,11 +20,12 @@ import com.wrights.item.WrightItem;
  *
  * @param inventory the 27 places of the inventory are tidied
  * @param hotbar    the 9 places of the hotbar are
- * @param auto      it is done now and then without being asked
+ * @param autoTidy  what should not be there is sent away now and then without being asked
+ * @param autoFill  the places that keep an item are filled now and then without being asked
  * @param tools     what does not stack, such as tools, is left alone also in a free place
  * @param places    one for each place, numbered as the game does: the hotbar first
  */
-public record TidyRules(boolean inventory, boolean hotbar, boolean auto, boolean tools, List<Place> places) {
+public record TidyRules(boolean inventory, boolean hotbar, boolean autoTidy, boolean autoFill, boolean tools, List<Place> places) {
     public static final int HOTBAR = 9;
     public static final int PLACES = 36;
     /** An item with more data than this, in bytes, is not remembered. */
@@ -55,7 +56,7 @@ public record TidyRules(boolean inventory, boolean hotbar, boolean auto, boolean
 
     /** The switches of the page. */
     public enum Switch {
-        INVENTORY, HOTBAR, AUTO, TOOLS
+        INVENTORY, HOTBAR, AUTO_TIDY, AUTO_FILL, TOOLS
     }
 
     /**
@@ -71,6 +72,11 @@ public record TidyRules(boolean inventory, boolean hotbar, boolean auto, boolean
         /** Without an item there is nothing to keep, and the place is locked. No more than a stack is kept. */
         public static Place keep(ItemStack item, int count) {
             return item.isEmpty() ? LOCKED : new Place(Mode.KEEP, item.copyWithCount(1), Math.clamp(count, 1, item.getMaxStackSize()));
+        }
+
+        /** A whole stack of it is kept. */
+        public static Place stack(ItemStack item) {
+            return item.isEmpty() ? LOCKED : keep(item, item.getMaxStackSize());
         }
 
         public static Place of(Mode mode, ItemStack item, int count) {
@@ -104,7 +110,7 @@ public record TidyRules(boolean inventory, boolean hotbar, boolean auto, boolean
             ItemStack stack = items.get(slot);
             places.add(slot < HOTBAR || always(stack) || single(stack) ? Place.LOCKED : Place.FREE);
         }
-        return new TidyRules(true, true, false, true, places);
+        return new TidyRules(true, true, false, false, true, places);
     }
 
     /** A player's ports, wrights and controller never go to the storage by themselves. */
@@ -136,21 +142,22 @@ public record TidyRules(boolean inventory, boolean hotbar, boolean auto, boolean
     public TidyRules with(int slot, Place place) {
         List<Place> next = new ArrayList<>(places);
         next.set(slot, place);
-        return new TidyRules(inventory, hotbar, auto, tools, next);
+        return new TidyRules(inventory, hotbar, autoTidy, autoFill, tools, next);
     }
 
     public boolean on(Switch which) {
         return switch (which) {
             case INVENTORY -> inventory;
             case HOTBAR -> hotbar;
-            case AUTO -> auto;
+            case AUTO_TIDY -> autoTidy;
+            case AUTO_FILL -> autoFill;
             case TOOLS -> tools;
         };
     }
 
     public TidyRules with(Switch which, boolean on) {
-        return new TidyRules(which == Switch.INVENTORY ? on : inventory, which == Switch.HOTBAR ? on : hotbar, which == Switch.AUTO ? on : auto,
-                which == Switch.TOOLS ? on : tools, places);
+        return new TidyRules(which == Switch.INVENTORY ? on : inventory, which == Switch.HOTBAR ? on : hotbar, which == Switch.AUTO_TIDY ? on : autoTidy,
+                which == Switch.AUTO_FILL ? on : autoFill, which == Switch.TOOLS ? on : tools, places);
     }
 
     // ------------------------------------------------------------------ saved and sent
@@ -183,7 +190,9 @@ public record TidyRules(boolean inventory, boolean hotbar, boolean auto, boolean
             places.set(slot, Place.of(Mode.byId(one.getString("mode")), one.contains("item") ? ItemStack.parseOptional(registries, one.getCompound("item")) : ItemStack.EMPTY,
                     one.getInt("count")));
         }
-        return new TidyRules(tag.getBoolean("inventory"), tag.getBoolean("hotbar"), tag.getBoolean("auto"), !tag.contains("tools") || tag.getBoolean("tools"), places);
+        // Before there were two switches, one did both.
+        boolean both = tag.getBoolean("auto");
+        return new TidyRules(tag.getBoolean("inventory"), tag.getBoolean("hotbar"), both || tag.getBoolean("auto_tidy"), both || tag.getBoolean("auto_fill"), !tag.contains("tools") || tag.getBoolean("tools"), places);
     }
 
     public void write(RegistryFriendlyByteBuf buf) {
@@ -196,13 +205,14 @@ public record TidyRules(boolean inventory, boolean hotbar, boolean auto, boolean
     public static TidyRules read(RegistryFriendlyByteBuf buf) {
         boolean inventory = buf.readBoolean();
         boolean hotbar = buf.readBoolean();
-        boolean auto = buf.readBoolean();
+        boolean autoTidy = buf.readBoolean();
+        boolean autoFill = buf.readBoolean();
         boolean tools = buf.readBoolean();
         List<Place> places = new ArrayList<>();
         for (int slot = 0; slot < PLACES; slot++) {
             places.add(readPlace(buf));
         }
-        return new TidyRules(inventory, hotbar, auto, tools, places);
+        return new TidyRules(inventory, hotbar, autoTidy, autoFill, tools, places);
     }
 
     public static void writePlace(RegistryFriendlyByteBuf buf, Place place) {

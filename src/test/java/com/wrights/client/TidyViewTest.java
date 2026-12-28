@@ -69,6 +69,15 @@ class TidyViewTest {
         public void show(net.minecraft.core.BlockPos block) {
             did.add("show " + block.toShortString());
         }
+
+        @Override
+        public void field(HoloDraw draw, Area at, boolean hover) {
+        }
+
+        @Override
+        public void type() {
+            did.add("type");
+        }
     }
 
     private final Kept kept = new Kept();
@@ -76,6 +85,8 @@ class TidyViewTest {
     private final MenuParts parts = new MenuParts();
     private Result last;
     private List<Use> uses = List.of();
+    /** How many items fit what is typed. There are no real items in a unit test. */
+    private static int fits = 100;
 
     /** As it is for a player who opens the page with nothing on them. */
     private static TidyRules rules() {
@@ -91,7 +102,8 @@ class TidyViewTest {
     }
 
     private static TidyView.Look look(TidyRules rules, Result done, Result last, List<Use> uses) {
-        return new TidyView.Look(rules, slot -> ItemStack.EMPTY, 0, done, FINE, last, uses, net.minecraft.world.level.Level.OVERWORLD);
+        return new TidyView.Look(rules, slot -> ItemStack.EMPTY, 0, done, FINE, last, uses, net.minecraft.world.level.Level.OVERWORLD,
+                () -> java.util.Collections.nCopies(fits, new TidyView.Offer(ItemStack.EMPTY, Component.literal("Item"), 0)), true);
     }
 
     private void list() {
@@ -117,7 +129,7 @@ class TidyViewTest {
             assertEquals(slot < TidyRules.HOTBAR ? Mode.LOCKED : Mode.FREE, rules.place(slot).mode());
         }
         assertTrue(rules.inventory() && rules.hotbar() && rules.tools());
-        assertFalse(rules.auto());
+        assertFalse(rules.autoTidy() || rules.autoFill());
     }
 
     @Test
@@ -154,9 +166,90 @@ class TidyViewTest {
         assertFalse(part("tidy_now").locked());
         click("tidy_hotbar");
         assertTrue(part("tidy_now").locked());
-        click("tidy_auto");
+        click("tidy_auto_tidy");
+        click("tidy_auto_fill");
+        click("tidy_auto_tidy");
         click("tidy_tools");
-        assertEquals(List.of("now", "INVENTORY false", "HOTBAR false", "AUTO true", "TOOLS false"), kept.did);
+        assertEquals(List.of("now", "INVENTORY false", "HOTBAR false", "AUTO_TIDY true", "AUTO_FILL true", "AUTO_TIDY false", "TOOLS false"), kept.did);
+    }
+
+    private boolean shows(String id) {
+        list();
+        return parts.all().stream().anyMatch(one -> one.id().equals(id));
+    }
+
+    /** Keep on an empty place opens the list under the places. Every page of it fits, and what is clicked goes to the picked place. */
+    @Test
+    void anItemIsPickedFromTheList() {
+        fits = 2 * TidyView.PICKS + 1;
+        click("place_12");
+        assertFalse(shows("pick_all"));
+        click("mode/" + Mode.KEEP.ordinal());
+        // With nothing in the inventory all items show at once.
+        assertTrue(part("pick_carried").locked() && shows("pick_search") && !shows("tidy_now"), "The list does not show");
+        assertTrue(part("pick_back").locked() && shows("pick_" + (TidyView.PICKS - 1)));
+        click("pick_next");
+        click("pick_next");
+        assertTrue(part("pick_next").locked() && shows("pick_0") && !shows("pick_1"));
+        Area at = part("pick_0").area();
+        assertTrue(view.wheel(at.x() + 2, at.y() + 2, 1) && shows("pick_1"), "The wheel does not turn the page");
+        view.searched();
+        assertTrue(part("pick_back").locked(), "Another search does not start at the first page");
+        click("pick_search");
+        assertEquals("type", kept.did.getLast());
+        click("pick_3");
+        // An empty item keeps nothing, and the place is locked: enough to see which place was set.
+        assertEquals("12 LOCKED", kept.did.getLast());
+        assertFalse(shows("pick_all"), "The list stays open");
+        assertFalse(view.wheel(at.x() + 2, at.y() + 2, 1));
+        fits = 0;
+        click("place_13");
+        click("mode/" + Mode.KEEP.ordinal());
+        assertFalse(shows("pick_next") || shows("pick_0"));
+    }
+
+    /** Another place, Cancel, and going back each close the list and set nothing. */
+    @Test
+    void theListClosesWithoutSettingAnything() {
+        click("place_12");
+        for (String close : List.of("place_13", "cancel", "back")) {
+            click("mode/" + Mode.KEEP.ordinal());
+            assertTrue(shows("pick_all"), close);
+            if (close.equals("back")) {
+                assertTrue(view.back());
+                assertFalse(view.back(), "Back only closes the list the first time");
+            } else {
+                click(close);
+            }
+            assertFalse(shows("pick_all"), close);
+        }
+        assertTrue(kept.did.stream().allMatch(did -> did.equals("type")), kept.did.toString());
+    }
+
+    /** From JEI an item can be dropped on every place, and on the open list for the picked place. */
+    @Test
+    void anItemIsDroppedOnAPlace() {
+        var spots = view.ghosts(look(kept.rules, null));
+        assertEquals(TidyRules.PLACES, spots.size());
+        spots.get(TidyView.place(7)).accept(ItemStack.EMPTY);
+        assertEquals("7 LOCKED", kept.did.getLast());
+        click("mode/" + Mode.KEEP.ordinal());
+        var open = view.ghosts(look(kept.rules, null));
+        assertEquals(TidyRules.PLACES + 1, open.size());
+        open.keySet().stream().filter(at -> !spots.containsKey(at)).forEach(at -> open.get(at).accept(ItemStack.EMPTY));
+        assertEquals(List.of("7 LOCKED", "7 LOCKED"), kept.did);
+        assertTrue(view.ghosts(look(null, null)).isEmpty());
+    }
+
+    @Test
+    void theTextsOfTheListAndTheSwitchesAreThere() {
+        for (String key : List.of("choose", "choose_jei", "choose_goes", "cancel", "pick_carried", "pick_all", "pick_none", "pick_tip", "other", "other_tip", "held", "held_keep")) {
+            assertTrue(com.wrights.TestLang.has("screen.wrights.tidy_" + key), key);
+        }
+        for (TidyRules.Switch each : TidyRules.Switch.values()) {
+            String key = "screen.wrights.tidy_switch_" + each.name().toLowerCase();
+            assertTrue(com.wrights.TestLang.has(key) && com.wrights.TestLang.has(key + "_tip"), key);
+        }
     }
 
     @Test

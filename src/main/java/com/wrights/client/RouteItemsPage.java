@@ -1,10 +1,6 @@
 package com.wrights.client;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 
 import org.jetbrains.annotations.Nullable;
@@ -15,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.logistics.ChestFilter;
@@ -42,12 +37,7 @@ final class RouteItemsPage implements MenuPage {
     private int page;
     private int scroll;
     private boolean asked;
-    /** The kinds shown, for that search and that many known to lie in chests. */
-    private List<ResourceLocation> shown = List.of();
-    private String shownFor = "\0";
-    private int shownWith = -1;
-    private Map<ResourceLocation, Long> counts = Map.of();
-    private final Map<ResourceLocation, String> names = new java.util.HashMap<>();
+    private final ItemSearch search = new ItemSearch();
 
     /** @param tags an item is clicked to choose one of its item tags */
     RouteItemsPage(RoutineWorld world, ItemPicks draft, boolean tags) {
@@ -88,29 +78,6 @@ final class RouteItemsPage implements MenuPage {
         return Component.translatable("menu.wrights.storage_pick_done");
     }
 
-    private List<ResourceLocation> kinds() {
-        Map<ResourceLocation, Long> held = StoragePage.totals();
-        String wanted = query.strip().toLowerCase(Locale.ROOT);
-        if (wanted.equals(shownFor) && held.size() == shownWith) {
-            return shown;
-        }
-        Map<ResourceLocation, Boolean> found = new LinkedHashMap<>();
-        held.keySet().forEach(item -> add(found, item, wanted));
-        BuiltInRegistries.ITEM.keySet().forEach(item -> add(found, item, wanted));
-        shown = new ArrayList<>(found.keySet());
-        shownFor = wanted;
-        shownWith = held.size();
-        counts = held;
-        return shown;
-    }
-
-    private void add(Map<ResourceLocation, Boolean> found, ResourceLocation item, String wanted) {
-        if (BuiltInRegistries.ITEM.get(item) != Items.AIR
-                && (wanted.isEmpty() || item.getPath().contains(wanted) || names.computeIfAbsent(item, id -> StorageTool.itemName(id).toLowerCase(Locale.ROOT)).contains(wanted))) {
-            found.put(item, true);
-        }
-    }
-
     @Override
     public void parts(MenuParts parts) {
         picked(parts);
@@ -118,7 +85,7 @@ final class RouteItemsPage implements MenuPage {
             tagsOf(parts, tagOf);
             return;
         }
-        List<ResourceLocation> kinds = kinds();
+        List<ResourceLocation> kinds = search.kinds(query);
         int columns = GRID.w() / CELL;
         int each = columns * (GRID.h() / CELL);
         int pages = Math.max(1, Math.ceilDiv(kinds.size(), each));
@@ -140,7 +107,7 @@ final class RouteItemsPage implements MenuPage {
     private void item(MenuParts parts, ResourceLocation item, Area cell) {
         ChestFilter.Rule rule = ChestFilter.Rule.take(item);
         boolean on = !tags && draft.has(rule);
-        long count = counts.getOrDefault(item, 0L);
+        long count = search.stored(item);
         String name = StorageTool.itemName(item);
         Component tip = Component.translatable(tags ? "menu.wrights.storage_item_tags" : on ? "menu.wrights.route_item_drop" : "menu.wrights.route_item_add", name);
         parts.add("item/" + item, cell, (draw, at, hover) -> {

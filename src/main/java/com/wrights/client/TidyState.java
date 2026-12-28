@@ -99,7 +99,8 @@ public final class TidyState {
             looking = false;
             return;
         }
-        boolean now = game.screen instanceof AbstractContainerScreen<?> && game.player.containerMenu == game.player.inventoryMenu;
+        boolean now = game.screen instanceof AbstractContainerScreen<?>
+                && (game.player.containerMenu == game.player.inventoryMenu || game.screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen);
         if (now != looking) {
             looking = now;
             PacketDistributor.sendToServer(new TidyPayloads.Looking(now));

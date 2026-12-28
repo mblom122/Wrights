@@ -383,7 +383,8 @@ public final class OwnStorage {
         int got = gives ? outOf(ChestSpots.normal(player.server.getLevel(bound.dimension()), bound.pos()), chest, like, count) : 0;
         List<ChestTag> chests = NetStock.feeding(net, bound);
         // Chests that held none of it when they were last looked at are not opened.
-        chests.removeIf(each -> StorageIndex.of(each.pos()).reachable() && StorageIndex.of(each.pos()).count(like.getItem()) == 0);
+        StorageLedger ledger = StorageLedger.get(player.server);
+        chests.removeIf(each -> StorageIndex.none(player.server, ledger, each.pos(), like.getItem()));
         chests.sort(Comparator.<ChestTag>comparingInt(each -> each.role() == ChestRole.STORAGE ? 0 : 1)
                 .thenComparing(Comparator.comparingInt(ChestTag::priority).reversed()).thenComparingDouble(this::away));
         for (ChestTag each : chests) {

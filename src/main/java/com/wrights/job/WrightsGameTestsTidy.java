@@ -482,13 +482,13 @@ public final class WrightsGameTestsTidy {
             TidyBook book = TidyBook.get(player.server);
             guest.send(new TidyPayloads.Ask(true));
             guest.send(new TidyPayloads.Set(20, Place.LOCKED));
-            guest.send(new TidyPayloads.Turn(TidyRules.Switch.AUTO, true));
+            guest.send(new TidyPayloads.Turn(TidyRules.Switch.AUTO_TIDY, true));
             guest.send(new TidyPayloads.Now());
             helper.assertTrue(book.of(player.getUUID()) == null && chest.isEmpty(), "It was done without the screen of the port");
             open(player);
             guest.send(new TidyPayloads.Ask(true));
             TidyRules rules = book.of(player.getUUID());
-            helper.assertTrue(rules != null && !rules.auto() && rules.tools(), "It does not start safe");
+            helper.assertTrue(rules != null && !rules.autoTidy() && !rules.autoFill() && rules.tools(), "It does not start safe");
             for (int slot = 0; slot < TidyRules.PLACES; slot++) {
                 boolean locked = slot < TidyRules.HOTBAR || slot == 12 || slot == PORT;
                 helper.assertTrue((rules.place(slot).mode() == Mode.LOCKED) == locked, "Place " + slot + " starts " + rules.place(slot).mode());
@@ -515,6 +515,106 @@ public final class WrightsGameTestsTidy {
         });
     }
 
+    // ------------------------------------------------------------------ another item for a place
+
+    /** A chest with torches, and the rules with torches for the place. */
+    private static TidyRules torches(int slot) {
+        return free().with(slot, Place.keep(new ItemStack(Items.TORCH), 64));
+    }
+
+    /** What lies there goes to the storage first. The rest of the inventory is left alone, and nothing is lost. */
+    @GameTest(template = "test_empty")
+    public static void anotherItemForAPlaceClearsAndFillsIt(GameTestHelper helper) {
+        with(helper, guest -> {
+            ServerPlayer player = guest.player();
+            var bag = player.getInventory();
+            Container chest = WrightsGameTestsStorage.barrel(helper, CHEST, new ItemStack(Items.TORCH, 64), new ItemStack(Items.TORCH, 20));
+            bind(helper, player, CHEST);
+            bag.setItem(12, new ItemStack(Items.COBBLESTONE, 40));
+            bag.setItem(20, new ItemStack(Items.GRAVEL, 8));
+            bag.setItem(21, new ItemStack(Items.TORCH, 6));
+            TidyBook.get(player.server).put(player.getUUID(), free().with(21, Place.LOCKED));
+            open(player);
+            guest.send(new TidyPayloads.Set(12, Place.keep(new ItemStack(Items.TORCH), 64)));
+            lies(helper, player, 12, new ItemStack(Items.TORCH, 64));
+            lies(helper, player, 20, new ItemStack(Items.GRAVEL, 8));
+            lies(helper, player, 21, new ItemStack(Items.TORCH, 6));
+            helper.assertTrue(chest.countItem(Items.COBBLESTONE) == 40 && chest.countItem(Items.TORCH) == 20, "The chest has " + chest.countItem(Items.COBBLESTONE) + " and " + chest.countItem(Items.TORCH));
+            // Another amount of the same item is no other item.
+            guest.send(new TidyPayloads.Set(12, Place.keep(new ItemStack(Items.TORCH), 10)));
+            lies(helper, player, 12, new ItemStack(Items.TORCH, 64));
+            // Back again: the torches go, and the 40 come.
+            guest.send(new TidyPayloads.Set(12, Place.keep(new ItemStack(Items.COBBLESTONE), 64)));
+            lies(helper, player, 12, new ItemStack(Items.COBBLESTONE, 40));
+            same(helper, "torches in the chest", chest.countItem(Items.TORCH), 84);
+            // Without the screen of the port nothing is set and nothing moves.
+            player.closeContainer();
+            guest.send(new TidyPayloads.Set(12, Place.keep(new ItemStack(Items.TORCH), 64)));
+            lies(helper, player, 12, new ItemStack(Items.COBBLESTONE, 40));
+        });
+    }
+
+    /** What finds no room stays, with the reason, and nothing is fetched on top of it. */
+    @GameTest(template = "test_empty")
+    public static void withoutRoomThePlaceKeepsWhatItHas(GameTestHelper helper) {
+        with(helper, guest -> {
+            ServerPlayer player = guest.player();
+            var bag = player.getInventory();
+            bag.setItem(12, new ItemStack(Items.COBBLESTONE, 40));
+            Result none = InventoryTidy.pick(player, torches(12), 12);
+            helper.assertTrue(none.stays().equals(List.of(new InventoryTidy.Stay(12, Trouble.NO_STORAGE))), "Without a storage: " + none);
+            Container chest = WrightsGameTestsStorage.barrel(helper, CHEST);
+            for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+                chest.setItem(slot, new ItemStack(Items.TORCH, 64));
+            }
+            bind(helper, player, CHEST);
+            int torches = chest.countItem(Items.TORCH);
+            Result full = InventoryTidy.pick(player, torches(12), 12);
+            helper.assertTrue(full.stays().equals(List.of(new InventoryTidy.Stay(12, Trouble.FULL))) && full.stored() + full.fetched() == 0, "Into a full chest: " + full);
+            lies(helper, player, 12, new ItemStack(Items.COBBLESTONE, 40));
+            // Room for a part: that part goes, and the rest stays.
+            chest.setItem(3, new ItemStack(Items.COBBLESTONE, 54));
+            Result part = InventoryTidy.pick(player, torches(12), 12);
+            helper.assertTrue(part.stored() == 10 && part.fetched() == 0 && part.trouble() == Trouble.FULL, "Room for ten: " + part);
+            lies(helper, player, 12, new ItemStack(Items.COBBLESTONE, 30));
+            same(helper, "torches", chest.countItem(Items.TORCH), torches - 64);
+            // Room for it all, but none of the new item: the place is free and says so.
+            chest.clearContent();
+            // A chest that was full is not opened again for some seconds, unless somebody looks at it, as when the player closes it.
+            com.wrights.logistics.StorageIndex.look(player.server, com.wrights.logistics.StorageLedger.get(player.server), GlobalPos.of(player.level().dimension(), helper.absolutePos(CHEST)));
+            Result empty = InventoryTidy.pick(player, torches(12), 12);
+            helper.assertTrue(empty.stored() == 30 && empty.stays().equals(List.of(new InventoryTidy.Stay(12, Trouble.SHORT))) && bag.getItem(12).isEmpty(), "None in the storage: " + empty);
+        });
+    }
+
+    /** A tool goes when the player asks for its place, also from the hand. A port, a wright and the controller never do. */
+    @GameTest(template = "test_empty")
+    public static void whatThePlayerNeedsIsNotSentAwayForAnotherItem(GameTestHelper helper) {
+        with(helper, guest -> {
+            ServerPlayer player = guest.player();
+            var bag = player.getInventory();
+            Container chest = WrightsGameTestsStorage.barrel(helper, CHEST, new ItemStack(Items.TORCH, 64), new ItemStack(Items.TORCH, 64));
+            bind(helper, player, CHEST);
+            for (int slot : new int[] {PORT, 14}) {
+                if (slot == 14) {
+                    bag.setItem(slot, new ItemStack(ModItems.CONTROLLER.get()));
+                }
+                ItemStack there = bag.getItem(slot).copy();
+                Result result = InventoryTidy.pick(player, torches(slot), slot);
+                helper.assertTrue(result.stays().equals(List.of(new InventoryTidy.Stay(slot, Trouble.STAYS))) && result.fetched() == 0, "In place " + slot + ": " + result);
+                lies(helper, player, slot, there);
+            }
+            bag.setItem(0, new ItemStack(Items.IRON_PICKAXE));
+            bag.setItem(20, new ItemStack(Items.TORCH, 30));
+            // The hotbar is off, but the player asked for this place. What they carry loose goes there first.
+            Result result = InventoryTidy.pick(player, torches(0).with(TidyRules.Switch.HOTBAR, false), 0);
+            helper.assertTrue(result.stored() == 1 && result.fetched() == 34 && result.trouble() == Trouble.NONE, "From the hand: " + result);
+            lies(helper, player, 0, new ItemStack(Items.TORCH, 64));
+            lies(helper, player, 20, ItemStack.EMPTY);
+            helper.assertTrue(chest.countItem(Items.IRON_PICKAXE) == 1 && chest.countItem(Items.TORCH) == 94, "The chest has " + chest.countItem(Items.TORCH));
+        });
+    }
+
     private static void open(ServerPlayer player) {
         PersonalHangars.open(player, new WrightportPlaces.Spot(WrightportPlaces.BAG, PORT));
     }
@@ -532,7 +632,7 @@ public final class WrightsGameTestsTidy {
             helper.assertTrue(!TidyPort.auto(player), "For a player who never opened the page");
             book.put(player.getUUID(), free());
             helper.assertTrue(!TidyPort.auto(player), "Though it is off");
-            book.put(player.getUUID(), free().with(TidyRules.Switch.AUTO, true));
+            book.put(player.getUUID(), free().with(TidyRules.Switch.AUTO_TIDY, true));
             player.inventoryMenu.setCarried(new ItemStack(Items.STONE));
             helper.assertTrue(!TidyPort.auto(player), "With an item on the cursor");
             player.inventoryMenu.setCarried(ItemStack.EMPTY);
@@ -566,7 +666,7 @@ public final class WrightsGameTestsTidy {
         with(helper, guest -> {
             ServerPlayer player = guest.player();
             var registries = player.registryAccess();
-            TidyRules rules = free().with(3, Place.LOCKED).with(20, Place.keep(named(Items.IRON_INGOT, 1, "Mine"), 17)).with(TidyRules.Switch.AUTO, true)
+            TidyRules rules = free().with(3, Place.LOCKED).with(20, Place.keep(named(Items.IRON_INGOT, 1, "Mine"), 17)).with(TidyRules.Switch.AUTO_TIDY, true)
                     .with(TidyRules.Switch.TOOLS, false).with(TidyRules.Switch.HOTBAR, false);
             TidyBook book = new TidyBook();
             book.put(player.getUUID(), rules);
@@ -577,6 +677,15 @@ public final class WrightsGameTestsTidy {
             var read = TidyPayloads.State.STREAM_CODEC.decode(buf);
             alike(helper, rules, read.rules().orElseThrow());
             helper.assertTrue(buf.readableBytes() == 0 && read.done() && read.result().stored() == 3 && read.result().fetched() == 4 && read.result().trouble() == Trouble.SHORT, "sent as " + read);
+            // From before there were two switches: one did both.
+            CompoundTag before = book.save(new CompoundTag(), registries);
+            CompoundTag mine = before.getList("players", 10).getCompound(0);
+            mine.remove("auto_tidy");
+            mine.remove("auto_fill");
+            TidyRules off = TidyBook.load(before, registries).of(player.getUUID());
+            mine.putBoolean("auto", true);
+            TidyRules on = TidyBook.load(before, registries).of(player.getUUID());
+            helper.assertTrue(!off.autoTidy() && !off.autoFill() && on.autoTidy() && on.autoFill(), "An older world has not both switches as the one was");
             // An item that is not in the game any more, and a kind of place from a newer version, leave the place locked.
             CompoundTag saved = book.save(new CompoundTag(), registries);
             var places = saved.getList("players", 10).getCompound(0).getList("places", 10);

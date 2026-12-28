@@ -96,6 +96,9 @@ final class DevShotStepsPorts {
         tidy(steps, "personal_tidy_locked", 0, "place_15");
         tidy(steps, "personal_tidy_keep", 0, "place_9");
         tidy(steps, "personal_tidy_choose", 0, "place_10", "mode/2");
+        tidy(steps, "personal_tidy_choose_all", 0, "place_9", "other", "pick_all");
+        tidy(steps, "personal_tidy_picked", 0, "place_9", "other", "pick_1");
+        tidy(steps, "personal_tidy_pick_full", 2, "place_9", "other", "pick_1");
         tidy(steps, "personal_tidy_done", 0, "place_11", "tidy_now");
         tidy(steps, "personal_tidy_full", 2, "tidy_now");
         tidy(steps, "personal_tidy_none", 1, "place_0");

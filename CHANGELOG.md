@@ -10,6 +10,12 @@
   - The research Chest Tags is now called Chest Rules. What you have researched stays. The lines of a filter are no longer called rules.
 - **The scroll wheel is free again in Storage mode.** It goes along your hotbar as usual. Hold Shift and scroll to change the role.
 - **A wright you put in close by is just there.** No portal and no flight when you stand at the Wrightport or use your Personal Wrightport. Wrights still fly in when you do it from far away.
+- **Pick any item for a slot on the Tidy page.** Set an empty slot to Keep, or press **Keep another item**, and a list opens under the slots: what you carry, or all items with a search field. You can also drag an item from JEI onto a slot. Your own items are not used up.
+  - What lies in the slot goes to your storage, and the new item is fetched at once. If the storage has no room, it stays there and the page says why.
+- **Auto tidy and Auto fill instead of Tidy by itself.** Auto tidy sends away what should not be there. Auto fill fills your Keep slots. Use one or both. If you had Tidy by itself on, both are on now.
+  - It no longer looks as if nothing happens. When your storage had none of an item, it did not look again for half a minute, also when you had just put some in. Now it looks again when you close a chest, and every five seconds.
+  - Auto fill also fills up the stack in your hand while you build. It never takes anything out of your hand.
+  - Network version 44: the server and every player need this version.
 - **Info is straight in the Shift menu.** It is in the first row, where the group "Wrights" was. That group is gone.
 - **Jobs is no longer in the Shift menu.** There was nothing to do with it there. Press B and open Jobs as before. Look at a job with Info to see how far it is.
 - **The page of a block says what to do now.** A click on an item you have just added no longer unpicks it.
@@ -45,7 +51,7 @@
   - An Apex uses its own portals for ways longer than 28 blocks. On shorter ones flying is as quick or quicker. Change it with `apexWormholeBlocks` in the server config.
 - **Tidy your inventory with the Personal Wrightport.** Press **Tidy** in its window to keep your inventory, your hotbar or both in order together with your storage.
   - Each slot is Free, Locked or Keep. Things in a Free slot go to your storage. A Locked slot is never touched. A Keep slot holds the amount of one item that you choose: too many are sent away, and missing ones are fetched.
-  - Press **Tidy now**, or turn on **Tidy by itself**. It is off until you turn it on, and waits while you have a window open.
+  - Press **Tidy now**, or turn on **Auto tidy**, **Auto fill** or both. They are off until you turn them on, and wait while you have a window open.
   - Your hotbar and slots with tools start locked. Armor, the off hand, the item in your hand, your ports and your controller are never sent away.
   - It works with your bound chest, your chests with a rule and their filters, and your digital storage. It uses no energy.
   - It also uses the chests of your placed Wrightports nearby, both to put things away and to fetch what a Keep slot needs. A Wrightport counts when you stand in its area, or in the area of one it works with. What you picked as its storage still holds, and chests of other players are never used.
