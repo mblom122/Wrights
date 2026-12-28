@@ -80,7 +80,8 @@ final class DevShotStepsTidy {
                     com.wrights.schematic.SchematicLibrary.get(player.server).setSupply(player.getUUID(), bound);
                     com.wrights.logistics.StorageNets.playerChestBound(player, bound);
                     if (!worn) {
-                        top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(handler -> handler.setEquippedCurio(com.wrights.drone.Wrightports.SLOT, 0, ItemStack.EMPTY));
+                        // The worn one has no wrights, so those of the placed one go.
+                        top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(handler -> handler.setEquippedCurio(com.wrights.drone.Wrightports.SLOT, 0, new ItemStack(com.wrights.item.ModItems.PERSONAL_WRIGHTPORT.get())));
                         var home = pos.offset(-3, 0, 3);
                         level.setBlockAndUpdate(home, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
                         if (level.getBlockEntity(home) instanceof com.wrights.block.WrightportBlockEntity port) {
@@ -91,6 +92,7 @@ final class DevShotStepsTidy {
                     }
                     player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                     player.teleportTo(level, pos.getX() + 0.5, pos.getY(), pos.getZ() - 1.5, 0F, 8F);
+                    level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(24)).forEach(net.minecraft.world.entity.Entity::discard);
                 }, () -> {
                     Minecraft game = Minecraft.getInstance();
                     game.setScreen(null);
@@ -99,7 +101,11 @@ final class DevShotStepsTidy {
                     game.options.setCameraType(behind ? net.minecraft.client.CameraType.THIRD_PERSON_BACK : net.minecraft.client.CameraType.FIRST_PERSON);
                 }, () -> DevShots.burst(60, 4, shot -> {
                     if (shot == 1) {
-                        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.TidyPayloads.Now());
+                        // By themselves, as Tidy now asks for its page to be open.
+                        DevShots.server((player, pos) -> {
+                            var book = com.wrights.tidy.TidyBook.get(player.server);
+                            book.put(player.getUUID(), book.open(player).with(com.wrights.tidy.TidyRules.Switch.AUTO_TIDY, true).with(com.wrights.tidy.TidyRules.Switch.AUTO_FILL, true));
+                        });
                     }
                     DevShots.server((player, pos) -> player.serverLevel().getEntitiesOfClass(com.wrights.entity.DroneEntity.class, player.getBoundingBox().inflate(24)).forEach(drone -> {
                         var from = drone.position().subtract(player.getEyePosition());
