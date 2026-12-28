@@ -85,7 +85,6 @@ class ClientSessionTest {
     void everyToolComesBackWhenTheControllerDoes() {
         com.wrights.TestConfigs.fresh();
         java.util.Map<WrightsClientState.Mode, Runnable> tools = new java.util.LinkedHashMap<>();
-        tools.put(WrightsClientState.Mode.JOBS, WrightsClientState::enterJobs);
         tools.put(WrightsClientState.Mode.STORAGE, WrightsClientState::enterStorage);
         tools.put(WrightsClientState.Mode.INFO, WrightsClientState::enterInfo);
         tools.put(WrightsClientState.Mode.LINK, WrightsClientState::enterLink);
@@ -110,7 +109,7 @@ class ClientSessionTest {
     @Test
     void aLateAnswerDoesNotBringBuildBack() {
         for (WrightsClientState.Mode mode : List.of(WrightsClientState.Mode.STORAGE, WrightsClientState.Mode.MINE, WrightsClientState.Mode.LINK,
-                WrightsClientState.Mode.JOBS, WrightsClientState.Mode.INFO, WrightsClientState.Mode.CARRY)) {
+                WrightsClientState.Mode.INFO, WrightsClientState.Mode.CARRY)) {
             assertTrue(WrightsClientState.keepsTask(mode, WrightsClientState.Mode.BUILD), mode.name());
             assertTrue(WrightsClientState.keepsTask(mode, WrightsClientState.Mode.NONE), mode.name());
         }

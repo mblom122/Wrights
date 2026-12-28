@@ -116,7 +116,6 @@ class ToolClicksTest {
         assertEquals("storage", ToolClicks.page("storage/dump", false));
         assertEquals("stock", ToolClicks.page("info", false));
         assertEquals("link", ToolClicks.page("link", false));
-        assertEquals("jobs", ToolClicks.page("jobs", false));
         org.junit.jupiter.api.Assertions.assertNull(ToolClicks.page("", false));
     }
 }

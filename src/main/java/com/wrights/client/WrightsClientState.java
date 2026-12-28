@@ -47,6 +47,7 @@ public final class WrightsClientState {
         CAPTURE,
         SAVING,
         BUILD,
+        /** No tool any more, only a page. It keeps the ordinals the server sends. */
         JOBS,
         MANAGE,
         INFO,
@@ -790,7 +791,6 @@ public final class WrightsClientState {
         int modeId = switch (mode) {
             case CAPTURE, SAVING -> 1;
             case BUILD -> 2;
-            case JOBS -> 3;
             case MANAGE -> 4;
             case INFO -> 5;
             case LINK -> 6;
@@ -1015,11 +1015,11 @@ public final class WrightsClientState {
         }
         resumeSent = true;
         int last = com.wrights.WrightsClientConfig.LAST_MODE.get();
-        if (last == 3 && WrightsConfig.allowJobs()) {
-            enterJobs();
+        // 3 was Jobs and 4 was Manage on the controller. Both are on the B menu only.
+        if (last == 3) {
+            enterOpenTool();
             return;
         }
-        // 4 was Manage on the controller — that task lives on the B menu now.
         if (last == 5 && WrightsConfig.allowInfo()) {
             enterInfo();
             return;
@@ -1123,8 +1123,6 @@ public final class WrightsClientState {
             selectExchangeTool();
         } else if (build && BuildModes.mirror()) {
             selectMirrorMode(WrightsClientConfig.mirrorBlocks());
-        } else if (WrightsConfig.allowJobs()) {
-            enterJobs();
         } else if (WrightsConfig.allowInfo()) {
             enterInfo();
         } else if (WrightsConfig.allowLink()) {
@@ -1142,8 +1140,6 @@ public final class WrightsClientState {
             if (WrightsConfig.allowPlace()) {
                 enterBuildFromLast();
                 applyLastBuildTool();
-            } else if (WrightsConfig.allowJobs()) {
-                enterJobs();
             } else if (WrightsConfig.allowInfo()) {
                 enterInfo();
             } else if (WrightsConfig.allowLink()) {
@@ -1190,15 +1186,6 @@ public final class WrightsClientState {
             names.add(summary.name());
         }
         return names;
-    }
-
-    public static void enterJobs() {
-        leaveCapture();
-        mode = Mode.JOBS;
-        clearBuildAims();
-        clearPortChestAim();
-        updateFlags();
-        rememberMode();
     }
 
     public static void enterInfo() {
@@ -1291,16 +1278,15 @@ public final class WrightsClientState {
 
     /**
      * Controller scroll tasks, in scroll order. Manage is only on the B menu now.
-     * Ids: 0 Building, 1 Jobs, 2 Info, 3 Link, 4 Mining, 5 Carry.
+     * Ids: 0 Building, 2 Info, 3 Link, 4 Mining, 5 Carry.
      */
-    /** Which main mode is on: 0 Build, 1 Jobs, 2 Info, 3 Link, 4 Mining, 5 Storage, 6 Carry; -1 for none. */
+    /** Which main mode is on: 0 Build, 2 Info, 3 Link, 4 Mining, 5 Storage, 6 Carry; -1 for none. */
     public static int currentMainMode() {
         if (MineTool.active()) {
             return 4;
         }
         return switch (mode) {
             case CAPTURE, SAVING, BUILD -> 0;
-            case JOBS -> 1;
             case INFO -> 2;
             case LINK -> 3;
             case MINE -> 4;
@@ -1431,41 +1417,6 @@ public final class WrightsClientState {
         }
     }
 
-    public static BlueprintPayloads.JobLine jobAimed() {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.level == null) {
-            return null;
-        }
-        String here = minecraft.level.dimension().location().toString();
-        Vec3 eye = minecraft.player.getEyePosition();
-        Vec3 end = eye.add(minecraft.player.getViewVector(1.0F).scale(WrightsConfig.MAX_RANGE.getAsInt()));
-        BlueprintPayloads.JobLine best = null;
-        double bestDistance = Double.MAX_VALUE;
-        for (BlueprintPayloads.JobLine job : jobs) {
-            if (job.finished() || job.saving() || !here.equals(job.dimension())) {
-                continue;
-            }
-            BlockPos origin = job.origin();
-            AABB box = new AABB(
-                    origin.getX(),
-                    origin.getY(),
-                    origin.getZ(),
-                    origin.getX() + Math.max(1, job.sizeX()),
-                    origin.getY() + Math.max(1, job.sizeY()),
-                    origin.getZ() + Math.max(1, job.sizeZ()));
-            var hit = box.clip(eye, end);
-            if (hit.isEmpty()) {
-                continue;
-            }
-            double distance = hit.get().distanceToSqr(eye);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = job;
-            }
-        }
-        return best;
-    }
-
     private static void leaveCapture() {
         if (mode != Mode.CAPTURE && mode != Mode.SAVING) {
             return;
@@ -1565,7 +1516,7 @@ public final class WrightsClientState {
      */
     static boolean keepsTask(Mode has, Mode incoming) {
         boolean outsideBuild = switch (has) {
-            case JOBS, MANAGE, INFO, LINK, MINE, STORAGE, CARRY -> true;
+            case MANAGE, INFO, LINK, MINE, STORAGE, CARRY -> true;
             default -> false;
         };
         return incoming == Mode.NONE ? outsideBuild || has == Mode.BUILD : incoming == Mode.BUILD && outsideBuild;

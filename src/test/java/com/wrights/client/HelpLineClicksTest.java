@@ -41,7 +41,6 @@ class HelpLineClicksTest {
         takes("WrightsInput.onSaveKey WrightsInput.pickKey", "copy_turn_save");
         takes("WrightsInput.onPickBlock WrightsInput.materialKey", "shape_pick_material");
         takes("WrightsInput.pickKey", "keys_pick");
-        takes("WrightsInput.openAimedJob WrightsInput.openToolMenu", "jobs_explain");
         takes("WrightsInput.onBlock", "link_explain", "link_beam");
         takes("PersonalWrightportItem.use Wrightports.wear", "port_wear", "port_swap");
         takes("PersonalWrightportItem.use PersonalHangars.open", "port_open");

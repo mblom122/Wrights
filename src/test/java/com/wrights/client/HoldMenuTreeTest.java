@@ -71,7 +71,7 @@ class HoldMenuTreeTest {
 
     @Test
     void everyLevelIsInTheOrderThingsAreUnlocked() {
-        assertEquals(List.of("info", "jobs", "build", "dig", "storage", "routines", "link"), ids(level()));
+        assertEquals(List.of("info", "build", "dig", "storage", "routines", "link"), ids(level()));
         assertEquals(List.of("dump", "storage", "supply", "request", "machine", "none"), ids(level("storage")));
         assertEquals(List.of("place", "shape", "copy", "swap", "mirror", "carry"), ids(level("build")));
         assertEquals(List.of("to_me", "bridge", "stairs_up", "stairs_down"), ids(level("build", "place")));
@@ -104,7 +104,7 @@ class HoldMenuTreeTest {
     void lockedEntriesComeLastOnTheFirstAndThirdLevelToo() {
         player.locks.put("info", "research");
         player.locks.put("dig/quarry", "research");
-        assertEquals(List.of("jobs", "build", "dig", "storage", "routines", "link", "info"), ids(level()));
+        assertEquals(List.of("build", "dig", "storage", "routines", "link", "info"), ids(level()));
         assertEquals("quarry", ids(level("dig")).getLast());
     }
 
@@ -122,7 +122,7 @@ class HoldMenuTreeTest {
         for (String path : List.of("build/shape", "build/copy", "build/swap", "build/mirror", "dig")) {
             player.locks.put(path, "research");
         }
-        assertEquals(List.of("info", "jobs", "build", "storage", "routines", "link", "dig"), ids(level()));
+        assertEquals(List.of("info", "build", "storage", "routines", "link", "dig"), ids(level()));
         assertEquals(List.of("place", "carry", "shape", "copy", "swap", "mirror"), ids(level("build")));
         assertFalse(level().get(0).locked());
     }
@@ -146,7 +146,7 @@ class HoldMenuTreeTest {
 
     @Test
     void aGroupWithNothingInItIsHidden() {
-        player.off.addAll(List.of("build/mirror/blocks", "build/mirror/blueprints", "jobs", "info", "link", "storage", "routines/harvest", "build/carry"));
+        player.off.addAll(List.of("build/mirror/blocks", "build/mirror/blueprints", "info", "link", "storage", "routines/harvest", "build/carry"));
         assertEquals(List.of("place", "shape", "copy", "swap"), ids(level("build")));
         assertEquals(List.of("build", "dig"), ids(level()));
         player.off.addAll(List.of("build/place", "build/shape", "build/copy", "build/swap"));
@@ -252,7 +252,7 @@ class HoldMenuTreeTest {
 
     @Test
     void theMenuOpensOnEveryOtherToolToo() {
-        for (String tool : List.of("dig/quarry", "dig/mine_ores", "dig/look_ore", "jobs", "info", "storage/dump", "storage/none", "routines/harvest", "link")) {
+        for (String tool : List.of("dig/quarry", "dig/mine_ores", "dig/look_ore", "info", "storage/dump", "storage/none", "routines/harvest", "link")) {
             player.using = tool;
             HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));
             menu.open();
@@ -308,7 +308,7 @@ class HoldMenuTreeTest {
     /** With any tool in use, Shift + left-click opens its quick settings. Only these have none. */
     @Test
     void everyToolOpensItsQuickSettingsWithOneClick() {
-        List<String> without = List.of("info", "jobs", "build/carry/pick_up", "build/carry/drop", "storage/dump", "storage/storage", "storage/supply", "storage/request", "storage/machine", "storage/none");
+        List<String> without = List.of("info", "build/carry/pick_up", "build/carry/drop", "storage/dump", "storage/storage", "storage/supply", "storage/request", "storage/machine", "storage/none");
         for (String path : leaves(level(), "")) {
             player.using = path;
             HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));
@@ -366,7 +366,8 @@ class HoldMenuTreeTest {
     void aToolUsedLastIsNamedByWhatItLiesIn() {
         assertEquals(new HoldMenuTree.Recent("dig/quarry", "pit", "hud.wrights.hold_dig", "hud.wrights.mine_quarry"), recent("dig/quarry"));
         assertEquals("hud.wrights.tool_shape", recent("build/shape/box").groupKey());
-        assertEquals(null, recent("jobs").groupKey());
+        assertEquals(null, recent("link").groupKey());
+        assertEquals(null, recent("jobs"), "Jobs is only a page, also when it was used last before");
     }
 
     @Test

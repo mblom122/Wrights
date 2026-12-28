@@ -302,25 +302,6 @@ public final class WrightsHud {
         } else if (StorageTool.active()) {
             line = Component.translatable("hud.wrights.storage_explain");
             sub = Component.translatable("hud.wrights.storage_filter_hint");
-        } else if (WrightsClientState.mode == WrightsClientState.Mode.JOBS) {
-            com.wrights.network.BlueprintPayloads.JobLine aimed = WrightsClientState.jobAimed();
-            if (aimed == null) {
-                line = Component.translatable("hud.wrights.jobs_explain");
-            } else {
-                boolean stalled = aimed.waitKind() == com.wrights.job.BuildJob.WAIT_ITEMS;
-                String title = aimed.undoing() ? "hud.wrights.job_undoing" : aimed.paused() ? "hud.wrights.job_paused" : stalled ? "hud.wrights.job_stalled" : "hud.wrights.job_building";
-                line = Component.translatable(title, aimed.name());
-                String time = WrightsClientState.timeLeft(aimed);
-                int percent = WrightsClientState.percent(aimed);
-                sub = time.isEmpty()
-                        ? (aimed.held() > 0
-                                ? Component.translatable("hud.wrights.job_detail_held", aimed.done(), aimed.total(), percent, aimed.skipped(), aimed.held())
-                                : Component.translatable("hud.wrights.job_detail", aimed.done(), aimed.total(), percent, aimed.skipped()))
-                        : (aimed.held() > 0
-                                ? Component.translatable("hud.wrights.job_detail_held_time", aimed.done(), aimed.total(), percent, aimed.skipped(), aimed.held(), time)
-                                : Component.translatable("hud.wrights.job_detail_time", aimed.done(), aimed.total(), percent, aimed.skipped(), time));
-                note = WrightsClientState.jobWait(aimed);
-            }
         } else if (WrightsClientState.mode == WrightsClientState.Mode.NONE) {
             line = Component.translatable("hud.wrights.task_ready_sub");
         }
@@ -766,7 +747,7 @@ public final class WrightsHud {
         if (WrightsClientState.mode == WrightsClientState.Mode.SAVING) {
             return true;
         }
-        if (WrightsClientState.mode == WrightsClientState.Mode.JOBS || WrightsClientState.mode == WrightsClientState.Mode.LINK
+        if (WrightsClientState.mode == WrightsClientState.Mode.LINK
                 || WrightsClientState.mode == WrightsClientState.Mode.INFO) {
             return line != null;
         }

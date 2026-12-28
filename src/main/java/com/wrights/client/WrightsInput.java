@@ -766,17 +766,6 @@ public final class WrightsInput {
             useMineClick(event.getEntity());
             return;
         }
-        if (WrightsClientState.mode == WrightsClientState.Mode.JOBS && Minecraft.getInstance().screen == null) {
-            event.setCanceled(true);
-            event.setUseBlock(TriState.FALSE);
-            event.setUseItem(TriState.FALSE);
-            if (menuChord(event.getEntity())) {
-                openToolMenu();
-            } else {
-                openAimedJob();
-            }
-            return;
-        }
         if (menuMode() && Minecraft.getInstance().screen == null) {
             event.setCanceled(true);
             event.setUseBlock(TriState.FALSE);
@@ -855,17 +844,6 @@ public final class WrightsInput {
             }
             boundThisClick = true;
             useMineClick(event.getEntity());
-            return;
-        }
-        if (WrightsClientState.mode == WrightsClientState.Mode.JOBS && Minecraft.getInstance().screen == null) {
-            event.setCanceled(true);
-            if (menuChord(event.getEntity())) {
-                openToolMenu();
-            } else if (WrightsClientState.jobAimed() != null) {
-                openAimedJob();
-            } else {
-                openToolMenu();
-            }
             return;
         }
         if (menuMode() && Minecraft.getInstance().screen == null) {
@@ -1187,13 +1165,6 @@ public final class WrightsInput {
             return;
         }
         MineTool.click(player);
-    }
-
-    private static void openAimedJob() {
-        BlueprintPayloads.JobLine job = WrightsClientState.jobAimed();
-        if (job != null) {
-            Minecraft.getInstance().setScreen(MainMenu.job(job.id()));
-        }
     }
 
     /** Alt+right-click undoes the last finished build (Ctrl+Shift is the mode menu). */

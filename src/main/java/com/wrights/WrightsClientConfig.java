@@ -122,7 +122,7 @@ public final class WrightsClientConfig {
             .comment("Blocks in front of you when a paste is not aimed at a block.")
             .defineInRange("placeZ", 1, -32, 32);
     public static final ModConfigSpec.IntValue LAST_MODE = BUILDER
-            .comment("Last controller task. 0 none (resume → new blueprint box), 1 new blueprint, 2 building, 3 jobs, 4 unused (was manage), 5 info, 6 link, 7 mining, 8 carry, 9 storage.")
+            .comment("Last controller task. 0 none (resume → new blueprint box), 1 new blueprint, 2 building, 3 unused (was jobs), 4 unused (was manage), 5 info, 6 link, 7 mining, 8 carry, 9 storage.")
             .defineInRange("lastMode", 0, 0, 9);
     public static final ModConfigSpec.IntValue LAST_ROLE = BUILDER
             .comment("Storage: the role that was picked last, by its place in the row. The last one takes a tag away.")

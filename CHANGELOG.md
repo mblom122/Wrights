@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Info is straight in the Shift menu.** It is in the first row, where the group "Wrights" was. That group is gone.
+- **Jobs is no longer in the Shift menu.** There was nothing to do with it there. Press B and open Jobs as before. Look at a job with Info to see how far it is.
 - **The tag page says what to do now.** A click on an item you have just added no longer unpicks it.
 - **A new screen for the tag of a block.** Hold the Controller and press Shift + right-click on a chest or a machine.
   - A machine is shown folded out, with its six sides. Click a side to use it. Each side says what goes in or out.

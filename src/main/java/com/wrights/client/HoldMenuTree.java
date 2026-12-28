@@ -20,7 +20,6 @@ import com.wrights.research.ResearchNode;
  * the locked ones behind the others, so none stands between two that can be used.
  */
 final class HoldMenuTree {
-    private static final int JOBS = 1;
     private static final int INFO = 2;
     private static final int LINK = 3;
     private static final int STORAGE = 5;
@@ -150,7 +149,6 @@ final class HoldMenuTree {
     static List<HoldMenu.Entry> build(Source source) {
         return level(
                 leaf(source, "info", "hud.wrights.main_info", "tower"),
-                leaf(source, "jobs", "hud.wrights.main_jobs", "parts"),
                 folder(source, "build", "hud.wrights.main_build", "house", level(
                         tool(source, "build/place", "hud.wrights.tool_place", "path", level(
                                 leaf(source, "build/place/to_me", "menu.wrights.place_aim_me", "path"),
@@ -316,7 +314,6 @@ final class HoldMenuTree {
                 case "build/swap" -> WrightsConfig.allowExchange();
                 case "build/mirror/blocks" -> WrightsConfig.allowMirrorBlocks();
                 case "build/mirror/blueprints" -> WrightsConfig.allowMirrorBlueprints();
-                case "jobs" -> WrightsConfig.allowJobs();
                 case "info" -> WrightsConfig.allowInfo();
                 case "link" -> WrightsConfig.allowLink();
                 case "storage" -> StorageTool.allowed();
@@ -371,7 +368,6 @@ final class HoldMenuTree {
                 case "build/mirror/blueprints" -> !WrightsClientConfig.mirrorBlocks();
                 case "routines" -> harvesting();
                 case "routines/harvest" -> harvesting();
-                case "jobs" -> main == JOBS;
                 case "info" -> main == INFO;
                 case "link" -> main == LINK;
                 case "storage" -> main == STORAGE;
@@ -433,7 +429,6 @@ final class HoldMenuTree {
                 case "build/mirror" -> WrightsClientState.selectMirrorMode(WrightsClientConfig.mirrorBlocks());
                 case "build/mirror/blocks" -> WrightsClientState.selectMirrorTool();
                 case "build/mirror/blueprints" -> WrightsClientState.selectMirrorPlans();
-                case "jobs" -> WrightsClientState.enterJobs();
                 case "info" -> WrightsClientState.enterInfo();
                 case "link" -> WrightsClientState.enterLink();
                 case "storage" -> WrightsClientState.enterStorage();

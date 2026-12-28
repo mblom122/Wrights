@@ -125,7 +125,7 @@ final class DevShotStepsControls {
         Minecraft game = Minecraft.getInstance();
         List<Move> moves = new ArrayList<>();
         moves.add(new Move("past a shape and on to storage", () -> {
-            HoldMenuTree.choose("jobs");
+            HoldMenuTree.choose("info");
             HoldMenuTree.choose("build/shape/dome");
             HoldMenuTree.choose("storage/request");
         }, StorageTool::active));
