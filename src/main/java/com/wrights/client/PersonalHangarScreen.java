@@ -1,7 +1,6 @@
 package com.wrights.client;
 
 import java.util.List;
-import java.util.Optional;
 
 import javax.annotation.Nullable;
 
@@ -30,7 +29,6 @@ import com.wrights.item.PortItems;
 import com.wrights.item.PortUpgrades;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.network.BlueprintPayloads;
-import com.wrights.network.StoragePayloads;
 import com.wrights.network.TidyPayloads;
 import com.wrights.tidy.TidyRules;
 
@@ -132,8 +130,6 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
         public void opened() {
             TidyState.forget();
             PacketDistributor.sendToServer(new TidyPayloads.Ask(true));
-            // What the chests hold comes first in the list to pick from.
-            PacketDistributor.sendToServer(new StoragePayloads.PageAsk(Optional.empty(), true, 0));
         }
 
         @Override
@@ -153,6 +149,8 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
         @Override
         public void clear() {
             search.setValue("");
+            // The list to pick from opens: what the player has the most of comes first in it.
+            items.opened(PacketDistributor::sendToServer);
         }
 
         @Override
@@ -196,7 +194,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
             found = now;
             offers = now.stream().map(item -> {
                 ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(item));
-                return new TidyView.Offer(stack, stack.getHoverName(), items.stored(item));
+                return new TidyView.Offer(stack, stack.getHoverName(), items.owned(item));
             }).toList();
         }
         return offers;

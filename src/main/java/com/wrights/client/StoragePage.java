@@ -193,6 +193,9 @@ final class StoragePage implements MenuPage {
     private int foundAt = -1;
     private String foundFor = "";
     private final java.util.Map<ResourceLocation, String> names = new java.util.HashMap<>();
+    /** While an item is picked for a chest the grid is in the order of {@link PickOrder}, held still. */
+    private final PickOrder.Still order = new PickOrder.Still();
+    private boolean ordering;
     private int lineScroll;
     private int problemScroll;
     /** The list on the left shows the rules of the picked chest and not the chests. */
@@ -333,6 +336,10 @@ final class StoragePage implements MenuPage {
     @Override
     public void tick() {
         boolean items = tab == Tab.ITEMS;
+        if (pick != Pick.NONE && !ordering) {
+            ordering = true;
+            PickOrder.ask(send);
+        }
         if (items && !read) {
             // Asked before the net itself, so that the server counts no chest twice that is a part of the digital storage.
             read = true;
@@ -459,6 +466,8 @@ final class StoragePage implements MenuPage {
         tagOf = null;
         gridPage = 0;
         notting = false;
+        ordering = false;
+        order.reset();
     }
 
     private void choose(@Nullable GlobalPos chest) {
@@ -800,6 +809,13 @@ final class StoragePage implements MenuPage {
         return found;
     }
 
+    /** The same items to pick one of: what the player has the most of first, and still while they are looked at. */
+    private List<Found> toPick() {
+        java.util.Map<ResourceLocation, Found> byItem = new java.util.LinkedHashMap<>();
+        found().forEach(one -> byItem.put(one.item(), one));
+        return order.of(byItem.keySet(), query.strip().toLowerCase(Locale.ROOT), world::itemName).stream().map(byItem::get).toList();
+    }
+
     private boolean matches(ResourceLocation item, String wanted) {
         return wanted.isEmpty() || item.getPath().contains(wanted) || names.computeIfAbsent(item, id -> world.itemName(id).toLowerCase(Locale.ROOT)).contains(wanted);
     }
@@ -814,7 +830,7 @@ final class StoragePage implements MenuPage {
                 return;
             }
         }
-        List<Found> found = found();
+        List<Found> found = picking ? toPick() : found();
         int columns = grid.w() / CELL_W;
         int each = columns * (grid.h() / CELL_H);
         int pages = Math.max(1, (found.size() + each - 1) / each);
@@ -919,7 +935,9 @@ final class StoragePage implements MenuPage {
             default -> false;
         };
         String itemName = world.itemName(item.item());
-        String count = WrightsUi.count(item.count());
+        // While one is picked, the number is all the player has of it: that is what the order goes by.
+        long many = pick == Pick.NONE ? item.count() : Math.max(item.count(), order.amount(item.item()));
+        String count = WrightsUi.count(many);
         Component tip = switch (pick) {
             case RULE -> Component.translatable(own ? "menu.wrights.storage_item_drop" : notting ? "menu.wrights.storage_item_not" : "menu.wrights.storage_item_add", itemName, count, rowName(row));
             case TAG -> Component.translatable("menu.wrights.storage_item_tags", itemName);
@@ -932,7 +950,7 @@ final class StoragePage implements MenuPage {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_TOP, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM,
                     on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
             draw.item(new ItemStack(BuiltInRegistries.ITEM.get(item.item())), at.x() + at.w() / 2F, at.y() + 7, 12);
-            Component short_ = Component.literal(shortCount(item.count()));
+            Component short_ = Component.literal(shortCount(many));
             MenuParts.overItems(draw, () -> {
                 float wide = Math.min(at.w() - 2, draw.font.width(short_) * 0.6F);
                 draw.text(short_, at.x() + at.w() - 1 - wide, at.y() + at.h() - 6, wide, 0.6F, HoloStyle.TEXT);

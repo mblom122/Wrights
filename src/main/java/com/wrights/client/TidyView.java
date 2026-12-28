@@ -1,10 +1,12 @@
 package com.wrights.client;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
@@ -12,8 +14,10 @@ import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
@@ -82,7 +86,7 @@ final class TidyView {
     record Row(Component name, Component more, boolean warns, @Nullable GlobalPos at) {
     }
 
-    /** An item that can be picked. @param stored how many lie in the player's chests, or 0 when that is not known */
+    /** An item that can be picked. @param stored how many the player has, or 0 when none are known of */
     record Offer(ItemStack item, Component name, long stored) {
     }
 
@@ -120,6 +124,8 @@ final class TidyView {
     /** The list is of all items, not of those the player carries. */
     private boolean everything;
     private int pickPage;
+    /** The order of what the player carries, held still while the list shows. */
+    private final PickOrder.Still order = new PickOrder.Still();
     private Side side = Side.HELP;
     /** Which part of a long list shows. */
     private int page;
@@ -536,12 +542,13 @@ final class TidyView {
     private void offer() {
         choosing = true;
         everything = false;
+        order.reset();
         does.clear();
         pickPage = 0;
     }
 
-    /** One of each kind the player carries, in the order of the places. */
-    private static List<Offer> carried(Look look) {
+    /** One of each kind the player carries, in the order of {@link PickOrder}. */
+    private List<Offer> carried(Look look) {
         List<Offer> kinds = new ArrayList<>();
         for (int i = 0; i < TidyRules.PLACES; i++) {
             ItemStack there = look.item().apply((i + TidyRules.HOTBAR) % TidyRules.PLACES);
@@ -549,6 +556,11 @@ final class TidyView {
                 kinds.add(new Offer(there.copyWithCount(1), there.getHoverName(), 0));
             }
         }
+        Function<Offer, ResourceLocation> id = one -> BuiltInRegistries.ITEM.getKey(one.item().getItem());
+        List<ResourceLocation> sorted = order.of(kinds.stream().map(id).toList(), "",
+                item -> BuiltInRegistries.ITEM.get(item).getDescription().getString());
+        kinds.sort(Comparator.comparingInt(one -> sorted.indexOf(id.apply(one))));
+        kinds.replaceAll(one -> new Offer(one.item(), one.name(), order.amount(id.apply(one))));
         return kinds;
     }
 

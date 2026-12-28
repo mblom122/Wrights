@@ -1,7 +1,6 @@
 package com.wrights.client;
 
 import java.util.List;
-import java.util.Optional;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -15,9 +14,8 @@ import net.minecraft.world.item.ItemStack;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.TagChoices;
-import com.wrights.network.StoragePayloads;
 
-/** Fills a list, such as what a route carries: items and item tags are picked in the grid, those the chests hold first, and what is picked stands beside it. */
+/** Fills a list, such as what a route carries: items and item tags are picked in the grid, those the player has the most of first, and what is picked stands beside it. */
 final class RouteItemsPage implements MenuPage {
     private static final Area SEARCH = new Area(24, 34, 150, 18);
     private static final int CELL = 21;
@@ -36,7 +34,6 @@ final class RouteItemsPage implements MenuPage {
     private String query = "";
     private int page;
     private int scroll;
-    private boolean asked;
     private final ItemSearch search = new ItemSearch();
 
     /** @param tags an item is clicked to choose one of its item tags */
@@ -54,23 +51,16 @@ final class RouteItemsPage implements MenuPage {
     @Override
     public void opened(MenuFrame frame) {
         this.frame = frame;
-        EditBox search = frame.field(SEARCH, Component.translatable("menu.wrights.search"), 32);
-        search.setValue(query);
-        search.setResponder(typed -> {
+        // What the player has the most of comes first in the grid.
+        search.opened(world::send);
+        EditBox field = frame.field(SEARCH, Component.translatable("menu.wrights.search"), 32);
+        field.setValue(query);
+        field.setResponder(typed -> {
             if (!typed.equals(query)) {
                 query = typed;
                 page = 0;
             }
         });
-    }
-
-    @Override
-    public void tick() {
-        if (!asked) {
-            // What the chests hold comes first in the grid.
-            asked = true;
-            world.send(new StoragePayloads.PageAsk(Optional.ofNullable(draft.near()), draft.near() == null, 0));
-        }
     }
 
     @Override
@@ -107,7 +97,7 @@ final class RouteItemsPage implements MenuPage {
     private void item(MenuParts parts, ResourceLocation item, Area cell) {
         ChestFilter.Rule rule = ChestFilter.Rule.take(item);
         boolean on = !tags && draft.has(rule);
-        long count = search.stored(item);
+        long count = search.owned(item);
         String name = StorageTool.itemName(item);
         Component tip = Component.translatable(tags ? "menu.wrights.storage_item_tags" : on ? "menu.wrights.route_item_drop" : "menu.wrights.route_item_add", name);
         parts.add("item/" + item, cell, (draw, at, hover) -> {

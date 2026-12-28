@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Lists you pick an item from show what you have the most of first**, then by name: filters, route and rule items, the Tidy page, the Storage page while you pick for a chest, and the block picker. What you have is what you carry, what lies in your chests and your digital storage. With a search word, the item with just that name stays first. The list holds still while you look at it.
 - **Tags on blocks are now called rules, and each rule stands by itself.** A furnace shows its rules as a list: 1, 2, 3 and so on. Click one, and you see only its sides and its items. Nothing in your world has to be set up again.
   - "+ New rule" adds an empty rule and asks what it should do. It starts on a side that suits it and has no rule yet: ore at the top, coal at a side, and what comes out at the bottom.
   - The types have clearer names, with one line on each button and an example when you point at it: **Empty it** (was Dump), **Keep filled** (was Request), **Supply**, **Storage** and **Run machine** (was Machine). The same names stand in the Shift menu, over the chests, under Logistics and in the help. The Dump Chest and the Request Chest are still called that.

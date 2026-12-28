@@ -59,6 +59,26 @@ public final class DigitalItems {
         READINGS.remove(player.getUUID());
     }
 
+    /** What the network holds, and which of the player's chests are a part of it. */
+    record Held(List<StorageBoard.Total> totals, Set<GlobalPos> inside) {
+    }
+
+    /** Read for the lists to pick from, and not kept: the pages of the Storage page stay those of its own reading. */
+    static Held held(ServerPlayer player) {
+        Reading reading = read(player, player.server.overworld().getGameTime());
+        return new Held(reading.totals(), reading.inside());
+    }
+
+    /** Whether the player's network gives an answer and sees what lies at this block, so it is counted with the network. */
+    static boolean reaches(ServerPlayer player, GlobalPos at) {
+        DigitalLink link = DigitalStore.link(player.server, player.getUUID());
+        if (!link.bound() || state(player, link) != State.READ || !link.pos().dimension().equals(at.dimension())) {
+            return false;
+        }
+        ServerLevel level = player.server.getLevel(at.dimension());
+        return level.isLoaded(at.pos()) && DigitalNetworks.reaches(level, link, at.pos());
+    }
+
     /** Sends one page. A page past the end, or one asked for before the first, is not answered. */
     public static StoragePayloads.DigitalView ask(ServerPlayer player, StoragePayloads.DigitalAsk ask) {
         StoragePayloads.DigitalView view = view(player, ask.page());

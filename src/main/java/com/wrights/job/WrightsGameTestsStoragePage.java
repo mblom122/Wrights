@@ -26,9 +26,11 @@ import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.DigitalItems;
 import com.wrights.logistics.DigitalMember;
+import com.wrights.logistics.OwnedCounts;
 import com.wrights.logistics.StorageBoard;
 import com.wrights.logistics.StorageBoards;
 import com.wrights.logistics.StorageEdits;
+import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageNets.Outcome;
@@ -296,6 +298,9 @@ public final class WrightsGameTestsStoragePage {
             }
             helper.assertTrue(DigitalNetworks.walks(link) == before + 1, "One opening read the network " + (DigitalNetworks.walks(link) - before) + " times");
             helper.assertTrue(view.rows().size() == 2 && count(view.totals(), COBBLE) == 5, "The chest in the network is counted twice: " + view.totals());
+            // The order of the lists to pick from counts the chests and the network together, each thing once.
+            List<StorageBoard.Total> have = OwnedCounts.count(owner);
+            helper.assertTrue(count(have, COBBLE) == 45 && count(have, COAL) == 30, "The lists to pick from are given " + have);
             // A player with no network of their own is told so, and nothing of this one.
             var none = DigitalItems.ask(stranger, new StoragePayloads.DigitalAsk(0));
             helper.assertTrue(none.state() == DigitalItems.State.NONE && none.totals().isEmpty(), "A stranger is shown " + none);
@@ -308,6 +313,27 @@ public final class WrightsGameTestsStoragePage {
                 helper.succeed();
             });
         });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 100)
+    public static void theListsToPickFromCountTheChestsAndTheBoundOneOnce(GameTestHelper helper) {
+        var owner = WrightsGameTestsStorage.player(helper, "PickOwner");
+        var stranger = WrightsGameTestsStorage.player(helper, "PickOther");
+        WrightsGameTestsStorage.port(helper, owner);
+        WrightsGameTestsStorage.barrel(helper, STORE, new ItemStack(Items.COBBLESTONE, 40));
+        WrightsGameTestsStorage.barrel(helper, DUMP, new ItemStack(Items.COAL, 7));
+        tag(helper, owner, STORE, ChestRole.STORAGE, null);
+        StorageIndex.look(helper.getLevel().getServer(), ledger(helper), at(helper, STORE));
+        SchematicLibrary books = SchematicLibrary.get(helper.getLevel().getServer());
+        books.setSupply(owner.getUUID(), at(helper, DUMP));
+        List<StorageBoard.Total> have = OwnedCounts.count(owner);
+        helper.assertTrue(count(have, COBBLE) == 40 && count(have, COAL) == 7, "The chest with rules and the bound one gave " + have);
+        // A bound chest that has rules too is not counted twice.
+        books.setSupply(owner.getUUID(), at(helper, STORE));
+        have = OwnedCounts.count(owner);
+        helper.assertTrue(count(have, COBBLE) == 40 && count(have, COAL) == 0, "A bound chest with rules gave " + have);
+        helper.assertTrue(OwnedCounts.count(stranger).isEmpty(), "Another player is told of these chests");
+        helper.succeed();
     }
 
     private static long count(List<StorageBoard.Total> totals, ResourceLocation item) {

@@ -52,11 +52,13 @@ public final class StorageBoards {
     public static void reset() {
         WATCHING.clear();
         DigitalItems.reset();
+        OwnedCounts.reset();
     }
 
     public static void forget(ServerPlayer player) {
         WATCHING.remove(player.getUUID());
         DigitalItems.forget(player);
+        OwnedCounts.forget(player);
     }
 
     /** Tells the player how many chests they have and how many things are wrong. */

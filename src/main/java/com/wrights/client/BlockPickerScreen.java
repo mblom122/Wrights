@@ -64,6 +64,8 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
     private int lookY;
     private String builtQuery = "\0";
     private Tab builtTab;
+    private int builtNews;
+    private boolean asked;
     private int panelX;
     private int panelY;
     private int panelW;
@@ -154,6 +156,11 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
         panelX = besideJei(panelW);
         panelY = WrightsUi.centerY(panelH, this.height);
         lookChoice = lookedAt();
+        if (!asked) {
+            // What the player has the most of comes first, also here.
+            asked = true;
+            PickOrder.ask(PacketDistributor::sendToServer);
+        }
         int searchW = panelW - 24 - (lookChoice != null ? CELL + 4 : 0);
         lookX = panelX + 12 + searchW + 4;
         lookY = panelY + 30;
@@ -490,20 +497,31 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
 
     private void rebuild(boolean resetScroll) {
         String query = search == null ? "" : search.getValue().trim().toLowerCase(Locale.ROOT);
-        if (query.equals(builtQuery) && tab == builtTab) {
+        if (query.equals(builtQuery) && tab == builtTab && builtNews == PickOrder.news()) {
             return;
         }
         builtQuery = query;
         builtTab = tab;
+        builtNews = PickOrder.news();
         if (resetScroll) {
             scroll = 0;
         }
         shown.clear();
-        shown.addAll(filtered(tab, query));
+        shown.addAll(ordered(tab, query));
         // Each tab says how many blocks it holds for the current search.
         tabLabel(recentButton, "screen.wrights.picker_recent", tab == Tab.RECENT ? shown.size() : filtered(Tab.RECENT, query).size());
         tabLabel(inventoryButton, "screen.wrights.picker_inventory", tab == Tab.INVENTORY ? shown.size() : filtered(Tab.INVENTORY, query).size());
         tabLabel(allButton, "screen.wrights.picker_all", tab == Tab.ALL ? shown.size() : filtered(Tab.ALL, query).size());
+    }
+
+    /** What the tab shows. Recent is the player's own order and stays; the others are in the order of {@link PickOrder}. */
+    private List<Choice> ordered(Tab from, String query) {
+        List<Choice> choices = filtered(from, query);
+        if (from == Tab.RECENT) {
+            return choices;
+        }
+        var owned = PickOrder.owned();
+        return PickOrder.sorted(choices, query, choice -> choice.name().getString(), choice -> owned.getOrDefault(BuiltInRegistries.ITEM.getKey(choice.item()), 0L));
     }
 
     private static void tabLabel(WrightsButton button, String key, int count) {
@@ -750,6 +768,11 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
 
         private static Choice ofFluid(BlockState state) {
             return new Choice(ItemStack.EMPTY, state, Block.getId(state));
+        }
+
+        /** What the player has of it: the block, or the bucket of a fluid. */
+        private Item item() {
+            return fluid != null ? fluid.getFluidState().getType().getBucket() : icon.getItem();
         }
 
         private Component name() {
