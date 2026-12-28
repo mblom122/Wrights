@@ -125,7 +125,7 @@ public final class LogisticsPage implements MenuPage {
 
     // ------------------------------------------------------------------ names
 
-    /** "Metals", or what the chest is for when it has no name: "Storage at 12, 64, -8". */
+    /** "Metals", or what the chest is for when it has no name: "Storage at 12, 64, -8". A machine goes by what it is: "Furnace at 12, 64, -8". */
     static Component name(@Nullable GlobalPos at) {
         if (at == null) {
             return Component.translatable("menu.wrights.route_any");
@@ -134,8 +134,13 @@ public final class LogisticsPage implements MenuPage {
         if (chest != null && !chest.name().isBlank()) {
             return Component.literal(chest.name());
         }
-        return chest == null ? Component.translatable("menu.wrights.route_chest_at", StoragePage.coords(at))
-                : Component.translatable("menu.wrights.route_role_at", Component.translatable(StorageTool.nameKey(chest.role())), StoragePage.coords(chest.pos()));
+        if (chest == null) {
+            return Component.translatable("menu.wrights.route_chest_at", StoragePage.coords(at));
+        }
+        SidePicture.Block block = SidePicture.at(at);
+        boolean machine = chest.role() == com.wrights.logistics.ChestRole.MACHINE || block != null && block.sided();
+        return Component.translatable("menu.wrights.route_role_at", machine ? Component.translatable(net.minecraft.Util.makeDescriptionId("block", chest.block())) : Component.translatable(StorageTool.nameKey(chest.role())),
+                StoragePage.coords(chest.pos()));
     }
 
     /** "Furnace at 12, 64, -8 (top)", with the sides only where some are chosen. */
