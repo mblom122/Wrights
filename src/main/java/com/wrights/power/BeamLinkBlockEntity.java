@@ -11,6 +11,8 @@ import java.util.UUID;
 
 import org.jetbrains.annotations.Nullable;
 
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -30,13 +32,15 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import com.wrights.block.ModBlockEntities;
+import com.wrights.energy.PortEnergy;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
 /**
  * A Beam Link. A Send link takes power from the block it sits on, and a Receive link gives power to the block it sits on. A Send
  * link knows the links it beams to, which are Receive links or other Send links. A Receive link can beam to other Receive links: it
- * sends on what its own block has no room for. All the links that are joined make one network ({@link BeamNets}). The network moves
+ * sends on what its own block has no room for. A Send link that another link beams to does the same when it sits on a machine or a
+ * Wrightport ({@link #fills}): it fills that first and never empties it. All the links that are joined make one network ({@link BeamNets}). The network moves
  * the power, once in a tick: see {@link BeamNet}. A link holds no power of its
  * own but {@link #carry()}: what a cable or a generator pushed into a Send link since the last tick, what a block took less of than
  * it said it would, and what a link of its network held that was broken. That is saved, so none is made and none is lost.
@@ -59,6 +63,8 @@ public class BeamLinkBlockEntity extends BlockEntity {
     private static final String OLD = "Old";
     private static final String TIER = "Tier";
     private static final String CARRY = "Carry";
+    private static final String FROM = "From";
+    private static final Direction[] SIDES = Direction.values();
 
     @Nullable
     private UUID owner;
@@ -81,7 +87,12 @@ public class BeamLinkBlockEntity extends BlockEntity {
     private int sinceLook;
     /** Power that waits in it for the network's next go. See the class. */
     private int carry;
-    private final IEnergyStorage socket = new Socket();
+    /** On a Send link: where the links are that beam to it, also those that are not loaded now. */
+    private long[] from = new long[0];
+    /** Whether the block it sits on has been seen to give power: it is a cable or a store of some kind, and no machine. */
+    private boolean hostGives;
+    private final IEnergyStorage socket = new Socket(null);
+    private final IEnergyStorage[] sockets = new IEnergyStorage[SIDES.length];
     private long lastFlow = NEVER;
     /** What went through in this second and in the one before, for those who look at it. */
     private long second = Long.MIN_VALUE;
@@ -154,6 +165,11 @@ public class BeamLinkBlockEntity extends BlockEntity {
     /** Whether power went over the beam to that link a moment ago. */
     public boolean live(BlockPos target) {
         return live.contains(target);
+    }
+
+    /** Whether power went over any of its beams a moment ago. */
+    public boolean sendsNow() {
+        return !live.isEmpty();
     }
 
     /** Whether it has a beam from a world where power went over a beam both ways, or that very one, which may have to be turned round. */
@@ -242,12 +258,65 @@ public class BeamLinkBlockEntity extends BlockEntity {
         return socket;
     }
 
+    /** The same for the block on that side of it. */
+    public IEnergyStorage socket(@Nullable Direction side) {
+        if (side == null) {
+            return socket;
+        }
+        int at = side.ordinal();
+        if (sockets[at] == null) {
+            sockets[at] = new Socket(side);
+        }
+        return sockets[at];
+    }
+
+    /**
+     * Whether a Send link that another link beams to fills the block it sits on, whose socket is {@code on}, before it sends anything
+     * on, and never takes from it. So it is on a machine and on a Wrightport. A generator, a cable and a battery give their power there too.
+     */
+    boolean fills(IEnergyStorage on) {
+        return on instanceof PortEnergy.Buffer || onMachine(on);
+    }
+
+    /** Whether the block it sits on only uses power, as far as has been seen. */
+    boolean onMachine(IEnergyStorage on) {
+        hostGives |= on.canExtract();
+        return !hostGives && on.canReceive() && !EnergyCableBlock.isSocket(on);
+    }
+
+    /** Remembers which links beam to it. {@code aimed}: those that are loaded, or null. One that is not loaded is kept until it is seen to be gone. */
+    void learnFrom(@Nullable LongArrayList aimed) {
+        LongArrayList now = aimed == null ? new LongArrayList() : new LongArrayList(aimed);
+        for (long at : from) {
+            if (!now.contains(at) && (!level.isLoaded(BlockPos.of(at))
+                    || level.getBlockEntity(BlockPos.of(at)) instanceof BeamLinkBlockEntity owner && owner.targets().contains(worldPosition))) {
+                now.add(at);
+            }
+        }
+        long[] all = now.toLongArray();
+        Arrays.sort(all);
+        if (!Arrays.equals(all, from)) {
+            from = all;
+            BeamNet.saveLater((ServerLevel) level, ChunkPos.asLong(worldPosition));
+        }
+    }
+
+    /** Whether a link that is not loaded now beams to it. */
+    boolean fedFromAway() {
+        for (long at : from) {
+            if (!level.isLoaded(BlockPos.of(at))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Forge Energy per tick that went through it in the last full second. */
     public int rate() {
         return lastSecond(inSecondBefore, inSecond);
     }
 
-    /** Of {@link #rate()}: what went out over its beams, and its own block did not get. */
+    /** Of {@link #rate()}: what went out over its beams. The rest went into its own block. */
     public int rateOn() {
         return lastSecond(onInSecondBefore, onInSecond);
     }
@@ -501,6 +570,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
     /** The block it sits on is another one now, and may have been swapped for one without a word to the game's own cache. */
     void hostChanged() {
         hostCache = null;
+        hostGives = false;
     }
 
     @Override
@@ -553,6 +623,14 @@ public class BeamLinkBlockEntity extends BlockEntity {
      * has room.
      */
     private final class Socket implements IEnergyStorage {
+        /** The side of the link it is on. Null when that is not known. */
+        @Nullable
+        private final Direction side;
+
+        private Socket(@Nullable Direction side) {
+            this.side = side;
+        }
+
         @Override
         public int receiveEnergy(int toReceive, boolean simulate) {
             if (toReceive <= 0 || !(level instanceof ServerLevel) || isRemoved() || mode() != BeamMode.SEND) {
@@ -568,6 +646,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
             }
             if (!simulate) {
                 carry += amount;
+                hostGives |= side == facing().getOpposite();
                 BeamNet.saveLater((ServerLevel) level, ChunkPos.asLong(worldPosition));
                 around.wake();
             }
@@ -620,6 +699,9 @@ public class BeamLinkBlockEntity extends BlockEntity {
         if (carry > 0) {
             tag.putInt(CARRY, carry);
         }
+        if (from.length > 0) {
+            tag.putLongArray(FROM, from);
+        }
     }
 
     @Override
@@ -651,6 +733,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
         flowedAt = new long[targets.size()];
         Arrays.fill(flowedAt, NEVER);
         carry = Math.max(0, tag.getInt(CARRY));
+        from = tag.getLongArray(FROM);
         tier = tag.getInt(TIER);
         if (again) {
             BeamNets.add(this);

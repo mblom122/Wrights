@@ -142,7 +142,7 @@ public class WrightsMod {
         event.registerBlockEntity(
                 Capabilities.EnergyStorage.BLOCK,
                 ModBlockEntities.BEAM_LINK.get(),
-                (link, side) -> link.socket());
+                (link, side) -> link.socket(side));
         event.registerBlockEntity(
                 Capabilities.EnergyStorage.BLOCK,
                 ModBlockEntities.SOLAR_PANEL.get(),

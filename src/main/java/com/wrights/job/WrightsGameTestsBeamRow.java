@@ -302,6 +302,77 @@ public final class WrightsGameTestsBeamRow {
         helper.succeed();
     }
 
+    /** The link that beams to it is in a chunk that is not loaded: the port still belongs to a row, and is not emptied meanwhile. */
+    @GameTest(template = "test_empty")
+    public static void aWrightportIsNotEmptiedWhileTheLinkBeforeItIsAway(GameTestHelper helper) {
+        var owner = player(helper, ResearchNode.BEAM_LINKS);
+        var column = new Column(helper);
+        try {
+            var source = column.generator(1, MADE);
+            var send = column.link(1, Direction.NORTH, BeamMode.SEND, owner);
+            var port = port(column, 4, owner, 1);
+            int half = port.energyStorage().stored();
+            var middle = column.link(4, Direction.NORTH, BeamMode.SEND, owner);
+            var lab = column.machine(8);
+            var last = column.link(8, Direction.NORTH, BeamMode.RECEIVE, owner);
+            join(helper, owner, send, middle);
+            join(helper, owner, middle, last);
+            BeamNets.pass(send);
+            helper.assertTrue(port.energyStorage().stored() == half + 10_000 && held(lab) == 0, "The port got " + (port.energyStorage().stored() - half) + " and the lab " + held(lab));
+            // It remembers who beams to it. That one is somewhere far away now.
+            var registries = helper.getLevel().registryAccess();
+            var saved = middle.saveWithFullMetadata(registries);
+            helper.assertTrue(Arrays.equals(saved.getLongArray("From"), new long[] {send.getBlockPos().asLong()}), "It is saved with " + Arrays.toString(saved.getLongArray("From")));
+            send.disconnect(middle.getBlockPos());
+            BlockPos away = send.getBlockPos().offset(20_000, 0, 20_000);
+            helper.assertTrue(!helper.getLevel().isLoaded(away), "The place far away is loaded");
+            saved.putLongArray("From", new long[] {away.asLong()});
+            middle.loadWithComponents(saved, registries);
+            BeamNets.pass(middle);
+            helper.assertTrue(port.energyStorage().stored() == half + 10_000 && held(lab) == 0, "With the link before it away the port went to " + port.energyStorage().stored());
+            // With none before it, it is the start of a row.
+            saved.remove("From");
+            middle.loadWithComponents(saved, registries);
+            BeamNets.pass(middle);
+            helper.assertTrue(port.energyStorage().stored() == half && held(lab) == 10_000 && held(source) + send.carry() == MADE - 10_000, "At the start of a row the port holds " + port.energyStorage().stored());
+        } finally {
+            column.clear();
+        }
+        helper.succeed();
+    }
+
+    /** A block that has given power to the link on it, as a cable of another mod does, is no machine: the link does not feed it. */
+    @GameTest(template = "test_empty")
+    public static void aBlockThatGivesTheLinkPowerIsNotFed(GameTestHelper helper) {
+        var owner = stronger(player(helper, ResearchNode.BEAM_LINKS));
+        var column = new Column(helper);
+        guarded(column, () -> {
+            var row = new Row(column, owner, false, false, BeamMode.SEND, BeamMode.RECEIVE);
+            var middle = row.links[1];
+            row.rooms(MADE, MADE);
+            BeamNets.pass(row.links[0]);
+            row.source.buffer().add(MADE);
+            int first = held(row.labs[0]);
+            // From beside it nothing changes. From under it, it does.
+            helper.assertTrue(middle.socket(Direction.EAST).receiveEnergy(1_000, false) == 1_000, "It took nothing from beside it");
+            BeamNets.pass(middle);
+            helper.assertTrue(held(row.labs[0]) >= first, "The lab was emptied");
+            row.rooms(MADE, MADE);
+            int had = held(row.labs[0]);
+            BeamNets.pass(middle);
+            helper.assertTrue(held(row.labs[0]) > had, "After power from beside it the lab got nothing");
+            helper.assertTrue(middle.socket(middle.facing().getOpposite()).receiveEnergy(1_000, false) == 1_000, "It took nothing from the block it sits on");
+            row.rooms(MADE, MADE);
+            had = held(row.labs[0]);
+            int next = held(row.labs[1]);
+            row.source.buffer().add(MADE);
+            BeamNets.pass(middle);
+            helper.assertTrue(held(row.labs[0]) == had && held(row.labs[1]) > next, "A block that gives power was fed " + (held(row.labs[0]) - had));
+        });
+        column.clear();
+        helper.succeed();
+    }
+
     /** At the start of a row a Send link takes power out of what gives it, a Wrightport too, and a generator further on still helps. */
     @GameTest(template = "test_empty")
     public static void atTheStartOfARowASendLinkStillTakesPowerOut(GameTestHelper helper) {

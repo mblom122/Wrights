@@ -21,6 +21,9 @@ import com.wrights.WrightsConfig;
  * found once and kept until something about it changes ({@link BeamNets}). Once in a tick, when the first of its links ticks, it
  * asks every Send link what the block it sits on lets go of and every Receive link what its block has room for, works out who
  * gets what ({@link BeamFlow}), and moves it, all the way to the last link in the same tick. It holds no power itself.
+ * <p>
+ * A Send link that gets power from another link, and sits on a machine or a Wrightport, is asked what that has room for, as a Receive
+ * link is: in a row every machine is filled before anything goes on, whichever kind its link is.
  */
 final class BeamNet {
     /** Ticks a network that moved nothing waits before it looks again: every tick at first, then less and less often. */
@@ -31,7 +34,7 @@ final class BeamNet {
     /** Ticks between two looks at the settings it was built with. */
     private static final int LOOK_EVERY = 20;
 
-    /** Links of one kind that sit on the same block, and what is used to part its power between them. */
+    /** Links that sit on the same block, and what is used to part its power, or the room in it, between them. */
     private static final class Shared {
         final int[] links;
         final long[] room;
@@ -51,17 +54,21 @@ final class BeamNet {
     private final BeamLinkBlockEntity[] links;
     private final BeamFlow flow;
     private final boolean[] source;
-    private final boolean[] sink;
+    /** Whether another link beams to it, also one that is not loaded now. */
+    private final boolean[] fed;
+    /** Whether the block of each link is filled in this pass, and not taken from. */
+    private final boolean[] takes;
     /** For each beam: which it is of the beams of the link it comes from. */
     private final int[] beamSlot;
-    /** The most that goes in or out at each link's own block in a tick: what all the beams from a Send link, or to a Receive link, carry together. */
+    /** What all the beams from each link carry together in a tick: no more is taken from the block of a Send link. */
     private final int[] most;
+    /** What all the beams to each link carry together in a tick: no more goes into its own block. */
+    private final int[] into;
     private final IEnergyStorage[] store;
     /** What each Send link has put in the pot in this pass. */
     private final int[] paid;
-    /** The Send links that share a block with another Send link, and the Receive links that do so. */
-    private final List<Shared> sharedFrom;
-    private final List<Shared> sharedInto;
+    /** The links that share a block with another link. */
+    private final List<Shared> shared;
     /** Each chunk that has a link or a block one sits on, and whether that chunk was loaded when this was found. */
     private final long[] chunks;
     private final boolean[] loaded;
@@ -76,7 +83,8 @@ final class BeamNet {
     private final BlockPos[] away;
     private final long[] through;
     private final long[] onward;
-    private final int sinks;
+    /** Whether there is a Receive link that may take power. */
+    private final boolean receivers;
     /** With nothing that gives or nothing that takes, there is never anything to do. */
     private final boolean inert;
     private final int[] settings;
@@ -94,29 +102,26 @@ final class BeamNet {
         this.level = level;
         this.links = links;
         this.source = source;
-        this.sink = sink;
         this.beamSlot = beamSlot;
         this.away = away;
         this.flow = flow;
         int size = links.length;
-        long[] beams = new long[size];
-        int takers = 0;
+        long[] out = new long[size];
+        long[] in = new long[size];
         for (int b = 0; b < flow.beams(); b++) {
-            if (source[flow.from(b)]) {
-                beams[flow.from(b)] += flow.cap(b);
-            }
-            if (!source[flow.to(b)]) {
-                beams[flow.to(b)] += flow.cap(b);
-            }
-        }
-        for (boolean one : sink) {
-            takers += one ? 1 : 0;
+            out[flow.from(b)] += flow.cap(b);
+            in[flow.to(b)] += flow.cap(b);
         }
         most = new int[size];
+        into = new int[size];
+        fed = new boolean[size];
+        takes = new boolean[size];
         hostChunk = new int[size];
         Long2IntLinkedOpenHashMap places = new Long2IntLinkedOpenHashMap();
         for (int i = 0; i < size; i++) {
-            most[i] = (int) Math.min(Integer.MAX_VALUE, beams[i]);
+            most[i] = (int) Math.min(Integer.MAX_VALUE, out[i]);
+            into[i] = (int) Math.min(Integer.MAX_VALUE, in[i]);
+            fed[i] = into[i] > 0 || source[i] && links[i].fedFromAway();
             places.putIfAbsent(ChunkPos.asLong(links[i].getBlockPos()), places.size());
             long host = ChunkPos.asLong(links[i].hostPos());
             places.putIfAbsent(host, places.size());
@@ -128,14 +133,17 @@ final class BeamNet {
         for (int i = 0; i < chunks.length; i++) {
             loaded[i] = isLoaded(chunks[i]);
         }
-        sharedFrom = shared(links, source);
-        sharedInto = shared(links, sink);
-        sinks = takers;
+        shared = shared(links);
         boolean gives = false;
-        for (boolean one : source) {
-            gives |= one;
+        boolean gets = false;
+        boolean receives = false;
+        for (int i = 0; i < size; i++) {
+            gives |= source[i];
+            gets |= into[i] > 0;
+            receives |= sink[i];
         }
-        inert = takers == 0 || !gives;
+        receivers = receives;
+        inert = !gets || !gives;
         store = new IEnergyStorage[size];
         paid = new int[size];
         through = new long[size];
@@ -143,13 +151,11 @@ final class BeamNet {
         settings = settings();
     }
 
-    /** The links of that kind that sit on the same block as another one of them. */
-    private static List<Shared> shared(BeamLinkBlockEntity[] links, boolean[] kind) {
+    /** The links that sit on the same block as another one. */
+    private static List<Shared> shared(BeamLinkBlockEntity[] links) {
         Long2ObjectLinkedOpenHashMap<IntArrayList> on = new Long2ObjectLinkedOpenHashMap<>();
         for (int i = 0; i < links.length; i++) {
-            if (kind[i]) {
-                on.computeIfAbsent(links[i].hostPos().asLong(), key -> new IntArrayList(1)).add(i);
-            }
+            on.computeIfAbsent(links[i].hostPos().asLong(), key -> new IntArrayList(1)).add(i);
         }
         List<Shared> all = new ArrayList<>();
         for (IntArrayList some : on.values()) {
@@ -175,7 +181,7 @@ final class BeamNet {
 
     /** Whether a Send link should take what a cable or a generator pushes into it: only while somebody it reaches had room for it. */
     boolean wants(BeamLinkBlockEntity link) {
-        return sinks > 0 && has(link) && (!asked || flow.wanted(link.place));
+        return has(link) && (asked ? flow.wanted(link.place) : receivers);
     }
 
     private boolean has(BeamLinkBlockEntity link) {
@@ -297,79 +303,121 @@ final class BeamNet {
         }
     }
 
-    /** What each Send link could give now, and what each Receive link could take. False when there is nothing to do. */
+    /** What the block of each link could give now, or could take. False when there is nothing to do. */
     private boolean ask() {
         int size = links.length;
         long[] supply = flow.supply;
         long[] demand = flow.demand;
+        look();
         for (int i = 0; i < size; i++) {
             supply[i] = 0;
             demand[i] = 0;
-            store[i] = null;
-            if (most[i] <= 0 || !runs[hostChunk[i]]) {
+            IEnergyStorage on = store[i];
+            if (on == null) {
                 continue;
             }
-            BeamLinkBlockEntity link = links[i];
-            if (source[i]) {
-                IEnergyStorage from = link.hostStore();
-                if (from != null) {
-                    supply[i] = Math.clamp(from.extractEnergy(most[i], true), 0, most[i]);
-                    store[i] = supply[i] > 0 ? from : null;
-                }
-            } else if (sink[i]) {
-                IEnergyStorage into = link.hostStore();
-                if (into != null) {
-                    demand[i] = Math.clamp(into.receiveEnergy(most[i], true), 0, most[i]);
-                    store[i] = demand[i] > 0 ? into : null;
-                }
+            if (takes[i]) {
+                demand[i] = into[i] <= 0 ? 0 : Math.clamp(on.receiveEnergy(into[i], true), 0, into[i]);
+            } else if (source[i] && most[i] > 0) {
+                supply[i] = Math.clamp(on.extractEnergy(most[i], true), 0, most[i]);
+            }
+            if (supply[i] + demand[i] <= 0) {
+                store[i] = null;
             }
         }
-        for (int k = 0; k < sharedFrom.size(); k++) {
-            part(sharedFrom.get(k), supply, true);
-        }
-        for (int k = 0; k < sharedInto.size(); k++) {
-            part(sharedInto.get(k), demand, false);
+        for (int k = 0; k < shared.size(); k++) {
+            part(shared.get(k));
         }
         boolean gives = false;
-        boolean takes = false;
+        boolean gets = false;
         for (int i = 0; i < size; i++) {
             if (source[i]) {
-                supply[i] = Math.min(most[i], supply[i] + links[i].carry());
+                supply[i] = takes[i] ? links[i].carry() : Math.min(most[i], supply[i] + links[i].carry());
                 gives |= supply[i] > 0;
-            } else {
-                takes |= demand[i] > 0;
             }
+            gets |= demand[i] > 0;
         }
         flow.look();
         asked = true;
-        return gives && takes;
+        return gives && gets;
+    }
+
+    /**
+     * Finds the block of each link, and whether it is to be filled or taken from. A network does not feed a block it takes from: that
+     * would only move power round.
+     */
+    private void look() {
+        for (int i = 0; i < links.length; i++) {
+            boolean use = runs[hostChunk[i]] && (source[i] ? fed[i] || most[i] > 0 : into[i] > 0);
+            IEnergyStorage on = use ? links[i].hostStore() : null;
+            store[i] = on;
+            takes[i] = on != null && (!source[i] || fed[i] && links[i].fills(on));
+        }
+        for (int k = 0; k < shared.size(); k++) {
+            int[] all = shared.get(k).links;
+            boolean emptied = false;
+            for (int i : all) {
+                emptied |= source[i] && store[i] != null && !takes[i] && !links[i].onMachine(store[i]);
+            }
+            for (int i : all) {
+                if (emptied && takes[i]) {
+                    takes[i] = false;
+                    store[i] = source[i] ? store[i] : null;
+                }
+            }
+        }
     }
 
     /**
      * Each of the links on one block was told the same: all that the block has, or all the room in it. It is parted between them,
-     * so that it is not counted once for each.
+     * so that it is not counted once for each. A Send link on the way gets the room that the Receive links leave: they are where the
+     * power comes in, so the block is full before anything goes on.
      */
-    private void part(Shared shared, long[] said, boolean out) {
-        long wish = 0;
+    private void part(Shared some) {
         IEnergyStorage block = null;
-        for (int k = 0; k < shared.links.length; k++) {
-            int i = shared.links[k];
-            shared.room[k] = said[i];
-            wish += said[i];
+        for (int i : some.links) {
             block = block == null ? store[i] : block;
         }
         if (block == null) {
             return;
         }
-        int ask = (int) Math.min(Integer.MAX_VALUE, wish);
-        BeamFlow.fill(Math.max(0, out ? block.extractEnergy(ask, true) : block.receiveEnergy(ask, true)), shared.room, shared.weight, shared.part, shared.links.length, 0);
-        for (int k = 0; k < shared.links.length; k++) {
-            said[shared.links[k]] = shared.part[k];
+        long wish = wish(some, flow.supply, true);
+        if (wish > 0) {
+            hand(some, flow.supply, true, block.extractEnergy((int) Math.min(Integer.MAX_VALUE, wish), true));
+        }
+        long first = wish(some, flow.demand, false);
+        long then = wish(some, flow.demand, true);
+        if (first + then > 0) {
+            long room = Math.max(0, block.receiveEnergy((int) Math.min(Integer.MAX_VALUE, first + then), true));
+            hand(some, flow.demand, false, room);
+            hand(some, flow.demand, true, Math.max(0, room - first));
+        }
+    }
+
+    /** What the Send links, or the Receive links, on a block were told, all together. */
+    private long wish(Shared some, long[] said, boolean sends) {
+        long wish = 0;
+        for (int i : some.links) {
+            wish += source[i] == sends ? said[i] : 0;
+        }
+        return wish;
+    }
+
+    private void hand(Shared some, long[] said, boolean sends, long amount) {
+        for (int k = 0; k < some.links.length; k++) {
+            int i = some.links[k];
+            some.room[k] = source[i] == sends ? said[i] : 0;
+        }
+        BeamFlow.fill(amount, some.room, some.weight, some.part, some.links.length, 0);
+        for (int k = 0; k < some.links.length; k++) {
+            if (source[some.links[k]] == sends) {
+                said[some.links[k]] = some.part[k];
+            }
         }
     }
 
     /**
-     * Takes what was worked out from the Send links and hands it to the Receive links. What a block takes less of than it said it
+     * Takes what was worked out from the Send links and hands it to the blocks that are filled. What a block takes less of than it said it
      * would goes back to the Send links it came from, no more to each than it gave. It waits there and goes out first in the next
      * tick, so it never piles up.
      */
@@ -383,7 +431,7 @@ final class BeamNet {
             if (taken[i] > 0) {
                 int want = (int) taken[i];
                 int own = links[i].takeCarry(want);
-                if (want > own && store[i] != null) {
+                if (want > own && store[i] != null && !takes[i]) {
                     own += Math.clamp(store[i].extractEnergy(want - own, false), 0, want - own);
                 }
                 paid[i] = own;

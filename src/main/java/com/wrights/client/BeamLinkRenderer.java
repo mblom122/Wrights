@@ -134,7 +134,8 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
             pose.pushPose();
             pose.translate(-link.facing().getStepX() * sink, -link.facing().getStepY() * sink, -link.facing().getStepZ() * sink);
             // Not while its arms still fold in: there is nothing for the light to run on.
-            if (on && link.mode() == BeamMode.SEND && link.fold(now) >= 1.0F) {
+            // Nor while all that comes goes into its own block.
+            if (on && link.sendsNow() && link.mode() == BeamMode.SEND && link.fold(now) >= 1.0F) {
                 gather(link.facing(), pose, buffers, time, pulse);
             }
             float strong = GLOW_STRONG * (on ? 0.75F + 0.25F * pulse : 0.5F);

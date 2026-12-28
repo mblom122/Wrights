@@ -376,6 +376,11 @@ public final class BeamNets {
         if (search.away.isEmpty() && turnOld(found, owners, ends)) {
             return build(level, world, start, again);
         }
+        for (BeamLinkBlockEntity link : found) {
+            if (link.mode() == BeamMode.SEND) {
+                link.learnFrom(world.aimedAt.get(link.getBlockPos().asLong()));
+            }
+        }
         BeamNet net = plant(level, search, owners.toIntArray(), slots.toIntArray(), ends.toIntArray());
         for (int i = 0; i < net.size(); i++) {
             BeamLinkBlockEntity link = net.link(i);
@@ -434,7 +439,7 @@ public final class BeamNets {
         }
         boolean[] sink = new boolean[size];
         for (int i = 0; i < size; i++) {
-            // A network does not feed the block it takes from: that would only move power round.
+            // Those that are sure to take what comes. Whether a block is filled or taken from is looked at in each pass: see BeamNet.
             sink[i] = !source[i] && !givers.contains(links[i].hostPos().asLong());
         }
         int used = 0;

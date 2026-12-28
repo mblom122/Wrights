@@ -64,10 +64,14 @@ public enum BeamLinkJadeProvider implements IBlockComponentProvider, StreamServe
         if (status.network() > 1) {
             tooltip.add(Component.translatable("jade.wrights.beam_link_network", status.network()));
         }
+        // A Send link in the middle of a row fills its own block too, and then it says the same as a Receive link.
+        int own = status.rate() - status.on();
+        boolean receives = mode == BeamMode.RECEIVE || own > 0;
         tooltip.add(status.rate() > 0
-                ? Component.translatable(mode == BeamMode.SEND ? "jade.wrights.beam_link_sending" : "jade.wrights.beam_link_receiving", number(status.rate()))
+                ? Component.translatable(receives ? "jade.wrights.beam_link_receiving" : "jade.wrights.beam_link_sending", number(status.rate()))
                 : Component.translatable("jade.wrights.beam_link_idle"));
-        if (mode == BeamMode.RECEIVE && status.on() > 0) {
+        if (receives && status.on() > 0) {
+            tooltip.add(Component.translatable("jade.wrights.beam_link_own", number(Math.max(0, own))));
             tooltip.add(Component.translatable("jade.wrights.beam_link_sending_on", number(status.on())));
         }
         if (sends) {

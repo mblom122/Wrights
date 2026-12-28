@@ -181,6 +181,11 @@ public class EnergyCableBlock extends Block {
         return level instanceof ServerLevel server ? new Socket(server, pos.immutable(), side) : DRAWN;
     }
 
+    /** Whether that is the socket of one of our own cables. */
+    static boolean isSocket(IEnergyStorage socket) {
+        return socket instanceof Socket;
+    }
+
     /** One side of one cable. Power pushed in here goes straight to the other ends of the run. */
     private record Socket(@Nullable ServerLevel level, @Nullable BlockPos pos, @Nullable Direction side) implements IEnergyStorage {
         @Override
