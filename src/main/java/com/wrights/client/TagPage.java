@@ -141,6 +141,8 @@ final class TagPage implements MenuPage {
     private boolean sure;
     private int scroll;
     private int tagScroll;
+    /** The sides that let a thing in, found once for each: the page is listed anew all the time. */
+    private final Map<Rule, Integer> taking = new java.util.HashMap<>();
     @Nullable
     private MenuFrame frame;
 
@@ -432,12 +434,17 @@ final class TagPage implements MenuPage {
 
     /** The sides that let this in, or for a group something in it. */
     private int takes(Rule rule) {
+        Integer known = taking.get(rule);
+        if (known != null) {
+            return known;
+        }
         int takes = 0;
         for (Direction side : Direction.values()) {
             if (desk.open(side) && (rule.tag() ? world.tagItems(rule.id()).stream().anyMatch(item -> desk.lets(side, item)) : desk.lets(side, rule.id()))) {
                 takes |= SideTag.bit(side);
             }
         }
+        taking.put(rule, takes);
         return takes;
     }
 
