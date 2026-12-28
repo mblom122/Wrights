@@ -153,6 +153,8 @@ public final class WrightsGameTestsLearn {
         ServerPlayer player = player(helper);
         port.assignOwner(player.getUUID(), "Pupil");
         port.setSwarm(port.swarm().addUnit(com.wrights.drone.Loadout.SCOUT, "One"));
+        // Far enough off that the wright flies in.
+        player.moveTo(player.getX() + com.wrights.drone.HangarDock.CLOSE_BLOCKS * 2, player.getY(), player.getZ());
         com.wrights.drone.HangarDock.show(player, com.wrights.drone.CraftDeliveries.Hangar.placed(player.getUUID(), helper.getLevel().dimension(), helper.absolutePos(pos)),
                 java.util.List.of(com.wrights.drone.Loadout.SCOUT));
         var around = player.getBoundingBox().inflate(60, 200, 60);

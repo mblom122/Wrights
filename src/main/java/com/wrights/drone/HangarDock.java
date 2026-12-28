@@ -6,13 +6,31 @@ import javax.annotation.Nullable;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 
 import com.wrights.entity.DroneEntity;
 import com.wrights.entity.ModEntities;
+import com.wrights.sound.ModSounds;
+import com.wrights.sound.WrightSounds;
 
-/** The short flight that shows a wright going into its port. The wright is in its bay already, so nothing waits for it. */
+/**
+ * The short flight that shows a wright going into its port from a distance. The wright is in its bay already, so nothing waits
+ * for it. One that the player puts in close by is just there, with the sound of the port and no flight.
+ */
 public final class HangarDock {
+    /**
+     * How near a placed port's lower block the player's eyes are when they put wrights in it by hand: a little more than the
+     * farthest its screen can be open by standing at it. From farther off, as with the controller, the wrights fly in.
+     */
+    public static final double CLOSE_BLOCKS = 10.0D;
+
     private HangarDock() {
+    }
+
+    /** Whether the player is at that port. The one they carry is always close. */
+    private static boolean close(ServerPlayer player, CraftDeliveries.Hangar hangar) {
+        return !hangar.placed() || hangar.dimension().equals(player.level().dimension())
+                && player.getEyePosition().distanceToSqr(Vec3.atCenterOf(hangar.pos())) <= CLOSE_BLOCKS * CLOSE_BLOCKS;
     }
 
     /** Uses the hangar currently pushed on {@link CraftDeliveries}. */
@@ -33,6 +51,14 @@ public final class HangarDock {
             if (level == null || level != player.level() || !level.isLoaded(hangar.pos())) {
                 return;
             }
+        }
+        if (close(player, hangar)) {
+            if (hangar.placed()) {
+                WrightSounds.port(player.serverLevel(), hangar.pos(), ModSounds.WRIGHTPORT_DOCK.get());
+            } else {
+                WrightSounds.pack(player, ModSounds.WRIGHT_DOCK.get());
+            }
+            return;
         }
         for (int i = 0; i < tiers.size(); i++) {
             fly(player, player.serverLevel(), hangar, tiers.get(i), i, tiers.size());

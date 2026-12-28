@@ -9,6 +9,7 @@
   - The page warns when something cannot go in at the side you chose, and says which sides take it.
   - The research Chest Tags is now called Chest Rules. What you have researched stays. The lines of a filter are no longer called rules.
 - **The scroll wheel is free again in Storage mode.** It goes along your hotbar as usual. Hold Shift and scroll to change the role.
+- **A wright you put in close by is just there.** No portal and no flight when you stand at the Wrightport or use your Personal Wrightport. Wrights still fly in when you do it from far away.
 - **Info is straight in the Shift menu.** It is in the first row, where the group "Wrights" was. That group is gone.
 - **Jobs is no longer in the Shift menu.** There was nothing to do with it there. Press B and open Jobs as before. Look at a job with Info to see how far it is.
 - **The page of a block says what to do now.** A click on an item you have just added no longer unpicks it.
