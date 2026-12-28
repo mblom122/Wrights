@@ -47,6 +47,7 @@ final class TidyView {
     private static final int STEP = 18;
     private static final int FREE_EDGE = 0xFF17606C;
     private static final int SHADE = 0xB00A0C14;
+    private static final int MISSING = 0x780A0C14;
 
     interface Does {
         /** The page opens. */
@@ -201,13 +202,18 @@ final class TidyView {
         if (said.trouble() != Trouble.NONE) {
             Component trouble = said.trouble().names() ? text("trouble_" + said.trouble().id(), said.about().getHoverName()) : text("trouble_" + said.trouble().id());
             // The reasons are in the list beside it.
-            return moved(said) ? text("moved_but", said.stored(), said.fetched()) : trouble;
+            return moved(said) ? moved("moved_but", said) : trouble;
         }
-        return look.done() == null ? look.ports() > 0 ? text("ready_ports", look.ports()) : text("ready") : moved(said) ? text("moved", said.stored(), said.fetched()) : text("nothing");
+        return look.done() == null ? look.ports() > 0 ? text("ready_ports", look.ports()) : text("ready") : moved(said) ? moved("moved", said) : text("nothing");
     }
 
     private static boolean moved(Result said) {
         return said.stored() + said.fetched() > 0;
+    }
+
+    /** Names only what there was some of. */
+    private static Component moved(String key, Result said) {
+        return said.fetched() == 0 ? text(key + "_out", said.stored()) : said.stored() == 0 ? text(key + "_in", said.fetched()) : text(key, said.stored(), said.fetched());
     }
 
     static boolean warns(Look look) {
@@ -407,7 +413,8 @@ final class TidyView {
             }
             MenuParts.overItems(draw, () -> {
                 if (off || there.isEmpty() && place.keeps()) {
-                    draw.rect(at.x() + 1, at.y() + 1, 16, 16, SHADE);
+                    // What is missing is faint, but still to be told from other items.
+                    draw.rect(at.x() + 1, at.y() + 1, 16, 16, off ? SHADE : MISSING);
                 }
                 if (there.getCount() > 1) {
                     Component count = Component.literal(Integer.toString(there.getCount()));

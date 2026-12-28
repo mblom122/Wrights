@@ -270,8 +270,12 @@ class TidyViewTest {
     void theLineTellsWhatHappened() {
         assertEquals("screen.wrights.tidy_ready", key(look(null)));
         assertEquals("screen.wrights.tidy_nothing", key(look(FINE)));
-        assertEquals("screen.wrights.tidy_moved", key(look(new Result(3, 0, Trouble.NONE, ItemStack.EMPTY))));
-        assertEquals("screen.wrights.tidy_moved_but", key(look(new Result(3, 0, Trouble.OFF, ItemStack.EMPTY))));
+        assertEquals("screen.wrights.tidy_moved", key(look(new Result(3, 2, Trouble.NONE, ItemStack.EMPTY))));
+        assertEquals("screen.wrights.tidy_moved_out", key(look(new Result(3, 0, Trouble.NONE, ItemStack.EMPTY))));
+        assertEquals("screen.wrights.tidy_moved_in", key(look(new Result(0, 2, Trouble.NONE, ItemStack.EMPTY))));
+        assertEquals("screen.wrights.tidy_moved_but", key(look(new Result(3, 2, Trouble.OFF, ItemStack.EMPTY))));
+        assertEquals("screen.wrights.tidy_moved_but_out", key(look(new Result(3, 0, Trouble.OFF, ItemStack.EMPTY))));
+        assertEquals("screen.wrights.tidy_moved_but_in", key(look(new Result(0, 2, Trouble.OFF, ItemStack.EMPTY))));
         for (Trouble trouble : Trouble.values()) {
             if (trouble != Trouble.NONE) {
                 String key = "screen.wrights.tidy_trouble_" + trouble.id();
