@@ -111,7 +111,7 @@ final class DevShotStepsHarvest {
     }
 
     /** One that watches, one that is paused, one from corner to corner with a name, and one that waits because nobody has the module. */
-    private static void several(ServerPlayer player, BlockPos pos) {
+    static void several(ServerPlayer player, BlockPos pos) {
         var library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
         java.util.List.copyOf(library.jobsFor(player.getUUID())).forEach(library::removeJob);
         build(player, pos);

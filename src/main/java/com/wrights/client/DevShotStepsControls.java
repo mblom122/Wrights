@@ -219,7 +219,7 @@ final class DevShotStepsControls {
         Minecraft.getInstance().options.keyShift.setDown(down);
     }
 
-    private static void shiftScroll(double way) {
+    static void shiftScroll(double way) {
         shift(true);
         scroll(way);
         shift(false);
@@ -231,7 +231,7 @@ final class DevShotStepsControls {
         mouse("onPress", new Class<?>[] {long.class, int.class, int.class, int.class}, window(), button, GLFW.GLFW_RELEASE, 0);
     }
 
-    private static void scroll(double way) {
+    static void scroll(double way) {
         mouse("onScroll", new Class<?>[] {long.class, double.class, double.class}, window(), 0.0D, way);
     }
 
@@ -244,7 +244,7 @@ final class DevShotStepsControls {
         return Minecraft.getInstance().getWindow().getWindow();
     }
 
-    private static void mouse(String name, Class<?>[] kinds, Object... values) {
+    static void mouse(String name, Class<?>[] kinds, Object... values) {
         try {
             var method = MouseHandler.class.getDeclaredMethod(name, kinds);
             method.setAccessible(true);

@@ -117,7 +117,7 @@ final class DevShotStepsSides {
                 Map.entry("end", () -> game.setScreen(null)));
     }
 
-    private static void scene(ServerPlayer player, BlockPos pos) {
+    static void scene(ServerPlayer player, BlockPos pos) {
         DevShotStepsChests.scene(player, pos, true);
         var level = player.serverLevel();
         BlockPos at = DevShotStepsChests.base.offset(0, 0, 4);

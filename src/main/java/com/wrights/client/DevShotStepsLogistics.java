@@ -94,7 +94,7 @@ final class DevShotStepsLogistics {
     }
 
     /** Routes that run, wait, lack something, are paused, and one that would go in a circle. */
-    private static void routes(ServerPlayer player) {
+    static void routes(ServerPlayer player) {
         route(player, "Stone away", "stone", "supply", Much.LEAVE, 8, false, "minecraft:stone");
         route(player, "Stone back", "supply", "stone", Much.ALL, 0, false, "minecraft:stone");
         route(player, "Glass here", null, "supply", Much.KEEP, 64, false, "minecraft:glass");
@@ -104,7 +104,7 @@ final class DevShotStepsLogistics {
         LogisticsBoard.ask(player, java.util.Optional.empty());
     }
 
-    private static void route(ServerPlayer player, String name, String from, String to, Much much, int count, boolean paused, String... what) {
+    static void route(ServerPlayer player, String name, String from, String to, Much much, int count, boolean paused, String... what) {
         var saved = LogisticsBoard.save(player, new HaulRoute(new UUID(0L, 0L), player.getUUID(), name, from == null ? null : at(player.level(), from), at(player.level(), to),
                 java.util.Arrays.stream(what).map(item -> Rule.take(ResourceLocation.parse(item))).toList(), much, count, CrewChoice.EVERYONE, 0, paused, at(player.level(), to)));
         WrightsMod.LOGGER.info("QA logistics: route {} is {}", name, saved);
@@ -115,7 +115,7 @@ final class DevShotStepsLogistics {
     }
 
     /** The scene of the Storage walk, without the routes of the walk before. */
-    private static void scene(ServerPlayer player, BlockPos pos) {
+    static void scene(ServerPlayer player, BlockPos pos) {
         var book = com.wrights.logistics.StorageLedger.get(player.getServer()).routes();
         List.copyOf(book.routes(player.getUUID())).forEach(old -> book.remove(player.getUUID(), old.id()));
         DevShotStepsStorage.scene(player, pos);

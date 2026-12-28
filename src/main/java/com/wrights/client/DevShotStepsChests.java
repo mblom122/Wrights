@@ -573,7 +573,7 @@ final class DevShotStepsChests {
     /** One turn of the wheel at a place on the menu's canvas. Down is less than zero. */
     static void roll(double x, double y, int by) {
         if (net.minecraft.client.Minecraft.getInstance().screen instanceof MenuFrame frame) {
-            MenuLayout layout = MenuLayout.of(frame.width, frame.height);
+            MenuLayout layout = frame.layout();
             frame.mouseScrolled(layout.toScreenX(x), layout.toScreenY(y), 0, by);
         }
     }
