@@ -269,17 +269,42 @@ class LogisticsPageTest {
         MenuChecks.page(parts(change).all());
         assertFalse(part(parts(change), "up").locked());
         assertTrue(part(parts(change), "down").locked());
+        assertEquals("menu.wrights.edit_cancel", key(change.backLabel()));
+        sent.clear();
         part(parts(change), "up").click().run();
-        assertEquals(new RoutesControl(List.of(id(2)), RoutesControl.UP), sent.getLast());
+        assertTrue(part(parts(change), "up").locked(), "It is shown where it will be");
+        assertFalse(part(parts(change), "down").locked());
         change.draft().count = 40;
+        assertEquals(List.of(), sent, "Nothing is sent before it is saved, so Cancel changes nothing");
         change.action().run().run();
-        HaulRoute saved = ((RouteSet) sent.getLast()).route();
+        assertEquals(new RoutesControl(List.of(id(2)), RoutesControl.UP), sent.getLast());
+        assertEquals(2, sent.size());
+        HaulRoute saved = ((RouteSet) sent.getFirst()).route();
         assertEquals(id(2), saved.id());
         assertEquals(40, saved.count());
         assertTrue(saved.paused());
         // Two things kept there, each by itself, is said so.
         change.draft().toggle(Rule.takeTag(ResourceLocation.parse("minecraft:planks")));
         MenuChecks.page(parts(change).all());
+    }
+
+    /** The route was paused after the page was opened: saving does not start it again. */
+    @Test
+    void savingLeavesThePauseAsItIsNow() {
+        LogisticsPage.hear(usual(route(1, METALS, false, 0)));
+        RoutePage change = new RoutePage(world, RouteDraft.of(LogisticsPage.heard().routes().getFirst().route()));
+        LogisticsPage.hear(usual(route(1, METALS, true, 0)));
+        change.action().run().run();
+        assertTrue(((RouteSet) sent.getLast()).route().paused());
+    }
+
+    @Test
+    void eachRouteHasAnEditButton() {
+        LogisticsPage.hear(usual(route(1, METALS, false, 0)));
+        MenuParts parts = parts(page);
+        MenuChecks.page(parts.all());
+        MenuChecks.big(parts.all(), "edit/", "show/", "pause/", "delete/");
+        assertFalse(part(parts, "edit/" + id(1)).locked());
     }
 
     @Test

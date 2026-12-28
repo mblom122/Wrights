@@ -54,13 +54,13 @@ public final class RouteBook {
         };
     }
 
-    /** By block, the routes that put things in through sides the player chose. Made anew after every change. */
+    /** By block, the routes that go to it. Made anew after every change. */
     @Nullable
     private Map<GlobalPos, List<HaulRoute>> brought;
 
     /**
-     * The routes that bring something to this block straight through some of its sides. What they bring is not taken out of it
-     * again by its tags or by another route, so that nothing goes round and round.
+     * The routes that go to this block. What they bring straight through its sides is not taken out of it again by its tags or
+     * by another route, so that nothing goes round and round: {@link SideWork#kept}.
      */
     List<HaulRoute> bringing(GlobalPos block) {
         if (routes.isEmpty()) {
@@ -70,8 +70,8 @@ public final class RouteBook {
             Map<GlobalPos, List<HaulRoute>> found = new HashMap<>();
             for (LinkedHashMap<UUID, HaulRoute> own : routes.values()) {
                 for (HaulRoute route : own.values()) {
-                    if (!route.paused() && route.targets().stream().anyMatch(HaulRoute.End::chosen)) {
-                        route.legs().stream().filter(leg -> leg.targets().getFirst().chosen()).forEach(leg -> found.computeIfAbsent(leg.to(), key -> new ArrayList<>()).add(leg));
+                    if (!route.paused()) {
+                        route.legs().forEach(leg -> found.computeIfAbsent(leg.to(), key -> new ArrayList<>()).add(leg));
                     }
                 }
             }

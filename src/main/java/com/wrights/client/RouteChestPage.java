@@ -146,6 +146,6 @@ final class RouteChestPage implements MenuPage {
             return new SidePicture.Face(on || !end.chosen(), List.of(), on ? word : null, text(!end.chosen() ? "side_only" : on ? "side_less" : "side_more", block.name(side)));
         }, side -> draft.sides(first, end.pos(), SideClicks.pick(end.sides(), side)));
         parts.button("sides/all", new Area(x, PANEL.y() + PANEL.h() - 26, w, 20), Component.translatable("menu.wrights.side_face_all"), !end.chosen(), () -> draft.sides(first, end.pos(), SideTag.ALL))
-                .tip(text("sides_all_tip"));
+                .tip(text("sides_all_order"));
     }
 }

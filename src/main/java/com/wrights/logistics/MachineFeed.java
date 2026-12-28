@@ -131,6 +131,23 @@ public final class MachineFeed {
                 : sides.input().slots() > 0 && feed(machine, stack) && MachineAccess.makes(level, sides, stack);
     }
 
+    /** The first item its rules name that none of the sides it has takes, or null. A tag that only takes things out is told nothing of the kind. */
+    @Nullable
+    static Item refused(ServerLevel level, ChestTag machine, @Nullable MachineAccess.Sides sides) {
+        if (sides == null || !machine.feeds() || sides.input().slots() == 0 && sides.fuel() == null) {
+            return null;
+        }
+        for (ChestFilter.Rule rule : machine.filter().rules()) {
+            Item item = rule.take() && !rule.tag() ? BuiltInRegistries.ITEM.get(rule.id()) : Items.AIR;
+            ItemStack stack = new ItemStack(item);
+            if (item != Items.AIR && (fuel(machine, item) || machine.filter().matches(stack))
+                    && !(names(level, machine, sides, stack) && (fuel(machine, item) || sides.into(stack).takesKind(stack)))) {
+                return item;
+            }
+        }
+        return null;
+    }
+
     /** A Machine tag for the sides where only fuel goes in: it needs no rules, for its fuels are named already. */
     private static boolean fuelOnly(MachineAccess.Sides sides) {
         return sides.fuel() != null && sides.input().slots() == 0;
@@ -254,7 +271,7 @@ public final class MachineFeed {
         }
         ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
         boolean burnt = fuel(machine, item);
-        ItemAccess side = burnt ? burns(stack) ? sides.fuel() : null : feed(machine, stack) && MachineAccess.makes(round.level, sides, stack) ? sides.input() : null;
+        ItemAccess side = burnt ? burns(stack) ? sides.fuel() : null : feed(machine, stack) && MachineAccess.makes(round.level, sides, stack) ? sides.into(stack) : null;
         if (side == null) {
             return Room.NONE;
         }
@@ -329,9 +346,10 @@ public final class MachineFeed {
                 continue;
             }
             Fill fill = Fill.of(machine, stack);
-            int held = fill.held(sides.input(), item);
+            ItemAccess side = sides.into(stack);
+            int held = fill.held(side, item);
             int incoming = fill.incoming(round, machine.pos(), item);
-            int room = Math.min(fill.limit() - held, MachineAccess.takes(sides.input(), stack)) - incoming;
+            int room = Math.min(fill.limit() - held, MachineAccess.takes(side, stack)) - incoming;
             if (fill.more(machine.pos(), through, item, held, incoming, room)) {
                 return new HaulPlanner.Move(source.chest(), machine, item, Math.min(room, source.count()));
             }
@@ -463,7 +481,7 @@ public final class MachineFeed {
             if (!names(level, machine, sides, stack)) {
                 continue;
             }
-            ItemAccess side = fuel(machine, stack.getItem()) ? sides.fuel() : sides.input();
+            ItemAccess side = fuel(machine, stack.getItem()) ? sides.fuel() : sides.into(stack);
             Fill fill = Fill.of(machine, stack);
             int room = (int) Math.max(0L, Math.min(fill.limit() - fill.held(side, stack.getItem()), most - side.count(stack.getItem())));
             if (!load(ledger, machine.pos(), side, stack, Math.min(Math.min(room, stack.getCount()), MachineAccess.takes(side, stack)))) {

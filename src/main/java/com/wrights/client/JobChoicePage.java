@@ -15,19 +15,41 @@ import com.wrights.crew.JobType;
 import com.wrights.network.BlueprintPayloads.JobLine;
 import com.wrights.network.CrewPayloads;
 
-/** Who does this one job. Nothing else changes by it. */
+/** Who does this one job. Nothing else changes by it. Sent at each click, or kept by the page that opened it until that is saved. */
 final class JobChoicePage implements MenuPage {
     private final UUID job;
-    private final Consumer<CustomPacketPayload> send;
+    /** Who the job has of its own, or null for the usual ones. */
+    private final Supplier<CrewChoice> own;
+    private final Consumer<CrewChoice> set;
+    /** Another page keeps the choice, so this one cannot be opened without it. */
+    private final boolean kept;
     private final Supplier<Component> lock;
     private final CrewPicker picker = new CrewPicker();
     @Nullable
     private MenuFrame frame;
 
     JobChoicePage(UUID job, Consumer<CustomPacketPayload> send, Supplier<Component> lock) {
+        this(job, () -> own(job), next -> send.accept(new CrewPayloads.SetJobCrew(job, next)), lock, false);
+    }
+
+    /** For a page that saves the choice itself. */
+    JobChoicePage(UUID job, Supplier<CrewChoice> own, Consumer<CrewChoice> set, Supplier<Component> lock) {
+        this(job, own, set, lock, true);
+    }
+
+    private JobChoicePage(UUID job, Supplier<CrewChoice> own, Consumer<CrewChoice> set, Supplier<Component> lock, boolean kept) {
         this.job = job;
-        this.send = send;
+        this.own = own;
+        this.set = set;
         this.lock = lock;
+        this.kept = kept;
+    }
+
+    /** Who the server says that job has of its own, or null. */
+    @Nullable
+    static CrewChoice own(UUID job) {
+        CrewPayloads.JobCrewLine line = CrewState.job(job);
+        return line == null ? null : line.own();
     }
 
     @Override
@@ -36,8 +58,9 @@ final class JobChoicePage implements MenuPage {
     }
 
     @Override
+    @Nullable
     public String place() {
-        return "who " + job;
+        return kept ? null : "who " + job;
     }
 
     @Override
@@ -69,10 +92,10 @@ final class JobChoicePage implements MenuPage {
     public void parts(MenuParts parts) {
         CrewPayloads.JobCrewLine line = CrewState.job(job);
         JobType type = line == null ? JobType.BUILD : line.type();
-        CrewChoice own = line == null ? null : line.own();
+        CrewChoice own = this.own.get();
         parts.text(new Area(24, 40, 290, 9), Component.translatable("menu.wrights.crew_one_about"), 0.9F, HoloStyle.LIGHT_CYAN);
-        parts.button("usual", new Area(320, 35, 136, 18), Component.translatable("menu.wrights.crew_one_usual"), own == null, () -> send.accept(new CrewPayloads.SetJobCrew(job, null)))
+        parts.button("usual", new Area(320, 35, 136, 18), Component.translatable("menu.wrights.crew_one_usual"), own == null, () -> set.accept(null))
                 .lock(lock.get()).tip(CrewPicker.brief(CrewState.choice(type)));
-        picker.parts(parts, new Area(24, 60, 432, 160), own != null ? own : CrewState.choice(type), next -> send.accept(new CrewPayloads.SetJobCrew(job, next)), lock.get());
+        picker.parts(parts, new Area(24, 60, 432, 160), own != null ? own : CrewState.choice(type), set, lock.get());
     }
 }

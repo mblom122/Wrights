@@ -103,6 +103,7 @@ public final class BlueprintNetwork {
         // 42: A research project can have levels: the lab's screen has a queue place and a number for each, and can take one level out of the queue.
         // 43: A wright can go through the portals of two ports, which an older client would draw wrongly.
         // 44: The Tidy page has one switch for tidying and one for filling, and one reason more why something stays.
+        // 44: A route or a rule can wait because no side of a block takes the item.
         PayloadRegistrar registrar = event.registrar("44");
         PortPayloads.register(registrar);
         TidyPayloads.register(registrar);

@@ -58,7 +58,7 @@ final class HarvestListPage implements MenuPage {
         return new RoutineList.Row(id, job.name(), Component.translatable("menu.wrights.list_two", world.place(job.anchor(), job.dimension()), HarvestList.size(job)), state,
                 color == JobText.WAITS ? color : JobList.idle(job) ? HoloStyle.MUTED : MenuParts.GOOD, job.paused(),
                 Component.literal(job.name()).append("\n").append(state).append("\n").append(JobText.crystals(job)).append("\n").append(Component.translatable("menu.wrights.list_open_tip")),
-                world.far(job.dimension()), () -> {
+                world.far(job.dimension()), null, () -> {
                     if (frame != null) {
                         frame.open(new HarvestPage(id, world, net.minecraft.Util::getMillis));
                     }

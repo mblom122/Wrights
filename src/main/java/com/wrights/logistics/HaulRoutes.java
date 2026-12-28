@@ -60,6 +60,8 @@ public final class HaulRoutes {
         CIRCLE_DUMP(Tone.PROBLEM),
         FULL(Tone.PROBLEM),
         REFUSES(Tone.PROBLEM),
+        /** Every side the route may use has been asked, and none of them takes the item. */
+        NO_SIDE(Tone.PROBLEM),
         /** Some of the item waits at the port because no chest took it. */
         WAITS(Tone.PROBLEM),
         NOTHING(Tone.PROBLEM),
@@ -166,23 +168,50 @@ public final class HaulRoutes {
         return null;
     }
 
-    /** Whether things go straight through the sides the player chose, and not by what the block's own tags say. */
-    static boolean straight(net.minecraft.server.level.ServerLevel level, HaulRoute.End end) {
-        return end.chosen() && MachineAccess.sided(level, end.pos().pos());
+    /**
+     * The sides an item goes in straight through, whatever the block's own tags say, or 0 when they see to it. Sides the
+     * player chose are used as they are. With all sides a tag that takes the item keeps its number and its place, and for
+     * what none of them takes each side is tried. A route that carries everything does not go past what the tags are told.
+     *
+     * @param leg from one block to one
+     */
+    static int into(net.minecraft.server.level.ServerLevel level, HaulRoute leg, ChestTag to, Item item) {
+        HaulRoute.End end = leg.targets().getFirst();
+        if (!end.chosen() && to.role() != ChestRole.MACHINE || !MachineAccess.sided(level, end.pos().pos())) {
+            return 0;
+        }
+        if (end.chosen()) {
+            return end.sides();
+        }
+        ItemStack stack = new ItemStack(item);
+        boolean told = false;
+        for (SideTag part : to.tags()) {
+            if (part.role() == ChestRole.MACHINE ? MachineFeed.names(level, to.view(part), MachineAccess.at(level, to.pos().pos(), part.sides()), stack)
+                    : part.role() == ChestRole.REQUEST && SideWork.asks(level, to, part, stack)) {
+                return 0;
+            }
+            told |= part.brings() && !part.filter().blank();
+        }
+        return told && leg.everything() ? 0 : SideTag.ALL;
     }
 
-    private static boolean straightTo(HaulRound round, HaulRoute route) {
-        return straight(round.level, route.targets().getFirst());
-    }
-
-    private static boolean straightFrom(HaulRound round, HaulRoute route) {
-        return !route.sources().isEmpty() && straight(round.level, route.sources().getFirst());
+    /**
+     * The sides things come out of straight, whatever the block's own tags say, or 0 when they see to it. With all sides they
+     * do so when one of them is for taking out; else what the block gives through any side is taken.
+     */
+    static int outOf(net.minecraft.server.level.ServerLevel level, HaulRoute leg, ChestTag from) {
+        HaulRoute.End end = leg.sources().isEmpty() ? null : leg.sources().getFirst();
+        if (end == null || !end.chosen() && from.role() != ChestRole.MACHINE || !MachineAccess.sided(level, end.pos().pos())) {
+            return 0;
+        }
+        return end.chosen() ? end.sides() : from.tags().stream().anyMatch(part -> part.role() == ChestRole.MACHINE ? part.on(net.minecraft.core.Direction.DOWN) : !part.brings()) ? 0 : SideTag.ALL;
     }
 
     /** What the route may take out of the block it comes from now, by kind, for a block that is read by its sides; else null. */
     @Nullable
     private static Map<Item, Integer> gives(HaulRound round, HaulRoute route, ChestTag from) {
-        return straightFrom(round, route) ? SideWork.through(round.level, from, route.sources().getFirst().sides()).given()
+        int sides = outOf(round.level, route, from);
+        return sides != 0 ? SideWork.through(round.level, from, sides).given()
                 : from.role() == ChestRole.MACHINE ? made(round, from) : null;
     }
 
@@ -236,11 +265,25 @@ public final class HaulRoutes {
         Item named = null;
         boolean enough = route.much() == HaulRoute.Much.KEEP && !route.everything();
         for (ChestFilter.Rule rule : route.what()) {
-            boolean lacks = route.much() != HaulRoute.Much.KEEP || route.count() - lies(round, route, to, line(rule)) - incoming(round, to, line(rule)) > 0;
+            boolean lacks = route.much() != HaulRoute.Much.KEEP || route.count() - lies(round, into(round, route, to, rule), to, line(rule)) - incoming(round, to, line(rule)) > 0;
             enough &= !lacks;
             named = named == null && lacks && !rule.tag() ? BuiltInRegistries.ITEM.get(rule.id()) : named;
         }
         return enough ? Look.of(State.ENOUGH) : Look.of(State.NOTHING, named);
+    }
+
+    /** {@link #into} for a line of the route: for an item tag as for the first thing in it that no tag of the block takes. */
+    private static int into(HaulRound round, HaulRoute route, ChestTag to, ChestFilter.Rule rule) {
+        if (!rule.tag()) {
+            return into(round.level, route, to, BuiltInRegistries.ITEM.get(rule.id()));
+        }
+        for (var item : BuiltInRegistries.ITEM.getTagOrEmpty(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, rule.id()))) {
+            int sides = into(round.level, route, to, item.value());
+            if (sides != 0) {
+                return sides;
+            }
+        }
+        return 0;
     }
 
     /** The kinds that lie where the route comes from and that it carries. */
@@ -316,10 +359,11 @@ public final class HaulRoutes {
         if (round.waiting().contains(item)) {
             return Look.of(State.WAITS, item);
         }
+        int sides = into(round.level, route, to, item);
         long need = Long.MAX_VALUE;
         if (route.much() == HaulRoute.Much.KEEP) {
             Predicate<Item> line = line(route, item);
-            need = route.count() - lies(round, route, to, line) - incoming(round, to, line);
+            need = route.count() - lies(round, sides, to, line) - incoming(round, to, line);
             if (need <= 0) {
                 return Look.of(State.ENOUGH, item);
             }
@@ -327,16 +371,17 @@ public final class HaulRoutes {
         // What the chest it goes to takes, by its own rules.
         long room;
         StorageIndex.Entry held = StorageIndex.of(to.pos());
-        boolean straight = straightTo(round, route);
-        switch (straight ? ChestRole.MACHINE : to.role()) {
+        switch (sides != 0 ? ChestRole.MACHINE : to.role()) {
             case MACHINE -> {
-                MachineFeed.Room machine = straight ? SideWork.room(round, to, route.targets().getFirst().sides(), item) : MachineFeed.room(round, to, item);
+                MachineFeed.Room machine = sides != 0 ? SideWork.room(round, to, sides, item) : MachineFeed.room(round, to, item);
                 if (!machine.takes()) {
-                    return Look.of(State.REFUSES, item);
+                    return Look.of(sides != 0 && !round.ledger.stopped(to.pos()) ? State.NO_SIDE : State.REFUSES, item);
                 }
                 room = machine.room();
                 // Topped up by the load and not by the piece, as when it is fed by its own rules.
                 int worth = Math.min(carry, Math.max(1, Math.min(route.much() == HaulRoute.Much.KEEP ? route.count() : Integer.MAX_VALUE, item.getDefaultMaxStackSize()) / 2));
+                // A slot that holds only a few is not left empty because a whole load does not go in.
+                worth = Math.min(worth, Math.max(1, (machine.held() + machine.room() + 1) / 2));
                 if (first && Math.min(room, need) < worth) {
                     return Look.of(State.ENOUGH, item);
                 }
@@ -372,6 +417,7 @@ public final class HaulRoutes {
     /** @param wanted the most that may be brought */
     private static Look part(HaulRound round, HaulRoute route, ChestTag from, ChestTag to, Item item, int carry, boolean first, int wanted) {
         // What may be taken from where it lies.
+        int sides = outOf(round.level, route, from);
         long there = there(round, route, from, item);
         DigitalStore.Spot spot = round.digital();
         if (spot != null && from.pos().equals(spot.pos())) {
@@ -383,11 +429,11 @@ public final class HaulRoutes {
                 // It counts what lies in that chest already.
                 return Look.of(State.ENOUGH, item);
             }
-        } else if (from.role() == ChestRole.REQUEST && !straightFrom(round, route)) {
+        } else if (from.role() == ChestRole.REQUEST && sides == 0) {
             // It keeps what it asks for.
             there -= from.filter().wanted(BuiltInRegistries.ITEM.getKey(item));
         } else if (first && there > 0 && gives(round, route, from) instanceof Map<Item, Integer> gives
-                && !MachineFeed.worth(from.pos(), straightFrom(round, route) ? route.sources().getFirst().sides() : 0, item, gives.getOrDefault(item, 0), carry, round.level.getGameTime())) {
+                && !MachineFeed.worth(from.pos(), sides, item, gives.getOrDefault(item, 0), carry, round.level.getGameTime())) {
             return Look.of(State.NOTHING, item);
         }
         if (there <= 0) {
@@ -462,7 +508,7 @@ public final class HaulRoutes {
      * A machine is over half full when what it has made fills more than half a stack.
      */
     private static long over(HaulRound round, HaulRoute route, ChestTag from, Item item, int there) {
-        if (from.role() == ChestRole.MACHINE || straightFrom(round, route)) {
+        if (from.role() == ChestRole.MACHINE || outOf(round.level, route, from) != 0) {
             return there * 2L > item.getDefaultMaxStackSize() ? there : 0L;
         }
         StorageIndex.Entry held = StorageIndex.of(from.pos());
@@ -506,19 +552,21 @@ public final class HaulRoutes {
         return kind -> HaulRoute.names(rule, kind);
     }
 
-    private static long lies(HaulRound round, HaulRoute route, ChestTag to, Predicate<Item> line) {
+    /** @param sides {@link #into} */
+    private static long lies(HaulRound round, int sides, ChestTag to, Predicate<Item> line) {
         long lies = 0L;
-        if (straightTo(round, route)) {
-            return count(SideAccess.of(round.level, to.pos().pos(), route.targets().getFirst().sides()), line);
+        if (sides != 0) {
+            return count(SideAccess.of(round.level, to.pos().pos(), sides), line);
         }
         if (to.sided()) {
             // What lies where its tags bring things in.
-            int sides = to.parts().stream().filter(SideTag::brings).mapToInt(SideTag::sides).reduce(0, (one, other) -> one | other);
-            return count(SideAccess.of(round.level, to.pos().pos(), sides), line);
+            int bring = to.parts().stream().filter(SideTag::brings).mapToInt(SideTag::sides).reduce(0, (one, other) -> one | other);
+            return count(SideAccess.of(round.level, to.pos().pos(), bring), line);
         }
         if (to.role() == ChestRole.MACHINE) {
-            MachineAccess.Sides sides = MachineAccess.at(round.level, to.pos().pos());
-            return sides == null ? 0L : count(sides.input(), line) + (sides.fuel() == null ? 0L : count(sides.fuel(), line));
+            MachineAccess.Sides machine = MachineAccess.at(round.level, to.pos().pos());
+            return machine == null ? 0L : machine.further().stream().mapToLong(side -> count(side, line)).reduce(count(machine.input(), line), Math::max)
+                    + (machine.fuel() == null ? 0L : count(machine.fuel(), line));
         }
         for (Map.Entry<Item, Integer> held : StorageIndex.of(to.pos()).counts().entrySet()) {
             lies += line.test(held.getKey()) ? held.getValue() : 0;
@@ -567,7 +615,7 @@ public final class HaulRoutes {
             ChestTag from = round.ledger.tag(route.from());
             // A Request chest gives only what is over its number and takes only up to it, and a machine never gives what it is fed.
             // Nor does a block give through some of its sides what a route brings in through others.
-            if (route.paused() || !route.carries(item) || to == null || straightTo(round, route) || !takes(to, item)
+            if (route.paused() || !route.carries(item) || to == null || into(round.level, route, to, item) != 0 || !takes(to, item)
                     || from != null && (from.role() == ChestRole.REQUEST || from.role() == ChestRole.MACHINE)) {
                 continue;
             }

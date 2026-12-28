@@ -312,7 +312,7 @@ public final class LogisticsPage implements MenuPage {
         Component name = Component.literal(route.name());
         Component state = line.today() == 0 || route.paused() ? line.state() : text(line.today() == 1 ? "today_one" : "today", line.state(), line.today());
         Component tip = name.copy().append("\n").append(line(route)).append("\n").append(state).append("\n").append(Component.translatable("menu.wrights.list_open_tip"));
-        return new RoutineList.Row(route.id(), route.name(), line(route), state, color(line.tone()), route.paused(), tip, far(route), () -> open(route), () -> world.show(ends(route)),
+        return new RoutineList.Row(route.id(), route.name(), line(route), state, color(line.tone()), route.paused(), tip, far(route), null, () -> open(route), () -> world.show(ends(route)),
                 () -> control(List.of(route.id()), route.paused() ? RoutesControl.RESUME : RoutesControl.PAUSE), () -> control(List.of(route.id()), RoutesControl.DELETE));
     }
 

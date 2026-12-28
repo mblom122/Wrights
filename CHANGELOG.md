@@ -16,6 +16,8 @@
   - It no longer looks as if nothing happens. When your storage had none of an item, it did not look again for half a minute, also when you had just put some in. Now it looks again when you close a chest, and every five seconds.
   - Auto fill also fills up the stack in your hand while you build. It never takes anything out of your hand.
   - Network version 44: the server and every player need this version.
+- **An Edit button for every routine.** Routes, harvests and ore orders each have one in their list. It opens the routine as it is set now, with Save and Cancel. Cancel changes nothing. A routine you save keeps its place, and a paused one stays paused.
+- **All sides means that every side is tried.** The top is tried first, then the four sides, and the bottom last. What the first side has no room for goes to the next. A route with iron ore to all sides of a furnace now works. Only when no side takes the item does it say so.
 - **Info is straight in the Shift menu.** It is in the first row, where the group "Wrights" was. That group is gone.
 - **Jobs is no longer in the Shift menu.** There was nothing to do with it there. Press B and open Jobs as before. Look at a job with Info to see how far it is.
 - **The page of a block says what to do now.** A click on an item you have just added no longer unpicks it.

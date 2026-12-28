@@ -35,6 +35,8 @@ public final class WrightsGameTestsMill {
         volatile boolean closed;
         /** While true the top says it took everything and keeps nothing, as a block that destroys what it is given. */
         volatile boolean voids;
+        /** What other sides let in, or the same side instead of what the mill has there. */
+        private final Map<Direction, ItemStackHandler> sides = new ConcurrentHashMap<>();
         private final IItemHandler top;
         private final IItemHandler bottom;
         private final IItemHandler whole;
@@ -122,6 +124,29 @@ public final class WrightsGameTestsMill {
             whole = new CombinedInvWrapper(in, out);
         }
 
+        /** A side with a slot of its own that takes only this, and gives nothing back. */
+        ItemStackHandler side(Direction side, int limit, Predicate<ItemStack> takes) {
+            ItemStackHandler slot = new ItemStackHandler(1) {
+                @Override
+                public int getSlotLimit(int slot) {
+                    return limit;
+                }
+
+                @Override
+                public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                    // As many machines do: every item is said to be valid, and the wrong ones are refused when they come.
+                    return takes.test(stack) ? super.insertItem(slot, stack, simulate) : stack;
+                }
+
+                @Override
+                public ItemStack extractItem(int slot, int amount, boolean simulate) {
+                    return ItemStack.EMPTY;
+                }
+            };
+            sides.put(side, slot);
+            return slot;
+        }
+
         int in(net.minecraft.world.item.Item item) {
             return count(in, item);
         }
@@ -151,7 +176,7 @@ public final class WrightsGameTestsMill {
                 && MILLS.containsKey(GlobalPos.of(server.dimension(), pos));
         event.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) -> {
             Mill mill = level instanceof ServerLevel server ? MILLS.get(GlobalPos.of(server.dimension(), pos)) : null;
-            return mill == null ? null : side == Direction.UP ? mill.top : side == Direction.DOWN ? mill.bottom : side == null ? mill.whole : null;
+            return mill == null ? null : side != null && mill.sides.containsKey(side) ? mill.sides.get(side) : side == Direction.UP ? mill.top : side == Direction.DOWN ? mill.bottom : side == null ? mill.whole : null;
         }, Blocks.CRYING_OBSIDIAN, Blocks.ENCHANTING_TABLE);
     }
 

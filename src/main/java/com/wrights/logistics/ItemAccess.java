@@ -131,6 +131,22 @@ public abstract class ItemAccess {
         return stack.getCount() <= limit(slot, stack);
     }
 
+    /** Whether an empty slot takes one of this now. Asked without changing anything: many blocks say no only when it is tried. */
+    boolean tries(int slot, ItemStack one) {
+        return true;
+    }
+
+    /** Whether any slot is for this kind of thing, also while it is full: what lies in it now may be used up. */
+    boolean takesKind(ItemStack stack) {
+        ItemStack one = stack.copyWithCount(1);
+        for (int slot = 0; slot < slots(); slot++) {
+            if (accepts(slot, one) && (!stack(slot).isEmpty() || tries(slot, one))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * The most of this kind of item the slot holds: the storage's own limit or the item's, whichever is less. More
      * than the item's stack size only in one of the mod's own chests with a Stack Upgrade.
@@ -560,6 +576,11 @@ public abstract class ItemAccess {
         @Override
         public boolean accepts(int slot, ItemStack stack) {
             return handler.isItemValid(slot, stack) && stack.getCount() <= limit(slot, stack);
+        }
+
+        @Override
+        boolean tries(int slot, ItemStack one) {
+            return handler.insertItem(slot, one.copy(), true).isEmpty();
         }
 
         @Override

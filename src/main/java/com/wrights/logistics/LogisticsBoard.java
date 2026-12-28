@@ -49,6 +49,8 @@ public final class LogisticsBoard {
         /** No port of the player's has the chests. */
         NO_PORT,
         TOO_MANY,
+        /** The route that was changed has been deleted. It is not made again. */
+        GONE,
         /** It carries something the game does not know. */
         UNKNOWN;
 
@@ -216,7 +218,7 @@ public final class LogisticsBoard {
             case RUNNING -> Component.translatable(look.number() == 1 ? look.state().key() + "_one" : look.state().key(), look.number());
             case RESTS, LEFT -> Component.translatable(look.state().key(), look.number());
             case CIRCLE -> Component.translatable(look.state().key(), look.item() == null ? Component.empty() : name(look.item()), look.other());
-            case NOTHING, REFUSES, FULL, WAITS, CIRCLE_DUMP -> look.item() == null ? Component.translatable(look.state().key() + "_any")
+            case NOTHING, REFUSES, NO_SIDE, FULL, WAITS, CIRCLE_DUMP -> look.item() == null ? Component.translatable(look.state().key() + "_any")
                     : Component.translatable(look.state().key(), name(look.item()));
             default -> Component.translatable(look.state().key());
         };
@@ -356,6 +358,10 @@ public final class LogisticsBoard {
     private static Saved put(ServerPlayer player, HaulRoute asked) {
         MinecraftServer server = player.server;
         StorageLedger ledger = StorageLedger.get(server);
+        HaulRoute old = ledger.routes().route(player.getUUID(), asked.id());
+        if (old == null && !asked.id().equals(new UUID(0L, 0L))) {
+            return Saved.GONE;
+        }
         List<HaulRoute.End> targets = ends(player, ledger, asked.targets());
         List<HaulRoute.End> sources = ends(player, ledger, asked.sources());
         if (targets == null || sources == null) {
@@ -389,7 +395,6 @@ public final class LogisticsBoard {
                 return Saved.UNKNOWN;
             }
         }
-        HaulRoute old = ledger.routes().route(player.getUUID(), asked.id());
         List<HaulRoute> there = routes(player, ledger, network);
         if (there.stream().noneMatch(route -> route.id().equals(asked.id())) && there.size() >= RouteBook.MOST) {
             return Saved.TOO_MANY;
@@ -397,6 +402,9 @@ public final class LogisticsBoard {
         // A route has an id of the server's own, so that nobody names one that is there.
         ledger.routes().put(new HaulRoute(old == null ? UUID.randomUUID() : old.id(), player.getUUID(), StorageBoards.cleanName(asked.name()), sources, targets,
                 asked.what().stream().distinct().toList(), asked.much(), asked.count(), asked.who(), asked.most(), asked.paused(), network.getFirst()));
+        // What a block refused before may go in now, by another side or as another item.
+        ServerLevel level = server.getLevel(network.getFirst().dimension());
+        targets.forEach(end -> HaulPlanner.forgive(end.pos(), level == null ? 0L : level.getGameTime()));
         HaulPlanner.wake(server, network.getFirst());
         return Saved.OK;
     }

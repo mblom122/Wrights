@@ -39,8 +39,13 @@ public final class MachineAccess {
      * @param fuel   what a side lets in, for a furnace of any kind; null for every other machine
      * @param output what the bottom side gives
      * @param cooks  what a furnace of any kind makes its things by; null for every other machine
+     * @param further the sides that are tried after {@code input} for what it refuses; none for a furnace
      */
-    public record Sides(ItemAccess input, @Nullable ItemAccess fuel, ItemAccess output, @Nullable RecipeType<? extends AbstractCookingRecipe> cooks) {
+    public record Sides(ItemAccess input, @Nullable ItemAccess fuel, ItemAccess output, @Nullable RecipeType<? extends AbstractCookingRecipe> cooks, java.util.List<ItemAccess> further) {
+        /** Where this is put in: the first side that is for it. When none is, the first one, which then takes nothing. */
+        ItemAccess into(ItemStack stack) {
+            return further.isEmpty() || input.takesKind(stack) ? input : further.stream().filter(side -> side.takesKind(stack)).findFirst().orElse(input);
+        }
     }
 
     private MachineAccess() {
@@ -111,13 +116,25 @@ public final class MachineAccess {
         AbstractFurnaceBlockEntity furnace = entity instanceof AbstractFurnaceBlockEntity found ? found : null;
         IItemHandler beside = furnace != null ? side(level, pos, state, entity, Direction.NORTH) : null;
         return new Sides(ItemAccess.of(top, entity), beside == null ? null : ItemAccess.of(beside, entity), ItemAccess.of(bottom, entity),
-                furnace == null ? null : cooking(furnace));
+                furnace == null ? null : cooking(furnace), furnace == null ? further(level, pos, SideTag.AROUND, top, bottom) : java.util.List.of());
+    }
+
+    /** Those of the four sides between top and bottom that are chosen and let something through, but for the handlers that are used already. */
+    private static java.util.List<ItemAccess> further(Level level, BlockPos pos, int sides, IItemHandler... used) {
+        java.util.List<IItemHandler> found = new java.util.ArrayList<>(Arrays.asList(used));
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            IItemHandler handler = (sides & SideTag.bit(side)) == 0 ? null : side(level, pos, side);
+            if (handler != null && !found.contains(handler)) {
+                found.add(handler);
+            }
+        }
+        return found.stream().skip(used.length).map(handler -> ItemAccess.of(handler, level.getBlockEntity(pos))).toList();
     }
 
     /**
      * The machine at {@code pos} through some of its sides only: it is fed from above, takes fuel at the four sides
-     * around, and gives below. A side that is left out does nothing. Another mod's machine without its top is fed
-     * through the first of its other sides.
+     * around, and gives below. A side that is left out does nothing. What the top of another mod's machine refuses, or all
+     * it is fed when its top is left out, goes in through the first of its four sides that takes it.
      *
      * @param sides one bit for each side: see {@link SideTag#bit}
      */
@@ -128,15 +145,14 @@ public final class MachineAccess {
             return all;
         }
         ItemAccess input = (sides & SideTag.bit(Direction.UP)) != 0 ? all.input() : null;
-        if (input == null && all.cooks() == null) {
-            BlockEntity entity = level.getBlockEntity(pos);
-            for (Direction side : Direction.Plane.HORIZONTAL) {
-                IItemHandler handler = input == null && (sides & SideTag.bit(side)) != 0 ? side(level, pos, side) : null;
-                input = handler == null ? input : ItemAccess.of(handler, entity);
-            }
+        java.util.List<ItemAccess> further = all.cooks() != null ? java.util.List.of()
+                : input == null ? further(level, pos, sides) : further(level, pos, sides, side(level, pos, Direction.UP), side(level, pos, Direction.DOWN));
+        if (input == null && !further.isEmpty()) {
+            input = further.getFirst();
+            further = further.subList(1, further.size());
         }
         return new Sides(input == null ? ItemAccess.NOTHING : input, (sides & SideTag.AROUND) != 0 ? all.fuel() : null,
-                (sides & SideTag.bit(Direction.DOWN)) != 0 ? all.output() : ItemAccess.NOTHING, all.cooks());
+                (sides & SideTag.bit(Direction.DOWN)) != 0 ? all.output() : ItemAccess.NOTHING, all.cooks(), further);
     }
 
     /** What that side of the block at {@code pos} lets through, or null when it lets nothing through. */
@@ -256,7 +272,7 @@ public final class MachineAccess {
         for (int slot = 0; slot < side.slots() && room < stack.getCount(); slot++) {
             ItemStack held = side.stack(slot);
             if (held.isEmpty()) {
-                room += side.accepts(slot, stack.copyWithCount(1)) ? side.limit(slot, stack) : 0;
+                room += side.accepts(slot, stack.copyWithCount(1)) && side.tries(slot, stack.copyWithCount(1)) ? side.limit(slot, stack) : 0;
             } else if (ItemStack.isSameItemSameComponents(held, stack) && side.accepts(slot, stack.copyWithCount(1))) {
                 room += Math.max(0, side.limit(slot, stack) - held.getCount());
             }

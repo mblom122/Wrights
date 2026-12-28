@@ -193,6 +193,25 @@ class OreOrderPageTest {
         assertEquals(List.of(), last().wants());
     }
 
+    /** The Edit button shows the order as it is, also when something is picked on the map, and sends nothing before it is saved. */
+    @Test
+    void editingShowsTheOrderAndNothingMore() {
+        page(2, order(IRON, 10, 64), GOLD);
+        OreOrderPage page = new OreOrderPage(world, PORT, true);
+        page.tick();
+        hear(order(IRON, 10, 64));
+        assertTrue(has(page, "want/" + IRON + "/value"));
+        assertFalse(has(page, "want/" + GOLD + "/value"));
+        assertEquals(Component.translatable("menu.wrights.edit_cancel"), page.backLabel());
+        assertTrue(page.action().lock() != null, "Nothing is changed");
+        int before = sent.size();
+        click(page, "want/" + IRON + "/more");
+        assertEquals(before, sent.size());
+        MenuChecks.page(ToolPageTest.parts(page).all());
+        page.action().run().run();
+        assertEquals(List.of(new OrePayloads.Want(IRON, 0, 128)), last().wants());
+    }
+
     /** What stopped it may be put right, and then the same order is wanted again. */
     @Test
     void anOrderThatWaitsCanBeTriedAgain() {

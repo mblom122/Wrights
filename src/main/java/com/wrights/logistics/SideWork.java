@@ -93,10 +93,14 @@ final class SideWork {
         return lines(part).stream().filter(line -> line.covers(stack)).findFirst().orElse(null);
     }
 
-    /** Whether the tag asks for this and one of its sides may be given it. */
+    /** Whether the tag asks for this and one of its sides takes it. */
     static boolean asks(ServerLevel level, ChestTag block, SideTag part, ItemStack stack) {
-        return line(part, stack) != null
-                && SideAccess.of(level, block.pos().pos(), part.sides()).faces().stream().anyMatch(face -> MachineAccess.lets(level, block.pos().pos(), face.side(), stack));
+        return line(part, stack) != null && way(level, block, part.sides(), stack);
+    }
+
+    /** Whether any of these sides of the block takes this kind of thing. Each of them is asked before the answer is no. */
+    static boolean way(ServerLevel level, ChestTag block, int sides, ItemStack stack) {
+        return !SideAccess.of(level, block.pos().pos(), sides).ways(level, block.pos().pos(), stack).isEmpty();
     }
 
     /** Whether any Request tag of the block asks for this item. */
@@ -107,7 +111,8 @@ final class SideWork {
     /** Whether a tag of the block, or a route of the player's, brings this in, so that no tag takes it out. */
     static boolean kept(ServerLevel level, ChestTag block, ItemStack stack) {
         for (HaulRoute route : StorageLedger.get(level.getServer()).routes().bringing(block.pos())) {
-            if (route.carries(stack.getItem()) && lets(level, block, route.targets().getFirst().sides(), stack)) {
+            if (route.carries(stack.getItem()) && (route.targets().getFirst().chosen() ? lets(level, block, route.targets().getFirst().sides(), stack)
+                    : HaulRoutes.into(level, route, block, stack.getItem()) != 0 && way(level, block, SideTag.ALL, stack))) {
                 return true;
             }
         }
@@ -121,10 +126,11 @@ final class SideWork {
     }
 
     private static boolean lets(ServerLevel level, ChestTag block, int sides, ItemStack stack) {
-        return SideAccess.of(level, block.pos().pos(), sides).faces().stream().anyMatch(face -> MachineAccess.lets(level, block.pos().pos(), face.side(), stack));
+        return java.util.Arrays.stream(net.minecraft.core.Direction.values()).anyMatch(side -> (sides & SideTag.bit(side)) != 0
+                && MachineAccess.side(level, block.pos().pos(), side) != null && MachineAccess.lets(level, block.pos().pos(), side, stack));
     }
 
-    // ------------------------------------------------------------------ routes through sides the player chose
+    // ------------------------------------------------------------------ routes straight through sides
 
     /** What a route may take out of a block through these sides: all they give, but for what a tag or another route brings in. */
     static SideAccess through(ServerLevel level, ChestTag block, int sides) {
@@ -135,7 +141,7 @@ final class SideWork {
     /** How a block takes an item that a route brings straight through these sides, with what is on its way counted. */
     static MachineFeed.Room room(HaulRound round, ChestTag block, int sides, Item item) {
         ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
-        if (round.ledger.stopped(block.pos()) || !lets(round.level, block, sides, stack)) {
+        if (round.ledger.stopped(block.pos()) || !way(round.level, block, sides, stack)) {
             return MachineFeed.Room.NONE;
         }
         SideAccess access = SideAccess.of(round.level, block.pos().pos(), sides);
@@ -150,9 +156,9 @@ final class SideWork {
         SideAccess access = SideAccess.of(level, pos, sides);
         for (Iterator<ItemStack> cargo = trip.cargo().iterator(); cargo.hasNext();) {
             ItemStack stack = cargo.next();
-            for (SideAccess.Face face : access.faces()) {
+            for (SideAccess.Face face : access.ways(level, pos, stack)) {
                 long lacks = stack.isEmpty() ? 0L : most - HaulRoutes.count(access, line);
-                if (lacks <= 0 || ledger.stopped(block.pos()) || !MachineAccess.lets(level, pos, face.side(), stack)) {
+                if (lacks <= 0 || ledger.stopped(block.pos())) {
                     continue;
                 }
                 int fits = Math.min((int) Math.min(lacks, stack.getCount()), MachineAccess.takes(face.access(), stack));
@@ -372,9 +378,9 @@ final class SideWork {
         for (Iterator<ItemStack> cargo = trip.cargo().iterator(); cargo.hasNext();) {
             ItemStack stack = cargo.next();
             Line line = line(part, stack);
-            for (SideAccess.Face face : line == null ? List.<SideAccess.Face>of() : access.faces()) {
+            for (SideAccess.Face face : line == null ? List.<SideAccess.Face>of() : access.ways(level, pos, stack)) {
                 long lacks = stack.isEmpty() ? 0L : Math.min(line.count() - line.held(access), most - access.count(stack.getItem()));
-                if (lacks <= 0 || stack.isEmpty() || !MachineAccess.lets(level, pos, face.side(), stack)) {
+                if (lacks <= 0) {
                     continue;
                 }
                 int fits = Math.min((int) Math.min(lacks, stack.getCount()), MachineAccess.takes(face.access(), stack));
@@ -394,8 +400,33 @@ final class SideWork {
 
     /** Whether there is anything to do with the block: something to carry out, or a line that is short. */
     static boolean work(HaulRound round, ChestTag block) {
-        return !out(round.level, block, false).isEmpty() || !clash(round.level, block).isEmpty()
+        return !out(round.level, block, false).isEmpty() || !clash(round.level, block).isEmpty() || refused(round.level, block) != null
                 || block.parts().stream().anyMatch(part -> lines(round, block, part).size() > 0);
+    }
+
+    /**
+     * The first thing a tag of the block is told to bring in that none of the tag's sides takes, or null when each has a way in.
+     * Of an item tag it is enough that something in it has one.
+     */
+    @Nullable
+    static Item refused(ServerLevel level, ChestTag block) {
+        for (SideTag part : block.tags()) {
+            if (part.role() == ChestRole.REQUEST) {
+                SideAccess access = SideAccess.of(level, block.pos().pos(), part.sides());
+                for (Line line : lines(part)) {
+                    List<Item> items = line.items(null);
+                    if (!items.isEmpty() && items.stream().noneMatch(item -> !access.ways(level, block.pos().pos(), new ItemStack(item)).isEmpty())) {
+                        return items.getFirst();
+                    }
+                }
+            } else if (part.role() == ChestRole.MACHINE) {
+                Item item = MachineFeed.refused(level, block.view(part), MachineAccess.at(level, block.pos().pos(), part.sides()));
+                if (item != null) {
+                    return item;
+                }
+            }
+        }
+        return null;
     }
 
     /** What a Request tag is short of now. Of an item tag, those in it that somewhere has, or the first when nowhere has any. */
@@ -427,6 +458,10 @@ final class SideWork {
      */
     @Nullable
     static Stuck stuck(HaulRound round, ChestTag block) {
+        Item refused = refused(round.level, block);
+        if (refused != null) {
+            return new Stuck(WaitReason.NO_SIDE, refused);
+        }
         for (SideTag part : block.parts()) {
             List<Item> lines = lines(round, block, part);
             if (!lines.isEmpty() && lines.stream().allMatch(item -> round.bring(block, item, 1) == null)) {

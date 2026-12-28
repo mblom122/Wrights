@@ -56,9 +56,18 @@ final class OreOrderPage implements MenuPage {
     private MenuFrame frame;
     private int wait;
     private int scroll;
+    /** Opened to change the order the port has: it shows that order and nothing more, and closes when it is saved. */
+    private final boolean edit;
+    /** The ore map was opened from here, so what is picked on it is meant for this order. */
+    private boolean map;
 
     /** @param port the placed port to show, or null for the player's nearest */
     OreOrderPage(OreMapPage.World world, @Nullable GlobalPos port) {
+        this(world, port, false);
+    }
+
+    OreOrderPage(OreMapPage.World world, @Nullable GlobalPos port, boolean edit) {
+        this.edit = edit;
         this.world = world;
         this.port = Optional.ofNullable(port);
         mode = DigMode.KEEP;
@@ -115,6 +124,9 @@ final class OreOrderPage implements MenuPage {
 
     /** What is picked on the map comes in too, as far as the lens lets it. */
     private void addPicks() {
+        if (edit && !map) {
+            return;
+        }
         for (String kind : OreChips.picks()) {
             if (wants.size() < OreChips.most()) {
                 wants.putIfAbsent(kind, STACK);
@@ -145,13 +157,19 @@ final class OreOrderPage implements MenuPage {
     }
 
     @Override
+    @Nullable
     public String place() {
-        return "ore_order" + MenuPlaces.at(port.orElse(null));
+        return edit ? null : "ore_order" + MenuPlaces.at(port.orElse(null));
     }
 
     @Override
     public Component title() {
         return RoutineTabs.title();
+    }
+
+    @Override
+    public Component backLabel() {
+        return edit ? Component.translatable("menu.wrights.edit_cancel") : MenuPage.super.backLabel();
     }
 
     @Override
@@ -212,6 +230,7 @@ final class OreOrderPage implements MenuPage {
         GlobalPos at = view.port().get();
         parts.text(new Area(X, 37, 340, 9), text("lead"), 0.9F, HoloStyle.LIGHT_CYAN);
         parts.button("ore_map", MAP, Component.translatable("menu.wrights.ore_map_title"), false, () -> {
+            map = true;
             if (frame != null) {
                 frame.open(new OreMapPage(world, at));
             }
@@ -304,6 +323,11 @@ final class OreOrderPage implements MenuPage {
         Component lock = world.lock() != null ? world.lock() : !changed && !current() ? Component.translatable("menu.wrights.storage_asking") : wants.isEmpty() ? text("empty") : order != null && same(order) && !order.waits() ? text("same") : null;
         // What it waits for may be put right, or it has stopped: then the same order can be sent again.
         boolean paused = order != null && order.text().getContents() instanceof TranslatableContents text && text.getKey().equals("menu.wrights.routine_paused");
-        return new Action(paused && same(order) ? Component.translatable("menu.wrights.jobs_go_on") : text(order == null ? "start" : same(order) && order.waits() ? "again" : "change"), lock, () -> send(view.port().get(), wanted()));
+        return new Action(paused && same(order) ? Component.translatable("menu.wrights.jobs_go_on") : text(order == null ? "start" : same(order) && order.waits() ? "again" : "change"), lock, () -> {
+            send(view.port().get(), wanted());
+            if (edit && frame != null) {
+                frame.back();
+            }
+        });
     }
 }

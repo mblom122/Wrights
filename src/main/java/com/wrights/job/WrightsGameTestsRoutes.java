@@ -947,4 +947,231 @@ public final class WrightsGameTestsRoutes {
         helper.getLevel().destroyBlock(helper.absolutePos(FIRST), true);
         helper.succeedWhen(() -> helper.assertTrue(scene.settled(to.countItem(Items.COBBLESTONE) == 20), "Not all brought yet: " + to.countItem(Items.COBBLESTONE)));
     }
+
+    // ------------------------------------------------------------------ all sides
+
+    private static final BlockPos BLOCK = new BlockPos(1, 1, 2);
+
+    private static Rule rule(Item item) {
+        return Rule.take(BuiltInRegistries.ITEM.getKey(item));
+    }
+
+    private static void side(Scene scene, ChestRole role, int sides) {
+        com.wrights.research.ResearchLedger.get(scene.helper().getLevel().getServer()).finish(scene.owner().getUUID(), com.wrights.research.ResearchNode.MACHINE_FEEDING);
+        var outcome = com.wrights.logistics.StorageEdits.side(scene.owner(), com.wrights.network.StoragePayloads.SideEdit.add(scene.helper().absolutePos(BLOCK), role, sides));
+        scene.helper().assertTrue(outcome.ok(), role + " was not set: " + outcome.outcome());
+    }
+
+    /** A furnace that has the Machine role on every side and is told nothing, or one with a tag that only empties it. */
+    private static Container furnace(Scene scene, boolean machine) {
+        BlockPos pos = scene.helper().absolutePos(BLOCK);
+        scene.helper().getLevel().setBlockAndUpdate(pos, Blocks.FURNACE.defaultBlockState());
+        side(scene, machine ? ChestRole.MACHINE : ChestRole.REQUEST, machine ? com.wrights.logistics.SideTag.ALL : com.wrights.logistics.SideTag.bit(net.minecraft.core.Direction.WEST));
+        return (Container) scene.helper().getLevel().getBlockEntity(pos);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 6000)
+    public static void routesToAllSidesOfAFurnaceFindTheRightOne(GameTestHelper helper) {
+        allSides(helper, true);
+    }
+
+    /** The same when the tag of the furnace says nothing of ore, coal or ingots. */
+    @GameTest(template = "test_empty", timeoutTicks = 6000)
+    public static void routesToAllSidesGoPastATagThatSaysNothingOfThem(GameTestHelper helper) {
+        allSides(helper, false);
+    }
+
+    /** What a player saw: iron ore to all sides of a furnace was "not taken". The ore goes in at the top, coal at a side, and only ingots come out. */
+    private static void allSides(GameTestHelper helper, boolean machine) {
+        Scene scene = Scene.of(helper, "All sides", 3);
+        int ore = 9;
+        var ores = scene.chest(FIRST, ChestRole.SUPPLY, null, new ItemStack(Items.IRON_ORE, ore));
+        var coals = scene.chest(SECOND, ChestRole.SUPPLY, null, new ItemStack(Items.COAL, 20));
+        var ingots = scene.chest(THIRD, ChestRole.SUPPLY, null);
+        var furnace = furnace(scene, machine);
+        HaulRoute in = scene.save(scene.route(FIRST, BLOCK, Much.ALL, 0, rule(Items.IRON_ORE)));
+        helper.assertTrue(in.targets().getFirst().sides() == com.wrights.logistics.SideTag.ALL, "Not all sides: " + in);
+        scene.look(FIRST);
+        helper.assertTrue(scene.state(in) == State.READY, "Iron ore for all sides of a furnace is told as " + scene.state(in));
+        scene.save(scene.route(SECOND, BLOCK, Much.KEEP, 3, rule(Items.COAL)));
+        scene.save(scene.route(BLOCK, THIRD, Much.ALL, 0));
+        helper.onEachTick(() -> {
+            int iron = scene.carried(Items.IRON_ORE) + scene.carried(Items.IRON_INGOT) + scene.lying(Items.IRON_ORE) + scene.lying(Items.IRON_INGOT);
+            for (Container each : List.of(ores, coals, ingots, furnace)) {
+                iron += each.countItem(Items.IRON_ORE) + each.countItem(Items.IRON_INGOT);
+            }
+            helper.assertTrue(iron == ore, "Iron was lost or made: " + iron + " of " + ore);
+            helper.assertTrue(furnace.getItem(0).isEmpty() || furnace.getItem(0).is(Items.IRON_ORE), "To smelt lies " + furnace.getItem(0));
+            helper.assertTrue(furnace.getItem(1).isEmpty() || furnace.getItem(1).is(Items.COAL) && furnace.getItem(1).getCount() <= 3, "As fuel lies " + furnace.getItem(1));
+            helper.assertTrue(ingots.countItem(Items.COAL) + ingots.countItem(Items.IRON_ORE) == 0, "What was put in was carried out again");
+        });
+        helper.succeedWhen(() -> helper.assertTrue(ingots.countItem(Items.IRON_INGOT) == ore && scene.trips().isEmpty(), "Not all smelted yet: " + ingots.countItem(Items.IRON_INGOT) + " of " + ore));
+    }
+
+    /** Logs can be smelted and burned. With all sides they are something to smelt, and never end up as fuel. */
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void logsToAllSidesOfAFurnaceAreNotBurned(GameTestHelper helper) {
+        Scene scene = Scene.of(helper, "Logs", 2);
+        scene.chest(FIRST, ChestRole.SUPPLY, null, new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_LOG, 16));
+        var furnace = furnace(scene, true);
+        scene.kept(Items.OAK_LOG, 80, FIRST, BLOCK);
+        HaulRoute route = scene.save(scene.route(FIRST, BLOCK, Much.ALL, 0, rule(Items.OAK_LOG)));
+        helper.onEachTick(() -> helper.assertTrue(furnace.getItem(1).isEmpty(), "As fuel lies " + furnace.getItem(1)));
+        helper.succeedWhen(() -> scene.done(furnace.getItem(0).getCount() == 64, route, State.ENOUGH, furnace.getItem(0) + " to smelt"));
+    }
+
+    /** Only when every side has been asked is it said that none takes it, and nothing leaves the chest. */
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void aBlockThatRefusesOnEverySideIsSaidSo(GameTestHelper helper) {
+        Scene scene = Scene.of(helper, "Refused", 2);
+        var from = scene.chest(FIRST, ChestRole.SUPPLY, null, new ItemStack(Items.DIRT, 9), new ItemStack(Items.GRAVEL, 9));
+        furnace(scene, true);
+        var mill = WrightsGameTestsMill.unknown(helper.getLevel(), helper.absolutePos(THIRD), 1, 64, stack -> stack.is(Items.SAND));
+        var north = mill.side(net.minecraft.core.Direction.NORTH, 64, stack -> stack.is(Items.SAND));
+        var tagged = com.wrights.logistics.StorageEdits.side(scene.owner(), com.wrights.network.StoragePayloads.SideEdit.click(helper.absolutePos(THIRD), ChestRole.DUMP, net.minecraft.core.Direction.DOWN));
+        helper.assertTrue(tagged.ok(), "The mill was not tagged: " + tagged.outcome());
+        HaulRoute dirt = scene.save(scene.route(FIRST, BLOCK, Much.ALL, 0, rule(Items.DIRT)));
+        HaulRoute gravel = scene.save(scene.route(FIRST, THIRD, Much.ALL, 0, rule(Items.GRAVEL)));
+        HaulRoute some = scene.save(route(scene, List.of(end(scene, FIRST)), List.of(end(scene, THIRD, net.minecraft.core.Direction.UP, net.minecraft.core.Direction.NORTH)), Much.ALL, 0, rule(Items.GRAVEL)));
+        helper.onEachTick(() -> {
+            helper.assertTrue(from.countItem(Items.DIRT) == 9 && from.countItem(Items.GRAVEL) == 9 && scene.trips().isEmpty(), "Something was sent for");
+            helper.assertTrue(mill.in(Items.GRAVEL) == 0 && north.getStackInSlot(0).isEmpty(), "Gravel went into the mill");
+        });
+        helper.runAfterDelay(200, () -> {
+            for (HaulRoute route : List.of(dirt, gravel, some)) {
+                helper.assertTrue(scene.state(route) == State.NO_SIDE, route.what() + " is told as " + scene.state(route));
+            }
+            helper.succeed();
+        });
+    }
+
+    /** The top holds three and the north the rest: what the first side has no room for goes in at the next. The bottom is not touched. */
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void whatTheFirstSideHasNoRoomForGoesToTheNext(GameTestHelper helper) {
+        Scene scene = Scene.of(helper, "Next side", 1);
+        var from = scene.chest(FIRST, ChestRole.SUPPLY, null, new ItemStack(Items.SAND, 11));
+        var mill = WrightsGameTestsMill.unknown(helper.getLevel(), helper.absolutePos(BLOCK), 1, 3, stack -> stack.is(Items.SAND));
+        var north = mill.side(net.minecraft.core.Direction.NORTH, 64, stack -> stack.is(Items.SAND));
+        var south = mill.side(net.minecraft.core.Direction.SOUTH, 64, stack -> stack.is(Items.GRAVEL));
+        var bottom = mill.side(net.minecraft.core.Direction.DOWN, 64, stack -> true);
+        side(scene, ChestRole.REQUEST, com.wrights.logistics.SideTag.bit(net.minecraft.core.Direction.SOUTH));
+        HaulRoute route = scene.save(scene.route(FIRST, BLOCK, Much.ALL, 0, rule(Items.SAND)));
+        helper.onEachTick(() -> {
+            int all = from.countItem(Items.SAND) + scene.carried(Items.SAND) + scene.lying(Items.SAND) + mill.in(Items.SAND) + north.getStackInSlot(0).getCount();
+            helper.assertTrue(all == 11, "There are " + all + " sand, not 11");
+            helper.assertTrue(south.getStackInSlot(0).isEmpty() && bottom.getStackInSlot(0).isEmpty(), "Sand went in at a later side");
+            helper.assertTrue(north.getStackInSlot(0).isEmpty() || mill.in(Items.SAND) == 3, "The top was not filled first");
+        });
+        helper.succeedWhen(() -> scene.done(mill.in(Items.SAND) == 3 && north.getStackInSlot(0).getCount() == 8, route, State.NOTHING, mill.in(Items.SAND) + " and " + north.getStackInSlot(0)));
+    }
+
+    /** Five sides refuse, and the sixth is the bottom. */
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void theBottomIsTriedLast(GameTestHelper helper) {
+        Scene scene = Scene.of(helper, "Bottom", 1);
+        var from = scene.chest(FIRST, ChestRole.SUPPLY, null, new ItemStack(Items.SAND, 11));
+        var mill = WrightsGameTestsMill.unknown(helper.getLevel(), helper.absolutePos(BLOCK), 1, 64, stack -> stack.is(Items.GRAVEL));
+        var north = mill.side(net.minecraft.core.Direction.NORTH, 64, stack -> stack.is(Items.GRAVEL));
+        var bottom = mill.side(net.minecraft.core.Direction.DOWN, 64, stack -> stack.is(Items.SAND));
+        side(scene, ChestRole.REQUEST, com.wrights.logistics.SideTag.bit(net.minecraft.core.Direction.NORTH));
+        HaulRoute route = scene.save(scene.route(FIRST, BLOCK, Much.ALL, 0, rule(Items.SAND)));
+        helper.onEachTick(() -> {
+            int all = from.countItem(Items.SAND) + scene.carried(Items.SAND) + scene.lying(Items.SAND) + bottom.getStackInSlot(0).getCount();
+            helper.assertTrue(all == 11 && north.getStackInSlot(0).isEmpty() && mill.in(Items.SAND) == 0, "There are " + all + " sand, not 11");
+        });
+        helper.succeedWhen(() -> scene.done(bottom.getStackInSlot(0).getCount() == 11, route, State.NOTHING, bottom.getStackInSlot(0) + " at the bottom"));
+    }
+
+    /** A Request on every side of a furnace: ore and coal find their slots, and dirt, which no side takes, is told. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void aRequestOnAllSidesTriesThemAll(GameTestHelper helper) {
+        Scene scene = Scene.of(helper, "Asks", 2);
+        scene.chest(FIRST, ChestRole.STORAGE, null, new ItemStack(Items.IRON_ORE, 4), new ItemStack(Items.COAL, 4), new ItemStack(Items.DIRT, 9));
+        var furnace = furnace(scene, false);
+        int part = scene.ledger().tag(scene.at(BLOCK)).parts().getFirst().id();
+        var all = com.wrights.logistics.StorageEdits.side(scene.owner(), com.wrights.network.StoragePayloads.SideEdit.sides(helper.absolutePos(BLOCK), part, com.wrights.logistics.SideTag.ALL));
+        helper.assertTrue(all.ok(), "Not on all sides: " + all.outcome());
+        for (Item item : List.of(Items.IRON_ORE, Items.COAL, Items.DIRT)) {
+            var asked = com.wrights.logistics.StorageEdits.setWant(scene.owner(), new com.wrights.network.StoragePayloads.SetWant(helper.absolutePos(BLOCK), BuiltInRegistries.ITEM.getKey(item), 4, part));
+            helper.assertTrue(asked.ok(), item + " could not be asked for: " + asked.outcome());
+        }
+        boolean[] came = new boolean[2];
+        helper.onEachTick(() -> {
+            helper.assertTrue(furnace.getItem(0).isEmpty() || furnace.getItem(0).is(Items.IRON_ORE), "To smelt lies " + furnace.getItem(0));
+            helper.assertTrue(furnace.getItem(1).isEmpty() || furnace.getItem(1).is(Items.COAL), "As fuel lies " + furnace.getItem(1));
+            came[0] |= !furnace.getItem(0).isEmpty();
+            came[1] |= !furnace.getItem(1).isEmpty();
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(came[0] && came[1], "Ore came: " + came[0] + ", coal came: " + came[1]);
+            var wait = StorageWaits.of(scene.at(BLOCK));
+            helper.assertTrue(wait != null && wait.reason() == WaitReason.NO_SIDE && wait.item() == Items.DIRT, "The furnace waits for " + wait);
+        });
+    }
+
+    /** A machine on the list, told to be fed sand. Its top refuses it and its north side takes it. */
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void aMachineIsFedAtTheFirstSideThatTakesIt(GameTestHelper helper) {
+        Scene scene = Scene.of(helper, "Fed", 1);
+        var from = scene.chest(FIRST, ChestRole.STORAGE, null, new ItemStack(Items.SAND, 12));
+        var mill = WrightsGameTestsMill.place(helper.getLevel(), helper.absolutePos(BLOCK), 1, 64, stack -> stack.is(Items.GRAVEL));
+        var north = mill.side(net.minecraft.core.Direction.NORTH, 64, stack -> stack.is(Items.SAND));
+        com.wrights.research.ResearchLedger.get(helper.getLevel().getServer()).finish(scene.owner().getUUID(), com.wrights.research.ResearchNode.MACHINE_FEEDING);
+        var outcome = StorageNets.tag(scene.owner(), helper.getLevel(), helper.absolutePos(BLOCK), ChestRole.MACHINE, ChestFilter.rules(List.of(rule(Items.SAND))), scene.port().getBlockPos());
+        helper.assertTrue(outcome.ok(), "The mill could not be tagged: " + outcome.outcome());
+        helper.onEachTick(() -> {
+            int all = from.countItem(Items.SAND) + scene.carried(Items.SAND) + scene.lying(Items.SAND) + north.getStackInSlot(0).getCount();
+            helper.assertTrue(all == 12 && mill.in(Items.SAND) == 0, "There are " + all + " sand, not 12");
+        });
+        helper.succeedWhen(() -> helper.assertTrue(north.getStackInSlot(0).getCount() == 12 && scene.trips().isEmpty(), "Fed " + north.getStackInSlot(0)));
+    }
+
+    // ------------------------------------------------------------------ changing a route
+
+    /** The player changes where a route goes while a wright is on its way with a load. It keeps its id, place and pause, and nothing is lost. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void aRouteIsChangedWhileAWrightCarriesForIt(GameTestHelper helper) {
+        Scene scene = Scene.of(helper, "Editor", 1);
+        var from = scene.chest(FIRST, ChestRole.SUPPLY, null, new ItemStack(Items.COBBLESTONE, 30));
+        var old = scene.chest(SECOND, ChestRole.SUPPLY, null);
+        var next = scene.chest(THIRD, ChestRole.SUPPLY, null);
+        scene.kept(Items.COBBLESTONE, 30, FIRST, SECOND, THIRD);
+        HaulRoute route = scene.save(scene.route(FIRST, SECOND, Much.ALL, 0, Rule.take(COBBLE)));
+        HaulRoute other = scene.save(scene.route(SECOND, THIRD, Much.ALL, 0, Rule.take(DIRT)));
+        scene.control(other, RoutesControl.PAUSE);
+        boolean[] changed = new boolean[1];
+        int[] there = new int[1];
+        helper.onEachTick(() -> {
+            if (!changed[0] && scene.carried(Items.COBBLESTONE) > 0) {
+                changed[0] = true;
+                there[0] = old.countItem(Items.COBBLESTONE) + scene.carried(Items.COBBLESTONE);
+                HaulRoute edited = scene.save(new HaulRoute(route.id(), route.owner(), "Changed", route.from(), scene.at(THIRD), route.what(), Much.ALL, 0, CrewChoice.EVERYONE, 1, false, route.home()));
+                helper.assertTrue(edited.id().equals(route.id()) && edited.name().equals("Changed") && edited.to().equals(scene.at(THIRD)) && !edited.paused(), "Saved as " + edited);
+                helper.assertTrue(scene.ids().equals(List.of(route.id(), other.id())), "The routes changed places");
+                helper.assertTrue(scene.routes().getLast().paused(), "The other route goes on");
+            }
+            helper.assertTrue(!changed[0] || old.countItem(Items.COBBLESTONE) <= there[0], "More was brought to the chest the route no longer goes to");
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(changed[0], "No wright has fetched anything yet");
+            helper.assertTrue(scene.settled(from.countItem(Items.COBBLESTONE) == 0 && old.countItem(Items.COBBLESTONE) + next.countItem(Items.COBBLESTONE) == 30 && next.countItem(Items.COBBLESTONE) >= 22),
+                    "Not all brought yet: " + next.countItem(Items.COBBLESTONE));
+        });
+    }
+
+    /** A page that was open while the route was deleted does not make it again, and a route is not saved with an item that is none. */
+    @GameTest(template = "test_empty")
+    public static void aDeletedRouteIsNotSavedAgain(GameTestHelper helper) {
+        Scene scene = Scene.of(helper, "Late", 0);
+        scene.chest(FIRST, ChestRole.STORAGE, null);
+        scene.chest(SECOND, ChestRole.STORAGE, null);
+        HaulRoute route = scene.save(scene.route(FIRST, SECOND, Much.ALL, 0, Rule.take(COBBLE)));
+        Saved wrong = LogisticsBoard.save(scene.owner(), new HaulRoute(route.id(), route.owner(), "Wrong", route.from(), route.to(), List.of(Rule.take(ResourceLocation.parse("wrights:nothing_at_all"))),
+                Much.ALL, 0, CrewChoice.EVERYONE, 0, false, route.home()));
+        helper.assertTrue(wrong == Saved.UNKNOWN && scene.routes().equals(List.of(route)), "An item that is none: " + wrong);
+        scene.control(route, RoutesControl.DELETE);
+        Saved saved = LogisticsBoard.save(scene.owner(), route);
+        helper.assertTrue(saved == Saved.GONE && scene.routes().isEmpty(), "The deleted route was saved: " + saved);
+        helper.succeed();
+    }
 }

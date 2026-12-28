@@ -300,15 +300,16 @@ public final class HaulFleet {
         if (access == null || !known || trip.route() == null && !SideWork.carries(level, source, target, trip.item())) {
             return false;
         }
-        HaulRoute.End straight = straight(level, leg(route(ledger, level, trip), trip), false);
-        boolean machine = source.role() == ChestRole.MACHINE || straight != null;
+        HaulRoute leg = leg(route(ledger, level, trip), trip);
+        int straight = leg == null ? 0 : HaulRoutes.outOf(level, leg, source);
+        boolean machine = source.role() == ChestRole.MACHINE || straight != 0;
         if (machine) {
             // What a machine has made cannot be put back into it, so the port is asked before anything is taken.
             if (!port.energyStorage().canPay(WrightsConfig.haulEnergy(most))) {
                 return false;
             }
-            if (straight != null) {
-                SideWork.take(SideWork.through(level, source, straight.sides()), trip, most);
+            if (straight != 0) {
+                SideWork.take(SideWork.through(level, source, straight), trip, most);
             } else {
                 SideWork.take(level, source, trip, most, trip.route() != null || target != null && (target.sided() || target.role() == ChestRole.REQUEST));
             }
@@ -350,13 +351,6 @@ public final class HaulFleet {
     @Nullable
     private static HaulRoute leg(@Nullable HaulRoute route, HaulTrip trip) {
         return route == null ? null : route.leg(trip.source(), trip.target());
-    }
-
-    /** The end of the route at that block when things go straight through sides the player chose there, else null. */
-    @Nullable
-    private static HaulRoute.End straight(ServerLevel level, @Nullable HaulRoute leg, boolean target) {
-        HaulRoute.End end = leg == null || !target && leg.sources().isEmpty() ? null : target ? leg.targets().getFirst() : leg.sources().getFirst();
-        return end != null && HaulRoutes.straight(level, end) ? end : null;
     }
 
     /** How many a wright that has come to fetch for a route may take now, with both chests looked at again. 0 when the route is paused, changed or gone. */
@@ -519,10 +513,12 @@ public final class HaulFleet {
         HaulRoute whole = asTarget ? route(ledger, level, trip) : null;
         HaulRoute route = whole == null || !whole.carries(trip.item()) ? null : whole.legs().stream().filter(leg -> leg.to().equals(pos)).findFirst().orElse(null);
         boolean keeps = route != null && route.much() == HaulRoute.Much.KEEP;
-        HaulRoute.End straight = straight(level, route, true);
-        if (straight != null) {
+        // When the player has changed the route since the wright took off, it is no fault of this block that it takes nothing.
+        boolean told = trip.route() == null || route != null;
+        int straight = route == null ? 0 : HaulRoutes.into(level, route, chest, trip.item());
+        if (straight != 0) {
             int had = trip.carried();
-            SideWork.put(level, chest, straight.sides(), trip, keeps ? route.count() : Integer.MAX_VALUE, HaulRoutes.line(route, trip.item()));
+            SideWork.put(level, chest, straight, trip, keeps ? route.count() : Integer.MAX_VALUE, HaulRoutes.line(route, trip.item()));
             StorageIndex.look(server, ledger, pos);
             if (trip.carried() == had && !keeps) {
                 HaulPlanner.refused(pos, level.getGameTime());
@@ -535,7 +531,7 @@ public final class HaulFleet {
             if (asTarget) {
                 SideWork.put(level, chest, trip, keeps ? route.count() : Integer.MAX_VALUE);
                 StorageIndex.look(server, ledger, pos);
-                if (trip.carried() == had && !keeps) {
+                if (trip.carried() == had && !keeps && told) {
                     HaulPlanner.refused(pos, level.getGameTime());
                 }
             }

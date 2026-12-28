@@ -35,6 +35,8 @@ final class RouteDraft implements ItemPicks {
     int count = COUNT;
     CrewChoice who = CrewChoice.EVERYONE;
     int most;
+    /** How many places up or down among the routes it goes when it is saved. Up is less than 0. */
+    int shift;
 
     private RouteDraft(@Nullable HaulRoute old, GlobalPos home, String name) {
         this.old = old;

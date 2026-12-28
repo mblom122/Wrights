@@ -12,6 +12,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.items.IItemHandler;
 
@@ -19,8 +20,8 @@ import net.neoforged.neoforge.items.IItemHandler;
  * The items in a block as some of its sides show them, by the block's own rules for each side. Two sides often show the
  * same slot, as the four sides of a furnace all show its fuel: what lies there is counted once.
  * <p>
- * Things are taken out of it as out of a chest. They are put in side by side, see {@link #faces}: never by
- * {@link #insert}, which takes nothing.
+ * Things are taken out of it as out of a chest. They are put in side by side, the top first, then the four sides and the
+ * bottom last, see {@link #ways}: never by {@link #insert}, which takes nothing.
  */
 final class SideAccess extends ItemAccess {
     record Face(Direction side, ItemAccess access) {
@@ -35,7 +36,17 @@ final class SideAccess extends ItemAccess {
     record Leave(Object of, int count) {
     }
 
+    /** The order the sides are tried in when something is put in. */
+    private static final List<Direction> IN = List.of(Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN);
+
     private final List<Face> faces;
+    /**
+     * All sides of a block wrights know as a machine. It has a side for each thing: it gives at the bottom and nowhere else,
+     * and what several of its sides would take goes in through the first of them only, so that logs do not end up as fuel too.
+     */
+    private final boolean machine;
+    /** A furnace of any kind: it shows its fuel below too, and that is never taken for something it gives. */
+    private final boolean burner;
     /** What is shown of what the sides give; null shows everything that lies there, also what they never give. */
     @javax.annotation.Nullable
     private final Predicate<ItemStack> shown;
@@ -45,9 +56,11 @@ final class SideAccess extends ItemAccess {
     /** The number of the first slot of each side, and after the last how many there are. */
     private final int[] starts;
 
-    private SideAccess(List<Face> faces, @javax.annotation.Nullable Predicate<ItemStack> shown,
+    private SideAccess(List<Face> faces, boolean machine, boolean burner, @javax.annotation.Nullable Predicate<ItemStack> shown,
             @javax.annotation.Nullable java.util.function.Function<ItemStack, Leave> leave) {
         this.faces = faces;
+        this.machine = machine;
+        this.burner = burner;
         this.shown = shown;
         this.leave = leave;
         this.starts = new int[faces.size() + 1];
@@ -60,28 +73,43 @@ final class SideAccess extends ItemAccess {
     static SideAccess of(ServerLevel level, BlockPos pos, int sides) {
         List<Face> faces = new ArrayList<>();
         BlockEntity entity = level.getBlockEntity(pos);
-        for (Direction side : Direction.values()) {
+        for (Direction side : IN) {
             IItemHandler handler = (sides & SideTag.bit(side)) == 0 ? null : MachineAccess.side(level, pos, side);
             if (handler != null && faces.stream().noneMatch(face -> face.access().same(handler))) {
                 faces.add(new Face(side, ItemAccess.of(handler, entity)));
             }
         }
-        return new SideAccess(List.copyOf(faces), null, null);
+        return new SideAccess(List.copyOf(faces), (sides & SideTag.ALL) == SideTag.ALL && MachineAccess.known(level, pos), entity instanceof AbstractFurnaceBlockEntity, null, null);
     }
 
     /** The same sides, showing only some of what can be taken out: a furnace shows its fuel below too, and never gives it. */
     SideAccess only(Predicate<ItemStack> next) {
-        return new SideAccess(faces, next, leave);
+        // The bottom comes first here: it is where a machine gives, and what another side shows too is counted there.
+        List<Face> out = new ArrayList<>(faces.stream().filter(face -> face.side() == Direction.DOWN).toList());
+        faces.stream().filter(face -> !machine && face.side() != Direction.DOWN).forEach(out::add);
+        return new SideAccess(List.copyOf(out), machine, burner, next, leave);
     }
 
     /** The same sides without what is to stay: the first items of each kind are not shown, and cannot be taken. */
     SideAccess leaving(java.util.function.Function<ItemStack, Leave> next) {
-        return new SideAccess(faces, shown, next);
+        return new SideAccess(faces, machine, burner, shown, next);
     }
 
-    /** Each side by itself, to put things in through. */
-    List<Face> faces() {
-        return faces;
+    /**
+     * The sides this kind of thing goes in through, in the order they are tried: what the first has no room for goes to the
+     * next. None when every one of them refuses it. A side that is only full now is one of them.
+     */
+    List<Face> ways(ServerLevel level, BlockPos pos, ItemStack stack) {
+        List<Face> ways = new ArrayList<>();
+        for (Face face : faces) {
+            if (!(machine && face.side() == Direction.DOWN) && MachineAccess.lets(level, pos, face.side(), stack) && face.access().takesKind(stack)) {
+                ways.add(face);
+                if (machine) {
+                    break;
+                }
+            }
+        }
+        return ways;
     }
 
     private int face(int slot) {
@@ -133,7 +161,8 @@ final class SideAccess extends ItemAccess {
         }
         for (int face = 0; face < at; face++) {
             for (int other = 0; other < faces.get(face).access().slots(); other++) {
-                if (stack(faces.get(face), other) == stack) {
+                // A side that shows it and does not give it is no reason to leave it when this one does.
+                if (stack(faces.get(face), other) == stack && (shown == null || burner || faces.get(face).access().gives(other))) {
                     return ItemStack.EMPTY;
                 }
             }
@@ -207,10 +236,7 @@ final class SideAccess extends ItemAccess {
      */
     int room(ServerLevel level, BlockPos pos, ItemStack stack, Map<Item, Integer> coming) {
         int most = 0;
-        for (Face face : faces) {
-            if (!MachineAccess.lets(level, pos, face.side(), stack)) {
-                continue;
-            }
+        for (Face face : ways(level, pos, stack)) {
             ItemAccess access = face.access();
             ItemStack one = stack.copyWithCount(1);
             int room = 0;
@@ -219,7 +245,7 @@ final class SideAccess extends ItemAccess {
             for (int slot = 0; slot < access.slots(); slot++) {
                 ItemStack held = access.stack(slot);
                 lies.put(held.getItem(), true);
-                if (held.isEmpty() && access.accepts(slot, one)) {
+                if (held.isEmpty() && access.accepts(slot, one) && access.tries(slot, one)) {
                     empty.add(access.limit(slot, stack));
                 } else if (!held.isEmpty() && ItemStack.isSameItemSameComponents(held, stack) && access.accepts(slot, one)) {
                     room += Math.max(0, access.limit(slot, stack) - held.getCount());

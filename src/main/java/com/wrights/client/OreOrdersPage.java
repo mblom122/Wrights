@@ -91,15 +91,22 @@ public final class OreOrdersPage implements MenuPage {
         }
     }
 
+    private void edit(GlobalPos port) {
+        if (frame != null) {
+            frame.open(new OreOrderPage(new OreMapPage.Live(), port, true));
+        }
+    }
+
     private RoutineList.Row row(OrderLine order) {
         GlobalPos port = order.port();
         Component state = order.there() || order.paused() ? order.order().text() : Component.translatable("menu.wrights.orders_port_gone");
         Component tip = name(order).copy().append("\n").append(state);
         return new RoutineList.Row(port, name(order).getString(), world.place(port.pos(), dimension(port)), state,
                 order.paused() || order.order().waits() || !order.there() ? JobText.WAITS : MenuParts.GOOD, order.paused(),
-                order.there() ? tip.copy().append("\n").append(Component.translatable("menu.wrights.list_open_tip")) : tip, world.far(dimension(port)), () -> {
+                order.there() ? tip.copy().append("\n").append(Component.translatable("menu.wrights.list_open_tip")) : tip, world.far(dimension(port)),
+                order.there() ? null : Component.translatable("menu.wrights.orders_port_gone"), () -> {
                     if (order.there()) {
-                        open(port);
+                        edit(port);
                     }
                 },
                 () -> world.show(List.of(shown(order))), () -> control(List.of(port), order.paused() ? OrdersControl.RESUME : OrdersControl.PAUSE), () -> control(List.of(port), OrdersControl.END));

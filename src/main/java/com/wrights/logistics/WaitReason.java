@@ -40,7 +40,9 @@ public enum WaitReason {
     /** The player has paused this kind of carrying on the Logistics page. */
     PAUSED("paused", false),
     /** One tag of a block brings in what another of its tags would take out again, so it stays. Names the item. */
-    SAME_BLOCK("same_block", true);
+    SAME_BLOCK("same_block", true),
+    /** Every side the block may be filled through has been tried, and none of them takes what is to go in. Names the item. */
+    NO_SIDE("no_side", true);
 
     /** Ticks a chest must wait with nothing moving before anything is said. */
     public static final long SHORT_WAIT = 100L;
@@ -70,7 +72,7 @@ public enum WaitReason {
 
     /** Whether the sentence names an item. */
     public boolean namesItem() {
-        return this == NO_ROOM || this == NO_STOCK || this == NOT_LOADED || this == SAME_BLOCK;
+        return this == NO_ROOM || this == NO_STOCK || this == NOT_LOADED || this == SAME_BLOCK || this == NO_SIDE;
     }
 
     /** Whether the sentence tells in how many minutes wrights try again. */

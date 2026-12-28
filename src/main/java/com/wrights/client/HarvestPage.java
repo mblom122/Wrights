@@ -13,13 +13,18 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
 
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.crew.CrewChoice;
 import com.wrights.dig.DigMode;
 import com.wrights.job.HarvestJobs;
 import com.wrights.network.BlueprintPayloads.JobControl;
 import com.wrights.network.BlueprintPayloads.JobLine;
+import com.wrights.network.CrewPayloads;
 import com.wrights.network.RoutinePayloads;
 
-/** One harvest: its name, its area, who takes the crystals and how. Nothing else changes by it. */
+/**
+ * One harvest: its name, its area, who takes the crystals and how. Nothing else changes by it. The name, who and how are sent
+ * when the player saves, and only what they changed. Its area is changed in the world, where it is saved by itself.
+ */
 final class HarvestPage implements MenuPage {
     private static final Area NAME = new Area(24, 36, 200, 20);
     private static final Area PLACE = new Area(24, 78, 212, 142);
@@ -32,8 +37,17 @@ final class HarvestPage implements MenuPage {
     private MenuFrame frame;
     @Nullable
     private EditBox name;
-    /** The name the server knows, as far as this page knows. */
-    private String sent = "";
+    /** What the player has changed here and not saved; null for what is as it was. */
+    @Nullable
+    private String called;
+    @Nullable
+    private Integer crew;
+    @Nullable
+    private DigMode dig;
+    /** The player chose wrights. {@link #who} is null for the usual ones. */
+    private boolean chose;
+    @Nullable
+    private CrewChoice who;
 
     HarvestPage(UUID id, RoutineWorld world, LongSupplier clock) {
         this.id = id;
@@ -63,35 +77,56 @@ final class HarvestPage implements MenuPage {
     @Override
     public void opened(MenuFrame frame) {
         this.frame = frame;
-        sent = HarvestList.name(id);
         name = frame.field(NAME, Component.translatable("menu.wrights.harvest_name"), HarvestJobs.MAX_NAME);
-        name.setValue(sent);
+        name.setValue(called != null ? called : HarvestList.name(id));
+        name.setResponder(this::rename);
     }
 
     @Override
-    public void closed() {
-        rename();
+    public Component backLabel() {
+        return Component.translatable("menu.wrights.edit_cancel");
     }
 
     @Override
     public void entered() {
-        rename();
         if (frame != null) {
             frame.setFocused(null);
         }
     }
 
-    private void rename() {
-        if (name != null && world.lock() == null && JobList.job(id) != null) {
-            rename(name.getValue());
+    void rename(String value) {
+        called = value.strip().equals(HarvestList.name(id)) ? null : value;
+    }
+
+    private boolean changed() {
+        return called != null || crew != null || dig != null || chose;
+    }
+
+    private void save() {
+        if (called != null) {
+            world.send(new RoutinePayloads.HarvestName(id, called.strip()));
+        }
+        if (crew != null) {
+            world.send(new RoutinePayloads.HarvestCrew(id, crew));
+        }
+        if (dig != null) {
+            world.send(new RoutinePayloads.HarvestDig(id, dig));
+        }
+        if (chose) {
+            world.send(new CrewPayloads.SetJobCrew(id, who));
+        }
+        called = null;
+        crew = null;
+        dig = null;
+        chose = false;
+        if (frame != null) {
+            frame.back();
         }
     }
 
-    void rename(String value) {
-        if (!value.strip().equals(sent)) {
-            sent = value.strip();
-            world.send(new RoutinePayloads.HarvestName(id, sent));
-        }
+    @Override
+    public Action action() {
+        return new Action(Component.translatable("menu.wrights.edit_save"), world.lock() != null ? world.lock() : changed() ? null : Component.translatable("menu.wrights.edit_same"), this::save);
     }
 
     @Override
@@ -103,19 +138,14 @@ final class HarvestPage implements MenuPage {
             }
             return;
         }
-        // The server gives it a number when the name is empty, and may clean what was written.
         if (name != null) {
             name.setEditable(world.lock() == null);
-            if (!name.isFocused() && !job.name().equals(name.getValue()) && name.getValue().strip().equals(sent) && !job.name().equals(before)) {
-                sent = job.name();
-                name.setValue(sent);
+            if (!name.isFocused() && called == null && !job.name().equals(name.getValue())) {
+                // It got another name while the page was open.
+                name.setValue(job.name());
             }
         }
-        before = job.name();
     }
-
-    /** What the job was called at the last tick. A new name from the server is taken in once. */
-    private String before = "";
 
     @Override
     public void parts(MenuParts parts) {
@@ -157,7 +187,8 @@ final class HarvestPage implements MenuPage {
         spot(parts, "place", new Area(x, PLACE.y() + 35, w, 12), world.place(job.anchor(), job.dimension()), show).tip(tip).lock(far);
         parts.button("show", new Area(x, PLACE.y() + 51, w / 2 - 2, 20), Component.translatable("menu.wrights.jobs_mark"), false, show).tip(tip).lock(far);
         parts.button("area", new Area(x + w / 2 + 2, PLACE.y() + 51, w / 2 - 2, 20), Component.translatable("menu.wrights.harvest_change"), false, this::change)
-                .tip(Component.translatable("menu.wrights.harvest_change_tip")).lock(far != null ? Component.translatable("menu.wrights.harvest_change_world") : RoutineTabs.toolLock());
+                .tip(Component.translatable("menu.wrights.harvest_change_tip"))
+                .lock(changed() ? Component.translatable("menu.wrights.harvest_change_first") : far != null ? Component.translatable("menu.wrights.harvest_change_world") : RoutineTabs.toolLock());
 
         RoutinePayloads.Zone zone = HarvestList.zone(id);
         BlockPos chest = zone == null ? null : zone.chest().orElse(null);
@@ -182,7 +213,8 @@ final class HarvestPage implements MenuPage {
         int w = WORK.w() - 16;
         Component lock = world.lock();
         RoutinePayloads.Zone zone = HarvestList.zone(id);
-        int crew = zone == null ? 0 : zone.crew();
+        int crew = this.crew != null ? this.crew : zone == null ? 0 : zone.crew();
+        DigMode dig = this.dig != null ? this.dig : zone == null ? null : zone.mode();
         int most = JobList.most(job);
         parts.text(new Area(x, WORK.y() + 7, w, 10), Component.translatable("menu.wrights.crew_who"), 1F, HoloStyle.LIGHT_CYAN);
         parts.button("less", new Area(x, WORK.y() + 21, 20, 20), Component.literal("-"), false, () -> crew(crew == 0 ? 1 : Math.max(1, crew - WrightsUi.nudgeStep())))
@@ -195,7 +227,10 @@ final class HarvestPage implements MenuPage {
                 .lock(lock).tip(Component.translatable("menu.wrights.harvest_crew_any_tip"));
         parts.button("who", new Area(x, WORK.y() + 45, w, 20), Component.translatable("menu.wrights.harvest_who"), false, () -> {
             if (frame != null) {
-                frame.open(new JobChoicePage(id, world::send, world::lock));
+                frame.open(new JobChoicePage(id, () -> chose ? who : JobChoicePage.own(id), next -> {
+                    who = next;
+                    chose = !java.util.Objects.equals(next, JobChoicePage.own(id));
+                }, world::lock));
             }
         }).tip(Component.translatable("menu.wrights.crew_one_about"));
 
@@ -204,14 +239,15 @@ final class HarvestPage implements MenuPage {
         List<Area> places = QuickEditLayout.split(new Area(x, WORK.y() + 97, w, 20), modes.size(), 3);
         for (int i = 0; i < modes.size(); i++) {
             DigMode mode = modes.get(i);
-            parts.button("dig/" + mode.id(), places.get(i), Component.translatable(DigCards.key(mode, mode == DigMode.KEEP ? "_short" : "")), zone != null && zone.mode() == mode,
-                    () -> world.send(new RoutinePayloads.HarvestDig(id, mode))).tip(Component.translatable(DigCards.key(mode, "_tip"))).lock(lock != null ? lock : DigCards.lock(mode, true));
+            parts.button("dig/" + mode.id(), places.get(i), Component.translatable(DigCards.key(mode, mode == DigMode.KEEP ? "_short" : "")), dig == mode,
+                    () -> this.dig = zone != null && zone.mode() == mode ? null : mode).tip(Component.translatable(DigCards.key(mode, "_tip"))).lock(lock != null ? lock : DigCards.lock(mode, true));
         }
         parts.wrapped(new Area(x, WORK.y() + 122, w, 18), Component.translatable("menu.wrights.harvest_only"), 0.85F, HoloStyle.MUTED);
     }
 
     private void crew(int wrights) {
-        world.send(new RoutinePayloads.HarvestCrew(id, wrights));
+        RoutinePayloads.Zone zone = HarvestList.zone(id);
+        crew = zone != null && zone.crew() == wrights ? null : wrights;
     }
 
     /** Puts the tool in the hand, and the next two corners are the new area of this harvest. */

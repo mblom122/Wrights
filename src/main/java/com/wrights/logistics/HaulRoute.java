@@ -33,7 +33,8 @@ public record HaulRoute(UUID id, UUID owner, String name, List<End> sources, Lis
     /**
      * A block a route goes by.
      *
-     * @param sides the sides it uses, one bit for each: see {@link SideTag#bit}. All of them leaves it to the block's own tags
+     * @param sides the sides it uses, one bit for each: see {@link SideTag#bit}. With all of them the block's own tags see to what they
+     *              name, and for the rest each side is tried: see {@link HaulRoutes#into}
      */
     public record End(GlobalPos pos, int sides) {
         public End {

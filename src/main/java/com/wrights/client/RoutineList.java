@@ -14,13 +14,14 @@ import net.minecraft.util.Mth;
 import com.wrights.client.QuickEditLayout.Area;
 
 /**
- * The list of work that goes on by itself, the same for each kind: a row for each with Show, Pause and Delete, and three buttons for
+ * The list of work that goes on by itself, the same for each kind: a row for each with Edit, Show, Pause and Delete, and three buttons for
  * all of them. A page hands it the rows as they are now and says what each click does. Only the rows in sight are drawn.
  */
 final class RoutineList {
     static final int ROW_H = 36;
     static final int STEP = 39;
-    private static final int BUTTON = 54;
+    private static final int BUTTON = 46;
+    private static final int BUTTONS = 4;
     private static final int BUTTON_H = 20;
     /** Buttons for all, between Back and the bright button. */
     private static final int ALL_X = 112;
@@ -34,8 +35,10 @@ final class RoutineList {
      * @param state  what it does or waits for
      * @param paused the player has paused it
      * @param far    why it cannot be shown in the world now, or null
+     * @param open   opens the page where it is changed
+     * @param fixed  why it cannot be changed though the others can, or null
      */
-    record Row(Object id, String name, Component where, Component state, int color, boolean paused, Component tip, @Nullable Component far,
+    record Row(Object id, String name, Component where, Component state, int color, boolean paused, Component tip, @Nullable Component far, @Nullable Component fixed,
             Runnable open, Runnable show, Runnable pause, Runnable delete) {
     }
 
@@ -100,7 +103,7 @@ final class RoutineList {
         Object id = row.id();
         int x = view.x();
         int w = view.w() - 2;
-        int text = w - 3 * (BUTTON + 2) - 14;
+        int text = w - BUTTONS * (BUTTON + 2) - 14;
         parts.add("row/" + id, new Area(x, y, w, ROW_H), (draw, at, hover) -> {
             draw.button(at.x(), at.y(), at.w(), at.h(), false, hover);
             draw.text(draw.cut(row.name(), text, 1F), at.x() + 8, at.y() + 4, text, 1F, HoloStyle.TEXT);
@@ -109,12 +112,14 @@ final class RoutineList {
         parts.add("where/" + id, new Area(x + 8, y + 14, text, 10), (draw, at, hover) ->
                 draw.text(row.where(), at.x(), at.y() + 1, at.w(), 0.9F, row.far() != null ? HoloStyle.MUTED : hover ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN))
                 .click(clicks.steady(id, row.show())).tip(Component.translatable("menu.wrights.list_show_tip")).lock(row.far()).onTop();
-        parts.button("show/" + id, button(x + w, y, 0), Component.translatable("menu.wrights.list_show"), false, clicks.steady(id, row.show()))
+        parts.button("edit/" + id, button(x + w, y, 0), Component.translatable("menu.wrights.list_edit"), false, clicks.steady(id, row.open()))
+                .tip(Component.translatable("menu.wrights.list_edit_tip")).lock(why != null ? why : row.fixed()).onTop();
+        parts.button("show/" + id, button(x + w, y, 1), Component.translatable("menu.wrights.list_show"), false, clicks.steady(id, row.show()))
                 .tip(Component.translatable("menu.wrights.list_show_tip")).lock(row.far()).onTop();
-        parts.button("pause/" + id, button(x + w, y, 1), Component.translatable(row.paused() ? "menu.wrights.jobs_go_on" : "menu.wrights.pause"), false, clicks.steady(id, row.pause()))
+        parts.button("pause/" + id, button(x + w, y, 2), Component.translatable(row.paused() ? "menu.wrights.jobs_go_on" : "menu.wrights.pause"), false, clicks.steady(id, row.pause()))
                 .lock(why).onTop();
         boolean asks = clicks.asking(id);
-        parts.button("delete/" + id, button(x + w, y, 2), Component.translatable(asks ? "menu.wrights.list_delete_sure" : "menu.wrights.delete"), asks, clicks.steady(id, () -> {
+        parts.button("delete/" + id, button(x + w, y, 3), Component.translatable(asks ? "menu.wrights.list_delete_sure" : "menu.wrights.delete"), asks, clicks.steady(id, () -> {
             if (clicks.sure(id)) {
                 row.delete().run();
             }
@@ -122,7 +127,7 @@ final class RoutineList {
     }
 
     private static Area button(int right, int y, int place) {
-        return new Area(right - 6 - (3 - place) * (BUTTON + 2) + 2, y + (ROW_H - BUTTON_H) / 2, BUTTON, BUTTON_H);
+        return new Area(right - 6 - (BUTTONS - place) * (BUTTON + 2) + 2, y + (ROW_H - BUTTON_H) / 2, BUTTON, BUTTON_H);
     }
 
     /** "12 blocks away" and which way to go, or null in another world. */

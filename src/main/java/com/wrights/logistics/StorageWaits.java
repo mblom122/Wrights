@@ -110,7 +110,7 @@ public final class StorageWaits {
             WAITS.put(pos, new Wait(WaitReason.PAUSED, null));
             return;
         }
-        if (chest.role() == ChestRole.MACHINE && !chest.sided()) {
+        if (chest.role() == ChestRole.MACHINE && !chest.sided() && SideWork.refused(level, chest) == null) {
             forget(pos);
             return;
         }
@@ -309,7 +309,7 @@ public final class StorageWaits {
     private static Wait stuck(StorageLedger ledger, ServerLevel level, ChestTag chest, StorageIndex.Entry entry, StorageNet net) {
         boolean request = chest.role() == ChestRole.REQUEST;
         HaulRound round = new HaulRound(ledger, level, net);
-        if (chest.sided()) {
+        if (chest.role() == ChestRole.MACHINE) {
             long left = HaulPlanner.refusedLeft(level, chest.pos());
             SideWork.Stuck side = left > 0L ? null : SideWork.stuck(round, chest);
             return left > 0L ? Wait.until(WaitReason.REFUSED, left) : side == null ? null : new Wait(side.reason(), side.item());

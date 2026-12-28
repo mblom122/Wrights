@@ -116,7 +116,7 @@ class RoutineListTest {
         MenuChecks.page(parts().all());
         harvests(IntStream.rangeClosed(1, 100).mapToObj(RoutineListTest::watching).toArray(JobLine[]::new));
         MenuChecks.page(parts().all());
-        MenuChecks.big(parts().all(), "show/", "pause/", "delete/", "row/", "show_all", "pause_all", "delete_all", "settings");
+        MenuChecks.big(parts().all(), "edit/", "show/", "pause/", "delete/", "row/", "show_all", "pause_all", "delete_all", "settings");
         assertTrue(parts().all().stream().filter(part -> part.id().startsWith("row/")).count() <= 6, "Only the rows in sight are drawn");
     }
 
@@ -169,7 +169,7 @@ class RoutineListTest {
     void withoutAControllerTheListOnlyShows() {
         harvests(watching(1));
         lock = Component.literal("no controller");
-        for (String id : List.of("pause/" + id(1), "delete/" + id(1), "pause_all", "delete_all")) {
+        for (String id : List.of("edit/" + id(1), "pause/" + id(1), "delete/" + id(1), "pause_all", "delete_all")) {
             assertTrue(part(parts(), id).locked(), id);
         }
         assertFalse(part(parts(), "row/" + id(1)).locked() || part(parts(), "show/" + id(1)).locked());
@@ -183,10 +183,22 @@ class RoutineListTest {
         MenuChecks.page(parts.all());
         MenuChecks.big(parts.all(), "show", "area", "less", "more", "any", "who", "dig/", "pause", "delete");
         assertTrue(part(parts, "dig/fortune").locked(), "Not researched yet");
+        assertEquals("menu.wrights.edit_same", key(one.action().lock()));
+        assertEquals("menu.wrights.edit_cancel", key(one.backLabel()));
         part(parts, "more").click().run();
         one.rename(" Geode ");
-        one.rename("Geode");
-        assertEquals(List.of(new RoutinePayloads.HarvestCrew(id(1), 1), new RoutinePayloads.HarvestName(id(1), "Geode")), sent);
+        part(ToolPageTest.parts(one), "dig/keep").click().run();
+        assertEquals(List.of(), sent, "Nothing is sent before it is saved, so Cancel changes nothing");
+        assertEquals("menu.wrights.harvest_change_first", key(part(ToolPageTest.parts(one), "area").tip()));
+        MenuChecks.page(ToolPageTest.parts(one).all());
+        one.action().run().run();
+        assertEquals(List.of(new RoutinePayloads.HarvestName(id(1), "Geode"), new RoutinePayloads.HarvestCrew(id(1), 1), new RoutinePayloads.HarvestDig(id(1), DigMode.KEEP)), sent);
+        assertNotNull(one.action().lock(), "All of it is saved");
+        // Back to what it was is no change.
+        part(ToolPageTest.parts(one), "more").click().run();
+        part(ToolPageTest.parts(one), "any").click().run();
+        one.rename("Harvest 1");
+        assertNotNull(one.action().lock());
         part(parts, "place").click().run();
         assertEquals(id(1), shown.getFirst().id());
         assertNull(parts.all().stream().filter(part -> part.id().equals("dig/void")).findFirst().orElse(null), "A harvest always gives the crystals");
@@ -228,6 +240,7 @@ class RoutineListTest {
         MenuParts parts = ToolPageTest.parts(orders);
         MenuChecks.page(parts.all());
         assertEquals("menu.wrights.orders_all", key(orders.action().lock()));
+        assertFalse(part(parts, "edit/" + port(1)).locked());
         part(parts, "pause/" + port(1)).click().run();
         part(parts, "pause/" + port(2)).click().run();
         part(parts, "show/" + port(1)).click().run();

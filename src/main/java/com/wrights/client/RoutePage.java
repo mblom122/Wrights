@@ -1,7 +1,6 @@
 package com.wrights.client;
 
 import java.util.List;
-import java.util.UUID;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -19,7 +18,10 @@ import com.wrights.logistics.HaulRoute.Much;
 import com.wrights.network.LogisticsPayloads;
 import com.wrights.network.LogisticsPayloads.RoutesControl;
 
-/** One route: from where, what, to where, how much, who and its name. For a new one and to change one. */
+/**
+ * One route: from where, what, to where, how much, who and its name. For a new one and to change one. Nothing is sent before
+ * it is saved, also not its new place among the others.
+ */
 final class RoutePage implements MenuPage {
     private static final int X = 24;
     private static final int FIELD = 76;
@@ -52,6 +54,11 @@ final class RoutePage implements MenuPage {
     @Override
     public Component title() {
         return text(draft.old == null ? "title_new" : "title_change");
+    }
+
+    @Override
+    public Component backLabel() {
+        return Component.translatable("menu.wrights.edit_cancel");
     }
 
     @Override
@@ -138,17 +145,35 @@ final class RoutePage implements MenuPage {
             return;
         }
         List<LogisticsPayloads.RouteLine> all = LogisticsPage.heard().routes();
-        int at = all.indexOf(now);
-        UUID id = now.route().id();
+        int at = place(all, now);
         parts.text(new Area(236, y(6) + 6, 62, 9), text("place", at + 1, all.size()), 0.9F, HoloStyle.LIGHT_CYAN).tip(text("place_tip"));
-        parts.button("up", new Area(302, y(6), 48, 20), text("up"), false, () -> move(id, RoutesControl.UP)).tip(text("place_tip")).lock(world.lock() != null ? world.lock() : at == 0 ? text("first") : null);
-        parts.button("down", new Area(354, y(6), 48, 20), text("down"), false, () -> move(id, RoutesControl.DOWN)).tip(text("place_tip"))
+        parts.button("up", new Area(302, y(6), 48, 20), text("up"), false, () -> draft.shift--).tip(text("place_tip")).lock(world.lock() != null ? world.lock() : at == 0 ? text("first") : null);
+        parts.button("down", new Area(354, y(6), 48, 20), text("down"), false, () -> draft.shift++).tip(text("place_tip"))
                 .lock(world.lock() != null ? world.lock() : at == all.size() - 1 ? text("last") : null);
     }
 
-    private void move(UUID id, int way) {
-        world.send(new RoutesControl(List.of(id), way));
-        wait = 0;
+    /** The place it will have. The list may have become shorter while the page was open. */
+    private int place(List<LogisticsPayloads.RouteLine> all, LogisticsPayloads.RouteLine now) {
+        int at = all.indexOf(now);
+        int next = Math.clamp(at + draft.shift, 0, all.size() - 1);
+        draft.shift = next - at;
+        return next;
+    }
+
+    private void save() {
+        LogisticsPayloads.RouteLine now = line();
+        // Whether it is paused is as the server says now, and not as when the page was opened.
+        world.send(new LogisticsPayloads.RouteSet(now == null ? draft.route() : draft.route().withPaused(now.route().paused())));
+        if (now != null) {
+            place(LogisticsPage.heard().routes(), now);
+            for (int i = 0; i < Math.abs(draft.shift); i++) {
+                world.send(new RoutesControl(List.of(now.route().id()), draft.shift < 0 ? RoutesControl.UP : RoutesControl.DOWN));
+            }
+            draft.shift = 0;
+        }
+        if (frame != null) {
+            frame.back();
+        }
     }
 
     private void end(MenuParts parts, boolean first, int row) {
@@ -224,11 +249,6 @@ final class RoutePage implements MenuPage {
     public Action action() {
         String lacks = draft.lacks();
         Component lock = world.lock() != null ? world.lock() : lacks != null ? text("lacks_" + lacks) : null;
-        return new Action(text(draft.old == null ? "save_new" : "save"), lock, () -> {
-            world.send(new LogisticsPayloads.RouteSet(draft.route()));
-            if (frame != null) {
-                frame.back();
-            }
-        });
+        return new Action(text(draft.old == null ? "save_new" : "save"), lock, this::save);
     }
 }
