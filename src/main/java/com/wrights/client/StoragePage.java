@@ -128,6 +128,8 @@ final class StoragePage implements MenuPage {
     /** One line under the list, for what is wrong. */
     private static final Area STRIP = new Area(24, 205, 262, 17);
     private static final Area PANEL = new Area(298, 33, 158, 189);
+    /** The most roles that fit beside each other. */
+    private static final int ONE_ROW = 4;
     /** The rules or lines of the picked chest, inside the panel. */
     private static final Area LINES = new Area(302, 92, 144, 42);
     private static final int LINE_STEP = 14;
@@ -978,8 +980,10 @@ final class StoragePage implements MenuPage {
             return;
         }
         int x = PANEL.x() + 4;
-        parts.name(new Area(x, 37, 150, 9), rowName(row), 1F, HoloStyle.TEXT);
-        parts.text(new Area(x, 48, 150, 8), !row.reachable() ? Component.translatable("menu.wrights.storage_not_loaded")
+        // A machine has one role more: two rows of buttons, and what is round them moves a little to give them room.
+        boolean twoRows = row.roles().isEmpty() && rolesOf(row).size() > ONE_ROW;
+        parts.name(new Area(x, twoRows ? 36 : 37, 150, 9), rowName(row), 1F, HoloStyle.TEXT);
+        parts.text(new Area(x, twoRows ? 45 : 48, 150, 8), !row.reachable() ? Component.translatable("menu.wrights.storage_not_loaded")
                 : Component.translatable("menu.wrights.storage_slots", world.blockName(row.block()), row.used(), row.slots()), 0.75F, HoloStyle.MUTED);
         if (row.roles().isEmpty()) {
             roles(parts, row, x);
@@ -990,13 +994,13 @@ final class StoragePage implements MenuPage {
         switch (row.role()) {
             case STORAGE -> {
                 ChestFilter.Mode[] modes = {ChestFilter.Mode.REMEMBER, ChestFilter.Mode.PICK, ChestFilter.Mode.ANY};
-                parts.choice("takes", new Area(x, 75, 150, 14), List.of(modes).indexOf(row.filter().mode()),
+                parts.choice("takes", twoRows ? new Area(x, 79, 150, 12) : new Area(x, 75, 150, 14), List.of(modes).indexOf(row.filter().mode()),
                         index -> send.accept(StoragePayloads.PageSet.mode(row.pos(), modes[index])),
                         Component.translatable("menu.wrights.storage_mode_remember"), Component.translatable("menu.wrights.storage_mode_pick"),
                         Component.translatable("menu.wrights.storage_mode_any"));
             }
-            case REQUEST -> parts.text(new Area(x, 79, 150, 9), Component.translatable("menu.wrights.storage_keeps_these"), 0.85F, HoloStyle.LIGHT_CYAN);
-            case MACHINE -> parts.text(new Area(x, 79, 150, 9), Component.translatable(row.roles().isEmpty() ? "menu.wrights.storage_feeds_these" : "menu.wrights.side_page_title"), 0.85F, HoloStyle.LIGHT_CYAN);
+            case REQUEST -> parts.text(new Area(x, twoRows ? 82 : 79, 150, 9), Component.translatable("menu.wrights.storage_keeps_these"), 0.85F, HoloStyle.LIGHT_CYAN);
+            case MACHINE -> parts.text(new Area(x, twoRows ? 82 : 79, 150, 9), Component.translatable(row.roles().isEmpty() ? "menu.wrights.storage_feeds_these" : "menu.wrights.side_page_title"), 0.85F, HoloStyle.LIGHT_CYAN);
             default -> {
             }
         }
@@ -1011,7 +1015,7 @@ final class StoragePage implements MenuPage {
             parts.wrapped(new Area(x, LINES.y() + 2, 150, 55), Component.translatable("menu.wrights.side_page_text"), 0.8F, HoloStyle.MUTED);
         } else {
             boolean low = row.role() != ChestRole.DUMP && row.role() != ChestRole.SUPPLY;
-            parts.wrapped(new Area(x, low ? LINES.y() + 2 : 79, 150, low ? 40 : 55), Component.translatable(helpKey(row)), 0.8F, HoloStyle.MUTED);
+            parts.wrapped(new Area(x, low ? LINES.y() + 2 : twoRows ? 82 : 79, 150, low ? 40 : 52), Component.translatable(helpKey(row)), 0.8F, HoloStyle.MUTED);
         }
         adds(parts, row, x);
         parts.text(new Area(x, 155, 60, 9), Component.translatable("menu.wrights.storage_priority"), 0.9F, HoloStyle.LIGHT_CYAN).tip(Component.translatable("menu.wrights.storage_priority_tip"));
@@ -1036,14 +1040,18 @@ final class StoragePage implements MenuPage {
         remove(parts, row, new Area(x + 76, 202, 74, 17));
     }
 
+    private static List<ChestRole> rolesOf(StorageBoard.Row row) {
+        return StorageClicks.roles(StorageBoard.fixedRole(row.block()), row.machine() || row.role() == ChestRole.MACHINE);
+    }
+
     /** What the chest is for: a click changes it. A chest of the mod's own has its role built in. */
     private void roles(MenuParts parts, StorageBoard.Row row, int x) {
         ChestRole fixed = StorageBoard.fixedRole(row.block());
-        List<ChestRole> roles = StorageClicks.roles(fixed, row.machine() || row.role() == ChestRole.MACHINE);
-        if (roles.size() > 4) {
-            // A machine has one more: two rows, so that the words can still be read.
-            roles(parts, row, fixed, roles.subList(0, 3), x, 55, 10);
-            roles(parts, row, fixed, roles.subList(3, roles.size()), x, 65, 10);
+        List<ChestRole> roles = rolesOf(row);
+        if (roles.size() > ONE_ROW) {
+            // Two rows, so that the words can still be read.
+            roles(parts, row, fixed, roles.subList(0, 3), x, 53, 12);
+            roles(parts, row, fixed, roles.subList(3, roles.size()), x, 66, 12);
         } else {
             roles(parts, row, fixed, roles, x, 57, 15);
         }

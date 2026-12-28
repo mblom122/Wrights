@@ -454,6 +454,18 @@ class StoragePageTest {
     }
 
     @Test
+    void theFiveRolesOfAMachineHaveRoomForTheirWordsWithEveryOneOfThem() {
+        for (ChestRole role : ChestRole.values()) {
+            StoragePage.hear(view(List.of(row(5, role, ChestFilter.any()).looks(-1, null, true)), someTotals(), List.of()));
+            part("chest/" + id(5)).click().run();
+            MenuChecks.page(parts().all());
+            for (ChestRole each : ChestRole.values()) {
+                assertTrue(part("role/" + each.id()).area().h() >= 12, "too low for the word of " + each);
+            }
+        }
+    }
+
+    @Test
     void theLabelsColourAndPictureAreSetFromThePage() {
         StoragePage.hear(view(someRows(), someTotals(), List.of()));
         part("chest/" + id(1)).click().run();
