@@ -51,7 +51,108 @@ final class DevShotStepsTidy {
                                 }
                             }),
                             move("a click on it", () -> button().ifPresent(TidyButton::onPress)))));
+            steps.put("inventory_more_scale" + scale, DevShotWalk.at(scale, "inventory_more_scale" + scale, 14, room.setup(),
+                    () -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)), DevShotStepsTidy::more));
         }
+        flights(steps, room);
+    }
+
+    /** Wrights at work for the Tidy page as the player sees them, with no screen open: from the port they wear, and from a placed one. */
+    private static void flights(Map<String, Step> steps, Step room) {
+        for (boolean worn : new boolean[] {true, false}) {
+            for (boolean behind : worn ? new boolean[] {false, true} : new boolean[] {false}) {
+                String name = "tidy_flight_" + (behind ? "behind" : worn ? "worn" : "placed");
+                steps.put(name, new Step((player, pos) -> {
+                    room.setup().accept(player, pos);
+                    var level = player.serverLevel();
+                    level.setDayTime(6000L);
+                    level.setWeatherParameters(20000, 0, false, false);
+                    var far = pos.offset(1, 0, 5);
+                    for (var at : net.minecraft.core.BlockPos.betweenClosed(pos.offset(-6, -1, -4), pos.offset(6, 5, 9))) {
+                        level.setBlockAndUpdate(at, (at.getY() < pos.getY() ? net.minecraft.world.level.block.Blocks.SMOOTH_STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState());
+                    }
+                    level.setBlockAndUpdate(far, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
+                    if (level.getBlockEntity(far) instanceof net.minecraft.world.Container chest) {
+                        chest.setItem(0, new ItemStack(Items.BREAD, 64));
+                    }
+                    var bound = net.minecraft.core.GlobalPos.of(level.dimension(), far);
+                    com.wrights.blueprint.BlueprintSessions.get(player).setSupply(far, bound.dimension());
+                    com.wrights.schematic.SchematicLibrary.get(player.server).setSupply(player.getUUID(), bound);
+                    com.wrights.logistics.StorageNets.playerChestBound(player, bound);
+                    if (!worn) {
+                        top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(handler -> handler.setEquippedCurio(com.wrights.drone.Wrightports.SLOT, 0, ItemStack.EMPTY));
+                        var home = pos.offset(-3, 0, 3);
+                        level.setBlockAndUpdate(home, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
+                        if (level.getBlockEntity(home) instanceof com.wrights.block.WrightportBlockEntity port) {
+                            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+                            port.setSwarm(com.wrights.drone.Swarm.EMPTY.addUnit(com.wrights.drone.Loadout.SCOUT, "").addUnit(new com.wrights.drone.Loadout(3, 3, 3, 3), ""));
+                            port.energyStorage().loadAmount(port.energyCapacity());
+                        }
+                    }
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    player.teleportTo(level, pos.getX() + 0.5, pos.getY(), pos.getZ() - 1.5, 0F, 8F);
+                }, () -> {
+                    Minecraft game = Minecraft.getInstance();
+                    game.setScreen(null);
+                    game.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+                    game.getToasts().clear();
+                    game.options.setCameraType(behind ? net.minecraft.client.CameraType.THIRD_PERSON_BACK : net.minecraft.client.CameraType.FIRST_PERSON);
+                }, () -> DevShots.burst(60, 4, shot -> {
+                    if (shot == 1) {
+                        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.TidyPayloads.Now());
+                    }
+                    DevShots.server((player, pos) -> player.serverLevel().getEntitiesOfClass(com.wrights.entity.DroneEntity.class, player.getBoundingBox().inflate(24)).forEach(drone -> {
+                        var from = drone.position().subtract(player.getEyePosition());
+                        WrightsMod.LOGGER.info("QA flight: {} shot {} wright {} at {}, {}, {} from the eyes, {}", name, shot, drone.getId(), String.format("%.1f", from.x), String.format("%.1f", from.y),
+                                String.format("%.1f", from.z), drone.carried());
+                    }));
+                    if (shot == 59) {
+                        Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                    }
+                })));
+            }
+        }
+    }
+
+    /** The button with potion effects beside the inventory, on the Creative screen, and its switch in the settings. */
+    private static List<Move> more() {
+        Minecraft game = Minecraft.getInstance();
+        return List.of(
+                move("potion effects beside it", () -> DevShots.server((player, pos) -> {
+                    for (var effect : List.of(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, net.minecraft.world.effect.MobEffects.DIG_SPEED, net.minecraft.world.effect.MobEffects.NIGHT_VISION)) {
+                        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, 2000));
+                    }
+                })),
+                move("the button under the pointer with them", DevShotStepsTidy::pointAtButton),
+                move("a Creative player", () -> {
+                    game.setScreen(null);
+                    DevShots.server((player, pos) -> {
+                        player.removeAllEffects();
+                        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                    });
+                }),
+                move("the Creative screen, the first tab", () -> game.setScreen(new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(game.player, game.player.connection.enabledFeatures(), false))),
+                move("its inventory", () -> {
+                    if (game.screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen screen) {
+                        try {
+                            var select = screen.getClass().getDeclaredMethod("selectTab", net.minecraft.world.item.CreativeModeTab.class);
+                            select.setAccessible(true);
+                            select.invoke(screen, net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(net.minecraft.world.item.CreativeModeTabs.INVENTORY));
+                        } catch (ReflectiveOperationException e) {
+                            WrightsMod.LOGGER.error("QA walk: FAULT no inventory tab", e);
+                        }
+                    }
+                }),
+                move("the button under the pointer there", DevShotStepsTidy::pointAtButton),
+                move("a click on it there", () -> button().ifPresent(TidyButton::onPress)),
+                move("Settings, Screen", () -> {
+                    SettingsPage page = MainMenu.settings(SettingsViews.Category.SCREEN);
+                    game.setScreen(new MenuFrame(page, page));
+                }),
+                move("closed", () -> {
+                    game.setScreen(null);
+                    DevShots.server((player, pos) -> player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL));
+                }));
     }
 
     private static java.util.Optional<TidyButton> button() {
