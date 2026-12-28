@@ -13,6 +13,7 @@
 - **The scroll wheel is free again in Storage mode.** It goes along your hotbar as usual. Hold Shift and scroll to change the type of rule.
 - **A wright you put in close by is just there.** No portal and no flight when you stand at the Wrightport or use your Personal Wrightport. Wrights still fly in when you do it from far away.
 - **Pick any item for a slot on the Tidy page.** Set an empty slot to Keep, or press **Keep another item**, and a list opens under the slots: what you carry, or all items with a search field. You can also drag an item from JEI onto a slot. Your own items are not used up.
+  - A search shows the item with just that name first: "glass" gives Glass before all the coloured ones.
   - What lies in the slot goes to your storage, and the new item is fetched at once. If the storage has no room, it stays there and the page says why.
 - **Auto tidy and Auto fill instead of Tidy by itself.** Auto tidy sends away what should not be there. Auto fill fills your Keep slots. Use one or both. If you had Tidy by itself on, both are on now.
   - It no longer looks as if nothing happens. When your storage had none of an item, it did not look again for half a minute, also when you had just put some in. Now it looks again when you close a chest, and every five seconds.
