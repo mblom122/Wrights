@@ -187,7 +187,7 @@ class RoutineListTest {
         assertEquals("menu.wrights.edit_cancel", key(one.backLabel()));
         part(parts, "more").click().run();
         one.rename(" Geode ");
-        part(ToolPageTest.parts(one), "dig/keep").click().run();
+        one.dig(DigMode.KEEP);
         assertEquals(List.of(), sent, "Nothing is sent before it is saved, so Cancel changes nothing");
         assertEquals("menu.wrights.harvest_change_first", key(part(ToolPageTest.parts(one), "area").tip()));
         MenuChecks.page(ToolPageTest.parts(one).all());

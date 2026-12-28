@@ -240,9 +240,14 @@ final class HarvestPage implements MenuPage {
         for (int i = 0; i < modes.size(); i++) {
             DigMode mode = modes.get(i);
             parts.button("dig/" + mode.id(), places.get(i), Component.translatable(DigCards.key(mode, mode == DigMode.KEEP ? "_short" : "")), dig == mode,
-                    () -> this.dig = zone != null && zone.mode() == mode ? null : mode).tip(Component.translatable(DigCards.key(mode, "_tip"))).lock(lock != null ? lock : DigCards.lock(mode, true));
+                    () -> dig(mode)).tip(Component.translatable(DigCards.key(mode, "_tip"))).lock(lock != null ? lock : DigCards.lock(mode, true));
         }
         parts.wrapped(new Area(x, WORK.y() + 122, w, 18), Component.translatable("menu.wrights.harvest_only"), 0.85F, HoloStyle.MUTED);
+    }
+
+    void dig(DigMode mode) {
+        RoutinePayloads.Zone zone = HarvestList.zone(id);
+        dig = zone != null && zone.mode() == mode ? null : mode;
     }
 
     private void crew(int wrights) {
