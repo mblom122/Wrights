@@ -48,6 +48,24 @@ class StorageTagsTest {
         assertEquals(null, StorageTags.sign(new com.wrights.logistics.SideTag(1, 1, ChestRole.MACHINE)));
     }
 
+    /** On one line each rule still has its picture, and those there is no room for are counted. */
+    @Test
+    void theShortLineHasThePictureOfEachRule() {
+        assertEquals(StorageTags.Sign.EVERYTHING, StorageTags.role(tag("")).sign());
+        java.util.List<com.wrights.logistics.SideTag> rules = new java.util.ArrayList<>();
+        for (int i = 1; i <= 6; i++) {
+            rules.add(new com.wrights.logistics.SideTag(i, 1, i == 2 ? ChestRole.REQUEST : ChestRole.DUMP));
+        }
+        var line = StorageTags.role(new StoragePayloads.TagView(new BlockPos(1, 64, 1), Optional.empty(), ChestRole.DUMP, ChestFilter.any(), 0, "", false, java.util.List.of(), rules));
+        for (int i = 1; i <= StorageTags.MOST_BRIEF; i++) {
+            assertEquals(StorageTool.mark(i == 2 ? ChestRole.REQUEST : ChestRole.DUMP), line.text().getString());
+            assertEquals(i == 2 ? null : StorageTags.Sign.EVERYTHING, line.sign());
+            line = line.next();
+        }
+        assertEquals("+2", line.text().getString());
+        assertEquals(null, line.next());
+    }
+
     @Test
     void aTagFloatsOverChestsCloseByAndOverTheOneLookedAtAndOnlyWithTheController() {
         net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(0.5D, 64.5D, 0.5D);

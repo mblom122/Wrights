@@ -42,6 +42,10 @@ final class StorageTags {
     private static final int BACK = 0xD0040810;
     /** How large the picture before a line is: as high as the line. */
     static final int PICTURE = 10;
+    /** Between two rules on one line. */
+    private static final int GAP = 4;
+    /** So many rules have their picture on one line. The rest are counted. */
+    static final int MOST_BRIEF = 4;
     /** Stands for everything, on the sign and on the page of the block. */
     static final String EVERYTHING = "\u2605";
     static final int STAR = 0xFFF5D04A;
@@ -96,7 +100,8 @@ final class StorageTags {
             if (wait != null) {
                 lines.add(new Line(StorageTool.waitLine(wait, StorageTool::itemName), StorageTool.waitColor(wait)));
                 if (wait.reason().warns()) {
-                    roleLine = new Line(Component.literal(StorageTool.WAIT_MARK + " ").append(roleLine.text()), StorageTool.WAIT_WARN, roleLine.sign());
+                    roleLine = roleLine.next() != null ? new Line(Component.literal(StorageTool.WAIT_MARK), StorageTool.WAIT_WARN, null, roleLine)
+                            : new Line(Component.literal(StorageTool.WAIT_MARK + " ").append(roleLine.text()), StorageTool.WAIT_WARN, roleLine.sign());
                 }
             }
             int widest = 0;
@@ -153,26 +158,36 @@ final class StorageTags {
 
     static Line role(StoragePayloads.TagView tag) {
         if (tag.sided()) {
-            // Where there is room for one line only: the marks of its tags.
-            net.minecraft.network.chat.MutableComponent marks = Component.empty();
-            tag.tags().forEach(part -> marks.append(Component.literal(StorageTool.mark(part.role())).withColor(StorageTool.color(part.role()) & 0xFFFFFF)));
-            return new Line(marks.append(" ").append(StorageTool.rules(tag.tags().size())), HoloStyle.TEXT);
+            // Where there is room for one line only: for each rule its picture and its mark.
+            List<com.wrights.logistics.SideTag> parts = tag.tags();
+            int more = parts.size() - MOST_BRIEF;
+            Line line = more > 0 ? new Line(Component.literal("+" + more), HoloStyle.TEXT) : null;
+            for (int i = Math.min(parts.size(), MOST_BRIEF) - 1; i >= 0; i--) {
+                var part = parts.get(i);
+                line = new Line(Component.literal(StorageTool.mark(part.role())), StorageTool.color(part.role()), sign(part), line);
+            }
+            return line;
         }
-        return new Line(Component.literal(StorageTool.mark(tag.role()) + " ").append(Component.translatable(StorageTool.nameKey(tag.role()))), StorageTool.color(tag.role()));
+        return new Line(Component.literal(StorageTool.mark(tag.role()) + " ").append(Component.translatable(StorageTool.nameKey(tag.role()))), StorageTool.color(tag.role()), sign(tag.tags().getFirst()));
     }
 
     /**
      * One line of a tag.
      *
      * @param sign the picture before it, or null
+     * @param next what stands after it on the same line, or null
      */
-    record Line(Component text, int color, @Nullable Sign sign) {
+    record Line(Component text, int color, @Nullable Sign sign, @Nullable Line next) {
         Line(Component text, int color) {
             this(text, color, null);
         }
 
+        Line(Component text, int color, @Nullable Sign sign) {
+            this(text, color, sign, null);
+        }
+
         int width(Font font) {
-            return font.width(text) + (sign == null ? 0 : PICTURE + 2);
+            return font.width(text) + (sign == null ? 0 : PICTURE + 2) + (next == null ? 0 : GAP + next.width(font));
         }
     }
 
@@ -246,8 +261,7 @@ final class StorageTags {
             }
             return lines;
         }
-        Line role = role(tag);
-        lines.add(new Line(role.text(), role.color(), sign(tag.tags().getFirst())));
+        lines.add(role(tag));
         if (summary != null) {
             // "Filter: all ingots" on a chest that keeps items, "Wants: 64 Torch" on one that asks for them.
             lines.add(new Line(switch (tag.role()) {
@@ -266,10 +280,17 @@ final class StorageTags {
     }
 
     private static void line(Minecraft minecraft, Line line, float y, PoseStack pose, MultiBufferSource buffers) {
+        float left = -line.width(minecraft.font) / 2.0F;
+        for (Line part = line; part != null; part = part.next()) {
+            part(minecraft, part, left, y, pose, buffers);
+            left += part.width(minecraft.font) - (part.next() == null ? 0 : part.next().width(minecraft.font));
+        }
+    }
+
+    private static void part(Minecraft minecraft, Line line, float left, float y, PoseStack pose, MultiBufferSource buffers) {
         Font font = minecraft.font;
         Component text = line.text();
         int color = line.color();
-        float left = -line.width(font) / 2.0F;
         pose.pushPose();
         if (line.sign() != null) {
             picture(minecraft, line.sign(), left, y, pose, buffers);
