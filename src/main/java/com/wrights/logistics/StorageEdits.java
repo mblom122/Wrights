@@ -185,6 +185,8 @@ public final class StorageEdits {
                 return done(player, Result.of(Outcome.NO_ACCESS));
             }
         }
+        // The number the player knows it by: its place in the list, also when it is about to go.
+        int number = part == null ? parts.size() + 1 : parts.indexOf(part) + 1;
         if (part == null) {
             parts.add(next);
         } else if (next.sides() == 0) {
@@ -196,9 +198,9 @@ public final class StorageEdits {
         done(player, result);
         if (result.ok()) {
             Component role = Component.translatable("hud.wrights.storage_role_" + (part == null ? next : part).role().id());
-            player.displayClientMessage(next.sides() == 0 ? Component.translatable("commands.wrights.storage.side_gone", role)
+            player.displayClientMessage(next.sides() == 0 ? Component.translatable("commands.wrights.storage.side_gone", role, number)
                     : Component.translatable(part == null ? "commands.wrights.storage.side_new" : "commands.wrights.storage.side_now",
-                            Component.translatable("hud.wrights.storage_role_" + next.role().id()), sideNames(level.getBlockState(ask.pos()), next.sides())), true);
+                            Component.translatable("hud.wrights.storage_role_" + next.role().id()), sideNames(level.getBlockState(ask.pos()), next.sides()), number), true);
         }
         return result;
     }

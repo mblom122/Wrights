@@ -128,7 +128,8 @@ final class StorageTags {
 
     private static Component sideTitle(StoragePayloads.TagView tag, com.wrights.logistics.SideTag part) {
         Minecraft minecraft = Minecraft.getInstance();
-        return minecraft == null || minecraft.level == null ? Component.translatable(StorageTool.nameKey(part.role())) : StorageSides.title(minecraft.level, tag.pos(), part);
+        return minecraft == null || minecraft.level == null ? Component.literal(StorageTool.number(tag.tags(), part.id()) + " ").append(Component.translatable(StorageTool.nameKey(part.role())))
+                : StorageSides.title(minecraft.level, tag.pos(), part, StorageTool.number(tag.tags(), part.id()));
     }
 
     static Line role(StoragePayloads.TagView tag) {
@@ -136,7 +137,7 @@ final class StorageTags {
             // Where there is room for one line only: the marks of its tags.
             net.minecraft.network.chat.MutableComponent marks = Component.empty();
             tag.tags().forEach(part -> marks.append(Component.literal(StorageTool.mark(part.role())).withColor(StorageTool.color(part.role()) & 0xFFFFFF)));
-            return new Line(marks.append(" ").append(Component.translatable("menu.wrights.side_count", tag.tags().size())), HoloStyle.TEXT);
+            return new Line(marks.append(" ").append(StorageTool.rules(tag.tags().size())), HoloStyle.TEXT);
         }
         return new Line(Component.literal(StorageTool.mark(tag.role()) + " ").append(Component.translatable(StorageTool.nameKey(tag.role()))), StorageTool.color(tag.role()));
     }
@@ -174,7 +175,7 @@ final class StorageTags {
             lines.add(new Line(Component.literal(tag.name()), HoloStyle.TEXT));
         }
         if (tag.sided()) {
-            // One line for each of its tags: "Request, top: 64 Raw Iron".
+            // One line for each of its tags: "1 Keep filled (top): 64 Raw Iron".
             for (com.wrights.logistics.SideTag part : tag.tags()) {
                 Component told = StorageTool.summary(tag.view(part));
                 Component title = sideTitle(tag, part);

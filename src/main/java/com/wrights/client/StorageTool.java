@@ -545,6 +545,16 @@ public final class StorageTool {
         };
     }
 
+    /** The number a player knows one of a block's rules by: its place among them, from 1. 0 when it is not there. */
+    static int number(List<com.wrights.logistics.SideTag> rules, int id) {
+        return com.wrights.logistics.SideTag.number(rules, id);
+    }
+
+    /** "1 rule", "3 rules". */
+    static Component rules(int count) {
+        return Component.translatable(count == 1 ? "menu.wrights.side_count_one" : "menu.wrights.side_count", count);
+    }
+
     static String nameKey(@Nullable ChestRole role) {
         return "hud.wrights.storage_role_" + (role == null ? "none" : role.id());
     }

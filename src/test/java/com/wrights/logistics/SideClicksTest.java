@@ -31,6 +31,20 @@ class SideClicksTest {
     }
 
     @Test
+    void aNewRuleStartsOnASideThatSuitsItAndIsFree() {
+        var north = Direction.NORTH;
+        var first = SideClicks.start(List.of(), ChestRole.REQUEST, north, side -> true);
+        assertEquals(Direction.UP, first);
+        var second = SideClicks.start(List.of(tag(1, UP, ChestRole.REQUEST)), ChestRole.REQUEST, north, side -> true);
+        assertTrue(second.getAxis().isHorizontal() && second != north, "Coal goes in at a side, and the front is last: " + second);
+        assertEquals(Direction.DOWN, SideClicks.start(List.of(tag(1, UP, ChestRole.REQUEST), tag(2, EAST, ChestRole.REQUEST)), ChestRole.DUMP, north, side -> true));
+        // A side that lets nothing through is passed over, and with every side in use the first will do.
+        assertEquals(Direction.EAST, SideClicks.start(List.of(), ChestRole.REQUEST, null, side -> side == Direction.EAST));
+        assertEquals(Direction.UP, SideClicks.start(List.of(tag(0, SideTag.ALL, ChestRole.MACHINE)), ChestRole.REQUEST, north, side -> true));
+        assertEquals(Direction.UP, SideClicks.start(List.of(), ChestRole.REQUEST, null, side -> false));
+    }
+
+    @Test
     void anotherSideIsAddedToTheTagOfThePickedRole() {
         var tags = List.of(tag(1, UP, ChestRole.REQUEST), tag(2, DOWN, ChestRole.DUMP));
         assertEquals(new Step(Do.MORE, 1, EAST), SideClicks.use(tags, ChestRole.REQUEST, Direction.EAST, false, true));

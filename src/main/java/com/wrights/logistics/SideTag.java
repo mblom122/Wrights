@@ -43,6 +43,16 @@ public record SideTag(int id, int sides, ChestRole role, ChestFilter filter, @Nu
         this(id, sides, role, null, null, null, null);
     }
 
+    /** The number a player knows one of a block's tags by: its place among them, from 1. 0 when it is not there. */
+    public static int number(List<SideTag> tags, int id) {
+        for (int i = 0; i < tags.size(); i++) {
+            if (tags.get(i).id() == id) {
+                return i + 1;
+            }
+        }
+        return 0;
+    }
+
     public static int bit(Direction side) {
         return 1 << side.get3DDataValue();
     }

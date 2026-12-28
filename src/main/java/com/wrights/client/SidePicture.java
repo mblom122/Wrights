@@ -63,8 +63,16 @@ final class SidePicture {
         }
     }
 
-    /** What is shown on one side. {@code word} is in or out, or null. */
-    record Face(boolean on, List<Integer> colors, @Nullable Component word, Component tip) {
+    /**
+     * What is shown on one side.
+     *
+     * @param word   in or out, or null
+     * @param others the numbers of other rules that use the side, written small and faint, or null
+     */
+    record Face(boolean on, List<Integer> colors, @Nullable Component word, Component tip, @Nullable Component others) {
+        Face(boolean on, List<Integer> colors, @Nullable Component word, Component tip) {
+            this(on, colors, word, tip, null);
+        }
     }
 
     private SidePicture() {
@@ -137,10 +145,19 @@ final class SidePicture {
         draw.rect(at.x() + at.w() - thick, at.y(), thick, at.h(), edge);
         draw.rect(at.x() + 2, at.y() + at.h() - 11, at.w() - 4, 9, 0xC0001018);
         draw.centered(block.title(side), at.x() + at.w() / 2F, at.y() + at.h() - 10, at.w() - 5, 0.75F, face.on() ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
+        if (face.others() != null) {
+            others(draw, at, face.others());
+        }
         if (face.word() != null) {
             draw.rect(at.x() + 2, at.y() + 6, at.w() - 4, 9, 0xB0001018);
             draw.centered(face.word(), at.x() + at.w() / 2F, at.y() + 7, at.w() - 5, 0.75F, HoloStyle.TEXT);
         }
+    }
+
+    private static void others(HoloDraw draw, Area at, Component numbers) {
+        float wide = Math.min(at.w() - 6, draw.font.width(numbers) * 0.7F);
+        draw.rect(at.x() + at.w() - 4 - wide, at.y() + 15, wide + 2, 7, 0x90001018);
+        draw.text(numbers, at.x() + at.w() - 3 - wide, at.y() + 16, wide, 0.7F, HoloStyle.MUTED);
     }
 
     private static TextureAtlasSprite sprite(BlockState state, Direction side) {

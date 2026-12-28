@@ -56,6 +56,25 @@ public final class SideClicks {
         return open ? SideTag.bit(clicked) : SideTag.ALL;
     }
 
+    /**
+     * The side a new rule starts on when the player has not clicked one, so that a rule for ore, one for coal and one for what
+     * comes out land where a furnace has them: what puts in starts at the top and goes on around, with the front last, and what
+     * takes out starts at the bottom. A side with a rule already is passed over while there is another.
+     *
+     * @param front the side the block's face is on, or null
+     * @param open  whether anything goes in or out at a side
+     */
+    public static Direction start(List<SideTag> rules, ChestRole role, @Nullable Direction front, java.util.function.Predicate<Direction> open) {
+        List<Direction> order = new java.util.ArrayList<>(List.of(Direction.UP));
+        Direction.Plane.HORIZONTAL.stream().filter(side -> side != front).forEach(order::add);
+        if (front != null) {
+            order.add(front);
+        }
+        order.add(role == ChestRole.DUMP || role == ChestRole.SUPPLY ? 0 : order.size(), Direction.DOWN);
+        return order.stream().filter(open).filter(side -> rules.stream().noneMatch(rule -> rule.on(side))).findFirst()
+                .orElseGet(() -> order.stream().filter(open).findFirst().orElse(order.getFirst()));
+    }
+
     /** The sides after a click on one of them in a picture of the block: from all sides to only that one, and after that one more or one less. Can be 0. */
     public static int pick(int sides, Direction clicked) {
         return (sides & SideTag.ALL) == SideTag.ALL ? SideTag.bit(clicked) : (sides ^ SideTag.bit(clicked)) & SideTag.ALL;

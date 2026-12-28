@@ -45,6 +45,7 @@ class TagPageTest {
     private TagView tag;
     private boolean sided = true;
     private ChestRole own;
+    private Component lock;
     private final TagPage.Desk desk = new TagPage.Desk() {
         @Override
         public GlobalPos at() {
@@ -79,6 +80,16 @@ class TagPageTest {
         @Override
         public boolean open(Direction side) {
             return true;
+        }
+
+        @Override
+        public boolean lets(Direction side, ResourceLocation item) {
+            return item.equals(COAL) ? side.getAxis().isHorizontal() : !item.equals(IRON) || side == Direction.UP;
+        }
+
+        @Override
+        public Component locked(ChestRole role) {
+            return role == ChestRole.MACHINE ? lock : null;
         }
 
         @Override
@@ -138,7 +149,7 @@ class TagPageTest {
     }
 
     private TagPage page() {
-        return new TagPage(desk, world, Direction.UP, 0);
+        return new TagPage(desk, world, 0);
     }
 
     private static TagView sides(SideTag... parts) {
@@ -165,7 +176,7 @@ class TagPageTest {
         assertEquals("Takes everything out of the bottom side and brings it to your storage.", says(page, side(1, BOTTOM, ChestRole.DUMP, null)));
         assertEquals("Takes Raw Iron (all but 8) out of these sides: top, bottom and brings it to your storage.",
                 says(page, side(1, TOP | BOTTOM, ChestRole.DUMP, ChestFilter.rules(List.of(Rule.take(IRON))).withAmount(false, IRON, 8))));
-        assertEquals("Builds and requests may take everything but Coal out of it.", says(page, side(1, SideTag.ALL, ChestRole.SUPPLY, ChestFilter.rules(List.of(Rule.not(COAL))))));
+        assertEquals("Builds and other chests may take everything but Coal out of it.", says(page, side(1, SideTag.ALL, ChestRole.SUPPLY, ChestFilter.rules(List.of(Rule.not(COAL))))));
         assertEquals("Puts in 16 Raw Iron. Burns Coal, charcoal. Takes out what it makes.",
                 says(page, side(0, SideTag.ALL, ChestRole.MACHINE, ChestFilter.rules(List.of(Rule.take(IRON))).withAmount(false, IRON, 16))));
     }
@@ -190,13 +201,19 @@ class TagPageTest {
                     MenuChecks.page(parts(page).all());
                     parts(page).all().stream().filter(part -> part.id().equals("slot/0")).findFirst().ifPresent(slot -> slot.click().run());
                     MenuChecks.page(parts(page).all());
+                    part(parts(page), "change").click().run();
+                    MenuChecks.page(parts(page).all());
                     if (with && role != ChestRole.STORAGE) {
                         SideTag[] eight = new SideTag[SideTag.MOST];
                         for (int i = 0; i < eight.length; i++) {
                             eight[i] = side(i + 1, 1 << i % 6, role, filter);
                         }
                         tag = sides(eight);
-                        MenuChecks.page(parts(page()).all());
+                        page = page();
+                        MenuChecks.page(parts(page).all());
+                        assertTrue(part(parts(page), "add").locked(), "A ninth rule");
+                        part(parts(page), "change").click().run();
+                        MenuChecks.page(parts(page).all());
                     }
                 }
             }
@@ -205,7 +222,7 @@ class TagPageTest {
         tag = whole(ChestRole.DUMP, ChestFilter.any());
         MenuParts parts = parts(page());
         MenuChecks.page(parts.all());
-        assertNull(part(parts, "role/dump").click(), "The role is built in");
+        assertTrue(parts.all().stream().noneMatch(part -> part.id().equals("change") || part.id().startsWith("role/")), "The rule is built in");
         assertTrue(parts.all().stream().noneMatch(part -> part.id().equals("remove")));
     }
 
@@ -232,6 +249,7 @@ class TagPageTest {
         tag = sides(side(1, TOP, ChestRole.REQUEST, null));
         TagPage page = page();
         part(parts(page), "add").click().run();
+        assertTrue(parts(page).all().stream().anyMatch(part -> part.id().equals("tag/new")), "The new rule is not in the list");
         part(parts(page), "side/east").click().run();
         MenuChecks.page(parts(page).all());
         part(parts(page), "role/request").click().run();
@@ -240,6 +258,103 @@ class TagPageTest {
         parts(page);
         part(parts(page), "remove").click().run();
         assertEquals(SideEdit.remove(POS, 4), sent.getLast());
+    }
+
+    /** A player who knows nothing: open the furnace, click the first choice, click raw iron. */
+    @Test
+    void theFirstChoiceForAFurnaceRunsAllOfIt() {
+        TagPage page = page();
+        assertEquals(List.of("role/machine", "role/request", "role/dump", "role/supply", "role/storage"), types(page));
+        part(parts(page), "role/machine").click().run();
+        assertEquals(new com.wrights.network.StoragePayloads.SetRole(POS, ChestRole.MACHINE), sent.getLast());
+        // Without its research it is last, and says why it is closed.
+        lock = Component.literal("Needs research");
+        assertEquals("role/machine", types(page()).getLast());
+        assertTrue(part(parts(page()), "role/machine").locked());
+        MenuChecks.page(parts(page()).all());
+    }
+
+    private static List<String> types(TagPage page) {
+        return parts(page).all().stream().map(MenuParts.Part::id).filter(id -> id.startsWith("role/")).toList();
+    }
+
+    /** New rule, Keep filled, new rule, Keep filled, new rule, Empty it: they land on the top, a side and the bottom with no side clicked. */
+    @Test
+    void newRulesStartWhereAFurnaceNeedsThem() {
+        TagPage page = page();
+        part(parts(page), "role/request").click().run();
+        assertEquals(SideEdit.click(POS, ChestRole.REQUEST, Direction.UP), sent.getLast());
+        tag = sides(side(1, TOP, ChestRole.REQUEST, null));
+        part(parts(page), "add").click().run();
+        assertFalse(types(page).contains("role/storage"), "Storage is for the whole block");
+        part(parts(page), "role/request").click().run();
+        SideEdit second = (SideEdit) sent.getLast();
+        assertTrue(second.action() == SideEdit.ADD && (second.sides() & SideTag.AROUND) != 0 && Integer.bitCount(second.sides()) == 1, "The second is on " + second.sides());
+        tag = sides(side(1, TOP, ChestRole.REQUEST, null), side(2, second.sides(), ChestRole.REQUEST, null));
+        parts(page);
+        part(parts(page), "add").click().run();
+        part(parts(page), "role/dump").click().run();
+        assertEquals(SideEdit.add(POS, ChestRole.DUMP, BOTTOM), sent.getLast());
+    }
+
+    /** The items of the first rule are not shown with the second, and what is changed is changed in the one that is shown. */
+    @Test
+    void aRuleShowsOnlyItsOwnItemsAndSides() {
+        tag = sides(side(5, TOP, ChestRole.REQUEST, ChestFilter.request(Map.of(IRON, 64))), side(7, SideTag.bit(Direction.WEST), ChestRole.REQUEST, ChestFilter.request(Map.of(COAL, 8))));
+        TagPage page = page();
+        assertEquals(List.of("Raw Iron"), items(page));
+        assertTrue(lit(page, "up") && !lit(page, "west"), "Rule 1 is on the top only");
+        part(parts(page), "tag/7").click().run();
+        assertEquals(List.of("Coal"), items(page));
+        assertTrue(!lit(page, "up") && lit(page, "west"), "Rule 2 is on the left only");
+        part(parts(page), "slot/0").click().run();
+        part(parts(page), "drop").click().run();
+        assertEquals(new SetAmount(desk.at(), 7, false, COAL, 0), sent.getLast());
+        // The other rule is told of by its number, not by its items.
+        String tip = tip(page, "side/up");
+        assertTrue(tip.contains("Rule 1 uses this side: Keep filled.") && !tip.contains("Raw Iron"), tip);
+        part(parts(page), "add").click().run();
+        assertTrue(!lit(page, "up") && !lit(page, "west"), "A new rule has no side yet");
+    }
+
+    private static String tip(TagPage page, String id) {
+        return TestLang.text(part(parts(page), id).tip());
+    }
+
+    private static boolean lit(TagPage page, String side) {
+        return tip(page, "side/" + side).contains("which you see now");
+    }
+
+    private static List<String> items(TagPage page) {
+        return parts(page).all().stream().filter(part -> part.id().startsWith("slot/")).map(part -> TestLang.text(part.tip()).split("\n")[0]).toList();
+    }
+
+    @Test
+    void theTypeOfARuleIsChangedWithItsOwnButton() {
+        tag = sides(side(1, TOP, ChestRole.REQUEST, null), side(2, BOTTOM, ChestRole.DUMP, null));
+        TagPage page = page();
+        part(parts(page), "tag/2").click().run();
+        assertTrue(types(page).isEmpty());
+        part(parts(page), "change").click().run();
+        int before = sent.size();
+        part(parts(page), "role/dump").click().run();
+        assertEquals(before, sent.size(), "It has that type already");
+        part(parts(page), "change").click().run();
+        part(parts(page), "cancel").click().run();
+        assertTrue(types(page).isEmpty());
+        part(parts(page), "change").click().run();
+        part(parts(page), "role/supply").click().run();
+        assertEquals(SideEdit.role(POS, 2, ChestRole.SUPPLY), sent.getLast());
+    }
+
+    /** Coal for the top of a furnace would never come. The page says so, and which sides take it. */
+    @Test
+    void whatCannotGoInAtTheSideIsSaid() {
+        tag = sides(side(1, TOP, ChestRole.REQUEST, ChestFilter.request(Map.of(COAL, 8))));
+        assertEquals("Coal cannot go in here. Click a side that takes it: front, right, back, left.", TestLang.text(page().wrong(tag.tags().getFirst())));
+        assertNull(page().wrong(side(1, TOP, ChestRole.REQUEST, ChestFilter.request(Map.of(IRON, 8)))));
+        assertNull(page().wrong(side(1, SideTag.ALL, ChestRole.REQUEST, ChestFilter.request(Map.of(IRON, 8, COAL, 8)))));
+        MenuChecks.page(parts(page()).all());
     }
 
     @Test

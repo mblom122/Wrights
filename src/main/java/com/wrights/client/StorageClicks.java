@@ -143,7 +143,8 @@ final class StorageClicks {
     @Nullable
     static String backKey(Plan plan) {
         return switch (plan.back()) {
-            case REMOVE -> "hud.wrights.storage_hint_remove";
+            // The tag of a whole block has the number 0, and is the only one.
+            case REMOVE -> plan.backSide() == null || plan.backSide().tag() == 0 ? "hud.wrights.storage_hint_remove" : "hud.wrights.side_hint_remove";
             case SIDE_LESS -> "hud.wrights.side_hint_less";
             default -> null;
         };

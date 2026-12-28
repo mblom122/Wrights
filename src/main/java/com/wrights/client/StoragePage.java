@@ -596,7 +596,7 @@ final class StoragePage implements MenuPage {
             draw.rect(at.x() + 1, at.y() + 1, 3, at.h() - 2, color);
             draw.icon(StorageTool.icon(row.role()) + "_c", at.x() + 6, at.y() + 3, 22, 18, on ? 1.3F : 1F);
             draw.text(draw.cut(rowName(row), 126, 0.9F), at.x() + 30, at.y() + 3, 126, 0.9F, HoloStyle.TEXT);
-            Component role = row.roles().isEmpty() ? Component.translatable(StorageTool.nameKey(row.role())) : Component.translatable("menu.wrights.side_count", row.roles().size());
+            Component role = row.roles().isEmpty() ? Component.translatable(StorageTool.nameKey(row.role())) : StorageTool.rules(row.roles().size());
             float wide = draw.text(role, at.x() + 30, at.y() + 14, 44, 0.75F, color);
             // A chest the digital storage sees says so in place of what it takes: nothing is carried between the two.
             // A machine that lost what it was given says that first: it is not fed until it is tagged anew.
@@ -1040,6 +1040,16 @@ final class StoragePage implements MenuPage {
     private void roles(MenuParts parts, StorageBoard.Row row, int x) {
         ChestRole fixed = StorageBoard.fixedRole(row.block());
         List<ChestRole> roles = StorageClicks.roles(fixed, row.machine() || row.role() == ChestRole.MACHINE);
+        if (roles.size() > 4) {
+            // A machine has one more: two rows, so that the words can still be read.
+            roles(parts, row, fixed, roles.subList(0, 3), x, 55, 10);
+            roles(parts, row, fixed, roles.subList(3, roles.size()), x, 65, 10);
+        } else {
+            roles(parts, row, fixed, roles, x, 57, 15);
+        }
+    }
+
+    private void roles(MenuParts parts, StorageBoard.Row row, @Nullable ChestRole fixed, List<ChestRole> roles, int x, int y, int high) {
         // Each as wide as its word needs, so that the words are as big as they can be.
         int[] needs = new int[roles.size()];
         int all = 0;
@@ -1055,9 +1065,9 @@ final class StoragePage implements MenuPage {
             boolean on = role == row.role();
             boolean locked = role == ChestRole.MACHINE && !on && Minecraft.getInstance() != null && BuildModes.lockedKey(com.wrights.logistics.StorageEdits.MACHINES) != null;
             Component label = Component.translatable(StorageTool.nameKey(role));
-            parts.add("role/" + role.id(), new Area(from, 57, wide, 15), (draw, at, hover) -> {
+            parts.add("role/" + role.id(), new Area(from, y, wide, high), (draw, at, hover) -> {
                 draw.button(at.x(), at.y(), at.w(), at.h(), on, hover && !on && !locked);
-                draw.centered(label, at.x() + at.w() / 2F, at.y() + 4, at.w() - 4, 0.9F, locked ? HoloStyle.MUTED : StorageTool.color(role));
+                draw.centered(label, at.x() + at.w() / 2F, at.y() + (high - 7) / 2F, at.w() - 4, 0.9F, locked ? HoloStyle.MUTED : StorageTool.color(role));
             }).click(on ? null : () -> send.accept(StoragePayloads.PageSet.role(row.pos(), role)))
                     .tip(Component.translatable(fixed != null ? "commands.wrights.storage.role_fixed" : "hud.wrights.storage_role_tip_" + role.id()))
                     .lock(locked ? com.wrights.research.Research.needs(com.wrights.logistics.StorageEdits.MACHINES) : null);

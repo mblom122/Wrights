@@ -8,7 +8,6 @@ import com.wrights.block.RoleChestBlockEntity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.item.ItemStack;
@@ -202,7 +201,7 @@ public final class MachineAccess {
      * only what burns at the sides, though it would take more: what it cannot use would stop it. Never a thing that
      * holds a fluid or leaves something behind when it is used: see {@link MachineFeed#safe}.
      */
-    static boolean lets(ServerLevel level, BlockPos pos, Direction side, ItemStack stack) {
+    public static boolean lets(Level level, BlockPos pos, Direction side, ItemStack stack) {
         if (!MachineFeed.safe(stack)) {
             return false;
         }

@@ -21,7 +21,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.client.QuickEditLayout.Area;
@@ -49,8 +48,9 @@ import com.wrights.network.StoragePayloads.SideEdit;
 final class TagPage implements MenuPage {
     private static final int LEFT = 24;
     private static final int LEFT_W = 150;
-    private static final int CELL = 36;
-    private static final Area TAGS = new Area(LEFT, 154, LEFT_W - 6, 50);
+    private static final int CELL = 33;
+    private static final Area TAGS = new Area(LEFT, 48, LEFT_W - 6, 50);
+    private static final int BLOCK_Y = 121;
     private static final int TAG_ROW = 17;
     private static final int X = 184;
     private static final int W = 272;
@@ -84,6 +84,17 @@ final class TagPage implements MenuPage {
         /** Whether anything goes in or out at that side. */
         boolean open(Direction side);
 
+        /** Whether the block lets this in at that side, as far as wrights can tell. */
+        default boolean lets(Direction side, ResourceLocation item) {
+            return true;
+        }
+
+        /** Why this type of rule cannot be chosen yet, or null. */
+        @Nullable
+        default Component locked(ChestRole role) {
+            return null;
+        }
+
         /** The player's inventory: the hotbar first, then the rest. */
         List<ItemStack> carried();
 
@@ -106,10 +117,13 @@ final class TagPage implements MenuPage {
     private final StoragePage.World world;
     /** The number of the tag that is shown. 0 for the one tag of a whole block. */
     private int shown;
-    /** The side a new tag is for: the one that was looked at when the page opened, or clicked since. */
+    /** The side a new rule is for, once the player has clicked one. */
+    @Nullable
     private Direction face;
-    /** The roles are shown to choose what a new tag is for. */
+    /** The types are shown to choose what a new rule does. */
     private boolean adding;
+    /** The types are shown to choose another one for the rule that is shown. */
+    private boolean changing;
     /** The tags there were when a new one was asked for: the one that comes is shown at once. */
     @Nullable
     private Set<Integer> before;
@@ -130,20 +144,18 @@ final class TagPage implements MenuPage {
     @Nullable
     private MenuFrame frame;
 
-    TagPage(Desk desk, StoragePage.World world, Direction face, int shown) {
+    TagPage(Desk desk, StoragePage.World world, int shown) {
         this.desk = desk;
         this.world = world;
-        this.face = face;
         this.shown = shown;
     }
 
     /** The settings of the block at {@code pos}, as a window of their own. */
     static Screen screen(BlockPos pos) {
         Minecraft game = Minecraft.getInstance();
-        Direction face = game.hitResult instanceof BlockHitResult hit && hit.getBlockPos().equals(pos) ? hit.getDirection() : Direction.UP;
         StorageSides.Aim aim = game.level == null || StorageTool.fixedRole(game.level, pos) != null ? null : StorageSides.aim(game, pos);
         // The tag of the picked role on the side looked at, else the one that is there.
-        TagPage page = new TagPage(live(pos.immutable()), StoragePage.live(), face, aim == null ? 0 : aim.attack(StorageTool.pick().role()).tag());
+        TagPage page = new TagPage(live(pos.immutable()), StoragePage.live(), aim == null ? 0 : aim.attack(StorageTool.pick().role()).tag());
         return new MenuFrame(page, page);
     }
 
@@ -184,6 +196,17 @@ final class TagPage implements MenuPage {
             @Override
             public boolean open(Direction side) {
                 return MachineAccess.open(game.level, pos, side);
+            }
+
+            @Override
+            public boolean lets(Direction side, ResourceLocation item) {
+                return MachineAccess.lets(game.level, pos, side, new ItemStack(BuiltInRegistries.ITEM.get(item)));
+            }
+
+            @Override
+            public Component locked(ChestRole role) {
+                return role != ChestRole.MACHINE || BuildModes.known(com.wrights.logistics.StorageEdits.MACHINES) ? null
+                        : com.wrights.research.Research.needs(com.wrights.logistics.StorageEdits.MACHINES);
             }
 
             @Override
@@ -392,24 +415,46 @@ final class TagPage implements MenuPage {
         return text(role, what, where);
     }
 
+    /** That something the rule puts in cannot go in at any of its sides, and which sides take it. Null when all is well. */
+    @Nullable
+    Component wrong(SideTag tag) {
+        if (tag.role() != ChestRole.REQUEST || !desk.block().sided()) {
+            return null;
+        }
+        for (Named one : named(tag, false)) {
+            int takes = takes(one.rule());
+            if ((takes & tag.sides()) == 0) {
+                return takes == 0 ? text("wrong_block", called(one.rule())) : text("wrong_side", called(one.rule()), desk.block().names(takes));
+            }
+        }
+        return null;
+    }
+
+    /** The sides that let this in, or for a group something in it. */
+    private int takes(Rule rule) {
+        int takes = 0;
+        for (Direction side : Direction.values()) {
+            if (desk.open(side) && (rule.tag() ? world.tagItems(rule.id()).stream().anyMatch(item -> desk.lets(side, item)) : desk.lets(side, rule.id()))) {
+                takes |= SideTag.bit(side);
+            }
+        }
+        return takes;
+    }
+
     // ------------------------------------------------------------------ the page
 
     @Override
     public void parts(MenuParts parts) {
         SideTag tag = now();
         block(parts, tag);
-        roles(parts, tag);
-        if (tag == null || adding) {
-            int y = 62;
-            for (ChestRole role : offered()) {
-                Component tip = Component.translatable((desk.block().sided() && role != ChestRole.STORAGE ? "hud.wrights.side_tip_" : "hud.wrights.storage_role_tip_") + role.id());
-                parts.wrapped(new Area(X, y, W, 20), tip, 0.9F, HoloStyle.TEXT);
-                y += 26;
-            }
+        if (tag == null || adding || changing) {
+            types(parts, tag);
             return;
         }
-        Component says = says(tag);
-        parts.wrapped(new Area(X, 58, W, 20), says, 0.9F, HoloStyle.TEXT).tip(says);
+        head(parts, tag);
+        Component wrong = wrong(tag);
+        Component says = wrong != null ? wrong : says(tag);
+        parts.wrapped(new Area(X, 58, W, 20), says, 0.9F, wrong != null ? StorageTool.WAIT_WARN : HoloStyle.TEXT).tip(says);
         if (tag.role() == ChestRole.STORAGE) {
             ChestFilter.Mode[] modes = {ChestFilter.Mode.ANY, ChestFilter.Mode.REMEMBER, ChestFilter.Mode.PICK};
             List<Area> places = QuickEditLayout.split(new Area(X, 79, W, 18), modes.length, 3);
@@ -443,55 +488,147 @@ final class TagPage implements MenuPage {
         }
     }
 
-    /** The roles that can be chosen now: for a tag of some sides all but Storage, which is always the whole block. */
+    /** The types that can be chosen now: for a rule of some sides all but Storage, which is always the whole block. The easiest for a machine comes first. */
     private List<ChestRole> offered() {
         StoragePayloads.TagView whole = desk.tag();
         List<ChestRole> roles = StorageClicks.roles(desk.own(), desk.machine());
+        if (desk.block().sided() && desk.own() == null) {
+            List<ChestRole> order = easy() ? List.of(ChestRole.MACHINE, ChestRole.REQUEST, ChestRole.DUMP, ChestRole.SUPPLY, ChestRole.STORAGE)
+                    : List.of(ChestRole.REQUEST, ChestRole.DUMP, ChestRole.SUPPLY, ChestRole.STORAGE, ChestRole.MACHINE);
+            List<ChestRole> can = roles;
+            roles = order.stream().filter(can::contains).toList();
+        }
         return adding || whole != null && whole.sided() ? roles.stream().filter(role -> role != ChestRole.STORAGE).toList() : roles;
     }
 
-    private void roles(MenuParts parts, @Nullable SideTag tag) {
+    /** One rule that does all of it is the first thing to offer: the machine has none yet, and the player may use it. */
+    private boolean easy() {
+        return desk.machine() && desk.tag() == null && desk.locked(ChestRole.MACHINE) == null;
+    }
+
+    /** What a type of rule does, in a sentence, and an example of it. */
+    private Component about(ChestRole role) {
+        boolean side = desk.block().sided() && role != ChestRole.STORAGE;
+        return Component.translatable((side ? "hud.wrights.side_tip_" : "hud.wrights.storage_role_tip_") + role.id()).append("\n").append(text((side ? "side_example_" : "example_") + role.id()));
+    }
+
+    /** What the rule shown is, and the button that changes it. */
+    private void head(MenuParts parts, SideTag tag) {
+        boolean fixed = desk.own() != null;
+        int number = desk.block().sided() ? number(tag) : 0;
+        int color = StorageTool.color(tag.role());
+        parts.add("type", new Area(X, 36, W - 84, 18), (draw, at, hover) -> {
+            int left = at.x();
+            if (number > 0) {
+                badge(draw, left, at.y() + 1, 16, number, color);
+            } else {
+                draw.rect(left, at.y() + 1, 4, 16, color);
+            }
+            left += number > 0 ? 22 : 9;
+            draw.text(Component.translatable(StorageTool.nameKey(tag.role())), left, at.y() + 4, at.x() + at.w() - left, 1.25F, color);
+        }).tip(fixed ? Component.translatable("commands.wrights.storage.role_fixed_named", desk.name()) : about(tag.role()));
+        if (!fixed) {
+            parts.button("change", new Area(X + W - 80, 36, 76, 18), text("change"), false, () -> {
+                changing = true;
+                forget();
+            }).tip(text("change_tip"));
+        }
+    }
+
+    /** The number of a rule in a square of its colour. */
+    private static void badge(HoloDraw draw, float x, float y, float size, int number, int color) {
+        draw.rect(x, y, size, size, color);
+        draw.graphics.flush();
+        draw.centered(Component.literal(Integer.toString(number)), x + size / 2F, y + size / 2F - 4, size, 1F, HoloStyle.DARK_TEXT);
+    }
+
+    /** What a rule can do, one line for each type: its picture, its name and what it does. */
+    private void types(MenuParts parts, @Nullable SideTag tag) {
+        parts.text(new Area(X, 40, tag == null ? W : W - 84, 11), adding ? text("types_new", rules().size() + 1) : text(desk.block().sided() ? "types_block" : "types_chest"), 1F, HoloStyle.TEXT);
+        if (tag != null) {
+            parts.button("cancel", new Area(X + W - 80, 36, 76, 18), text("cancel"), false, () -> {
+                adding = false;
+                changing = false;
+            });
+        }
+        boolean easy = easy();
         List<ChestRole> roles = offered();
-        List<Area> places = QuickEditLayout.split(new Area(X, 36, W, 18), Math.max(3, roles.size()), 3);
         for (int i = 0; i < roles.size(); i++) {
             ChestRole role = roles.get(i);
             boolean on = !adding && tag != null && tag.role() == role;
-            MenuParts.Part part = parts.add("role/" + role.id(), places.get(i), (draw, at, hover) -> {
-                draw.button(at.x(), at.y(), at.w(), at.h(), on, hover);
-                draw.rect(at.x() + 2, at.y() + at.h() - 4, at.w() - 4, 2, StorageTool.color(role));
-                draw.centered(Component.translatable(StorageTool.nameKey(role)), at.x() + at.w() / 2F, at.y() + 4, at.w() - 6, 1F, on ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
-            }).tip(Component.translatable("hud.wrights.storage_role_tip_" + role.id()));
-            if (desk.own() == null) {
-                part.click(() -> role(tag, role));
-            } else {
-                part.tip(Component.translatable("commands.wrights.storage.role_fixed_named", desk.name()));
-            }
+            Component locked = desk.locked(role);
+            Component line = text((desk.block().sided() && role != ChestRole.STORAGE ? "side_line_" : "line_") + role.id());
+            parts.add("role/" + role.id(), new Area(X, 58 + i * 33, W, 31), (draw, at, hover) -> {
+                draw.button(at.x(), at.y(), at.w(), at.h(), on, hover && locked == null);
+                draw.rect(at.x() + 2, at.y() + 3, 3, at.h() - 6, StorageTool.color(role));
+                draw.icon(StorageTool.icon(role) + (locked == null ? "_c" : "_g"), at.x() + 9, at.y() + 5, 26, 21, on ? 1.3F : 1F);
+                int left = at.x() + 41;
+                if (locked != null) {
+                    draw.lock(left, at.y() + 5);
+                    left += 11;
+                }
+                draw.text(Component.translatable(StorageTool.nameKey(role)), left, at.y() + 6, 120, 1F, locked != null ? HoloStyle.MUTED : HoloStyle.TEXT);
+                draw.text(line, at.x() + 41, at.y() + 18, at.w() - 47, 0.9F, locked != null ? HoloStyle.MUTED : HoloStyle.LIGHT_CYAN);
+                if (easy && role == ChestRole.MACHINE) {
+                    Component easiest = text("easiest");
+                    float wide = Math.min(90F, draw.font.width(easiest) * 0.9F);
+                    draw.text(easiest, at.x() + at.w() - 6 - wide, at.y() + 6, wide, 0.9F, HoloStyle.NOTE);
+                }
+            }).click(() -> role(tag, role)).tip(about(role)).lock(locked);
         }
     }
 
     private void role(@Nullable SideTag tag, ChestRole role) {
-        picked = null;
-        kinds = false;
+        forget();
         BlockPos pos = desk.at().pos();
         StoragePayloads.TagView whole = desk.tag();
-        if (adding && whole != null) {
-            adding = false;
+        boolean add = adding;
+        adding = false;
+        changing = false;
+        if (add && whole != null) {
             before = whole.tags().stream().map(SideTag::id).collect(Collectors.toSet());
-            desk.send(SideEdit.add(pos, role, SideClicks.sides(role, face, desk.machine(), desk.open(face))));
+            Direction side = side(role);
+            desk.send(SideEdit.add(pos, role, SideClicks.sides(role, side, desk.machine(), desk.open(side))));
+        } else if (tag != null && tag.role() == role) {
+            return;
         } else if (tag != null && whole.sided()) {
             desk.send(SideEdit.role(pos, tag.id(), role));
         } else if (desk.block().sided() && tag == null && role != ChestRole.STORAGE && role != ChestRole.MACHINE) {
-            desk.send(SideEdit.click(pos, role, face));
+            desk.send(SideEdit.click(pos, role, side(role)));
         } else {
             // Storage is always the whole block, and a machine knows its sides.
             desk.send(new StoragePayloads.SetRole(pos, role));
         }
+        face = null;
     }
 
-    /** The block with its sides, and the tags it has. */
+    /** The side a new rule starts on: the one the player clicked, else the first that suits it and has no rule yet. */
+    private Direction side(ChestRole role) {
+        return face != null ? face : SideClicks.start(rules(), role, desk.block().front(), desk::open);
+    }
+
+    /** The rules of the block, in the order of their numbers. */
+    private List<SideTag> rules() {
+        StoragePayloads.TagView whole = desk.tag();
+        return whole == null ? List.of() : whole.tags();
+    }
+
+    /** The number a player knows the rule by: its place in the list, from 1. */
+    private int number(SideTag tag) {
+        return StorageTool.number(rules(), tag.id());
+    }
+
+    /** Nothing is picked any more. */
+    private void forget() {
+        picked = null;
+        kinds = false;
+        sure = false;
+        scroll = 0;
+    }
+
+    /** The rules the block has, and under them the block with the sides of the one that is shown. */
     private void block(MenuParts parts, @Nullable SideTag tag) {
         SidePicture.Block block = desk.block();
-        StoragePayloads.TagView whole = desk.tag();
         BlockPos pos = desk.at().pos();
         if (!block.sided()) {
             parts.add("block", new Area(LEFT, 40, LEFT_W, 76), (draw, at, hover) -> {
@@ -502,34 +639,46 @@ final class TagPage implements MenuPage {
             });
             parts.wrapped(new Area(LEFT, 122, LEFT_W, 50), text("no_sides"), 0.85F, HoloStyle.MUTED);
             if (tag != null && desk.own() == null) {
-                remove(parts, new Area(LEFT, 184, LEFT_W, 20), "storage_remove", () -> desk.send(new StoragePayloads.SetRole(pos, null)));
+                remove(parts, new Area(LEFT, 184, LEFT_W, 20), tag);
             }
             return;
         }
-        boolean sides = tag != null && tag.role() != ChestRole.STORAGE && !adding;
-        List<SideTag> tags = whole == null || whole.role() == ChestRole.STORAGE ? List.of() : whole.tags();
-        SidePicture.add(parts, LEFT, 38, CELL, block, side -> {
-            boolean on = sides ? tag.on(side) : tag == null || adding ? side == face : true;
-            List<SideTag> here = tags.stream().filter(one -> one.on(side)).toList();
+        list(parts, tag);
+        // Only the sides of the rule that is shown are lit. Those of the others have their number, and no more.
+        boolean fresh = tag == null || adding;
+        boolean storage = !fresh && tag.role() == ChestRole.STORAGE;
+        List<SideTag> rules = rules();
+        SidePicture.add(parts, LEFT + (LEFT_W - SidePicture.width(CELL)) / 2, BLOCK_Y, CELL, block, side -> {
+            boolean on = fresh ? side == face : tag.on(side);
             MutableComponent tip = block.title(side).copy();
-            here.forEach(one -> tip.append("\n").append(Component.translatable(StorageTool.nameKey(one.role())).withColor(StorageTool.color(one.role()) & 0xFFFFFF)).append(": ").append(says(one)));
+            List<String> others = new ArrayList<>();
+            for (SideTag one : rules) {
+                if (one.on(side) && one.role() != ChestRole.STORAGE) {
+                    boolean own = !fresh && one.id() == tag.id();
+                    if (!own) {
+                        others.add(Integer.toString(number(one)));
+                    }
+                    tip.append("\n").append(text(own ? "side_own" : "side_other", number(one), Component.translatable(StorageTool.nameKey(one.role()))));
+                }
+            }
             if (!desk.open(side)) {
                 tip.append("\n").append(text("side_shut"));
             }
-            if (sides) {
-                tip.append("\n").append(text(tag.everySide() ? "side_only" : tag.on(side) ? "side_less" : "side_more", block.name(side)));
-            } else if (tag == null || adding) {
+            if (fresh) {
                 tip.append("\n").append(text("side_new", block.name(side)));
+            } else if (!storage) {
+                tip.append("\n").append(text(tag.everySide() ? "side_only" : tag.on(side) ? "side_less" : "side_more", block.name(side)));
             }
-            return new SidePicture.Face(on, here.stream().map(one -> StorageTool.color(one.role())).toList(), sides && on ? word(tag, side) : null, tip);
-        }, tag != null && tag.role() == ChestRole.STORAGE && !adding ? null : side -> {
-            if (!sides) {
+            return new SidePicture.Face(on, on && !fresh ? List.of(StorageTool.color(tag.role())) : List.of(), on && !fresh && !storage ? word(tag, side) : null, tip,
+                    others.isEmpty() ? null : Component.literal(String.join(" ", others)));
+        }, storage ? null : side -> {
+            if (fresh) {
                 face = side;
                 return;
             }
             int next = SideClicks.pick(tag.sides(), side);
             if (next == 0) {
-                // A tag is taken away with its own button, not by its last side here.
+                // A rule is taken away with its own button, not by its last side here.
                 if (frame != null) {
                     frame.say(Component.translatable("menu.wrights.side_last"));
                 }
@@ -537,58 +686,70 @@ final class TagPage implements MenuPage {
                 desk.send(SideEdit.sides(pos, tag.id(), next));
             }
         });
-        if (sides) {
-            parts.button("side_all", new Area(LEFT + 2 * (CELL + SidePicture.GAP), 38, LEFT_W - 2 * (CELL + SidePicture.GAP), 18), Component.translatable("menu.wrights.side_face_all"), tag.everySide(),
+        if (!fresh && !storage) {
+            int x = LEFT + (LEFT_W - SidePicture.width(CELL)) / 2 + 2 * (CELL + SidePicture.GAP);
+            parts.button("side_all", new Area(x, BLOCK_Y, LEFT + LEFT_W - x, 18), Component.translatable("menu.wrights.side_face_all"), tag.everySide(),
                     () -> desk.send(SideEdit.sides(pos, tag.id(), SideTag.ALL))).tip(text("side_all_tip"));
         }
+    }
+
+    /** The rules by their numbers. A click shows one of them, with its own sides and items. */
+    private void list(MenuParts parts, @Nullable SideTag tag) {
         if (tag == null) {
-            parts.wrapped(new Area(LEFT, 158, LEFT_W, 44), text("none_yet"), 0.9F, HoloStyle.MUTED);
+            parts.wrapped(new Area(LEFT, 38, LEFT_W, 78), text("none_yet"), 0.9F, HoloStyle.MUTED);
             return;
         }
-        if (tags.isEmpty()) {
-            parts.wrapped(new Area(LEFT, 154, LEFT_W, 28), Component.translatable("hud.wrights.storage_role_tip_storage"), 0.85F, HoloStyle.MUTED);
-            remove(parts, new Area(LEFT, 184, LEFT_W, 20), "storage_remove", () -> desk.send(new StoragePayloads.SetRole(pos, null)));
-            return;
-        }
-        int content = tags.size() * TAG_ROW - 1;
+        SidePicture.Block block = desk.block();
+        List<SideTag> rules = rules();
+        parts.text(new Area(LEFT, 37, LEFT_W, 9), text("rules"), 0.9F, HoloStyle.LIGHT_CYAN);
+        int rows = rules.size() + (adding ? 1 : 0);
+        int content = rows * TAG_ROW - 1;
         tagScroll = Mth.clamp(tagScroll, 0, Math.max(0, content - TAGS.h()));
         parts.scroll(TAGS, content, tagScroll, TAG_ROW, value -> tagScroll = value);
-        for (int i = 0; i < tags.size(); i++) {
-            SideTag one = tags.get(i);
-            boolean on = one.id() == shown && !adding;
-            Component name = Component.translatable("hud.wrights.side_tag", Component.translatable(StorageTool.nameKey(one.role())), block.names(one.sides()));
-            parts.add("tag/" + one.id(), new Area(TAGS.x(), TAGS.y() + i * TAG_ROW - tagScroll, TAGS.w(), TAG_ROW - 1), (draw, at, hover) -> {
+        for (int i = 0; i < rows; i++) {
+            SideTag one = i < rules.size() ? rules.get(i) : null;
+            boolean on = one == null || one.id() == tag.id() && !adding;
+            int number = i + 1;
+            int color = one == null ? HoloStyle.LIGHT_CYAN : StorageTool.color(one.role());
+            Component name = one == null ? text("new") : Component.translatable("hud.wrights.side_tag", Component.translatable(StorageTool.nameKey(one.role())), block.names(one.sides()));
+            MenuParts.Part row = parts.add(one == null ? "tag/new" : "tag/" + one.id(), new Area(TAGS.x(), TAGS.y() + i * TAG_ROW - tagScroll, TAGS.w(), TAG_ROW - 1), (draw, at, hover) -> {
                 draw.button(at.x(), at.y(), at.w(), at.h(), on, hover);
-                draw.rect(at.x() + 2, at.y() + 2, 3, at.h() - 4, StorageTool.color(one.role()));
-                draw.text(draw.cut(name.getString(), at.w() - 14, 0.9F), at.x() + 9, at.y() + 4, at.w() - 14, 0.9F, on ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
-            }).click(() -> {
-                shown = one.id();
-                adding = false;
-                picked = null;
-                kinds = false;
-                sure = false;
-                scroll = 0;
-            }).tip(name.copy().append("\n").append(says(one)));
+                badge(draw, at.x() + 2, at.y() + 2, 12, number, color);
+                draw.text(draw.cut(name.getString(), at.w() - 22, 0.9F), at.x() + 18, at.y() + 4, at.w() - 22, 0.9F, on ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
+            });
+            if (one != null) {
+                row.click(() -> {
+                    shown = one.id();
+                    adding = false;
+                    changing = false;
+                    forget();
+                }).tip(name.copy().append("\n").append(says(one)));
+            }
         }
         parts.clip(null);
-        parts.button("add", new Area(LEFT, 206, 73, 18), Component.translatable("menu.wrights.side_add"), adding, () -> adding = !adding).tip(Component.translatable("menu.wrights.side_add_tip"))
-                .lock(tags.size() >= SideTag.MOST ? text("tags_full", SideTag.MOST) : null);
-        remove(parts, new Area(LEFT + 77, 206, 73, 18), "storage_remove", () -> desk.send(tag.id() == 0 ? new StoragePayloads.SetRole(pos, null) : SideEdit.remove(pos, tag.id())));
+        parts.button("add", new Area(LEFT, 101, 73, 17), Component.translatable("menu.wrights.side_add"), adding, () -> {
+            adding = !adding;
+            changing = false;
+            face = null;
+            forget();
+            // The new one is last.
+            tagScroll = Integer.MAX_VALUE;
+        }).tip(Component.translatable("menu.wrights.side_add_tip"))
+                .lock(rules.size() >= SideTag.MOST ? text("tags_full", SideTag.MOST) : tag.role() == ChestRole.STORAGE ? text("storage_alone") : null);
+        remove(parts, new Area(LEFT + 77, 101, 73, 17), tag);
     }
 
     /** Takes the tag away, with one more click when it was told something. */
-    private void remove(MenuParts parts, Area at, String key, Runnable run) {
-        parts.button("remove", at, Component.translatable(sure ? "menu.wrights.storage_remove_sure" : "menu.wrights." + key), sure, () -> {
-            SideTag tag = now();
-            if (tag != null && tag.told() && !sure) {
+    private void remove(MenuParts parts, Area at, SideTag tag) {
+        parts.button("remove", at, Component.translatable(sure ? "menu.wrights.storage_remove_sure" : "menu.wrights.storage_remove"), sure, () -> {
+            if (tag.told() && !sure) {
                 sure = true;
                 return;
             }
-            sure = false;
-            picked = null;
-            kinds = false;
+            forget();
             adding = false;
-            run.run();
+            changing = false;
+            desk.send(tag.id() == 0 ? new StoragePayloads.SetRole(desk.at().pos(), null) : SideEdit.remove(desk.at().pos(), tag.id()));
         }).tip(Component.translatable("menu.wrights.storage_remove_tip"));
     }
 
@@ -796,7 +957,7 @@ final class TagPage implements MenuPage {
         ItemStack stack = held;
         held = null;
         SideTag tag = now();
-        if (stack == null || tag == null || !names(tag)) {
+        if (stack == null || tag == null || adding || changing || !names(tag)) {
             return;
         }
         boolean machine = tag.role() == ChestRole.MACHINE;
@@ -813,7 +974,7 @@ final class TagPage implements MenuPage {
     /** Where JEI can drop an item, on the canvas. */
     @Override
     public Map<Area, java.util.function.Consumer<ItemStack>> ghosts() {
-        SideTag tag = adding ? null : now();
+        SideTag tag = adding || changing ? null : now();
         if (tag == null || !names(tag)) {
             return Map.of();
         }

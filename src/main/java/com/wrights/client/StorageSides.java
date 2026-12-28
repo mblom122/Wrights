@@ -53,6 +53,11 @@ final class StorageSides {
             return SideClicks.attack(tags, role, face, machine, open);
         }
 
+        /** The number a player knows the tag by. */
+        int number(int id) {
+            return SideTag.number(tags, id);
+        }
+
         @Nullable
         SideTag tag(int id) {
             return tags.stream().filter(tag -> tag.id() == id).findFirst().orElse(null);
@@ -82,9 +87,9 @@ final class StorageSides {
         return Component.translatable(StorageTool.nameKey(role));
     }
 
-    /** "Request on top", in the colour of the role. */
-    static Component title(Level level, BlockPos pos, SideTag tag) {
-        return Component.translatable("hud.wrights.side_tag", role(tag.role()), names(level, pos, tag.sides())).withColor(StorageTool.color(tag.role()) & 0xFFFFFF);
+    /** "2 Keep filled (left)", in the colour of the role. */
+    static Component title(Level level, BlockPos pos, SideTag tag, int number) {
+        return Component.translatable("hud.wrights.side_rule", number, role(tag.role()), names(level, pos, tag.sides())).withColor(StorageTool.color(tag.role()) & 0xFFFFFF);
     }
 
     /** Lights the sides that tags use while the Storage tool is out, and marks the side a click is for. */

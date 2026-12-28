@@ -16,7 +16,7 @@ final class StorageHud {
     private static final float STEP = 62F;
     private static final float RADIUS = 20F;
     private static final String[][] HINTS = {
-            {"hud.wrights.hold_key_scroll", "hud.wrights.storage_do_pick"},
+            {"hud.wrights.storage_key_scroll", "hud.wrights.storage_do_pick"},
             {"hud.wrights.storage_key_settings", "hud.wrights.storage_settings"}};
 
     private StorageHud() {
@@ -124,7 +124,7 @@ final class StorageHud {
         if (tag != null && tag.sided()) {
             now = Component.empty();
             for (com.wrights.logistics.SideTag part : tag.tags()) {
-                now.append(now.getSiblings().isEmpty() ? "" : " · ").append(StorageSides.title(Minecraft.getInstance().level, tag.pos(), part));
+                now.append(now.getSiblings().isEmpty() ? "" : " · ").append(StorageSides.title(Minecraft.getInstance().level, tag.pos(), part, StorageTool.number(tag.tags(), part.id())));
             }
         }
         if (summary != null) {
@@ -158,13 +158,14 @@ final class StorageHud {
         java.util.List<Component> lines = new java.util.ArrayList<>();
         lines.add(switch (plan.use()) {
             case TAG, CHANGE -> Component.translatable(key, Component.translatable(StorageTool.nameKey(StorageClicks.sets(pick, spot.aim()))));
-            case SIDE_NEW, SIDE_MORE -> Component.translatable(key, Component.translatable(StorageTool.nameKey(pick.role())), StorageSides.names(level, pos, plan.useSide().sides()));
+            case SIDE_NEW, SIDE_MORE -> Component.translatable(key, Component.translatable(StorageTool.nameKey(pick.role())), StorageSides.names(level, pos, plan.useSide().sides()),
+                    spot.side().number(plan.useSide().tag()));
             case NEEDS_MACHINES -> com.wrights.research.Research.needs(com.wrights.logistics.StorageEdits.MACHINES);
             default -> Component.translatable(key);
         });
         String back = StorageClicks.backKey(plan);
         if (back != null) {
-            lines.add(Component.translatable(back));
+            lines.add(Component.translatable(back, plan.backSide() == null ? 0 : spot.side().number(plan.backSide().tag())));
         }
         return lines;
     }

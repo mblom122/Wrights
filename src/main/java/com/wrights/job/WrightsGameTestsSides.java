@@ -250,6 +250,59 @@ public final class WrightsGameTestsSides {
         });
     }
 
+    /**
+     * Three rules as a player makes them: ore in the top, coal in a side, and what is made out at the bottom. Each has its own
+     * sides and its own items. Ore is never brought for the coal side nor coal for the ore side, and only ingots leave.
+     */
+    @GameTest(template = "test_empty", timeoutTicks = 4800)
+    public static void threeRulesOfAFurnaceKeepToTheirOwnSidesAndItems(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = player(helper, "Three rules");
+        var port = port(helper, owner, 3);
+        int ore = 9;
+        var store = chest(helper, owner, ORES, ChestRole.STORAGE, new ItemStack(Items.RAW_IRON, ore), new ItemStack(Items.COAL, 20));
+        var furnace = furnace(helper);
+        var pos = helper.absolutePos(BLOCK);
+        ok(helper, StorageEdits.side(owner, SideEdit.add(pos, ChestRole.REQUEST, SideTag.bit(Direction.UP))), "rule 1");
+        ok(helper, StorageEdits.side(owner, SideEdit.add(pos, ChestRole.REQUEST, SideTag.bit(Direction.WEST))), "rule 2");
+        ok(helper, StorageEdits.side(owner, SideEdit.add(pos, ChestRole.DUMP, SideTag.bit(Direction.DOWN))), "rule 3");
+        line(helper, owner, 1, RAW_IRON, 64);
+        line(helper, owner, 2, COAL, 5);
+        var rules = tag(helper).parts();
+        helper.assertTrue(rules.size() == 3 && rules.get(0).filter().wanted().equals(java.util.Map.of(RAW_IRON, 64)) && rules.get(1).filter().wanted().equals(java.util.Map.of(COAL, 5))
+                && rules.get(2).filter().rules().isEmpty() && rules.get(2).filter().wanted().isEmpty(), "A rule has items of another: " + rules);
+        helper.onEachTick(() -> {
+            var out = trips(level, port);
+            helper.assertTrue(furnace.getItem(0).isEmpty() || furnace.getItem(0).is(Items.RAW_IRON), "In the top lies " + furnace.getItem(0));
+            helper.assertTrue(furnace.getItem(1).isEmpty() || furnace.getItem(1).is(Items.COAL) && furnace.getItem(1).getCount() <= 5, "In the coal side lies " + furnace.getItem(1));
+            int iron = store.countItem(Items.RAW_IRON) + furnace.countItem(Items.RAW_IRON) + carried(out, Items.RAW_IRON)
+                    + store.countItem(Items.IRON_INGOT) + furnace.countItem(Items.IRON_INGOT) + carried(out, Items.IRON_INGOT);
+            helper.assertTrue(iron == ore, "Iron was lost or made: " + iron + " of " + ore);
+        });
+        helper.succeedWhen(() -> helper.assertTrue(store.countItem(Items.IRON_INGOT) == ore && trips(level, port).isEmpty(), "Not all back yet: " + store.countItem(Items.IRON_INGOT)));
+    }
+
+    /**
+     * The two items the wrong way round: coal asked for at the top and ore at a side. The furnace would take both at the side of
+     * the other rule, but a rule never uses the sides of another, so nothing goes in at all.
+     */
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void aRuleNeverUsesTheSideOfAnotherRule(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = player(helper, "Crossed");
+        var port = port(helper, owner, 2);
+        var store = chest(helper, owner, ORES, ChestRole.STORAGE, new ItemStack(Items.RAW_IRON, 9), new ItemStack(Items.COAL, 9));
+        var furnace = furnace(helper);
+        var pos = helper.absolutePos(BLOCK);
+        ok(helper, StorageEdits.side(owner, SideEdit.add(pos, ChestRole.REQUEST, SideTag.bit(Direction.UP))), "rule 1");
+        ok(helper, StorageEdits.side(owner, SideEdit.add(pos, ChestRole.REQUEST, SideTag.bit(Direction.WEST))), "rule 2");
+        line(helper, owner, 1, COAL, 8);
+        line(helper, owner, 2, RAW_IRON, 8);
+        helper.onEachTick(() -> helper.assertTrue(furnace.isEmpty() && trips(level, port).isEmpty() && store.countItem(Items.RAW_IRON) == 9 && store.countItem(Items.COAL) == 9,
+                "Something was carried: " + furnace.getItem(0) + ", " + furnace.getItem(1) + ", " + trips(level, port)));
+        helper.startSequence().thenIdle(400).thenSucceed();
+    }
+
     /** The same with a tag for the ore and another for the coal, and a Supply tag below: the ingots wait there until a Request chest asks for them. */
     @GameTest(template = "test_empty", timeoutTicks = 4800)
     public static void twoRequestTagsAndASupplyTagServeAChestThatAsks(GameTestHelper helper) {
