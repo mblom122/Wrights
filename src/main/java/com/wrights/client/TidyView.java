@@ -60,6 +60,9 @@ final class TidyView {
 
         /** The keys go to that field, which is empty at first. */
         void type();
+
+        /** Empties the search field. */
+        void clear();
     }
 
     /** What stands at the right while no place is picked. */
@@ -533,6 +536,7 @@ final class TidyView {
     private void offer() {
         choosing = true;
         everything = false;
+        does.clear();
         pickPage = 0;
     }
 

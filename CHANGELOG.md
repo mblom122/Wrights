@@ -13,7 +13,7 @@
   - The research Chest Tags is now called Chest Rules. What you have researched stays. The lines of a filter are no longer called rules.
 - **The scroll wheel is free again in Storage mode.** It goes along your hotbar as usual. Hold Shift and scroll to change the type of rule.
 - **A wright you put in close by is just there.** No portal and no flight when you stand at the Wrightport or use your Personal Wrightport. Wrights still fly in when you do it from far away.
-- **Pick any item for a slot on the Tidy page.** Set an empty slot to Keep, or press **Keep another item**, and a list opens under the slots: what you carry, or all items with a search field. You can also drag an item from JEI onto a slot. Your own items are not used up.
+- **Pick any item for a slot on the Tidy page.** Set an empty slot to Keep, or press **Keep another item**, and a list opens under the slots: what you carry, or all items with an empty search field. You can also drag an item from JEI onto a slot. Your own items are not used up.
   - A search shows the item with just that name first: "glass" gives Glass before all the coloured ones.
   - What lies in the slot goes to your storage, and the new item is fetched at once. If the storage has no room, it stays there and the page says why.
 - **Auto tidy and Auto fill instead of Tidy by itself.** Auto tidy sends away what should not be there. Auto fill fills your Keep slots. Use one or both. If you had Tidy by itself on, both are on now.
@@ -22,6 +22,7 @@
   - Network version 44: the server and every player need this version.
 - **An Edit button for every routine.** Routes, harvests and ore orders each have one in their list. It opens the routine as it is set now, with Save and Cancel. Cancel changes nothing. A routine you save keeps its place, and a paused one stays paused.
 - **All sides means that every side is tried.** The top is tried first, then the four sides, and the bottom last. What the first side has no room for goes to the next. A route with iron ore to all sides of a furnace now works. Only when no side takes the item does it say so.
+- **The game says where dug blocks and crystals go.** Without a bound chest they go to your storage first, and else to your inventory. It said only inventory before.
 - **Info is straight in the Shift menu.** It is in the first row, where the group "Wrights" was. That group is gone.
 - **Jobs is no longer in the Shift menu.** There was nothing to do with it there. Press B and open Jobs as before. Look at a job with Info to see how far it is.
 - **The page of a block says what to do now.** A click on an item you have just added no longer unpicks it.

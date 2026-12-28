@@ -41,6 +41,7 @@ class TidyViewTest {
     /** Remembers what was clicked, as the server would. */
     static final class Kept implements TidyView.Does {
         final List<String> did = new ArrayList<>();
+        int cleared;
         TidyRules rules = rules();
 
         @Override
@@ -77,6 +78,11 @@ class TidyViewTest {
         @Override
         public void type() {
             did.add("type");
+        }
+
+        @Override
+        public void clear() {
+            cleared++;
         }
     }
 
@@ -185,6 +191,7 @@ class TidyViewTest {
         click("place_12");
         assertFalse(shows("pick_all"));
         click("mode/" + Mode.KEEP.ordinal());
+        assertEquals(1, kept.cleared, "The word of the last search stays");
         // With nothing in the inventory all items show at once.
         assertTrue(part("pick_carried").locked() && shows("pick_search") && !shows("tidy_now"), "The list does not show");
         assertTrue(part("pick_back").locked() && shows("pick_" + (TidyView.PICKS - 1)));

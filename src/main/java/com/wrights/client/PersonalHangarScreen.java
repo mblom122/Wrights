@@ -151,6 +151,11 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
         }
 
         @Override
+        public void clear() {
+            search.setValue("");
+        }
+
+        @Override
         public void place(int slot, TidyRules.Place place) {
             if (TidyState.rules() != null) {
                 TidyState.rules(TidyState.rules().with(slot, place));
