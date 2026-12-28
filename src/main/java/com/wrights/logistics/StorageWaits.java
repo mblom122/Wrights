@@ -127,12 +127,17 @@ public final class StorageWaits {
     /** A Dump chest that holds something, a Request chest that is short of something, or a machine that is fed. */
     private static boolean work(StorageLedger ledger, ServerLevel level, ChestTag chest, StorageIndex.Entry entry) {
         return switch (chest.role()) {
-            case DUMP -> !entry.counts().isEmpty();
+            // What the player lets lie there is no work, and neither is what there is not enough of yet.
+            case DUMP -> chest.out() == null ? !entry.counts().isEmpty() : ripe(new HaulRound(ledger, level, new StorageNet(chest.net(), List.of())), chest, entry);
             case REQUEST -> !shortOf(ledger, chest, entry).isEmpty();
             case MACHINE -> chest.sided() ? !ledger.stopped(chest.pos()) && SideWork.work(new HaulRound(ledger, level, new StorageNet(chest.net(), List.of())), chest)
                     : chest.feeds() || !entry.counts().isEmpty();
             default -> false;
         };
+    }
+
+    private static boolean ripe(HaulRound round, ChestTag chest, StorageIndex.Entry entry) {
+        return entry.counts().keySet().stream().anyMatch(item -> round.ripe(chest, item) > 0);
     }
 
     /** The most of one kind that waits to be carried from or to this chest. */
@@ -325,6 +330,9 @@ public final class StorageWaits {
         Item away = null;
         int asked = 0;
         for (Item item : request ? shortOf(ledger, chest, entry) : entry.counts().keySet()) {
+            if (!request && round.ripe(chest, item) <= 0) {
+                continue;
+            }
             if (asked++ >= MAX_KINDS) {
                 return null;
             }

@@ -168,7 +168,7 @@ public final class StorageNets {
         ChestTag tag = new ChestTag(spot, ChestSpots.partnerOf(level, pos, spot.pos()), player.getUUID(),
                 home == null ? null : GlobalPos.of(level.dimension(), home.immutable()), role, kept.filter(),
                 old == null ? 0 : old.priority(), old == null ? "" : old.name(), false, old == null ? ChestLabel.DEFAULT : old.label(),
-                kept.restRules(), kept.restLines(), old == null ? null : old.fuel());
+                kept.restRules(), kept.restLines(), old == null ? null : old.fuel()).withOut(old == null ? null : old.out());
         tag = parts.isEmpty() ? tag : tag.withParts(parts);
         ledger.put(tag);
         if (!parts.isEmpty()) {
@@ -293,6 +293,9 @@ public final class StorageNets {
         if (tag.sided()) {
             data.put("parts", ChestTag.saveParts(tag.parts()));
         }
+        if (tag.out() != null) {
+            data.put("out", tag.out().save());
+        }
         sync(server, tag.owner());
         return data;
     }
@@ -335,7 +338,7 @@ public final class StorageNets {
         ledger.put(new ChestTag(spot, ChestSpots.partnerOf(level, pos, spot.pos()), owner, home == null ? null : GlobalPos.of(level.dimension(), home.immutable()),
                 role, ChestFilter.load(data.getCompound("filter")), data.getInt("priority"), data.getString("name"), false, ChestLabel.load(data),
                 data.contains("rest_rules") ? ChestFilter.load(data.getCompound("rest_rules")) : null,
-                data.contains("rest_lines") ? ChestFilter.load(data.getCompound("rest_lines")) : null, ChestTag.loadFuel(data), ChestTag.loadParts(data)));
+                data.contains("rest_lines") ? ChestFilter.load(data.getCompound("rest_lines")) : null, ChestTag.loadFuel(data), ChestTag.loadParts(data), ChestTag.loadOut(data)));
         GlobalPos before = ChestTag.readPos(data, "route");
         if (before != null && ledger.tag(before) == null) {
             ledger.routes().chestMoved(owner, before, spot);

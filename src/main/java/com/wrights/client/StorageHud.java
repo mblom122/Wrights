@@ -135,7 +135,7 @@ final class StorageHud {
             java.util.List<com.wrights.logistics.SideTag> here = tag.tags().stream().filter(part -> face != null && part.on(face)).toList();
             for (com.wrights.logistics.SideTag part : here.isEmpty() ? tag.tags() : here) {
                 now.append(now.getSiblings().isEmpty() ? "" : " · ").append(StorageSides.title(Minecraft.getInstance().level, tag.pos(), part, StorageTool.number(tag.tags(), part.id())));
-                Component told = here.isEmpty() || part.filter().rules().isEmpty() && part.filter().wanted().isEmpty() ? null : StorageTool.summary(tag.view(part));
+                Component told = here.isEmpty() ? null : StorageTool.summary(tag, part);
                 if (told != null) {
                     now.append(": ").append(told);
                 }

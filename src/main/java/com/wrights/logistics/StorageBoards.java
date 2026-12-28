@@ -510,7 +510,7 @@ public final class StorageBoards {
         ChestTag.Settings kept = ChestTag.settings(tag, role, null);
         StorageLedger ledger = StorageLedger.get(player.server);
         ledger.put(new ChestTag(tag.pos(), tag.other(), tag.owner(), tag.port(), role, kept.filter(), tag.priority(), tag.name(), false, tag.label(),
-                kept.restRules(), kept.restLines(), tag.fuel()));
+                kept.restRules(), kept.restLines(), tag.fuel()).withOut(tag.out()));
         ledger.resume(tag.pos());
         // A remembering chest learns what is in it right away.
         ChestTag seen = StorageIndex.look(player.server, ledger, tag.pos());
@@ -531,15 +531,33 @@ public final class StorageBoards {
     @javax.annotation.Nullable
     private static ChestTag one(ChestTag block, int part) {
         if (part == 0) {
-            return block.sided() ? null : block;
+            return block.sided() ? null : block.view(block.tags().getFirst());
         }
         SideTag side = block.part(part);
         return side == null ? null : block.view(side);
     }
 
-    /** Whether the tag goes by rules: a Storage chest, a machine, and what a Dump or Supply tag for some sides of a block gives. */
-    private static boolean ruled(ChestTag tag, int part) {
-        return tag.role() == ChestRole.STORAGE || tag.role() == ChestRole.MACHINE || part != 0 && tag.role() != ChestRole.REQUEST;
+    /** Whether the tag goes by rules: a Storage chest, a machine, and what a Dump or Supply tag gives. */
+    private static boolean ruled(ChestTag tag) {
+        return tag.role() != ChestRole.REQUEST;
+    }
+
+    /** Whether things are only taken out by this tag, so that the player chooses between everything and their picks. */
+    private static boolean gives(ChestTag tag) {
+        return tag.role() == ChestRole.DUMP || tag.role() == ChestRole.SUPPLY;
+    }
+
+    /**
+     * The filter with other rules. Only a Storage chest has them in an order of the player's. What is taken out stays all, or what
+     * is picked, as it was, whatever the rules now look like; with something new to pick it is the picks.
+     */
+    private static ChestFilter told(ChestTag tag, List<ChestFilter.Rule> next, boolean picks) {
+        ChestFilter filter = tag.filter().withRules(next);
+        if (tag.role() == ChestRole.STORAGE) {
+            return filter;
+        }
+        filter = filter.arranged();
+        return !gives(tag) ? filter : filter.withTaking(filter.taking().withAll(!picks && tag.filter().everything()));
     }
 
     public static Result toggle(ServerPlayer player, StoragePayloads.PageToggle ask) {
@@ -548,7 +566,7 @@ public final class StorageBoards {
             return done(player, found);
         }
         ChestTag tag = one(found.tag(), ask.part());
-        if (tag == null || !ruled(tag, ask.part()) || tag.filter().mode() != ChestFilter.Mode.PICK || BuiltInRegistries.ITEM.get(ask.item()) == Items.AIR) {
+        if (tag == null || !ruled(tag) || tag.filter().mode() != ChestFilter.Mode.PICK || BuiltInRegistries.ITEM.get(ask.item()) == Items.AIR) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
         // A rule for the item, whichever way it decides, is taken away; without one a "Take" rule goes to the bottom.
@@ -560,7 +578,7 @@ public final class StorageBoards {
                 at = i;
             }
         }
-        ChestFilter next = tag.filter().withRules(at >= 0 ? FilterRules.remove(rules, at) : FilterRules.add(rules, take));
+        ChestFilter next = told(tag, at >= 0 ? FilterRules.remove(rules, at) : FilterRules.add(rules, take), at < 0);
         return done(player, put(player, found.tag().edit(ask.part(), old -> old.withFilter(next))));
     }
 
@@ -612,7 +630,7 @@ public final class StorageBoards {
         // A whole chest asks for items by name only: its lines are counted in the chest index, by kind.
         boolean fits = tag == null ? false : request ? (!ask.tag() || ask.part() != 0) && (ask.count() == 0 || known && (filter.wanted(ask.id()) > 0 && !ask.tag()
                 || filter.amount(ask.tag(), ask.id()) > 0 || filter.wanted().size() + filter.amounts().size() < StoragePayloads.MAX_NAMES))
-                : ruled(tag, ask.part()) && tag.role() != ChestRole.STORAGE && (ask.count() == 0 || !ask.tag() && tag.role() == ChestRole.MACHINE && tag.fuels().contains(ask.id())
+                : ruled(tag) && tag.role() != ChestRole.STORAGE && (ask.count() == 0 || !ask.tag() && tag.role() == ChestRole.MACHINE && tag.fuels().contains(ask.id())
                         || filter.rules().stream().anyMatch(rule -> rule.take() && rule.tag() == ask.tag() && rule.id().equals(ask.id())));
         if (!fits) {
             return done(player, Result.of(Outcome.NO_TAG));
@@ -628,7 +646,7 @@ public final class StorageBoards {
             return done(player, found);
         }
         ChestTag tag = one(found.tag(), ask.part());
-        if (tag == null || !ruled(tag, ask.part()) || !tag.filter().ruled()) {
+        if (tag == null || !ruled(tag) || !tag.filter().ruled()) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
         List<ChestFilter.Rule> rules = tag.filter().rules();
@@ -645,14 +663,50 @@ public final class StorageBoards {
             case StoragePayloads.RuleEdit.TO_TAG -> known && rule.tag() ? FilterRules.toTag(rules, ask.index(), rule.id()) : rules;
             default -> rules;
         };
-        if (next == rules) {
+        // Picked once more while everything is taken: the picks are used again, and it is one of them.
+        boolean picks = ask.action() == StoragePayloads.RuleEdit.ADD && known && rule.take() && rules.stream().anyMatch(rule::sameThing) == (next == rules)
+                && (next != rules || rules.contains(rule) && gives(tag) && tag.filter().everything());
+        if (next == rules && !picks) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
         // A rule that names a tag instead of its item keeps the number that was set for it.
         int kept = ask.action() == StoragePayloads.RuleEdit.TO_TAG && ask.index() >= 0 && ask.index() < rules.size()
                 ? tag.filter().amount(rules.get(ask.index()).tag(), rules.get(ask.index()).id()) : 0;
-        ChestFilter changed = kept > 0 && tag.filter().amount(true, rule.id()) == 0 ? tag.filter().withRules(next).withAmount(true, rule.id(), kept) : tag.filter().withRules(next);
+        ChestFilter told = told(tag, next, picks);
+        if (kept > 0 && tag.filter().amount(true, rule.id()) == 0) {
+            told = told.withAmount(true, rule.id(), kept);
+        }
+        if (ask.action() == StoragePayloads.RuleEdit.TO_TAG && ask.index() >= 0 && ask.index() < rules.size()) {
+            // And so does what it waits for.
+            Integer waits = tag.filter().taking().waits().get(new ChestFilter.Rule(true, rules.get(ask.index()).tag(), rules.get(ask.index()).id()));
+            told = waits == null || told.taking().waits().containsKey(new ChestFilter.Rule(true, true, rule.id())) ? told : told.withTaking(told.taking().withWait(true, rule.id(), waits));
+        }
+        ChestFilter changed = told;
         return done(player, put(player, found.tag().edit(ask.part(), old -> old.withFilter(changed))));
+    }
+
+    /** How a tag takes things out: everything or the picks, how much must lie there first, and how much of everything stays. See {@link ChestFilter.Taking}. */
+    public static Result taking(ServerPlayer player, StoragePayloads.TakingEdit ask) {
+        Result found = mine(player, ask.pos());
+        if (!found.ok()) {
+            return done(player, found);
+        }
+        ChestTag tag = one(found.tag(), ask.part());
+        // What a Supply tag gives is only fetched when something asks for it, and what a machine is fed is always picked.
+        boolean waits = tag != null && (tag.role() == ChestRole.DUMP || tag.role() == ChestRole.MACHINE);
+        ChestFilter.Taking old = tag == null ? null : tag.filter().taking();
+        ChestFilter.Taking next = tag == null ? null : switch (ask.action()) {
+            case StoragePayloads.TakingEdit.ALL -> gives(tag) ? old.withAll(ask.count() != 0) : null;
+            case StoragePayloads.TakingEdit.LEAVE -> gives(tag) ? old.withLeave(ask.count()) : null;
+            case StoragePayloads.TakingEdit.WAIT -> waits ? old.withWait(ask.count()) : null;
+            case StoragePayloads.TakingEdit.PICK_WAIT -> tag.role() == ChestRole.DUMP && ask.thing().filter(thing -> tag.filter().rules().contains(new ChestFilter.Rule(true, thing.tag(), thing.id()))).isPresent()
+                    ? old.withWait(ask.thing().get().tag(), ask.thing().get().id(), ask.count()) : null;
+            default -> null;
+        };
+        if (next == null) {
+            return done(player, Result.of(Outcome.NO_TAG));
+        }
+        return done(player, put(player, found.tag().edit(ask.part(), one -> one.withFilter(one.filter().withTaking(next)))));
     }
 
     /** Sorts one of the player's tagged chests, or changes the way it sorts. Nothing in it is added, lost or changed. */

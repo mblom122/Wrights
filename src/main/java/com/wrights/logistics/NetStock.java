@@ -188,8 +188,12 @@ public final class NetStock {
             return null;
         }
         ChestTag tag = StorageLedger.get(server).tag(pos);
-        // Of a block with tags for its sides, only what its Supply tags give.
-        return tag != null && tag.sided() ? SideWork.supply(level, tag) : ItemAccess.at(level, pos.pos());
+        if (tag != null && tag.sided()) {
+            // Only what its Supply tags give.
+            return SideWork.supply(level, tag);
+        }
+        ItemAccess access = ItemAccess.at(level, pos.pos());
+        return access != null && tag != null && tag.role() == ChestRole.SUPPLY && tag.out() != null ? SideWork.given(tag, access) : access;
     }
 
     /**

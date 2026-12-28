@@ -447,6 +447,18 @@ final class MenuParts {
         button(number.id() + "/more", new Area(x + 74, y, 20, 20), Component.literal("+"), false, () -> number.put(number.value().getAsInt() + step));
     }
 
+    /** The same for a line in a list: as high and wide as {@code at}, with the number in {@code color}. */
+    void small(Area at, MenuNumber number, int step, int color, @Nullable Component tip) {
+        boolean open = number.id().equals(typing);
+        int side = at.h();
+        button(number.id() + "/less", new Area(at.x(), at.y(), side, at.h()), Component.literal("-"), false, () -> number.put(number.value().getAsInt() - step)).tip(tip);
+        add(number.id() + "/value", new Area(at.x() + side + 1, at.y(), at.w() - 2 * side - 2, at.h()), (draw, place, hover) -> {
+            draw.framed(place.x(), place.y(), place.w(), place.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, open ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
+            draw.centered(Component.literal(open ? text + "_" : Integer.toString(number.value().getAsInt())), place.x() + place.w() / 2F, place.y() + place.h() / 2F - 3.5F, place.w() - 4, 0.9F, open ? HoloStyle.TEXT : color);
+        }).click(() -> type(number)).tip(tip == null ? Component.translatable("menu.wrights.type_number") : tip.copy().append("\n").append(Component.translatable("menu.wrights.type_number")));
+        button(number.id() + "/more", new Area(at.x() + at.w() - side, at.y(), side, at.h()), Component.literal("+"), false, () -> number.put(number.value().getAsInt() + step)).tip(tip);
+    }
+
     /** A list that can be longer than its place: call this, then add what is in it, then {@code clip(null)}. */
     void scroll(Area view, int content, int now, int step, IntConsumer set) {
         scrolls.add(new Scroll(view, content, now, step, set));

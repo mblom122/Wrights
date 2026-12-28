@@ -84,6 +84,84 @@ public final class ChestFilter {
         }
     }
 
+    /**
+     * How what is taken OUT is taken: of all there is or of what is picked, and how much must lie there first. Only for a rule
+     * that takes things out; a filter for what goes in has {@link #NONE}.
+     *
+     * @param all   the player's choice between everything and what the rules pick; null when never made, and then the rules say
+     *              it: see {@link ChestFilter#everything}. The picks are kept while everything is taken
+     * @param least how many of a kind must lie there before a wright comes. 1 is right away
+     * @param leave with everything: how many of each kind stay
+     * @param waits what a pick waits for when that is something else than {@code least}, each under its "Take" rule
+     */
+    public record Taking(@javax.annotation.Nullable Boolean all, int least, int leave, Map<Rule, Integer> waits) {
+        /** The most that can be waited for or left. */
+        public static final int MOST = 1_000_000;
+        /** Right away, and nothing chosen. */
+        public static final Taking NONE = new Taking(null, 1, 0, Map.of());
+
+        public Taking {
+            least = Math.clamp(least, 1, MOST);
+            leave = Math.clamp(leave, 0, MOST);
+            Map<Rule, Integer> kept = new LinkedHashMap<>();
+            waits.forEach((thing, count) -> {
+                if (thing.id() != null && count != null && count > 0) {
+                    kept.put(new Rule(true, thing.tag(), thing.id()), Math.min(MOST, count));
+                }
+            });
+            waits = java.util.Collections.unmodifiableMap(kept);
+        }
+
+        public Taking withAll(boolean next) {
+            return new Taking(next, least, leave, waits);
+        }
+
+        public Taking withWait(int next) {
+            return new Taking(all, next, leave, waits);
+        }
+
+        public Taking withLeave(int next) {
+            return new Taking(all, least, next, waits);
+        }
+
+        /** Another wait for one pick. Zero, or the same as the others have, takes its own away. */
+        public Taking withWait(boolean tag, ResourceLocation id, int next) {
+            Map<Rule, Integer> kept = new LinkedHashMap<>(waits);
+            kept.remove(new Rule(true, tag, id));
+            if (next > 0 && next != least) {
+                kept.put(new Rule(true, tag, id), next);
+            }
+            return new Taking(all, least, leave, kept);
+        }
+
+        /** What a pick waits for. */
+        public int least(Rule pick) {
+            return waits.getOrDefault(new Rule(true, pick.tag(), pick.id()), least);
+        }
+
+        private Taking without(Rule pick) {
+            Map<Rule, Integer> kept = new LinkedHashMap<>(waits);
+            return kept.remove(new Rule(true, pick.tag(), pick.id())) == null ? this : new Taking(all, least, leave, kept);
+        }
+
+        CompoundTag save() {
+            CompoundTag tag = new CompoundTag();
+            if (all != null) {
+                tag.putBoolean("all", all);
+            }
+            tag.putInt("wait", least);
+            tag.putInt("leave", leave);
+            tag.put("waits", numbers(waits));
+            return tag;
+        }
+
+        static Taking load(CompoundTag tag) {
+            Map<Rule, Integer> waits = new LinkedHashMap<>();
+            readNumbers(tag.getList("waits", Tag.TAG_COMPOUND), waits::put);
+            return new Taking(tag.contains("all") ? tag.getBoolean("all") : null, tag.getInt("wait"), tag.getInt("leave"), waits);
+        }
+    }
+
     /** How a filter comes to take an item. The planner prefers the chest that names the item most exactly. */
     public enum Match {
         /** Not taken. */
@@ -107,7 +185,7 @@ public final class ChestFilter {
      * rules, or made from what a chest had remembered, keeps every name it had.
      */
     public static final int MAX_RULES = 64;
-    private static final ChestFilter EVERYTHING = new ChestFilter(Mode.ANY, Set.of(), Set.of(), Map.of(), List.of(), Map.of());
+    private static final ChestFilter EVERYTHING = new ChestFilter(Mode.ANY, Set.of(), Set.of(), Map.of(), List.of(), Map.of(), Taking.NONE);
 
     private final Mode mode;
     private final Set<ResourceLocation> items;
@@ -122,12 +200,15 @@ public final class ChestFilter {
      * A thing without a number here is kept as it was before there were any.
      */
     private final Map<Rule, Integer> amounts;
+    private final Taking taking;
     /**
      * What a picked filter with rules has answered, by kind of item, so that a long list is read once for each kind
      * and not once for each slot of each chest. A filter never changes: a change makes a new one, with nothing in
      * here. Not a part of what the filter is, so two filters with the same rules are still the same.
      */
     private final Map<net.minecraft.world.item.Item, Match> answered = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The same for {@link #gives}. */
+    private final Map<net.minecraft.world.item.Item, Boolean> given = new java.util.concurrent.ConcurrentHashMap<>();
     /** The count of {@link #TAG_LOADS} that {@link #answered} was filled under. */
     private volatile int answeredUnder;
     /** Counts each time the game's tags are loaded anew: after that an item may be in other tags than before. */
@@ -138,7 +219,8 @@ public final class ChestFilter {
         TAG_LOADS.incrementAndGet();
     }
 
-    private ChestFilter(Mode mode, Set<ResourceLocation> items, Set<ResourceLocation> tags, Map<ResourceLocation, Integer> wanted, List<Rule> rules, Map<Rule, Integer> amounts) {
+    private ChestFilter(Mode mode, Set<ResourceLocation> items, Set<ResourceLocation> tags, Map<ResourceLocation, Integer> wanted, List<Rule> rules, Map<Rule, Integer> amounts, Taking taking) {
+        this.taking = taking;
         this.mode = mode;
         this.items = java.util.Collections.unmodifiableSet(new LinkedHashSet<>(items));
         this.tags = java.util.Collections.unmodifiableSet(new LinkedHashSet<>(tags));
@@ -152,7 +234,7 @@ public final class ChestFilter {
     }
 
     public static ChestFilter remember(Collection<ResourceLocation> seen) {
-        return new ChestFilter(Mode.REMEMBER, new LinkedHashSet<>(seen), Set.of(), Map.of(), List.of(), Map.of());
+        return new ChestFilter(Mode.REMEMBER, new LinkedHashSet<>(seen), Set.of(), Map.of(), List.of(), Map.of(), Taking.NONE);
     }
 
     /** A picked filter that takes these items and these tags, as filters were before they had rules. */
@@ -182,7 +264,7 @@ public final class ChestFilter {
                 (rule.tag() ? tags : items).add(rule.id());
             }
         }
-        return new ChestFilter(Mode.PICK, items, tags, Map.of(), kept, Map.of());
+        return new ChestFilter(Mode.PICK, items, tags, Map.of(), kept, Map.of(), Taking.NONE);
     }
 
     /** A request chest: each item with the count to keep. Counts below one are left out. */
@@ -193,7 +275,7 @@ public final class ChestFilter {
                 kept.put(line.getKey(), line.getValue());
             }
         }
-        return new ChestFilter(Mode.PICK, kept.keySet(), Set.of(), kept, List.of(), Map.of());
+        return new ChestFilter(Mode.PICK, kept.keySet(), Set.of(), kept, List.of(), Map.of(), Taking.NONE);
     }
 
     public Mode mode() {
@@ -276,12 +358,64 @@ public final class ChestFilter {
             return match(BuiltInRegistries.ITEM.getKey(stack.getItem()), tag -> false);
         }
         // Which tags an item is in belongs to the kind of item, not to the one stack, so the answer is kept by kind.
+        fresh();
+        return answered.computeIfAbsent(stack.getItem(), item -> match(BuiltInRegistries.ITEM.getKey(item), tag -> stack.is(TagKey.create(Registries.ITEM, tag))));
+    }
+
+    /** Drops what was answered before the game's tags were loaded anew. */
+    private void fresh() {
         int loads = TAG_LOADS.get();
         if (answeredUnder != loads) {
             answered.clear();
+            given.clear();
             answeredUnder = loads;
         }
-        return answered.computeIfAbsent(stack.getItem(), item -> match(BuiltInRegistries.ITEM.getKey(item), tag -> stack.is(TagKey.create(Registries.ITEM, tag))));
+    }
+
+    // ------------------------------------------------------------------ what is taken out
+
+    public Taking taking() {
+        return taking;
+    }
+
+    public ChestFilter withTaking(Taking next) {
+        return next.equals(taking) ? this : new ChestFilter(mode, items, tags, wanted, rules, amounts, next);
+    }
+
+    /** Whether a rule with this filter takes everything out, but for its "Not" rules. Until the player has chosen it does so when nothing is picked. */
+    public boolean everything() {
+        return taking.all() != null ? taking.all() : rules.stream().noneMatch(Rule::take);
+    }
+
+    /** Whether a rule with this filter takes this out: with everything all but what a "Not" rule names, else what the first rule that names it says. */
+    public boolean gives(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        fresh();
+        return given.computeIfAbsent(stack.getItem(), item -> {
+            if (!everything()) {
+                return rule(stack) != null;
+            }
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+            return rules.stream().noneMatch(rule -> !rule.take() && rule.covers(id, tag -> stack.is(TagKey.create(Registries.ITEM, tag))));
+        });
+    }
+
+    /** How many of this must lie there before a wright comes for it. 1 is right away. */
+    public int waits(ItemStack stack) {
+        Rule pick = everything() || taking.waits().isEmpty() ? null : rule(stack);
+        return pick == null ? taking.least() : taking.least(pick);
+    }
+
+    /**
+     * The rules in the order that suits a list without one: what names an item itself decides before what names a group, and
+     * of those "Not" before "Take". Else "never coal" would say nothing under "all fuels".
+     */
+    public ChestFilter arranged() {
+        List<Rule> next = new ArrayList<>(rules);
+        next.sort(java.util.Comparator.comparing(Rule::tag).thenComparing(Rule::take));
+        return next.equals(rules) ? this : withRules(next);
     }
 
     public boolean matches(ItemStack stack) {
@@ -298,7 +432,7 @@ public final class ChestFilter {
         }
         Set<ResourceLocation> grown = new LinkedHashSet<>(items);
         grown.addAll(seen);
-        return new ChestFilter(Mode.REMEMBER, grown, Set.of(), Map.of(), List.of(), Map.of());
+        return new ChestFilter(Mode.REMEMBER, grown, Set.of(), Map.of(), List.of(), Map.of(), Taking.NONE);
     }
 
     /** The same request with one line set. A count of zero or less removes the line. */
@@ -309,7 +443,7 @@ public final class ChestFilter {
         } else {
             next.remove(item);
         }
-        return request(next).withAmounts(amounts);
+        return request(next).withAmounts(amounts).withTaking(taking);
     }
 
     /** The numbers kept of what this names, each under a "Take" rule for the thing. */
@@ -323,7 +457,7 @@ public final class ChestFilter {
     }
 
     private ChestFilter withAmounts(Map<Rule, Integer> next) {
-        return mode != Mode.PICK || next.equals(amounts) ? this : new ChestFilter(mode, items, tags, wanted, rules, next);
+        return mode != Mode.PICK || next.equals(amounts) ? this : new ChestFilter(mode, items, tags, wanted, rules, next, taking);
     }
 
     /** The same filter with a number for one thing. Zero or less takes the number away. */
@@ -341,13 +475,19 @@ public final class ChestFilter {
     public ChestFilter withRules(List<Rule> next) {
         ChestFilter filter = rules(next);
         Map<Rule, Integer> kept = new LinkedHashMap<>(amounts);
-        rules.stream().filter(rule -> filter.rules.stream().noneMatch(rule::sameThing)).forEach(rule -> kept.remove(new Rule(true, rule.tag(), rule.id())));
-        return filter.withAmounts(kept);
+        Taking takes = taking;
+        for (Rule rule : rules) {
+            if (filter.rules.stream().noneMatch(rule::sameThing)) {
+                kept.remove(new Rule(true, rule.tag(), rule.id()));
+                takes = takes.without(rule);
+            }
+        }
+        return filter.withAmounts(kept).withTaking(takes);
     }
 
     /** Whether nothing is named here at all. */
     public boolean blank() {
-        return items.isEmpty() && rules.isEmpty() && wanted.isEmpty() && amounts.isEmpty();
+        return items.isEmpty() && rules.isEmpty() && wanted.isEmpty() && amounts.isEmpty() && taking.equals(Taking.NONE);
     }
 
     /** The first "Take" rule that lets this in, or null when none names it. */
@@ -367,17 +507,10 @@ public final class ChestFilter {
         tag.putString("mode", mode.id());
         if (!amounts.isEmpty()) {
             // Written only when there are any, so that a filter without reads as it always did.
-            ListTag list = new ListTag();
-            amounts.forEach((thing, count) -> {
-                CompoundTag line = new CompoundTag();
-                line.putString("id", thing.id().toString());
-                line.putInt("count", count);
-                if (thing.tag()) {
-                    line.putBoolean("tag", true);
-                }
-                list.add(line);
-            });
-            tag.put("amounts", list);
+            tag.put("amounts", numbers(amounts));
+        }
+        if (!taking.equals(Taking.NONE)) {
+            tag.put("taking", taking.save());
         }
         if (!wanted.isEmpty()) {
             CompoundTag lines = new CompoundTag();
@@ -406,17 +539,35 @@ public final class ChestFilter {
         return tag;
     }
 
-    public static ChestFilter load(CompoundTag tag) {
-        ChestFilter filter = loadNames(tag);
-        ListTag list = tag.getList("amounts", Tag.TAG_COMPOUND);
+    private static ListTag numbers(Map<Rule, Integer> numbers) {
+        ListTag list = new ListTag();
+        numbers.forEach((thing, count) -> {
+            CompoundTag line = new CompoundTag();
+            line.putString("id", thing.id().toString());
+            line.putInt("count", count);
+            if (thing.tag()) {
+                line.putBoolean("tag", true);
+            }
+            list.add(line);
+        });
+        return list;
+    }
+
+    private static void readNumbers(ListTag list, java.util.function.BiConsumer<Rule, Integer> to) {
         for (int i = 0; i < list.size(); i++) {
             CompoundTag line = list.getCompound(i);
             ResourceLocation id = ResourceLocation.tryParse(line.getString("id"));
             if (id != null) {
-                filter = filter.withAmount(line.getBoolean("tag"), id, line.getInt("count"));
+                to.accept(new Rule(true, line.getBoolean("tag"), id), line.getInt("count"));
             }
         }
-        return filter;
+    }
+
+    public static ChestFilter load(CompoundTag tag) {
+        ChestFilter[] filter = {loadNames(tag)};
+        readNumbers(tag.getList("amounts", Tag.TAG_COMPOUND), (thing, count) -> filter[0] = filter[0].withAmount(thing.tag(), thing.id(), count));
+        // Not there in data from before the player could choose: then what is taken out is as it was, and right away.
+        return tag.contains("taking", Tag.TAG_COMPOUND) ? filter[0].withTaking(Taking.load(tag.getCompound("taking"))) : filter[0];
     }
 
     private static ChestFilter loadNames(CompoundTag tag) {
@@ -478,12 +629,12 @@ public final class ChestFilter {
     @Override
     public boolean equals(Object other) {
         return other instanceof ChestFilter filter && mode == filter.mode && items.equals(filter.items)
-                && tags.equals(filter.tags) && wanted.equals(filter.wanted) && rules.equals(filter.rules) && amounts.equals(filter.amounts);
+                && tags.equals(filter.tags) && wanted.equals(filter.wanted) && rules.equals(filter.rules) && amounts.equals(filter.amounts) && taking.equals(filter.taking);
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(mode, items, tags, wanted, rules, amounts);
+        return java.util.Objects.hash(mode, items, tags, wanted, rules, amounts, taking);
     }
 
     @Override

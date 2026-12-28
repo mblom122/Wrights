@@ -280,7 +280,7 @@ public final class StorageTool {
      * rules or lines kept unused from another role, or a label with its own colour, icon or glow.
      */
     static boolean carriesSettings(StoragePayloads.TagView tag) {
-        return tag.more() || !tag.filter().rules().isEmpty() || !tag.filter().wanted().isEmpty() || tag.priority() != 0 || !tag.name().isEmpty()
+        return tag.more() || tag.out().isPresent() || !tag.filter().rules().isEmpty() || !tag.filter().wanted().isEmpty() || tag.priority() != 0 || !tag.name().isEmpty()
                 || tag.role() == ChestRole.STORAGE && tag.filter().mode() != com.wrights.logistics.ChestFilter.Mode.ANY;
     }
 
@@ -556,12 +556,49 @@ public final class StorageTool {
     /** What the chest is for in a few words, or null for a role that needs none. */
     @Nullable
     static Component summary(StoragePayloads.TagView tag) {
-        FilterSummary.Summary summary = FilterSummary.of(tag.role(), tag.filter(), StorageTool::itemName, StorageTool::allOf);
+        // What a whole chest that is emptied gives stands by itself: its filter is for what routes put in.
+        FilterSummary.Summary summary = FilterSummary.of(tag.role(), tag.sided() ? tag.filter() : tag.tags().getFirst().filter(), StorageTool::itemName, StorageTool::allOf);
         if (summary.kind() == FilterSummary.Kind.NONE) {
             return null;
         }
         return Component.literal(summary.text(Component.translatable("hud.wrights.storage_anything").getString(),
                 Component.translatable("hud.wrights.storage_nothing").getString()));
+    }
+
+    /** What one of a block's rules is about in a few words, or null when it has nothing to say yet, or is about everything. */
+    @Nullable
+    static Component summary(StoragePayloads.TagView tag, com.wrights.logistics.SideTag part) {
+        boolean out = part.role() == ChestRole.DUMP || part.role() == ChestRole.SUPPLY;
+        return !out && part.filter().rules().isEmpty() && part.filter().wanted().isEmpty() && part.filter().amounts().isEmpty() ? null : summary(tag.view(part));
+    }
+
+    /**
+     * What stands first in the list of a rule, sorted as on its page. Only a Storage chest has a list in an order of its own.
+     * Null when it names nothing, or takes everything: see {@link #everything}.
+     */
+    @Nullable
+    static com.wrights.logistics.ChestFilter.Rule first(com.wrights.logistics.SideTag part) {
+        if (everything(part)) {
+            return null;
+        }
+        var filter = part.filter();
+        java.util.stream.Stream<com.wrights.logistics.ChestFilter.Rule> named = switch (part.role()) {
+            case REQUEST -> java.util.stream.Stream.concat(filter.wanted().keySet().stream().map(com.wrights.logistics.ChestFilter.Rule::take), filter.amounts().keySet().stream());
+            case STORAGE -> filter.ruled() ? filter.rules().stream() : filter.items().stream().map(com.wrights.logistics.ChestFilter.Rule::take);
+            default -> filter.rules().stream();
+        };
+        named = named.filter(com.wrights.logistics.ChestFilter.Rule::take);
+        return part.role() == ChestRole.STORAGE ? named.findFirst().orElse(null)
+                : named.min(java.util.Comparator.comparing(rule -> rule.tag() ? allOf(rule.id()) : itemName(rule.id()), FilterSummary.BY_NAME)).orElse(null);
+    }
+
+    /** Whether a rule takes all there is, but for what is never taken. */
+    static boolean everything(com.wrights.logistics.SideTag part) {
+        return switch (part.role()) {
+            case DUMP, SUPPLY -> part.filter().everything();
+            case STORAGE -> part.filter().mode() == com.wrights.logistics.ChestFilter.Mode.ANY;
+            default -> false;
+        };
     }
 
     static String itemName(ResourceLocation id) {

@@ -38,6 +38,16 @@ class StorageTagsTest {
         assertEquals(StorageTags.lines(tag(""), null, false).get(0).color(), StorageTags.lines(tag("Named"), null, false).get(1).color());
     }
 
+    /** Each rule has its picture: a star where everything is taken. */
+    @Test
+    void aRuleForEverythingHasAStar() {
+        assertEquals(StorageTags.Sign.EVERYTHING, StorageTags.lines(tag(""), null, false).getFirst().sign());
+        assertEquals(StorageTags.Sign.EVERYTHING, StorageTags.sign(new com.wrights.logistics.SideTag(1, 1, ChestRole.DUMP)));
+        var part = new com.wrights.logistics.SideTag(1, 1, ChestRole.REQUEST);
+        assertEquals(null, StorageTags.sign(part), "It asks for nothing yet");
+        assertEquals(null, StorageTags.sign(new com.wrights.logistics.SideTag(1, 1, ChestRole.MACHINE)));
+    }
+
     @Test
     void aTagFloatsOverChestsCloseByAndOverTheOneLookedAtAndOnlyWithTheController() {
         net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(0.5D, 64.5D, 0.5D);

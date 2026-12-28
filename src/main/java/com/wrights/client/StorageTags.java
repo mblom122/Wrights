@@ -2,18 +2,27 @@ package com.wrights.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import javax.annotation.Nullable;
 
+import com.google.common.collect.MapMaker;
 import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
+import com.wrights.logistics.ChestFilter;
+import com.wrights.logistics.SideTag;
 import com.wrights.network.StoragePayloads;
 
 /**
@@ -31,6 +40,11 @@ final class StorageTags {
     private static final float MOST = 3.0F;
     private static final int LINE = 10;
     private static final int BACK = 0xD0040810;
+    /** How large the picture before a line is: as high as the line. */
+    static final int PICTURE = 10;
+    /** Stands for everything, on the sign and on the page of the block. */
+    static final String EVERYTHING = "\u2605";
+    static final int STAR = 0xFFF5D04A;
 
     private StorageTags() {
     }
@@ -82,18 +96,18 @@ final class StorageTags {
             if (wait != null) {
                 lines.add(new Line(StorageTool.waitLine(wait, StorageTool::itemName), StorageTool.waitColor(wait)));
                 if (wait.reason().warns()) {
-                    roleLine = new Line(Component.literal(StorageTool.WAIT_MARK + " ").append(roleLine.text()), StorageTool.WAIT_WARN);
+                    roleLine = new Line(Component.literal(StorageTool.WAIT_MARK + " ").append(roleLine.text()), StorageTool.WAIT_WARN, roleLine.sign());
                 }
             }
             int widest = 0;
             for (Line line : lines) {
-                widest = Math.max(widest, minecraft.font.width(line.text()));
+                widest = Math.max(widest, line.width(minecraft.font));
             }
             Vec3 from = top.add(0.0D, 0.3D, 0.0D).subtract(camera);
             double depth = Math.max(from.dot(look), 0.0D);
             double far = depth <= 0.0D ? 1.0D : depth;
             boolean aimed = looked != null && (looked.equals(pos) || tag.other().isPresent() && looked.equals(tag.other().get()));
-            asks.add(new TagLayout.Ask(-from.dot(left) / far, from.dot(up) / far, depth, widest * scale / far, minecraft.font.width(roleLine.text()) * scale / far,
+            asks.add(new TagLayout.Ask(-from.dot(left) / far, from.dot(up) / far, depth, widest * scale / far, roleLine.width(minecraft.font) * scale / far,
                     LINE * scale / far, lines.size(), aimed));
             tops.add(top);
             scales.add(scale);
@@ -121,7 +135,7 @@ final class StorageTags {
             pose.translate(0.0D, LINE * scale * lines.size() + where.lift() * Math.max(asks.get(at).depth(), 0.0D), 0.0D);
             pose.scale(scale, -scale, scale);
             for (int i = 0; i < lines.size(); i++) {
-                line(minecraft.font, lines.get(i).text(), i * LINE, lines.get(i).color(), pose, buffers);
+                line(minecraft, lines.get(i), i * LINE, pose, buffers);
             }
             pose.popPose();
             any = true;
@@ -147,7 +161,51 @@ final class StorageTags {
         return new Line(Component.literal(StorageTool.mark(tag.role()) + " ").append(Component.translatable(StorageTool.nameKey(tag.role()))), StorageTool.color(tag.role()));
     }
 
-    record Line(Component text, int color) {
+    /**
+     * One line of a tag.
+     *
+     * @param sign the picture before it, or null
+     */
+    record Line(Component text, int color, @Nullable Sign sign) {
+        Line(Component text, int color) {
+            this(text, color, null);
+        }
+
+        int width(Font font) {
+            return font.width(text) + (sign == null ? 0 : PICTURE + 2);
+        }
+    }
+
+    /**
+     * What a rule is about, as a picture: the first item in its list, or a star for everything.
+     *
+     * @param item null for everything
+     */
+    record Sign(@Nullable ItemStack item) {
+        static final Sign EVERYTHING = new Sign(null);
+    }
+
+    /** The picture of each filter. A filter never changes, so it is found once and not for each frame; it goes with its filter. */
+    private static final Map<ChestFilter, Optional<Sign>> SIGNS = new MapMaker().weakKeys().makeMap();
+    private static final int MOST_SIGNS = 4096;
+
+    /** The picture for a rule, or null when it has nothing in its list yet. */
+    @Nullable
+    static Sign sign(SideTag part) {
+        if (StorageTool.everything(part)) {
+            return Sign.EVERYTHING;
+        }
+        if (SIGNS.size() > MOST_SIGNS) {
+            SIGNS.clear();
+        }
+        Optional<Sign> known = SIGNS.get(part.filter());
+        if (known == null) {
+            ChestFilter.Rule first = StorageTool.first(part);
+            ItemStack item = first == null ? null : StorageTool.ruleIcon(first);
+            known = item == null || item.isEmpty() ? Optional.empty() : Optional.of(new Sign(item));
+            SIGNS.put(part.filter(), known);
+        }
+        return known.orElse(null);
     }
 
     /**
@@ -182,14 +240,14 @@ final class StorageTags {
         if (tag.sided()) {
             // One line for each of its tags: "1 Keep filled (top): 64 Raw Iron".
             for (com.wrights.logistics.SideTag part : tag.tags()) {
-                Component told = StorageTool.summary(tag.view(part));
+                Component told = StorageTool.summary(tag, part);
                 Component title = sideTitle(tag, part);
-                lines.add(new Line(told == null || part.filter().rules().isEmpty() && part.filter().wanted().isEmpty() ? title : Component.empty().append(title).append(": ").append(told),
-                        StorageTool.color(part.role())));
+                lines.add(new Line(told == null ? title : Component.empty().append(title).append(": ").append(told), StorageTool.color(part.role()), sign(part)));
             }
             return lines;
         }
-        lines.add(role(tag));
+        Line role = role(tag);
+        lines.add(new Line(role.text(), role.color(), sign(tag.tags().getFirst())));
         if (summary != null) {
             // "Filter: all ingots" on a chest that keeps items, "Wants: 64 Torch" on one that asks for them.
             lines.add(new Line(switch (tag.role()) {
@@ -207,13 +265,44 @@ final class StorageTags {
         return lines;
     }
 
-    private static void line(Font font, Component text, float y, int color, PoseStack pose, MultiBufferSource buffers) {
-        float left = -font.width(text) / 2.0F;
+    private static void line(Minecraft minecraft, Line line, float y, PoseStack pose, MultiBufferSource buffers) {
+        Font font = minecraft.font;
+        Component text = line.text();
+        int color = line.color();
+        float left = -line.width(font) / 2.0F;
         pose.pushPose();
+        if (line.sign() != null) {
+            picture(minecraft, line.sign(), left, y, pose, buffers);
+            left += PICTURE + 2;
+        }
         // First the dark strip with nearly clear letters, then the letters a little nearer the eye, or the strip hides them.
         font.drawInBatch(text, left, y, 0x08FFFFFF, false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, BACK, LightTexture.FULL_BRIGHT);
         pose.translate(0.0F, 0.0F, 0.5F);
         font.drawInBatch(text, left, y, color, false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+        pose.popPose();
+    }
+
+    /** The picture before a line, on the same dark strip as its text: the item as it lies in a menu, or a star. */
+    private static void picture(Minecraft minecraft, Sign sign, float left, float y, PoseStack pose, MultiBufferSource buffers) {
+        var strip = buffers.getBuffer(RenderType.textBackground());
+        var matrix = pose.last().pose();
+        float[][] corners = {{left - 1, y - 1}, {left - 1, y + LINE - 1}, {left + PICTURE + 1, y + LINE - 1}, {left + PICTURE + 1, y - 1}};
+        for (float[] corner : corners) {
+            strip.addVertex(matrix, corner[0], corner[1], 0.0F).setColor(BACK).setLight(LightTexture.FULL_BRIGHT);
+        }
+        if (sign.item() == null) {
+            Component star = Component.literal(EVERYTHING);
+            pose.pushPose();
+            pose.translate(0.0F, 0.0F, 0.5F);
+            minecraft.font.drawInBatch(star, left + (PICTURE - minecraft.font.width(star)) / 2.0F, y, STAR, false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+            pose.popPose();
+            return;
+        }
+        pose.pushPose();
+        pose.translate(left + PICTURE / 2.0F, y + (LINE - 2) / 2.0F, 0.5F);
+        // Flat, and the right way up: text runs down and items up.
+        pose.scale(PICTURE, -PICTURE, 0.01F);
+        minecraft.getItemRenderer().renderStatic(sign.item(), ItemDisplayContext.GUI, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, pose, buffers, minecraft.level, 0);
         pose.popPose();
     }
 }

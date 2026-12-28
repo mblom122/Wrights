@@ -433,7 +433,7 @@ public final class HaulRoutes {
             // It keeps what it asks for.
             there -= from.filter().wanted(BuiltInRegistries.ITEM.getKey(item));
         } else if (first && there > 0 && gives(round, route, from) instanceof Map<Item, Integer> gives
-                && !MachineFeed.worth(from.pos(), sides, item, gives.getOrDefault(item, 0), carry, round.level.getGameTime())) {
+                && !ripe(round, from, sides, item, gives.getOrDefault(item, 0), (int) Math.min(Integer.MAX_VALUE, there), carry)) {
             return Look.of(State.NOTHING, item);
         }
         if (there <= 0) {
@@ -452,6 +452,13 @@ public final class HaulRoutes {
         }
         int count = (int) Math.min(there, Math.min(wanted, carry));
         return new Look(new HaulPlanner.Move(from, to, item, count, route.id(), route.who()), State.READY, item, "", count);
+    }
+
+    /** As when the block's own tags are served: what they wait for holds for a route too, and nobody else flies for what one is on its way for. */
+    private static boolean ripe(HaulRound round, ChestTag from, int sides, Item item, int gives, int there, int carry) {
+        int wait = sides != 0 ? 1 : SideWork.waits(round.level, from, item);
+        return MachineFeed.due(from.pos(), sides != 0 ? sides : MachineFeed.ROUTE, item, gives, wait, round.level.getGameTime())
+                && MachineFeed.another(item, round.book.taken(from.pos(), item), there, carry);
     }
 
     /** Whether a Dump, Storage or Supply chest lets the item in when a route brings it. */

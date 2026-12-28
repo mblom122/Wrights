@@ -32,9 +32,23 @@ class FilterSummaryTest {
     }
 
     @Test
-    void dumpAndSupplyChestsNeedNoSecondLine() {
-        assertEquals(FilterSummary.Kind.NONE, FilterSummary.of(ChestRole.DUMP, ChestFilter.any(), NAME, TAG).kind());
-        assertEquals("", text(ChestRole.SUPPLY, ChestFilter.pick(List.of(IRON), List.of())));
+    void aChestThatGivesEverythingNeedsNoSecondLine() {
+        for (ChestRole role : List.of(ChestRole.DUMP, ChestRole.SUPPLY)) {
+            assertEquals(FilterSummary.Kind.NONE, FilterSummary.of(role, ChestFilter.any(), NAME, TAG).kind());
+            assertEquals(FilterSummary.Kind.NONE, FilterSummary.of(role, ChestFilter.rules(List.of()), NAME, TAG).kind());
+        }
+    }
+
+    /** With everything on, the picks are only remembered and are not said. What is never taken is said in both. */
+    @Test
+    void whatAChestGivesIsSaidByName() {
+        ChestFilter picks = ChestFilter.rules(List.of(ChestFilter.Rule.take(IRON), ChestFilter.Rule.take(COAL), ChestFilter.Rule.not(GOLD)));
+        for (ChestRole role : List.of(ChestRole.DUMP, ChestRole.SUPPLY)) {
+            assertEquals("Coal, Iron Ingot +1", text(role, picks));
+            assertEquals("Anything, -Gold Ingot", text(role, picks.withTaking(ChestFilter.Taking.NONE.withAll(true))));
+            assertEquals("Anything, -Gold Ingot", text(role, ChestFilter.rules(List.of(ChestFilter.Rule.not(GOLD)))));
+            assertEquals("Nothing yet", text(role, ChestFilter.rules(List.of()).withTaking(ChestFilter.Taking.NONE.withAll(false))));
+        }
     }
 
     @Test
@@ -45,8 +59,8 @@ class FilterSummaryTest {
     @Test
     void aMachineSaysWhatGoesInLikeAStorageChest() {
         assertEquals("Iron Ingot", text(ChestRole.MACHINE, ChestFilter.pick(List.of(IRON), List.of())));
-        assertEquals(text(ChestRole.STORAGE, ChestFilter.pick(List.of(IRON, GOLD, COPPER), List.of(ORES))),
-                text(ChestRole.MACHINE, ChestFilter.pick(List.of(IRON, GOLD, COPPER), List.of(ORES))));
+        // By name, as on its page. Only a storage chest has an order of its own.
+        assertEquals("#ores, Copper Ingot +2", text(ChestRole.MACHINE, ChestFilter.pick(List.of(IRON, GOLD, COPPER), List.of(ORES))));
     }
 
     @Test
@@ -88,6 +102,7 @@ class FilterSummaryTest {
         assertEquals("Coal 64", text(ChestRole.REQUEST, ChestFilter.request(wanted)));
         wanted.put(IRON, 16);
         wanted.put(GOLD, 8);
-        assertEquals("Coal 64, Iron Ingot 16 +1", text(ChestRole.REQUEST, ChestFilter.request(wanted)));
+        // By name, as on its page, and not in the order they were added.
+        assertEquals("Coal 64, Gold Ingot 8 +1", text(ChestRole.REQUEST, ChestFilter.request(wanted)));
     }
 }

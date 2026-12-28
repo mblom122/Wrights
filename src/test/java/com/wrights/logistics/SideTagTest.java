@@ -46,7 +46,13 @@ class SideTagTest {
             assertEquals(1, back.tags().size());
             assertEquals(role, back.tags().getFirst().role());
             assertTrue(back.tags().getFirst().everySide() && back.tags().getFirst().id() == 0);
-            assertEquals(back, back.view(back.tags().getFirst()));
+            ChestTag view = back.view(back.tags().getFirst());
+            if (back.gives()) {
+                // Shown by what it gives, which for one from before is everything, right away and with nothing left behind.
+                assertTrue(view.role() == role && view.filter().everything() && view.filter().taking().equals(ChestFilter.Taking.NONE));
+            } else {
+                assertEquals(back, view);
+            }
         }
     }
 

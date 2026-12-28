@@ -229,4 +229,64 @@ class ChestFilterTest {
         assertEquals(9, asks.want(coal, 6).amount(true, ores), "Another line changed and this one went");
         assertFalse(asks.want(coal, 0).blank());
     }
+
+    /** Nothing in an old world has to be set up again: an empty list was everything, one with items was those items, all right away. */
+    @Test
+    void aFilterFromBeforeTakesWhatItTook() {
+        for (ChestFilter old : List.of(ChestFilter.any(), ChestFilter.rules(List.of()), ChestFilter.rules(List.of(ChestFilter.Rule.not(STONE))))) {
+            ChestFilter back = ChestFilter.load(old.save());
+            assertFalse(old.save().contains("taking"), "It is saved in a new way");
+            assertTrue(back.everything());
+            assertEquals(1, back.taking().least());
+            assertEquals(0, back.taking().leave());
+        }
+        assertFalse(ChestFilter.load(ChestFilter.pick(List.of(STONE), List.of()).save()).everything());
+    }
+
+    @Test
+    void thePicksAndTheirNumbersAreRememberedWhileEverythingIsTaken() {
+        ChestFilter picks = ChestFilter.rules(List.of(ChestFilter.Rule.take(STONE), ChestFilter.Rule.takeTag(ORES))).withAmount(false, STONE, 8);
+        picks = picks.withTaking(picks.taking().withWait(64).withWait(true, ORES, 5));
+        ChestFilter all = ChestFilter.load(picks.withTaking(picks.taking().withAll(true).withLeave(3)).save());
+        assertTrue(all.everything());
+        assertEquals(3, all.taking().leave());
+        ChestFilter back = ChestFilter.load(all.withTaking(all.taking().withAll(false)).save());
+        assertFalse(back.everything());
+        assertEquals(picks.rules(), back.rules());
+        assertEquals(8, back.amount(false, STONE));
+        assertEquals(64, back.taking().least(ChestFilter.Rule.take(STONE)));
+        assertEquals(5, back.taking().least(ChestFilter.Rule.takeTag(ORES)));
+        assertEquals(back, ChestFilter.load(back.save()));
+        assertEquals(back.hashCode(), ChestFilter.load(back.save()).hashCode());
+        assertNotEquals(back, picks.withTaking(ChestFilter.Taking.NONE));
+        // What a pick waits for goes with it.
+        assertTrue(back.withRules(List.of(ChestFilter.Rule.take(STONE))).taking().waits().isEmpty());
+        // Its own number is only kept when it is another one than the rule's.
+        assertTrue(back.taking().withWait(true, ORES, 64).waits().isEmpty());
+        assertTrue(back.taking().withWait(true, ORES, 0).waits().isEmpty());
+        assertEquals(1, back.taking().withWait(true, ORES, 1).least(ChestFilter.Rule.takeTag(ORES)));
+    }
+
+    @Test
+    void numbersOutOfRangeAreHeldWithinIt() {
+        ChestFilter.Taking wild = new ChestFilter.Taking(null, -5, -5, Map.of(ChestFilter.Rule.take(STONE), Integer.MAX_VALUE, ChestFilter.Rule.take(COBBLE), -1));
+        assertEquals(1, wild.least());
+        assertEquals(0, wild.leave());
+        assertEquals(Map.of(ChestFilter.Rule.take(STONE), ChestFilter.Taking.MOST), wild.waits());
+        assertEquals(ChestFilter.Taking.MOST, wild.withWait(Integer.MAX_VALUE).withLeave(Integer.MAX_VALUE).leave());
+        // Damaged data is read as right away.
+        assertEquals(ChestFilter.Taking.NONE, ChestFilter.Taking.load(new net.minecraft.nbt.CompoundTag()));
+    }
+
+    /** In a list without an order, what names an item decides before what names a group, and "Not" before "Take". */
+    @Test
+    void aListWithoutAnOrderIsArrangedSoThatNeverIsNever() {
+        ChestFilter list = ChestFilter.rules(List.of(ChestFilter.Rule.takeTag(ORES), ChestFilter.Rule.take(STONE), ChestFilter.Rule.not(IRON_ORE)));
+        assertTrue(list.matches(IRON_ORE, tag -> tag.equals(ORES)));
+        assertFalse(list.arranged().matches(IRON_ORE, tag -> tag.equals(ORES)));
+        assertTrue(list.arranged().matches(STONE, NO_TAGS));
+        ChestFilter arranged = list.arranged();
+        assertSame(arranged, arranged.arranged());
+        assertEquals(3, list.arranged().rules().size());
+    }
 }

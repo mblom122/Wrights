@@ -82,6 +82,11 @@ final class SideAccess extends ItemAccess {
         return new SideAccess(List.copyOf(faces), (sides & SideTag.ALL) == SideTag.ALL && MachineAccess.known(level, pos), entity instanceof AbstractFurnaceBlockEntity, null, null);
     }
 
+    /** A whole chest, showing only what may be taken out of it. */
+    static SideAccess whole(ItemAccess chest, Predicate<ItemStack> shown, java.util.function.Function<ItemStack, Leave> leave) {
+        return new SideAccess(List.of(new Face(Direction.DOWN, chest)), false, false, shown, leave);
+    }
+
     /** The same sides, showing only some of what can be taken out: a furnace shows its fuel below too, and never gives it. */
     SideAccess only(Predicate<ItemStack> next) {
         // The bottom comes first here: it is where a machine gives, and what another side shows too is counted there.

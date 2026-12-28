@@ -188,6 +188,45 @@ final class SideWork {
         access.changed();
     }
 
+    // ------------------------------------------------------------------ a whole Dump or Supply chest
+
+    /** What a whole Dump or Supply chest shows: only what it gives. */
+    static SideAccess given(ChestTag chest, ItemAccess access) {
+        SideTag part = chest.tags().getFirst();
+        return SideAccess.whole(access, part::gives, part::leaves);
+    }
+
+    /**
+     * How many of an item a whole chest gives of what lies in it, whether it is time to fetch them or not.
+     *
+     * @param counts what lies there, by kind
+     */
+    static int lies(ChestTag chest, Map<Item, Integer> counts, Item item) {
+        int count = counts.getOrDefault(item, 0);
+        if (count <= 0 || chest.out() == null || !chest.gives()) {
+            return count;
+        }
+        SideTag part = chest.tags().getFirst();
+        ItemStack stack = new ItemStack(item);
+        if (!part.gives(stack)) {
+            return 0;
+        }
+        SideAccess.Leave stays = part.leaves(stack);
+        if (stays == null) {
+            return count;
+        }
+        long left = stays.count();
+        for (Map.Entry<Item, Integer> other : counts.entrySet()) {
+            // What one line names is counted together, and the first kinds stay. As SideAccess does with slots; the wright that comes counts those again.
+            if (other.getKey() == item || left <= 0) {
+                break;
+            }
+            SideAccess.Leave same = part.gives(new ItemStack(other.getKey())) ? part.leaves(new ItemStack(other.getKey())) : null;
+            left -= same != null && same.of().equals(stays.of()) ? other.getValue() : 0;
+        }
+        return (int) Math.max(0L, count - Math.max(0L, left));
+    }
+
     // ------------------------------------------------------------------ what the tags do
 
     /** What one Dump or Supply tag shows of the block: only what it gives, through its own sides. */
@@ -201,6 +240,11 @@ final class SideWork {
      * @param supply also what its Supply tags give, which stays there until something asks for it
      */
     static Map<Item, Integer> out(ServerLevel level, ChestTag block, boolean supply) {
+        return out(level, block, supply, new java.util.HashMap<>());
+    }
+
+    /** @param waits is told how many of each kind must lie there before a wright comes: the least that one of the tags that give it says */
+    private static Map<Item, Integer> out(ServerLevel level, ChestTag block, boolean supply, Map<Item, Integer> waits) {
         Map<Item, Integer> out = new LinkedHashMap<>();
         for (SideTag part : block.tags()) {
             Map<Item, Integer> here = Map.of();
@@ -214,19 +258,48 @@ final class SideWork {
             here.forEach((item, count) -> {
                 if (part.role() != ChestRole.MACHINE || !kept(level, block, new ItemStack(item))) {
                     out.merge(item, count, Math::max);
+                    waits.merge(item, part.role() == ChestRole.SUPPLY ? 1 : part.filter().waits(new ItemStack(item)), Math::min);
                 }
             });
         }
         return out;
     }
 
+    /** What is to be carried out of the block now: of {@link #out}, the kinds of which as many lie there as the player wants to wait for. */
+    static Map<Item, Integer> ripe(ServerLevel level, ChestTag block) {
+        Map<Item, Integer> waits = new java.util.HashMap<>();
+        Map<Item, Integer> out = out(level, block, false, waits);
+        MachineFeed.only(block.pos(), MachineFeed.OWN, out.keySet());
+        out.entrySet().removeIf(held -> !MachineFeed.due(block.pos(), MachineFeed.OWN, held.getKey(), held.getValue(), waits.getOrDefault(held.getKey(), 1), level.getGameTime()));
+        return out;
+    }
+
+    /** What the block's own tags wait for before this is fetched. */
+    static int waits(ServerLevel level, ChestTag block, Item item) {
+        if (block.tags().stream().allMatch(part -> part.filter().taking().least() <= 1 && part.filter().taking().waits().isEmpty())) {
+            return 1;
+        }
+        Map<Item, Integer> waits = new java.util.HashMap<>();
+        out(level, block, true, waits);
+        return waits.getOrDefault(item, 1);
+    }
+
     /** What the block's Dump tags give now, or its Supply tags, by kind. What two of them both give is counted once. */
     static Map<Item, Integer> gives(ServerLevel level, ChestTag block, ChestRole role) {
         Map<Item, Integer> gives = new LinkedHashMap<>();
+        Map<Item, Integer> waits = new java.util.HashMap<>();
         for (SideTag part : block.parts()) {
             if (part.role() == role) {
-                given(level, block, part).given().forEach((item, count) -> gives.merge(item, count, Math::max));
+                given(level, block, part).given().forEach((item, count) -> {
+                    gives.merge(item, count, Math::max);
+                    waits.merge(item, part.filter().waits(new ItemStack(item)), Math::min);
+                });
             }
+        }
+        if (role == ChestRole.DUMP) {
+            // What the player lets lie until there is enough of it is let lie for a block that asks for it too.
+            MachineFeed.only(block.pos(), MachineFeed.ASKED, gives.keySet());
+            gives.entrySet().removeIf(held -> !MachineFeed.due(block.pos(), MachineFeed.ASKED, held.getKey(), held.getValue(), waits.get(held.getKey()), level.getGameTime()));
         }
         return gives;
     }
@@ -400,7 +473,7 @@ final class SideWork {
 
     /** Whether there is anything to do with the block: something to carry out, or a line that is short. */
     static boolean work(HaulRound round, ChestTag block) {
-        return !out(round.level, block, false).isEmpty() || !clash(round.level, block).isEmpty() || refused(round.level, block) != null
+        return !ripe(round.level, block).isEmpty() || !clash(round.level, block).isEmpty() || refused(round.level, block) != null
                 || block.parts().stream().anyMatch(part -> lines(round, block, part).size() > 0);
     }
 
@@ -468,8 +541,7 @@ final class SideWork {
                 return new Stuck(WaitReason.NO_STOCK, lines.getFirst());
             }
         }
-        Map<Item, Integer> out = out(round.level, block, false);
-        for (Item item : out.keySet()) {
+        for (Item item : ripe(round.level, block).keySet()) {
             if (round.target(item, java.util.Set.of(block.pos()), null, block.pos(), true) == null && !MachineFeed.wanted(round, item)) {
                 return new Stuck(WaitReason.NO_ROOM, item);
             }

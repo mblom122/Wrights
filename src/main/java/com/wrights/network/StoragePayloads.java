@@ -201,6 +201,54 @@ public final class StoragePayloads {
         }
     }
 
+    /**
+     * One change to how a tag takes things out: see {@link ChestFilter.Taking}.
+     *
+     * @param part   the block's tag it is for, 0 for the one tag of a whole block
+     * @param thing  the pick it is about, for {@link #PICK_WAIT}
+     */
+    public record TakingEdit(GlobalPos pos, int part, int action, Optional<ChestFilter.Rule> thing, int count) implements CustomPacketPayload {
+        /** Everything with 1, the picks with 0. */
+        public static final int ALL = 0;
+        /** How many must lie there first. 1 is right away. */
+        public static final int WAIT = 1;
+        /** With everything, how many of each kind stay. */
+        public static final int LEAVE = 2;
+        /** {@link #WAIT} for one pick. 0 is what the others have. */
+        public static final int PICK_WAIT = 3;
+        public static final Type<TakingEdit> TYPE = new Type<>(id("storage_taking_edit"));
+        public static final StreamCodec<FriendlyByteBuf, TakingEdit> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeGlobalPos(value.pos);
+                    buf.writeVarInt(value.part);
+                    buf.writeByte(value.action);
+                    buf.writeOptional(value.thing, StoragePayloads::writeRule);
+                    buf.writeVarInt(value.count);
+                },
+                buf -> new TakingEdit(buf.readGlobalPos(), buf.readVarInt(), buf.readByte(), buf.readOptional(StoragePayloads::readRule), Math.clamp(buf.readVarInt(), 0, MAX_COUNT)));
+
+        public static TakingEdit all(GlobalPos pos, int part, boolean all) {
+            return new TakingEdit(pos, part, ALL, Optional.empty(), all ? 1 : 0);
+        }
+
+        public static TakingEdit waits(GlobalPos pos, int part, int count) {
+            return new TakingEdit(pos, part, WAIT, Optional.empty(), count);
+        }
+
+        public static TakingEdit leaves(GlobalPos pos, int part, int count) {
+            return new TakingEdit(pos, part, LEAVE, Optional.empty(), count);
+        }
+
+        public static TakingEdit waits(GlobalPos pos, int part, ChestFilter.Rule pick, int count) {
+            return new TakingEdit(pos, part, PICK_WAIT, Optional.of(pick), count);
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record SetPriority(BlockPos pos, int priority) implements CustomPacketPayload {
         public static final Type<SetPriority> TYPE = new Type<>(id("storage_set_priority"));
         public static final StreamCodec<FriendlyByteBuf, SetPriority> STREAM_CODEC = StreamCodec.of(
@@ -222,14 +270,25 @@ public final class StoragePayloads {
      * @param other the second half of a double chest, when it has one
      * @param name  the name the player gave it, or empty
      * @param parts its tags when they are for some of its sides, or several: see {@link ChestTag#parts}
+     * @param out   what a whole Dump or Supply chest gives, empty for all of it: see {@link ChestTag#out}
      */
     public record TagView(BlockPos pos, Optional<BlockPos> other, ChestRole role, ChestFilter filter, int priority, String name, boolean more,
-            List<ResourceLocation> fuel, List<SideTag> parts) {
+            List<ResourceLocation> fuel, List<SideTag> parts, Optional<ChestFilter> out) {
         public TagView {
             name = name.length() > ChestTag.MAX_NAME ? name.substring(0, ChestTag.MAX_NAME) : name;
             // Only a machine has fuels. They are sent as they are used, the usual ones named too.
             fuel = role != ChestRole.MACHINE ? List.of() : List.copyOf(fuel.size() > ChestTag.MAX_FUELS ? fuel.subList(0, ChestTag.MAX_FUELS) : fuel);
             parts = List.copyOf(parts);
+            out = role != ChestRole.DUMP && role != ChestRole.SUPPLY ? Optional.empty() : out;
+        }
+
+        public TagView(BlockPos pos, Optional<BlockPos> other, ChestRole role, ChestFilter filter, int priority, String name, boolean more,
+                List<ResourceLocation> fuel, List<SideTag> parts) {
+            this(pos, other, role, filter, priority, name, more, fuel, parts, Optional.empty());
+        }
+
+        private boolean gives() {
+            return !sided() && (role == ChestRole.DUMP || role == ChestRole.SUPPLY);
         }
 
         /** A block with one tag for all of it. */
@@ -244,12 +303,13 @@ public final class StoragePayloads {
 
         /** The tags of the block: those for its sides, or the one for all of it with the number 0. */
         public List<SideTag> tags() {
-            return sided() ? parts : List.of(new SideTag(0, SideTag.ALL, role, filter, null, null, fuel));
+            return sided() ? parts : List.of(new SideTag(0, SideTag.ALL, role, gives() ? out.orElse(null) : filter, null, null, fuel));
         }
 
         /** One of its tags as a tag of its own, for what shows one role at a time. */
         public TagView view(SideTag part) {
-            return part.id() == 0 ? this : new TagView(pos, other, part.role(), part.filter(), priority, name, false, part.fuel() == null ? ChestTag.DEFAULT_FUEL : part.fuel());
+            return part.id() == 0 && !gives() ? this : new TagView(pos, other, part.role(), part.filter(), priority, name, false,
+                    part.fuel() == null ? ChestTag.DEFAULT_FUEL : part.fuel(), List.of(), Optional.of(part.filter()));
         }
 
         /** A tag of a chest, which has no fuels. */
@@ -259,7 +319,7 @@ public final class StoragePayloads {
 
         /** The tag as the client is sent it. */
         public static TagView of(ChestTag tag) {
-            return new TagView(tag.pos().pos(), Optional.ofNullable(tag.other()), tag.role(), tag.filter(), tag.priority(), tag.name(), more(tag), tag.fuels(), tag.parts());
+            return new TagView(tag.pos().pos(), Optional.ofNullable(tag.other()), tag.role(), tag.filter(), tag.priority(), tag.name(), more(tag), tag.fuels(), tag.parts(), Optional.ofNullable(tag.out()));
         }
 
         /** A tag with nothing set beyond what is sent: no rules or lines kept unused from another role, and a plain label. */
@@ -284,6 +344,12 @@ public final class StoragePayloads {
             buf.writeVarInt(value.priority);
             buf.writeUtf(value.name, ChestTag.MAX_NAME);
             buf.writeBoolean(value.more);
+            if (value.role == ChestRole.DUMP || value.role == ChestRole.SUPPLY) {
+                buf.writeBoolean(value.out.isPresent());
+                if (value.out.isPresent()) {
+                    writeFilter(buf, value.out.get(), side, side);
+                }
+            }
             if (value.role == ChestRole.MACHINE) {
                 buf.writeCollection(value.fuel, (out, item) -> out.writeResourceLocation(item));
                 buf.writeVarInt(value.parts.size());
@@ -305,6 +371,7 @@ public final class StoragePayloads {
             int priority = buf.readVarInt();
             String name = buf.readUtf(ChestTag.MAX_NAME);
             boolean more = buf.readBoolean();
+            Optional<ChestFilter> out = (role == ChestRole.DUMP || role == ChestRole.SUPPLY) && buf.readBoolean() ? Optional.of(readFilter(buf)) : Optional.empty();
             List<ResourceLocation> fuel = role != ChestRole.MACHINE ? List.of() : buf.readList(in -> in.readResourceLocation());
             List<SideTag> parts = new ArrayList<>();
             int count = role != ChestRole.MACHINE ? 0 : buf.readVarInt();
@@ -318,7 +385,7 @@ public final class StoragePayloads {
                     parts.add(new SideTag(id, sides, does, told, null, null, burns));
                 }
             }
-            return new TagView(pos, other, role == null ? ChestRole.STORAGE : role, filter, priority, name, more, fuel, parts);
+            return new TagView(pos, other, role == null ? ChestRole.STORAGE : role, filter, priority, name, more, fuel, parts, out);
         }
     }
 
@@ -1154,8 +1221,8 @@ public final class StoragePayloads {
         long all = 0L;
         int filters = 0;
         for (TagView tag : tags) {
-            for (SideTag part : tag.parts()) {
-                all += Math.max(Math.min(MAX_WIRE_RULES, part.filter().rules().size()), Math.min(MAX_NAMES, part.filter().wanted().size())) + Math.min(MAX_WIRE_RULES, part.filter().amounts().size());
+            for (ChestFilter filter : tag.sided() ? tag.parts().stream().map(SideTag::filter).toList() : tag.out().stream().toList()) {
+                all += Math.max(Math.min(MAX_WIRE_RULES, filter.rules().size()), Math.min(MAX_NAMES, filter.wanted().size())) + Math.min(MAX_WIRE_RULES, filter.amounts().size());
                 filters++;
             }
         }
@@ -1193,6 +1260,24 @@ public final class StoragePayloads {
             writeRule(buf, amount.getKey());
             buf.writeVarInt(amount.getValue());
         }
+        ChestFilter.Taking taking = filter.taking();
+        buf.writeBoolean(!taking.equals(ChestFilter.Taking.NONE));
+        if (!taking.equals(ChestFilter.Taking.NONE)) {
+            buf.writeByte(taking.all() == null ? 0 : taking.all() ? 2 : 1);
+            buf.writeVarInt(taking.least());
+            buf.writeVarInt(taking.leave());
+            // Only for rules that are sent, by their place, which is a few bytes for each.
+            List<int[]> waits = new ArrayList<>();
+            for (int i = 0; i < sent && !taking.waits().isEmpty(); i++) {
+                ChestFilter.Rule rule = filter.rules().get(i);
+                Integer wait = rule.take() ? taking.waits().get(rule) : null;
+                if (wait != null) {
+                    waits.add(new int[] {i, wait});
+                }
+            }
+            buf.writeVarInt(waits.size());
+            waits.forEach(wait -> buf.writeVarInt(wait[0]).writeVarInt(wait[1]));
+        }
     }
 
     static ChestFilter readFilter(FriendlyByteBuf buf) {
@@ -1223,6 +1308,21 @@ public final class StoragePayloads {
         };
         for (Map.Entry<ChestFilter.Rule, Integer> amount : amounts.entrySet()) {
             filter = filter.withAmount(amount.getKey().tag(), amount.getKey().id(), amount.getValue());
+        }
+        if (buf.readBoolean()) {
+            int all = buf.readByte();
+            int wait = buf.readVarInt();
+            int leave = buf.readVarInt();
+            Map<ChestFilter.Rule, Integer> waits = new LinkedHashMap<>();
+            int own = Math.min(MAX_WIRE_RULES, buf.readVarInt());
+            for (int i = 0; i < own; i++) {
+                int index = buf.readVarInt();
+                int least = buf.readVarInt();
+                if (index >= 0 && index < rules.size()) {
+                    waits.put(rules.get(index), least);
+                }
+            }
+            filter = filter.withTaking(new ChestFilter.Taking(all == 0 ? null : all == 2, wait, leave, waits));
         }
         return filter;
     }

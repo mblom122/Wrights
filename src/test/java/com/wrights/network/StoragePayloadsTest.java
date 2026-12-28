@@ -83,6 +83,27 @@ class StoragePayloadsTest {
         assertEquals(3, sent(StoragePayloads.RuleEdit.STREAM_CODEC, StoragePayloads.RuleEdit.remove(at(1), 0).on(3)).part());
     }
 
+    /** How a rule takes things out arrives, for a whole chest and for a side, and so does every change to it. */
+    @Test
+    void howThingsAreTakenOutArrives() {
+        ChestFilter filter = ChestFilter.rules(List.of(ChestFilter.Rule.not(COAL), ChestFilter.Rule.take(IRON), ChestFilter.Rule.takeTag(ORES))).withAmount(false, IRON, 8);
+        for (Boolean all : new Boolean[] {null, true, false}) {
+            ChestFilter told = filter.withTaking(new ChestFilter.Taking(all, 64, 5, Map.of(ChestFilter.Rule.take(IRON), 16, ChestFilter.Rule.takeTag(ORES), 1)));
+            var whole = new StoragePayloads.TagView(POS, Optional.empty(), ChestRole.DUMP, ChestFilter.any(), 0, "", false, List.of(), List.of(), Optional.of(told));
+            var side = new StoragePayloads.TagView(POS, Optional.empty(), ChestRole.MACHINE, ChestFilter.rules(List.of()), 0, "", false, List.of(COAL),
+                    List.of(new com.wrights.logistics.SideTag(1, 1, ChestRole.DUMP, told, null, null, null), new com.wrights.logistics.SideTag(2, 2, ChestRole.SUPPLY)));
+            assertEquals(List.of(whole, side), sent(StoragePayloads.Tags.STREAM_CODEC, new StoragePayloads.Tags(List.of(whole, side))).tags());
+        }
+        for (var ask : List.of(StoragePayloads.TakingEdit.all(at(3), 0, true), StoragePayloads.TakingEdit.all(at(3), 2, false), StoragePayloads.TakingEdit.waits(at(3), 1, 64),
+                StoragePayloads.TakingEdit.leaves(at(3), 1, 9), StoragePayloads.TakingEdit.waits(at(3), 1, ChestFilter.Rule.takeTag(ORES), 7))) {
+            assertEquals(ask, sent(StoragePayloads.TakingEdit.STREAM_CODEC, ask));
+        }
+        // A number no player could set is held within what one can.
+        int most = sent(StoragePayloads.TakingEdit.STREAM_CODEC, StoragePayloads.TakingEdit.waits(at(3), 1, Integer.MAX_VALUE)).count();
+        assertTrue(most > 0 && most < Integer.MAX_VALUE, "It came as " + most);
+        assertEquals(0, sent(StoragePayloads.TakingEdit.STREAM_CODEC, StoragePayloads.TakingEdit.waits(at(3), 1, -4)).count());
+    }
+
     @Test
     void theLabelOfAnOpenChestArrives() {
         var label = new StoragePayloads.OpenLabel(7, at(3), ChestRole.SUPPLY, "Tools", false, 4, Optional.of(IRON), Optional.of(COAL));

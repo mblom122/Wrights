@@ -162,7 +162,7 @@ public final class StorageBoard {
 
     /** The row of a tag, with what the index last saw in the chest. */
     public static Row row(ChestTag chest, StorageIndex.Entry seen, ResourceLocation block) {
-        return new Row(chest.pos(), chest.role(), chest.filter(), chest.priority(), chest.name(), block,
+        return new Row(chest.pos(), chest.role(), chest.sided() ? chest.filter() : chest.tags().getFirst().filter(), chest.priority(), chest.name(), block,
                 Math.max(0, seen.slots() - seen.emptySlots()), seen.slots(), seen.reachable()).sides(chest.parts());
     }
 

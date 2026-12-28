@@ -249,4 +249,22 @@ class ChestTagTest {
         data.put("fuel", odd);
         assertEquals(List.of(COAL, DIRT), ChestTag.loadFuel(data));
     }
+
+    /** What a whole chest that is emptied gives is kept apart from what routes put in it, through saving and another role. */
+    @Test
+    void whatAWholeChestGivesIsSavedByItself() {
+        ChestTag old = tagged(ChestRole.DUMP, ChestFilter.any());
+        assertTrue(!old.save().contains("out") && old.tags().getFirst().filter().everything());
+        ChestTag told = old.edit(0, one -> one.withFilter(one.filter().withRules(TWO_RULES)));
+        assertEquals(TWO_RULES, told.out().rules());
+        assertEquals(old.filter(), told.filter());
+        assertEquals(told, ChestTag.load(told.save()));
+        assertEquals(TWO_RULES, told.view(told.tags().getFirst()).filter().rules());
+        assertEquals(TWO_RULES, told.withName("Sand").out().rules());
+        // Sent to the client and back, with the whole block's tag as it is shown.
+        var view = com.wrights.network.StoragePayloads.TagView.of(told);
+        assertEquals(TWO_RULES, view.tags().getFirst().filter().rules());
+        assertEquals(TWO_RULES, view.view(view.tags().getFirst()).filter().rules());
+        assertEquals(TWO_RULES, view.view(view.tags().getFirst()).tags().getFirst().filter().rules());
+    }
 }

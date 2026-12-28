@@ -105,6 +105,7 @@ public final class BlueprintNetwork {
         // 44: The Tidy page has one switch for tidying and one for filling, and one reason more why something stays.
         // 44: A route or a rule can wait because no side of a block takes the item.
         // 45: A list to pick an item from asks how many of each the player has stored.
+        // 45: A rule says how long it waits, whether it takes everything, and what comes first in its list.
         PayloadRegistrar registrar = event.registrar("45");
         PortPayloads.register(registrar);
         TidyPayloads.register(registrar);
@@ -292,6 +293,8 @@ public final class BlueprintNetwork {
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.fuel((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.SetAmount.TYPE, StoragePayloads.SetAmount.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.amount((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.TakingEdit.TYPE, StoragePayloads.TakingEdit.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.taking((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.SortAsk.TYPE, StoragePayloads.SortAsk.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.sort((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.PageAsk.TYPE, StoragePayloads.PageAsk.STREAM_CODEC,

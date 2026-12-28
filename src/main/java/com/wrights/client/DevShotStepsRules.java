@@ -39,6 +39,8 @@ final class DevShotStepsRules {
                     over("a locked type", "role/machine"),
                     tap("a click on it", "role/machine"),
                     move("closed", () -> Minecraft.getInstance().setScreen(null)))));
+            steps.put("rules_list_scale" + scale, DevShotWalk.at(scale, "rules_list_scale" + scale, 14, DevShotStepsRules::scene, () -> Minecraft.getInstance().setScreen(TagPage.screen(at("dump chest"))), DevShotStepsRules::lists));
+            steps.put("rules_sign_scale" + scale, DevShotWalk.at(scale, "rules_sign_scale" + scale, 16, DevShotStepsRules::scene, () -> { }, DevShotStepsRules::signs));
             steps.put("rules_hud_scale" + scale, DevShotWalk.at(scale, "rules_hud_scale" + scale, 16, DevShotStepsRules::scene, WrightsClientState::enterStorage, DevShotStepsRules::world));
         }
     }
@@ -137,6 +139,90 @@ final class DevShotStepsRules {
                 tap("the furnace in Storage", "chest/" + at("furnace").toShortString()),
                 move("Logistics", () -> game.setScreen(MainMenu.at("logistics"))),
                 move("closed", () -> game.setScreen(null)));
+    }
+
+    private static void rule(String chest, StoragePayloads.RuleEdit ask) {
+        PacketDistributor.sendToServer(ask);
+        WrightsMod.LOGGER.info("QA rules: {} is asked for {}", chest, ask);
+    }
+
+    private static GlobalPos where(String chest) {
+        return GlobalPos.of(Minecraft.getInstance().level.dimension(), at(chest));
+    }
+
+    private static void take(String chest, int part, String... items) {
+        for (String item : items) {
+            rule(chest, StoragePayloads.RuleEdit.add(where(chest), com.wrights.logistics.ChestFilter.Rule.take(ResourceLocation.withDefaultNamespace(item))).on(part));
+        }
+    }
+
+    /** The list of each type of rule, with its numbers: what is taken out, what is put in, and what a chest stores. */
+    private static List<Move> lists() {
+        Minecraft game = Minecraft.getInstance();
+        return List.of(
+                over("Empty it takes everything. Right away under the pointer", "fetch/now"),
+                over("Wait for under the pointer", "fetch/wait"),
+                tap("it waits for a stack", "fetch/wait"),
+                over("the number under the pointer", "fetch/count/value"),
+                tap("the number is typed", "fetch/count/value"),
+                tap("raw iron is picked, and the list is there", "bag/13"),
+                tap("and coal", "bag/9"),
+                tap("and ingots", "bag/17"),
+                tap("and gold", "bag/19"),
+                over("a line under the pointer", "slot/1"),
+                over("what it waits for under the pointer", "wait/1/value"),
+                tap("the second line is picked", "slot/1"),
+                tap("right away for it", "pick/now"),
+                tap("eight more stay", "leave/1/more"),
+                tap("the first line", "slot/0"),
+                tap("is never taken", "flip"),
+                over("Everything under the pointer", "all"),
+                tap("Everything", "all"),
+                over("the remembered picks under the pointer", "picks"),
+                tap("Never take", "except"),
+                tap("and back", "back"),
+                tap("My picks again", "picks"),
+                move("a long list", () -> take("dump chest", 0, "sand", "dirt", "gravel", "clay_ball", "oak_log", "birch_log", "redstone", "lapis_lazuli")),
+                move("its end", () -> DevShotWalk.roll(260, 140, -12)),
+                move("a chest for Supply", () -> game.setScreen(TagPage.screen(at("supply")))),
+                tap("with a pick", "bag/9"),
+                move("a chest that is kept filled", () -> game.setScreen(TagPage.screen(at("request")))),
+                tap("with one more", "bag/13"),
+                over("Keep under the pointer", "keep/0/value"),
+                move("a storage chest", () -> game.setScreen(TagPage.screen(at("anything")))),
+                tap("with a list of its own", "mode/pick"),
+                move("of three", () -> take("anything", 0, "stone", "coal", "sand")),
+                tap("the second is picked", "slot/1"),
+                move("the furnace runs", () -> {
+                    PacketDistributor.sendToServer(new StoragePayloads.SetRole(at("furnace"), ChestRole.MACHINE));
+                    game.setScreen(TagPage.screen(at("furnace")));
+                }),
+                tap("on raw iron", "bag/13"),
+                tap("its fuel", "into/fuel"),
+                tap("what it makes may wait", "fetch/wait"),
+                move("closed", () -> game.setScreen(null)));
+    }
+
+    /** The signs over the blocks: a star for everything, else the first item of each rule. The controller is in the hand and Storage mode is off. */
+    private static List<Move> signs() {
+        return List.of(
+                move("a furnace and a Dump Chest without items", () -> {
+                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.add(at("furnace"), ChestRole.REQUEST, 2));
+                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.add(at("furnace"), ChestRole.REQUEST, 16));
+                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.add(at("furnace"), ChestRole.DUMP, 1));
+                    DevShotStepsChests.look(-0.5D, 0.5D, 10.0F);
+                }),
+                move("with raw iron, coal and everything", () -> {
+                    amount(1, "raw_iron", 64);
+                    amount(2, "coal", 16);
+                }),
+                move("ingots only, and a list for the chest", () -> {
+                    take("furnace", 3, "iron_ingot", "gold_ingot");
+                    take("dump chest", 0, "sand", "diamond", "cobblestone");
+                }),
+                move("the chests further back", () -> DevShotStepsChests.look(0.5D, 4.0D, 10.0F)),
+                move("from the side", () -> DevShotStepsChests.look(3.5D, 1.5D, 20.0F)),
+                move("a chest looked at from far away", () -> DevShotStepsChests.look(-4.0D, -1.5D, 6.0F)));
     }
 
     private static void pick(ChestRole role) {

@@ -27,10 +27,16 @@ import net.minecraft.world.item.Items;
  * in it changes by itself.
  */
 public final class MachineFeed {
-    /** What a machine has made is fetched when it has not grown for this long, however little it is. */
-    static final int WAIT_TICKS = 600;
+    /** What lies there is fetched when nothing more of it has come for this long, also when it is less than the player wants to wait for. */
+    static final int WAIT_TICKS = 1200;
+    /** For {@link #due}: what the block's own tags give to whatever takes it. */
+    static final int OWN = 0;
+    /** What they give to a block that asks for it. */
+    static final int ASKED = -1;
+    /** What they give to a route of the player's. */
+    static final int ROUTE = -2;
 
-    /** How much of an item lay in a machine's output when the planner last looked, and since when it has been that much. */
+    /** How much of an item lay there when the planner last looked, and since when it has been that much. */
     private record Sat(int count, long since) {
     }
 
@@ -55,19 +61,50 @@ public final class MachineFeed {
     }
 
     /**
-     * Whether what the machine has made of this item is worth a flight now: a load for the wright or half a stack,
-     * whichever is less, or it has stopped growing. So a wright does not fly for each single thing a furnace makes.
+     * Whether it is time to fetch this: as many lie there as the player wants to wait for, or no more of it has come for
+     * {@link #WAIT_TICKS}. So what a furnace has made is not left there for good because it ran out of ore.
      *
-     * @param sides the sides a route takes it through, or 0 for the block's own tags
+     * @param sides the sides a route takes it through, {@link #OWN} or {@link #ASKED}
+     * @param wait  what the player set; 1 is right away
      */
-    static boolean worth(GlobalPos machine, int sides, Item item, int count, int carry, long now) {
-        Map<Item, Sat> seen = SAT.computeIfAbsent(new Out(machine, sides), key -> new java.util.HashMap<>());
+    static boolean due(GlobalPos block, int sides, Item item, int count, int wait, long now) {
+        if (count <= 0) {
+            return false;
+        }
+        Out out = new Out(block, sides);
+        if (count >= wait) {
+            Map<Item, Sat> seen = SAT.get(out);
+            if (seen != null && seen.remove(item) != null && seen.isEmpty()) {
+                SAT.remove(out);
+            }
+            return true;
+        }
+        Map<Item, Sat> seen = SAT.computeIfAbsent(out, key -> new java.util.HashMap<>());
         Sat sat = seen.get(item);
         if (sat == null || sat.count() != count || sat.since() > now) {
             sat = new Sat(count, now);
             seen.put(item, sat);
         }
-        return count >= Math.min(Math.max(1, carry), Math.max(1, item.getDefaultMaxStackSize() / 2)) || now - sat.since() >= WAIT_TICKS;
+        return now - sat.since() >= WAIT_TICKS;
+    }
+
+    /** Forgets how long kinds have lain there that do not lie there any more. */
+    static void only(GlobalPos block, int sides, Set<Item> there) {
+        Map<Item, Sat> seen = SAT.get(new Out(block, sides));
+        if (seen != null && seen.keySet().retainAll(there) && seen.isEmpty()) {
+            SAT.remove(new Out(block, sides));
+        }
+    }
+
+    /**
+     * Whether one more wright is worth sending while others are on their way for the same: only when a whole load is left for
+     * it. The first takes all there is when it comes, so a furnace never has a wright flying for each thing it makes.
+     *
+     * @param coming how many the wrights on their way will take
+     * @param left   how many lie there besides
+     */
+    static boolean another(Item item, int coming, int left, int carry) {
+        return left > 0 && (coming <= 0 || left >= Math.min(Math.max(1, carry), Math.max(1, item.getDefaultMaxStackSize() / 2)));
     }
 
     /**
@@ -189,16 +226,11 @@ public final class MachineFeed {
     @Nullable
     static HaulPlanner.Move fetch(HaulRound round, int carry) {
         ServerLevel level = round.level;
-        long now = level.getGameTime();
         for (ChestTag machine : round.usable(ChestRole.MACHINE)) {
-            Map<Item, Integer> made = SideWork.out(level, machine, false);
-            if (made.isEmpty()) {
-                SAT.remove(new Out(machine.pos(), 0));
-            }
-            for (Map.Entry<Item, Integer> held : made.entrySet()) {
-                int there = held.getValue() - round.book.taken(machine.pos(), held.getKey());
+            for (Map.Entry<Item, Integer> held : SideWork.ripe(level, machine).entrySet()) {
+                int coming = round.book.taken(machine.pos(), held.getKey());
                 // A kind that waits at the port because no chest took it is not fetched: more of it would only wait there too.
-                if (there <= 0 || round.waiting().contains(held.getKey()) || !worth(machine.pos(), 0, held.getKey(), held.getValue(), carry, now)) {
+                if (round.waiting().contains(held.getKey()) || !another(held.getKey(), coming, held.getValue() - coming, carry)) {
                     continue;
                 }
                 HaulPlanner.Target target = round.target(held.getKey(), Set.of(machine.pos()), null, machine.pos(), false);

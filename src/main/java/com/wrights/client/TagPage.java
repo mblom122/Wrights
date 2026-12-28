@@ -5,6 +5,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
 import org.jetbrains.annotations.Nullable;
@@ -38,11 +43,12 @@ import com.wrights.network.StoragePayloads.FuelEdit;
 import com.wrights.network.StoragePayloads.RuleEdit;
 import com.wrights.network.StoragePayloads.SetAmount;
 import com.wrights.network.StoragePayloads.SideEdit;
+import com.wrights.network.StoragePayloads.TakingEdit;
 
 /**
  * The settings of a tagged block. To the left the block itself, folded out, with its tags under it: a click on a side gives
- * it to the tag that is shown. To the right what that tag is for in one sentence, the items it is about and how many it keeps
- * of each. Items are named by dragging or clicking them in the player's inventory, from JEI, or from a list to search in;
+ * it to the tag that is shown. To the right what that tag is for in one sentence, and the list of the items it is about, each on
+ * a line with its numbers. What takes things out has a switch over the list: everything, or the player's picks. Items are named by dragging or clicking them in the player's inventory, from JEI, or from a list to search in;
  * none is used up. Every change is asked of the server, and the page shows what it answers.
  */
 final class TagPage implements MenuPage {
@@ -54,9 +60,22 @@ final class TagPage implements MenuPage {
     private static final int TAG_ROW = 17;
     private static final int X = 184;
     private static final int W = 272;
-    private static final int SLOT = 20;
-    private static final int COLUMNS = 13;
-    private static final int GRID_Y = 92;
+    /** The first of the lines over the list. */
+    private static final int TOP_Y = 79;
+    private static final int LINE_H = 14;
+    /** A line of the list. */
+    private static final int ROW = 15;
+    private static final int LIST_W = W - 8;
+    private static final int LIST_END = 171;
+    /** What goes for the picked item stands under the list. */
+    private static final int STRIP_Y = 174;
+    /** Where the numbers of a line are, counted from the left of the list. */
+    private static final int FIRST = 126;
+    private static final int LAST = 188;
+    private static final int NUMBER_W = 58;
+    private static final int DROP = 249;
+    /** "A stack" where no kind of item says how many that is. */
+    private static final int STACK = 64;
     private static final int BAG_X = X;
     private static final int BAG_Y = 193;
     private static final int BAG_CELL = 15;
@@ -98,6 +117,11 @@ final class TagPage implements MenuPage {
         /** The player's inventory: the hotbar first, then the rest. */
         List<ItemStack> carried();
 
+        /** How many of it are a full stack. */
+        default int stack(ResourceLocation item) {
+            return BuiltInRegistries.ITEM.get(item).getDefaultMaxStackSize();
+        }
+
         void send(CustomPacketPayload payload);
     }
 
@@ -133,7 +157,7 @@ final class TagPage implements MenuPage {
     private Named picked;
     /** The item tags of the picked item are shown to choose from. */
     private boolean kinds;
-    /** The item under the mouse, on its way from the inventory to the slots. */
+    /** The item under the mouse, on its way from the inventory to the list. */
     @Nullable
     private ItemStack held;
     @Nullable
@@ -267,13 +291,24 @@ final class TagPage implements MenuPage {
         return now;
     }
 
-    /** Whether the tag names items at all. A whole Dump or Supply chest is emptied of everything. */
+    /** Whether the tag has a list of items at all. */
     private static boolean names(SideTag tag) {
-        return switch (tag.role()) {
-            case REQUEST, MACHINE -> true;
-            case STORAGE -> tag.filter().mode() == ChestFilter.Mode.PICK;
-            case DUMP, SUPPLY -> tag.id() != 0;
-        };
+        return tag.role() != ChestRole.STORAGE || tag.filter().mode() == ChestFilter.Mode.PICK;
+    }
+
+    /** Whether the player chooses between everything and what they pick: only for what is taken out. */
+    private static boolean chooses(SideTag tag) {
+        return tag.role() == ChestRole.DUMP || tag.role() == ChestRole.SUPPLY;
+    }
+
+    /** Whether everything is taken now. */
+    private static boolean everything(SideTag tag) {
+        return chooses(tag) && tag.filter().everything();
+    }
+
+    /** Whether wrights come by themselves for something here, so that the player says how much must lie there first. */
+    private static boolean fetches(SideTag tag) {
+        return tag.role() == ChestRole.DUMP || tag.role() == ChestRole.MACHINE && tag.on(Direction.DOWN);
     }
 
     private static boolean counts(SideTag tag) {
@@ -299,6 +334,16 @@ final class TagPage implements MenuPage {
         return all;
     }
 
+    /** The lines of the list as they are shown: by name, but for a Storage chest, where the first that fits decides. */
+    private List<Named> listed(SideTag tag, boolean fuel) {
+        List<Named> all = named(tag, fuel);
+        if (tag.role() != ChestRole.STORAGE) {
+            all.sort(java.util.Comparator.comparing(one -> called(one.rule()), com.wrights.logistics.FilterSummary.BY_NAME));
+        }
+        // With everything the picks are only remembered. What is never taken still counts.
+        return everything(tag) ? all.stream().filter(one -> !one.rule().take()).toList() : all;
+    }
+
     private String called(Rule rule) {
         return rule.tag() ? world.say("menu.wrights.rule_all", world.tagName(rule.id())) : world.itemName(rule.id());
     }
@@ -309,20 +354,27 @@ final class TagPage implements MenuPage {
         Named old = named(tag, fuel).stream().filter(one -> one.rule().sameThing(rule)).findFirst().orElse(null);
         picked = old != null ? old : new Named(fuel, rule, 0, -1);
         kinds = false;
-        if (old != null) {
+        // With everything on, a click on something is the wish to pick: the server turns the picks on again, also for one that is there already.
+        if (old != null && !(everything(tag) && old.rule().take())) {
             return;
         }
         if (fuel) {
             desk.send(new FuelEdit(desk.at(), FuelEdit.ADD, Optional.of(rule.id()), tag.id()));
         } else if (tag.role() == ChestRole.REQUEST) {
-            count(tag, picked, rule.tag() ? 64 : stack(rule.id()));
+            count(tag, picked, stack(rule));
         } else {
             desk.send(RuleEdit.add(desk.at(), rule).on(tag.id()));
         }
     }
 
-    private static int stack(ResourceLocation item) {
-        return BuiltInRegistries.ITEM.get(item).getDefaultMaxStackSize();
+    /** A full stack of it: 64, 16 or 1. */
+    private int stack(Rule rule) {
+        return rule.tag() ? STACK : desk.stack(rule.id());
+    }
+
+    /** How many are kept of what is put in. Without a number of its own that is a full stack, and the page says how many that is. */
+    private int keeps(Named one) {
+        return one.count() > 0 ? one.count() : stack(one.rule());
     }
 
     private void drop(SideTag tag, Named one) {
@@ -406,15 +458,32 @@ final class TagPage implements MenuPage {
             }
             if (tag.on(Direction.DOWN)) {
                 all.append(" ").append(text("says_machine_out"));
+                waits(all, tag);
             }
             return all;
         }
-        List<String> takes = named.stream().filter(one -> one.rule().take()).map(one -> one.count() > 0 ? world.say("menu.wrights.tag_leaves", called(one.rule()), one.count()) : called(one.rule())).toList();
+        boolean everything = everything(tag);
+        List<String> takes = named.stream().filter(one -> one.rule().take() && !everything).map(one -> one.count() > 0 ? world.say("menu.wrights.tag_leaves", called(one.rule()), one.count()) : called(one.rule())).toList();
         List<String> nots = named.stream().filter(one -> !one.rule().take()).map(one -> called(one.rule())).toList();
-        String role = tag.role() == ChestRole.DUMP ? "says_dump" : "says_supply";
-        String what = takes.isEmpty() && nots.isEmpty() ? world.say("menu.wrights.tag_everything") : takes.isEmpty() ? world.say("menu.wrights.tag_all_but", list(nots))
-                : nots.isEmpty() ? list(takes) : world.say("menu.wrights.tag_but_not", list(takes), list(nots));
-        return text(role, what, where);
+        if (!everything && takes.isEmpty()) {
+            return text(tag.role() == ChestRole.DUMP ? "says_dump_none" : "says_supply_none");
+        }
+        int leave = tag.filter().taking().leave();
+        String all = leave > 0 ? world.say("menu.wrights.tag_everything_leaves", leave) : world.say("menu.wrights.tag_everything");
+        String what = everything ? nots.isEmpty() ? all : leave > 0 ? world.say("menu.wrights.tag_but_not", all, list(nots)) : world.say("menu.wrights.tag_all_but", list(nots)) : nots.isEmpty() ? list(takes) : world.say("menu.wrights.tag_but_not", list(takes), list(nots));
+        MutableComponent says = text(tag.role() == ChestRole.DUMP ? "says_dump" : "says_supply", what, where).copy();
+        if (tag.role() == ChestRole.DUMP) {
+            waits(says, tag);
+        }
+        return says;
+    }
+
+    /** "Waits for 64 first.", when it does not come right away. */
+    private static void waits(MutableComponent says, SideTag tag) {
+        int wait = tag.filter().taking().least();
+        if (wait > 1) {
+            says.append(" ").append(text("says_wait", wait));
+        }
     }
 
     /** That something the rule puts in cannot go in at any of its sides, and which sides take it. Null when all is well. */
@@ -477,15 +546,15 @@ final class TagPage implements MenuPage {
             }
         }
         if (names(tag)) {
-            slots(parts, tag);
-            details(parts, tag);
+            fetch(parts, tag);
+            over(parts, tag);
+            rows(parts, tag);
+            strip(parts, tag);
             if (kinds) {
                 kinds(parts, tag);
             } else {
                 bag(parts, tag);
             }
-        } else if (tag.role() != ChestRole.STORAGE) {
-            parts.wrapped(new Area(X, GRID_Y, W, 40), text("whole_" + tag.role().id()), 0.9F, HoloStyle.MUTED);
         }
         if (!kinds) {
             other(parts, tag);
@@ -778,94 +847,195 @@ final class TagPage implements MenuPage {
 
     // ------------------------------------------------------------------ its items
 
-    private Area grid(SideTag tag, boolean fuel) {
-        return tag.role() == ChestRole.MACHINE ? new Area(X, fuel ? GRID_Y + 33 : GRID_Y, COLUMNS * SLOT, SLOT) : new Area(X, tag.role() == ChestRole.STORAGE ? 109 : GRID_Y, COLUMNS * SLOT, 2 * SLOT);
+    /** Whether the list shows what a machine burns. */
+    private boolean fuel(SideTag tag) {
+        return tag.role() == ChestRole.MACHINE && fuels;
     }
 
-    private void slots(MenuParts parts, SideTag tag) {
-        slots(parts, tag, false);
-        if (tag.role() == ChestRole.MACHINE) {
-            slots(parts, tag, true);
-        }
+    /** Where the line is that says what the list is, right over it. */
+    private static int over(SideTag tag) {
+        return tag.role() == ChestRole.STORAGE || fetches(tag) ? TOP_Y + 16 : TOP_Y;
     }
 
-    private void slots(MenuParts parts, SideTag tag, boolean fuel) {
-        Area grid = grid(tag, fuel);
-        boolean machine = tag.role() == ChestRole.MACHINE;
-        List<Named> named = named(tag, fuel);
-        // A machine has two lists, and what is clicked goes to one of them: each says whether it is that one.
-        Component label = machine ? text((fuel ? "slots_fuel" : "slots_machine") + (fuels == fuel ? "_on" : "")) : text("slots_" + tag.role().id());
-        if (machine) {
-            parts.add("into/" + (fuel ? "fuel" : "feed"), new Area(X, grid.y() - 12, W - 8, 11), (draw, at, hover) -> {
-                draw.rect(at.x(), at.y() + 2, 7, 7, HoloStyle.EDGE);
-                draw.rect(at.x() + 1, at.y() + 3, 5, 5, fuels == fuel ? HoloStyle.CYAN : HoloStyle.PANEL_BOTTOM);
-                draw.text(label, at.x() + 11, at.y() + 2, at.w() - 12, 0.9F, fuels == fuel || hover ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
-            }).click(() -> fuels = fuel).tip(text(fuel ? "into_fuel_tip" : "into_feed_tip"));
-        } else {
-            parts.text(new Area(X, grid.y() - 10, W - 8, 9), label, 0.9F, HoloStyle.LIGHT_CYAN);
+    /** The list. An item can be dropped anywhere on it. */
+    private static Area view(SideTag tag) {
+        int y = over(tag) + 16;
+        return new Area(X, y, LIST_W, (LIST_END - y) / ROW * ROW);
+    }
+
+    /** One of the two lists of a machine: a click shows it, and an item dropped on it goes there. */
+    private static Area into(SideTag tag, boolean fuel) {
+        return new Area(fuel ? X + 62 : X, over(tag), 60, LINE_H);
+    }
+
+    /** A number that is read anew each time: the server may have answered since the page was listed. */
+    private IntSupplier live(SideTag tag, ToIntFunction<SideTag> number) {
+        return () -> {
+            SideTag now = now();
+            return number.applyAsInt(now == null ? tag : now);
+        };
+    }
+
+    private MenuNumber number(String id, int min, IntSupplier value, IntConsumer set) {
+        return new MenuNumber(id, "", null, min, MOST_KEPT, value, set);
+    }
+
+    /** When a wright comes for what lies there: right away, or when there is so much of it. */
+    private void fetch(MenuParts parts, SideTag tag) {
+        if (!fetches(tag)) {
+            return;
         }
-        // Always an empty slot at the end, so that it is seen where the next item goes.
-        int rows = Math.max(grid.h() / SLOT, Math.ceilDiv(named.size() + 1, COLUMNS));
-        int content = rows * SLOT;
-        int down = fuel ? 0 : Mth.clamp(scroll, 0, content - grid.h());
-        if (fuel) {
-            parts.clip(grid);
-        } else {
-            parts.scroll(grid, content, down, SLOT, value -> scroll = value / SLOT * SLOT);
-        }
-        boolean[] dead = fuel || tag.role() == ChestRole.REQUEST ? new boolean[named.size()] : FilterRules.neverReached(tag.filter().rules(), world::tagItems);
-        for (int i = 0; i < rows * COLUMNS; i++) {
-            Area cell = new Area(grid.x() + i % COLUMNS * SLOT, grid.y() + i / COLUMNS * SLOT - down, SLOT - 1, SLOT - 1);
-            if (i < named.size()) {
-                named(parts, tag, named.get(i), dead[i], cell, i);
-            } else {
-                parts.add("empty", cell, (draw, at, hover) -> draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM,
-                        held != null ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE)).tip(text("empty_tip"));
+        int wait = tag.filter().taking().least();
+        parts.text(new Area(X, TOP_Y + 3, 58, 9), text(tag.role() == ChestRole.DUMP ? "fetch" : "fetch_made"), 0.9F, HoloStyle.LIGHT_CYAN).tip(text("fetch_tip"));
+        parts.button("fetch/now", new Area(X + 60, TOP_Y, 62, LINE_H), text("right_away"), wait == 1, () -> waits(tag, 1)).tip(text("right_away_tip"));
+        parts.button("fetch/wait", new Area(X + 124, TOP_Y, 50, LINE_H), text("wait_for"), wait > 1, () -> {
+            if (wait == 1) {
+                waits(tag, STACK);
             }
+        }).tip(text("wait_for_tip"));
+        if (wait > 1) {
+            parts.small(new Area(X + 177, TOP_Y, NUMBER_W, LINE_H), number("fetch/count", 1, live(tag, now -> now.filter().taking().least()), value -> waits(tag, value)), WrightsUi.nudgeStep(), HoloStyle.TEXT, text("wait_for_tip"));
+            parts.button("fetch/stack", new Area(X + 238, TOP_Y, W - 238, LINE_H), text("stack"), wait == STACK, () -> waits(tag, STACK)).tip(text("stack_tip", STACK));
+        }
+    }
+
+    private void waits(SideTag tag, int count) {
+        desk.send(TakingEdit.waits(desk.at(), tag.id(), count));
+    }
+
+    /** The line over the list: the switch between everything and the picks, or which list it is, and what the numbers in it are. */
+    private void over(MenuParts parts, SideTag tag) {
+        int y = over(tag);
+        boolean everything = everything(tag);
+        if (chooses(tag)) {
+            parts.button("all", new Area(X, y, 68, LINE_H), Component.literal(StorageTags.EVERYTHING + " ").append(text("all")), everything, () -> all(tag, true)).tip(text("all_tip"));
+            parts.button("picks", new Area(X + 70, y, 52, LINE_H), text("picks"), !everything, () -> all(tag, false)).tip(text("picks_tip"));
+        } else if (tag.role() == ChestRole.MACHINE) {
+            for (boolean fuel : new boolean[] {false, true}) {
+                parts.button("into/" + (fuel ? "fuel" : "feed"), into(tag, fuel), text(fuel ? "into_fuel" : "into_feed"), fuels == fuel, () -> {
+                    fuels = fuel;
+                    forget();
+                }).tip(text(fuel ? "into_fuel_tip" : "into_feed_tip"));
+            }
+        } else {
+            parts.text(new Area(X, y + 4, LIST_W - (tag.role() == ChestRole.STORAGE ? 0 : 80), 9), text("slots_" + tag.role().id()), 0.9F, HoloStyle.LIGHT_CYAN);
+        }
+        if (tag.role() == ChestRole.DUMP && !everything) {
+            head(parts, FIRST, y, "wait_for", "wait_one_tip");
+        }
+        if (tag.role() != ChestRole.STORAGE) {
+            head(parts, LAST, y, tag.brings() ? "keep" : "leave", tag.brings() ? "keep_tip" : "leave_tip");
+        }
+    }
+
+    private static void head(MenuParts parts, int x, int y, String key, String tip) {
+        parts.centered(new Area(X + x, y + 5, NUMBER_W, 8), text(key), 0.8F, HoloStyle.LIGHT_CYAN).tip(text(tip));
+    }
+
+    private void all(SideTag tag, boolean next) {
+        if (everything(tag) != next) {
+            forget();
+            desk.send(TakingEdit.all(desk.at(), tag.id(), next));
+        }
+    }
+
+    private void rows(MenuParts parts, SideTag tag) {
+        Area view = view(tag);
+        boolean fuel = fuel(tag);
+        boolean everything = everything(tag);
+        List<Named> named = listed(tag, fuel);
+        parts.add("list", view, (draw, at, hover) -> draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM,
+                held != null ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE)).tip(text(everything ? "empty_all_tip" : "empty_tip"));
+        if (named.isEmpty() && !everything) {
+            parts.wrapped(new Area(X + 8, view.y() + 8, view.w() - 16, view.h() - 12), text(chooses(tag) ? "list_none_out" : "list_none"), 0.9F, HoloStyle.MUTED);
+        }
+        int first = everything ? 1 : 0;
+        int content = (first + named.size()) * ROW;
+        scroll = Mth.clamp(scroll, 0, Math.max(0, content - view.h()));
+        parts.scroll(view, content, scroll, ROW, value -> scroll = value / ROW * ROW);
+        if (everything) {
+            Area line = new Area(X + 1, view.y() - scroll, LAST - 4, LINE_H);
+            parts.add("everything", line, (draw, at, hover) -> {
+                draw.framed(at.x(), at.y(), view.w() - 2, at.h(), 2, HoloStyle.ITEM_TOP, HoloStyle.ITEM_BOTTOM, HoloStyle.EDGE);
+                draw.text(Component.literal(StorageTags.EVERYTHING), at.x() + 4, at.y() + 3, 10, 1F, StorageTags.STAR);
+                draw.text(text("all"), at.x() + 17, at.y() + 3, at.w() - 18, 1F, HoloStyle.TEXT);
+            }).tip(text("all_tip"));
+            parts.small(new Area(X + LAST, line.y(), NUMBER_W, 13), number("all/leave", 0, live(tag, now -> now.filter().taking().leave()), value -> desk.send(TakingEdit.leaves(desk.at(), tag.id(), value))),
+                    WrightsUi.nudgeStep(), HoloStyle.TEXT, text("leave_tip"));
+        }
+        boolean[] dead = fuel || tag.role() == ChestRole.REQUEST || everything ? null : FilterRules.neverReached(tag.filter().rules(), world::tagItems);
+        for (int i = 0; i < named.size(); i++) {
+            Named one = named.get(i);
+            row(parts, tag, one, dead != null && dead[one.index()], view.y() + (first + i) * ROW - scroll, i);
         }
         parts.clip(null);
     }
 
-    private void named(MenuParts parts, SideTag tag, Named one, boolean dead, Area cell, int i) {
+    /** One item of the list: its picture and its name, what is set for it, and a cross that takes it off. */
+    private void row(MenuParts parts, SideTag tag, Named one, boolean dead, int y, int i) {
+        Rule rule = one.rule();
         boolean on = one.same(picked);
-        String name = called(one.rule());
-        MutableComponent tip = Component.literal(name);
+        boolean waits = tag.role() == ChestRole.DUMP && rule.take();
+        boolean counts = counts(tag) && rule.take();
+        String name = called(rule);
+        int room = (waits ? FIRST : counts || !rule.take() ? LAST : DROP) - 4;
+        MenuParts.Part line = parts.add((one.fuel() ? "fuel/" : "slot/") + i, new Area(X + 1, y, room, LINE_H), (draw, at, hover) -> {
+            draw.framed(at.x(), at.y(), LIST_W - 2, at.h(), 2, on ? HoloStyle.ITEM_ON_TOP : HoloStyle.ITEM_TOP, on ? HoloStyle.ITEM_ON_BOTTOM : HoloStyle.ITEM_BOTTOM,
+                    on ? HoloStyle.CYAN : !rule.take() ? MenuParts.BAD : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
+            draw.item(StorageTool.ruleIcon(rule), at.x() + 8, at.y() + 7, 12);
+            draw.text(draw.cut(name, at.w() - 18, 0.9F), at.x() + 17, at.y() + 4, at.w() - 18, 0.9F, !rule.take() ? MenuParts.BAD : dead ? HoloStyle.MUTED : HoloStyle.TEXT);
+            if (!rule.take()) {
+                draw.centered(text("never"), X + LAST + NUMBER_W / 2F, at.y() + 4, NUMBER_W, 0.9F, MenuParts.BAD);
+            }
+        }).tip(tip(tag, one, dead));
+        if (!everything(tag)) {
+            line.click(() -> {
+                // A new item is picked already, so a click on it must not let go of it.
+                picked = one;
+                kinds = false;
+            });
+        }
+        if (waits) {
+            Area cell = new Area(X + FIRST, y, NUMBER_W, 13);
+            int wait = tag.filter().taking().least(rule);
+            if (wait == 1) {
+                parts.button("wait/" + i, cell, text("right_away"), false, () -> waits(tag, one, stack(rule))).tip(text("wait_one_tip"));
+            } else {
+                // One that waits as the rule says is paler than one with a number of its own.
+                parts.small(cell, number("wait/" + i, 1, live(tag, now -> now.filter().taking().least(rule)), value -> waits(tag, one, value)), WrightsUi.nudgeStep(),
+                        tag.filter().taking().waits().containsKey(rule) ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN, text("wait_one_tip"));
+            }
+        }
+        if (counts) {
+            boolean brings = tag.brings();
+            parts.small(new Area(X + LAST, y, NUMBER_W, 13), number((brings ? "keep/" : "leave/") + i, brings ? 1 : 0, live(tag, now -> {
+                Named fresh = named(now, one.fuel()).stream().filter(one::same).findFirst().orElse(one);
+                return brings ? keeps(fresh) : fresh.count();
+            }), value -> count(tag, one, value)), WrightsUi.nudgeStep(), HoloStyle.TEXT, text(brings ? "keep_tip" : "leave_tip"));
+        }
+        parts.button("drop/" + i, new Area(X + DROP, y, 13, 13), Component.literal("\u00D7"), false, () -> drop(tag, one)).tip(text("drop_tip", name));
+    }
+
+    private void waits(SideTag tag, Named one, int count) {
+        desk.send(TakingEdit.waits(desk.at(), tag.id(), one.rule(), count));
+    }
+
+    /** All that is set for an item, in words. */
+    private Component tip(SideTag tag, Named one, boolean dead) {
+        MutableComponent tip = Component.literal(called(one.rule()));
         if (!one.rule().take()) {
             tip.append("\n").append(text("not_tip"));
         } else if (counts(tag)) {
-            tip.append("\n").append(kept(tag, one));
+            if (tag.role() == ChestRole.DUMP) {
+                int wait = tag.filter().taking().least(one.rule());
+                tip.append("\n").append(wait == 1 ? text("fetched_now") : text("fetched_at", wait));
+            }
+            tip.append("\n").append(tag.brings() ? text("keeps", keeps(one)) : one.count() > 0 ? text("leaves_behind", one.count()) : text("leaves_none"));
         }
         if (dead) {
             tip.append("\n").append(Component.translatable("menu.wrights.rule_never"));
         }
-        parts.add((one.fuel() ? "fuel/" : "slot/") + i, cell, (draw, at, hover) -> {
-            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ITEM_ON_TOP : HoloStyle.ITEM_TOP, on ? HoloStyle.ITEM_ON_BOTTOM : HoloStyle.ITEM_BOTTOM,
-                    on ? HoloStyle.CYAN : !one.rule().take() ? MenuParts.BAD : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
-            draw.item(StorageTool.ruleIcon(one.rule()), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 15);
-            MenuParts.overItems(draw, () -> {
-                if (one.rule().tag()) {
-                    draw.text(Component.literal("#"), at.x() + 2, at.y() + 1, 6, 0.8F, HoloStyle.NOTE);
-                }
-                if (!one.rule().take()) {
-                    draw.line(at.x() + 3, at.y() + 3, at.x() + at.w() - 3, at.y() + at.h() - 3, 1.5F, MenuParts.BAD);
-                }
-                if (one.count() > 0) {
-                    Component many = Component.literal(StoragePage.shortCount(one.count()));
-                    float wide = Math.min(at.w() - 2, draw.font.width(many) * 0.75F);
-                    draw.text(many, at.x() + at.w() - 1 - wide, at.y() + at.h() - 7, wide, 0.75F, HoloStyle.TEXT);
-                }
-            });
-        }).click(() -> {
-            // A new item is picked already, so a click on it must not let go of it.
-            picked = one;
-            kinds = false;
-        }).tip(tip);
-    }
-
-    /** "Keeps 32 there", "Leaves 8 behind". */
-    private static Component kept(SideTag tag, Named one) {
-        boolean brings = tag.brings();
-        return one.count() > 0 ? text(brings ? "keeps" : "leaves_behind", one.count()) : text(brings ? "keeps_stack" : "leaves_none");
+        return tip;
     }
 
     /** What to do when no item is picked: add the first one, or with some in the list that clicks go to, pick one of them. */
@@ -876,46 +1046,50 @@ final class TagPage implements MenuPage {
         return tag.role() == ChestRole.STORAGE ? "pick_help_storage" : tag.brings() ? "pick_help" : "pick_help_out";
     }
 
-    /** The slot that is picked: its number, whether it is taken or not, and its place. */
-    private void details(MenuParts parts, SideTag tag) {
-        Named one = picked == null ? null : named(tag, picked.fuel()).stream().filter(picked::same).findFirst().orElse(null);
-        boolean storage = tag.role() == ChestRole.STORAGE;
+    /** Under the list: what else can be set for the item that is picked. With everything, what is never taken and how many picks are remembered. */
+    private void strip(MenuParts parts, SideTag tag) {
+        int y = STRIP_Y;
+        if (everything(tag)) {
+            parts.button("except", new Area(X, y, 86, ROW), text("except"), false, this::except).tip(text("except_tip"))
+                    .lock(tag.filter().rules().size() >= ChestFilter.MAX_RULES ? text("full", ChestFilter.MAX_RULES) : null);
+            long kept = tag.filter().rules().stream().filter(Rule::take).count();
+            parts.text(new Area(X + 92, y + 4, W - 92, 9), kept == 0 ? text("all_line") : text(kept == 1 ? "remembered_one" : "remembered", kept), 0.9F, HoloStyle.MUTED).tip(text("picks_tip"));
+            return;
+        }
+        Named one = picked == null || picked.fuel() != fuel(tag) ? null : named(tag, picked.fuel()).stream().filter(picked::same).findFirst().orElse(null);
         if (one == null) {
-            parts.wrapped(new Area(X, storage ? 158 : 152, W, 20), text(help(tag, fuels)), 0.9F, HoloStyle.MUTED);
+            parts.wrapped(new Area(X, y + 3, W, 11), text(help(tag, fuels)), 0.9F, HoloStyle.MUTED);
             return;
         }
         Rule rule = one.rule();
         String name = called(rule);
-        parts.name(new Area(X, 155, storage ? 180 : 96, 9), name, 1F, HoloStyle.TEXT).tip(Component.literal(name));
-        if (counts(tag) && rule.take()) {
-            parts.text(new Area(X + 100, 155, 74, 9), text(!tag.brings() ? "leave" : one.count() == 0 ? "keep_stack" : "keep"), 0.9F, HoloStyle.LIGHT_CYAN).tip(text(tag.brings() ? "keep_tip" : "leave_tip"));
-            boolean request = tag.role() == ChestRole.REQUEST;
-            parts.count(X + 174, 150, new MenuNumber("amount", "", null, request ? 1 : 0, MOST_KEPT, () -> current(one), value -> count(tag, one, value)), WrightsUi.nudgeStep());
-        }
-        int y = 172;
         boolean ruled = one.index() >= 0;
         // Only what names one item can be widened, and a whole Request chest asks for items by name.
         Component stays = one.fuel() ? text("kinds_fuel") : rule.tag() ? text("kinds_is") : tag.role() == ChestRole.REQUEST && tag.id() == 0 ? text("kinds_whole") : !rule.take() ? text("kinds_not") : null;
-        parts.button("kinds", new Area(X, y, 96, 18), text("kinds"), kinds, () -> kinds = !kinds).tip(text("kinds_tip", name)).lock(stays);
+        parts.button("kinds", new Area(X, y, 94, ROW), text("kinds"), kinds, () -> kinds = !kinds).tip(text("kinds_tip", name)).lock(stays);
         if (ruled) {
-            parts.button("flip", new Area(X + 99, y, 56, 18), text(rule.take() ? "takes" : "never"), !rule.take(), () -> {
+            parts.button("flip", new Area(X + 97, y, 52, ROW), text(rule.take() ? "takes" : "never"), !rule.take(), () -> {
                 picked = new Named(false, rule.flipped(), 0, one.index());
                 desk.send(RuleEdit.flip(desk.at(), one.index()).on(tag.id()));
             }).tip(text(rule.take() ? "takes_tip" : "never_tip", name));
         }
-        if (ruled && tag.filter().rules().size() > 1) {
-            parts.button("sooner", new Area(X + 158, y, 20, 18), Component.literal("<"), false, () -> desk.send(RuleEdit.move(desk.at(), one.index(), one.index() - 1).on(tag.id())))
-                    .tip(text("sooner_tip")).lock(one.index() == 0 ? Component.translatable("menu.wrights.rule_first") : null);
-            parts.button("later", new Area(X + 181, y, 20, 18), Component.literal(">"), false, () -> desk.send(RuleEdit.move(desk.at(), one.index(), one.index() + 1).on(tag.id())))
-                    .tip(text("later_tip")).lock(one.index() == tag.filter().rules().size() - 1 ? Component.translatable("menu.wrights.rule_last") : null);
+        if (tag.role() == ChestRole.STORAGE) {
+            if (tag.filter().rules().size() > 1) {
+                parts.button("sooner", new Area(X + 152, y, 20, ROW), Component.literal("\u25B2"), false, () -> desk.send(RuleEdit.move(desk.at(), one.index(), one.index() - 1).on(tag.id())))
+                        .tip(text("sooner_tip")).lock(one.index() == 0 ? Component.translatable("menu.wrights.rule_first") : null);
+                parts.button("later", new Area(X + 175, y, 20, ROW), Component.literal("\u25BC"), false, () -> desk.send(RuleEdit.move(desk.at(), one.index(), one.index() + 1).on(tag.id())))
+                        .tip(text("later_tip")).lock(one.index() == tag.filter().rules().size() - 1 ? Component.translatable("menu.wrights.rule_last") : null);
+            }
+        } else if (rule.take()) {
+            int stack = stack(rule);
+            if (tag.role() == ChestRole.DUMP) {
+                int wait = tag.filter().taking().least(rule);
+                parts.button("pick/now", new Area(X + 152, y, 62, ROW), text("right_away"), wait == 1, () -> waits(tag, one, 1)).tip(text("right_away_tip"));
+                parts.button("pick/stack", new Area(X + 217, y, W - 217, ROW), text("wait_stack"), wait == stack && wait > 1, () -> waits(tag, one, stack)).tip(text("wait_stack_tip", stack));
+            } else if (tag.brings()) {
+                parts.button("pick/stack", new Area(X + 217, y, W - 217, ROW), text("stack"), keeps(one) == stack, () -> count(tag, one, stack)).tip(text("keep_stack_tip", stack));
+            }
         }
-        parts.button("drop", new Area(X + 204, y, W - 204 - 4, 18), text("drop"), false, () -> drop(tag, one)).tip(text("drop_tip", name));
-    }
-
-    /** The number as it is now: the server may have answered since the page was listed. */
-    private int current(Named one) {
-        SideTag tag = now();
-        return tag == null ? one.count() : named(tag, one.fuel()).stream().filter(one::same).mapToInt(Named::count).findFirst().orElse(0);
     }
 
     /** The item tags of the picked item, in the place of the inventory. */
@@ -942,7 +1116,7 @@ final class TagPage implements MenuPage {
     /** The inventory as it lies: the hotbar at the bottom. Nothing leaves it. */
     private void bag(MenuParts parts, SideTag tag) {
         List<ItemStack> carried = desk.carried();
-        boolean fuel = tag.role() == ChestRole.MACHINE && fuels;
+        boolean fuel = fuel(tag);
         Component full = full(tag, fuel);
         List<Named> named = named(tag, fuel);
         for (int i = 0; i < 36; i++) {
@@ -963,7 +1137,7 @@ final class TagPage implements MenuPage {
                         held = stack.copyWithCount(1);
                         heldFrom = cell;
                     }
-                }).tip(stack.getHoverName().copy().append("\n").append(text("bag_tip"))).lock(full);
+                }).tip(stack.getHoverName().copy().append("\n").append(text(everything(tag) ? "bag_all_tip" : "bag_tip"))).lock(full);
             }
         }
     }
@@ -977,10 +1151,10 @@ final class TagPage implements MenuPage {
             return;
         }
         boolean machine = tag.role() == ChestRole.MACHINE;
-        if (machine && grid(tag, true).has(x, y)) {
-            put(tag, true, stack);
-        } else if (grid(tag, false).has(x, y)) {
-            put(tag, false, stack);
+        if (machine && into(tag, !fuels).has(x, y)) {
+            put(tag, !fuels, stack);
+        } else if (view(tag).has(x, y)) {
+            put(tag, machine && fuels, stack);
         } else if (heldFrom != null && heldFrom.has(x, y)) {
             // Let go where it was taken: that is a click.
             put(tag, machine && fuels, stack);
@@ -995,9 +1169,11 @@ final class TagPage implements MenuPage {
             return Map.of();
         }
         Map<Area, java.util.function.Consumer<ItemStack>> spots = new java.util.LinkedHashMap<>();
-        spots.put(grid(tag, false), stack -> put(now(), false, stack));
+        boolean fuel = fuel(tag);
+        spots.put(view(tag), stack -> put(now(), fuel, stack));
         if (tag.role() == ChestRole.MACHINE) {
-            spots.put(grid(tag, true), stack -> put(now(), true, stack));
+            // The other list can be dropped on too, without showing it first.
+            spots.put(into(tag, !fuel), stack -> put(now(), !fuel, stack));
         }
         return spots;
     }
@@ -1007,7 +1183,7 @@ final class TagPage implements MenuPage {
         int x = BAG_X + 9 * BAG_CELL + 8;
         int w = X + W - x;
         if (names(tag)) {
-            boolean fuel = tag.role() == ChestRole.MACHINE && fuels;
+            boolean fuel = fuel(tag);
             parts.button("search", new Area(x, BAG_Y, w, 18), text("search"), false, () -> search(fuel, false)).tip(text("search_tip"));
             parts.button("groups", new Area(x, BAG_Y + 20, w, 18), text("groups"), false, () -> search(fuel, true)).tip(text("groups_tip"))
                     .lock(fuel ? text("kinds_fuel") : tag.role() == ChestRole.REQUEST && tag.id() == 0 ? text("kinds_whole") : null);
@@ -1028,19 +1204,30 @@ final class TagPage implements MenuPage {
     }
 
     private void search(boolean fuel, boolean groups) {
+        choose(groups, fuel ? "search_fuel" : "search_title", fuel ? ChestTag.MAX_FUELS : ChestFilter.MAX_RULES, tag -> everything(tag) ? List.of() : named(tag, fuel), (tag, rule) -> add(tag, fuel, rule));
+    }
+
+    /** Items that are never taken, whatever else is. */
+    private void except() {
+        choose(false, "search_except", ChestFilter.MAX_RULES, tag -> named(tag, false).stream().filter(one -> !one.rule().take()).toList(),
+                (tag, rule) -> desk.send((rule.tag() ? RuleEdit.notTag(desk.at(), rule.id()) : RuleEdit.notThis(desk.at(), rule.id())).on(tag.id())));
+    }
+
+    /** The list of all items, to choose from. What is chosen already is taken off with another click. */
+    private void choose(boolean groups, String title, int most, Function<SideTag, List<Named>> chosen, BiConsumer<SideTag, Rule> add) {
         if (frame == null) {
             return;
         }
         frame.open(new RouteItemsPage(RoutineWorld.live(), new ItemPicks() {
             @Override
             public Component title() {
-                return text(fuel ? "search_fuel" : "search_title");
+                return text(title);
             }
 
             @Override
             public List<Rule> picked() {
                 SideTag tag = now();
-                return tag == null ? List.of() : named(tag, fuel).stream().map(Named::rule).toList();
+                return tag == null ? List.of() : chosen.apply(tag).stream().map(Named::rule).toList();
             }
 
             @Override
@@ -1052,13 +1239,13 @@ final class TagPage implements MenuPage {
             public void toggle(Rule rule) {
                 SideTag tag = now();
                 if (tag != null) {
-                    named(tag, fuel).stream().filter(one -> one.rule().sameThing(rule)).findFirst().ifPresentOrElse(one -> drop(tag, one), () -> add(tag, fuel, rule));
+                    chosen.apply(tag).stream().filter(one -> one.rule().sameThing(rule)).findFirst().ifPresentOrElse(one -> drop(tag, one), () -> add.accept(tag, rule));
                 }
             }
 
             @Override
             public int most() {
-                return fuel ? ChestTag.MAX_FUELS : ChestFilter.MAX_RULES;
+                return most;
             }
 
             @Override

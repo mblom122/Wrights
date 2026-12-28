@@ -314,7 +314,15 @@ public final class HaulFleet {
                 SideWork.take(level, source, trip, most, trip.route() != null || target != null && (target.sided() || target.role() == ChestRole.REQUEST));
             }
         }
-        int want = machine ? 0 : most;
+        if (!machine && trip.route() == null && source.role() == ChestRole.DUMP && (target == null || target.role() == ChestRole.STORAGE)) {
+            int load = load(server, ledger, level, port, trip, source, target);
+            most = load > most && port.energyStorage().canPay(WrightsConfig.haulEnergy(load)) ? load : most;
+        }
+        if (!machine && source.gives() && source.out() != null) {
+            // Never more than the player lets it give, also when the list was changed while the wright flew.
+            SideWork.take(SideWork.given(source, access), trip, most);
+        }
+        int want = machine || source.gives() && source.out() != null ? 0 : most;
         for (int slot = 0; slot < access.slots() && want > 0; slot++) {
             // A slot gives a stack at a time, and one of the mod's own chests may hold more than one in a slot.
             while (want > 0 && access.stack(slot).is(trip.item())) {
@@ -338,6 +346,26 @@ public final class HaulFleet {
         access.changed();
         StorageIndex.look(server, ledger, trip.source());
         return !trip.cargo().isEmpty();
+    }
+
+    /** As many as the wright can carry of what lies in a Dump chest now, that no other is on its way for and that there is room for where it goes. */
+    private static int load(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip, ChestTag source, @Nullable ChestTag target) {
+        Swarm.Unit wright = unit(port, trip.unit());
+        if (wright == null) {
+            return 0;
+        }
+        StorageIndex.look(server, ledger, trip.source());
+        Reservation.Book others = new Reservation.Book(ledger.trips().stream().filter(other -> other != trip).toList());
+        long room;
+        if (target != null) {
+            StorageIndex.look(server, ledger, trip.target());
+            room = others.room(trip.target(), StorageIndex.of(trip.target()), trip.item());
+        } else {
+            DigitalStore.Spot digital = DigitalStore.at(server, ledger, level, trip.port(), trip.target());
+            room = digital == null ? 0L : digital.room(trip.item()) - others.incoming(trip.target(), trip.item());
+        }
+        long lies = SideWork.lies(source, StorageIndex.of(trip.source()).counts(), trip.item()) - others.taken(trip.source(), trip.item());
+        return (int) Math.clamp(Math.min(room, lies), 0L, WrightsConfig.haulCarry(wright.fabricator()));
     }
 
     /** The route the haul is for, as it is now. Null when it is for none, or the player has deleted it. */

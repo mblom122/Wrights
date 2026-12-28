@@ -27,6 +27,7 @@ import com.wrights.network.StoragePayloads.RuleEdit;
 import com.wrights.network.StoragePayloads.SetAmount;
 import com.wrights.network.StoragePayloads.SideEdit;
 import com.wrights.network.StoragePayloads.TagView;
+import com.wrights.network.StoragePayloads.TakingEdit;
 
 import static com.wrights.client.ToolPageTest.part;
 import static com.wrights.client.ToolPageTest.parts;
@@ -37,6 +38,7 @@ class TagPageTest {
     private static final ResourceLocation COAL = ResourceLocation.parse("minecraft:coal");
     private static final ResourceLocation IRON = ResourceLocation.parse("minecraft:raw_iron");
     private static final ResourceLocation INGOTS = ResourceLocation.parse("c:ingots");
+    private static final ResourceLocation PEARL = ResourceLocation.parse("minecraft:ender_pearl");
     private static final BlockPos POS = new BlockPos(12, 64, -8);
     private static final int TOP = SideTag.bit(Direction.UP);
     private static final int BOTTOM = SideTag.bit(Direction.DOWN);
@@ -90,6 +92,11 @@ class TagPageTest {
         @Override
         public Component locked(ChestRole role) {
             return role == ChestRole.MACHINE ? lock : null;
+        }
+
+        @Override
+        public int stack(ResourceLocation item) {
+            return item.equals(PEARL) ? 16 : 64;
         }
 
         @Override
@@ -160,6 +167,11 @@ class TagPageTest {
         return new TagView(POS, Optional.empty(), role, filter, 0, "", false, List.of(COAL));
     }
 
+    /** A whole chest that is emptied, and what of it is taken. */
+    private static TagView out(ChestRole role, ChestFilter filter) {
+        return new TagView(POS, Optional.empty(), role, ChestFilter.any(), 0, "", false, List.of(), List.of(), Optional.of(filter));
+    }
+
     private static SideTag side(int id, int sides, ChestRole role, ChestFilter filter) {
         return new SideTag(id, sides, role, filter, null, null, null);
     }
@@ -192,15 +204,21 @@ class TagPageTest {
             tag = null;
             MenuChecks.page(parts(page()).all());
             for (ChestRole role : ChestRole.values()) {
-                for (ChestFilter filter : List.of(ChestFilter.rules(List.of()), ChestFilter.rules(many), ChestFilter.any(), ChestFilter.remember(List.of(COAL)), ChestFilter.request(Map.of(COAL, 100_000)))) {
+                ChestFilter.Taking late = ChestFilter.Taking.NONE.withWait(1000).withLeave(1000).withWait(false, many.getFirst().id(), 1);
+                for (ChestFilter filter : List.of(ChestFilter.rules(List.of()), ChestFilter.rules(many), ChestFilter.any(), ChestFilter.remember(List.of(COAL)), ChestFilter.request(Map.of(COAL, 100_000)),
+                        ChestFilter.rules(many).withTaking(late), ChestFilter.rules(many).withTaking(late.withAll(true)), ChestFilter.rules(List.of()).withTaking(late.withAll(false)))) {
                     if (role != ChestRole.STORAGE && filter.mode() != ChestFilter.Mode.PICK) {
                         continue;
                     }
-                    tag = whole(role, filter);
+                    tag = role == ChestRole.DUMP || role == ChestRole.SUPPLY ? out(role, filter) : whole(role, filter);
                     TagPage page = page();
                     MenuChecks.page(parts(page).all());
-                    parts(page).all().stream().filter(part -> part.id().equals("slot/0")).findFirst().ifPresent(slot -> slot.click().run());
+                    parts(page).all().stream().filter(part -> part.id().equals("slot/0")).findFirst().filter(slot -> slot.click() != null).ifPresent(slot -> slot.click().run());
                     MenuChecks.page(parts(page).all());
+                    if (role == ChestRole.MACHINE) {
+                        part(parts(page), "into/fuel").click().run();
+                        MenuChecks.page(parts(page).all());
+                    }
                     part(parts(page), "change").click().run();
                     MenuChecks.page(parts(page).all());
                     if (with && role != ChestRole.STORAGE) {
@@ -307,8 +325,7 @@ class TagPageTest {
         part(parts(page), "tag/7").click().run();
         assertEquals(List.of("Coal"), items(page));
         assertTrue(!lit(page, "up") && lit(page, "west"), "Rule 2 is on the left only");
-        part(parts(page), "slot/0").click().run();
-        part(parts(page), "drop").click().run();
+        part(parts(page), "drop/0").click().run();
         assertEquals(new SetAmount(desk.at(), 7, false, COAL, 0), sent.getLast());
         // The other rule is told of by its number, not by its items.
         String tip = tip(page, "side/up");
@@ -376,37 +393,160 @@ class TagPageTest {
     void aClickOnAnItemThatIsPickedAlreadyKeepsItPicked() {
         tag = sides(side(3, TOP, ChestRole.REQUEST, ChestFilter.request(Map.of(COAL, 32))));
         TagPage page = page();
-        assertTrue(parts(page).all().stream().noneMatch(part -> part.id().equals("drop")), "Nothing is picked yet");
+        assertTrue(parts(page).all().stream().noneMatch(part -> part.id().equals("kinds")), "Nothing is picked yet");
         part(parts(page), "slot/0").click().run();
         part(parts(page), "slot/0").click().run();
-        assertNotNull(part(parts(page), "drop").click(), "Still picked");
+        assertNotNull(part(parts(page), "pick/stack").click(), "Still picked");
     }
 
     @Test
-    void theNumberOfASlotIsSet() {
+    void theNumberOfALineIsSet() {
         GlobalPos at = desk.at();
         tag = sides(side(3, TOP, ChestRole.REQUEST, ChestFilter.request(Map.of(COAL, 32))));
         TagPage page = page();
-        part(parts(page), "slot/0").click().run();
-        part(parts(page), "amount/more").click().run();
+        part(parts(page), "keep/0/more").click().run();
         assertEquals(new SetAmount(at, 3, false, COAL, 33), sent.getLast());
-        part(parts(page), "drop").click().run();
+        part(parts(page), "slot/0").click().run();
+        part(parts(page), "pick/stack").click().run();
+        assertEquals(new SetAmount(at, 3, false, COAL, 64), sent.getLast());
+        part(parts(page), "drop/0").click().run();
         assertEquals(new SetAmount(at, 3, false, COAL, 0), sent.getLast());
         tag = sides(side(3, BOTTOM, ChestRole.DUMP, ChestFilter.rules(List.of(Rule.take(COAL), Rule.takeTag(INGOTS)))));
         page = page();
-        part(parts(page), "slot/1").click().run();
+        int group = items(page).indexOf("Coal") == 0 ? 1 : 0;
+        part(parts(page), "slot/" + group).click().run();
         assertTrue(part(parts(page), "kinds").locked(), "It is a group already");
-        part(parts(page), "amount/more").click().run();
+        part(parts(page), "leave/" + group + "/more").click().run();
         assertEquals(new SetAmount(at, 3, true, INGOTS, 1), sent.getLast());
         part(parts(page), "flip").click().run();
         assertEquals(RuleEdit.flip(at, 1).on(3), sent.getLast());
+        part(parts(page), "drop/" + (1 - group)).click().run();
+        assertEquals(RuleEdit.remove(at, 0).on(3), sent.getLast());
+    }
+
+    /** Only a Storage chest is read from the top, so only there a line can be moved. */
+    @Test
+    void onlyAStorageChestKeepsItsOwnOrder() {
+        List<Rule> rules = List.of(Rule.take(IRON), Rule.take(COAL));
+        tag = whole(ChestRole.STORAGE, ChestFilter.rules(rules));
+        TagPage page = page();
+        assertEquals(List.of("Raw Iron", "Coal"), items(page));
         part(parts(page), "slot/0").click().run();
         assertTrue(part(parts(page), "sooner").locked());
-        part(parts(page), "drop").click().run();
-        assertEquals(RuleEdit.remove(at, 0).on(3), sent.getLast());
-        tag = sides(side(3, BOTTOM, ChestRole.DUMP, ChestFilter.rules(List.of(Rule.take(COAL)))));
+        part(parts(page), "later").click().run();
+        assertEquals(RuleEdit.move(desk.at(), 0, 1).on(0), sent.getLast());
+        tag = whole(ChestRole.STORAGE, ChestFilter.rules(List.of(Rule.take(COAL))));
         page = page();
         part(parts(page), "slot/0").click().run();
         assertTrue(parts(page).all().stream().noneMatch(one -> one.id().equals("sooner") || one.id().equals("later")), "One item alone has nowhere to move");
+        // The others are by name, whatever order they came in, and a click reaches the right rule.
+        for (ChestRole role : List.of(ChestRole.MACHINE, ChestRole.DUMP, ChestRole.SUPPLY)) {
+            tag = sides(side(1, SideTag.ALL, role, ChestFilter.rules(rules)), side(2, BOTTOM, ChestRole.DUMP, null));
+            page = page();
+            assertEquals(List.of("Coal", "Raw Iron"), items(page), role + "");
+            part(parts(page), "drop/0").click().run();
+            assertEquals(RuleEdit.remove(desk.at(), 1).on(1), sent.getLast(), role + "");
+            assertTrue(parts(page).all().stream().noneMatch(one -> one.id().equals("sooner")));
+        }
+        tag = whole(ChestRole.REQUEST, ChestFilter.request(new java.util.LinkedHashMap<>(Map.of(IRON, 8, COAL, 8, PEARL, 8))));
+        assertEquals(List.of("Coal", "ender_pearl", "Raw Iron"), items(page()));
+    }
+
+    /** What is put in starts with a full stack, and the page says how many that is: never 0. */
+    @Test
+    void whatIsPutInShowsARealNumber() {
+        tag = whole(ChestRole.MACHINE, ChestFilter.rules(List.of(Rule.take(IRON), Rule.take(PEARL))));
+        TagPage page = page();
+        assertTrue(tip(page, "slot/0").contains("Keeps 16 there."), tip(page, "slot/0"));
+        assertTrue(tip(page, "slot/1").contains("Keeps 64 there."), tip(page, "slot/1"));
+        part(parts(page), "keep/0/less").click().run();
+        assertEquals(new SetAmount(desk.at(), 0, false, PEARL, 15), sent.getLast());
+        part(parts(page), "into/fuel").click().run();
+        part(parts(page), "keep/0/more").click().run();
+        assertEquals(new SetAmount(desk.at(), 0, false, COAL, 65), sent.getLast());
+        assertTrue(parts(page).all().stream().noneMatch(one -> one.id().startsWith("slot/")), "Only one of the two lists shows");
+        // Never less than one.
+        tag = whole(ChestRole.REQUEST, ChestFilter.request(Map.of(COAL, 1)));
+        int before = sent.size();
+        part(parts(page()), "keep/0/less").click().run();
+        assertEquals(before, sent.size());
+    }
+
+    @Test
+    void whatIsTakenOutComesRightAwayOrWaits() {
+        for (ChestRole role : List.of(ChestRole.DUMP, ChestRole.MACHINE)) {
+            tag = sides(side(1, SideTag.ALL, role, null), side(2, TOP, ChestRole.REQUEST, null));
+            TagPage page = page();
+            assertTrue(parts(page).all().stream().noneMatch(one -> one.id().startsWith("fetch/count")), "Right away has no number");
+            part(parts(page), "fetch/wait").click().run();
+            assertEquals(TakingEdit.waits(desk.at(), 1, 64), sent.getLast());
+            tag = sides(side(1, SideTag.ALL, role, ChestFilter.rules(List.of()).withTaking(ChestFilter.Taking.NONE.withWait(40))), side(2, TOP, ChestRole.REQUEST, null));
+            part(parts(page), "fetch/count/less").click().run();
+            assertEquals(TakingEdit.waits(desk.at(), 1, 39), sent.getLast());
+            part(parts(page), "fetch/stack").click().run();
+            assertEquals(TakingEdit.waits(desk.at(), 1, 64), sent.getLast());
+            part(parts(page), "fetch/now").click().run();
+            assertEquals(TakingEdit.waits(desk.at(), 1, 1), sent.getLast());
+            assertTrue(says(page, tag.tags().getFirst()).endsWith("Waits until 40 lie there."), says(page, tag.tags().getFirst()));
+        }
+        // What is only put in, or only given when asked for, has no such choice. Nor has a machine nothing is taken out of.
+        for (SideTag none : List.of(side(1, TOP, ChestRole.REQUEST, null), side(1, TOP, ChestRole.SUPPLY, null), side(1, TOP, ChestRole.MACHINE, null))) {
+            tag = sides(none, side(2, BOTTOM, ChestRole.DUMP, null));
+            assertTrue(parts(page()).all().stream().noneMatch(one -> one.id().startsWith("fetch/")), none.role() + "");
+        }
+    }
+
+    @Test
+    void anItemMayWaitForAnotherNumberThanTheRule() {
+        ChestFilter filter = ChestFilter.rules(List.of(Rule.take(IRON), Rule.take(PEARL)));
+        tag = out(ChestRole.DUMP, filter);
+        TagPage page = page();
+        part(parts(page), "wait/0").click().run();
+        assertEquals(TakingEdit.waits(desk.at(), 0, Rule.take(PEARL), 16), sent.getLast());
+        tag = out(ChestRole.DUMP, filter.withTaking(ChestFilter.Taking.NONE.withWait(false, PEARL, 16)));
+        part(parts(page), "wait/0/less").click().run();
+        assertEquals(TakingEdit.waits(desk.at(), 0, Rule.take(PEARL), 15), sent.getLast());
+        assertTrue(tip(page, "slot/0").contains("Fetched when 16 lie there.") && tip(page, "slot/1").contains("Fetched right away."));
+        part(parts(page), "slot/0").click().run();
+        part(parts(page), "pick/now").click().run();
+        assertEquals(TakingEdit.waits(desk.at(), 0, Rule.take(PEARL), 1), sent.getLast());
+        part(parts(page), "leave/1/more").click().run();
+        assertEquals(new SetAmount(desk.at(), 0, false, IRON, 1), sent.getLast());
+    }
+
+    /** Everything hides the picks and says how many there are; the switch brings them back. What is never taken shows in both. */
+    @Test
+    void everythingAndTheirPicksAreOneClickApart() {
+        ChestFilter picks = ChestFilter.rules(List.of(Rule.take(IRON), Rule.not(COAL), Rule.take(PEARL)));
+        for (ChestRole role : List.of(ChestRole.DUMP, ChestRole.SUPPLY)) {
+            tag = out(role, picks);
+            TagPage page = page();
+            assertEquals(List.of("Coal", "ender_pearl", "Raw Iron"), items(page));
+            assertTrue(tip(page, "slot/0").contains("Never taken."));
+            int before = sent.size();
+            part(parts(page), "picks").click().run();
+            assertEquals(before, sent.size(), "It is on already");
+            part(parts(page), "all").click().run();
+            assertEquals(TakingEdit.all(desk.at(), 0, true), sent.getLast());
+            tag = out(role, picks.withTaking(ChestFilter.Taking.NONE.withAll(true).withLeave(4)));
+            assertEquals(List.of("Coal"), items(page));
+            part(parts(page), "all/leave/more").click().run();
+            assertEquals(TakingEdit.leaves(desk.at(), 0, 5), sent.getLast());
+            assertTrue(says(page, tag.tags().getFirst()).contains("everything (all but 4 of each), but not Coal"), says(page, tag.tags().getFirst()));
+            part(parts(page), "drop/0").click().run();
+            assertEquals(RuleEdit.remove(desk.at(), 1).on(0), sent.getLast(), "Its place among all rules");
+            part(parts(page), "picks").click().run();
+            assertEquals(TakingEdit.all(desk.at(), 0, false), sent.getLast());
+        }
+        // A rule from before without items takes everything, one with nothing left in its list takes nothing.
+        tag = out(ChestRole.DUMP, ChestFilter.rules(List.of()));
+        assertTrue(says(page(), tag.tags().getFirst()).startsWith("Takes everything out of it"));
+        tag = out(ChestRole.DUMP, ChestFilter.rules(List.of()).withTaking(ChestFilter.Taking.NONE.withAll(false)));
+        assertTrue(says(page(), tag.tags().getFirst()).startsWith("Takes nothing yet."));
+        // Where everything makes no sense there is no switch.
+        for (ChestRole role : List.of(ChestRole.REQUEST, ChestRole.MACHINE, ChestRole.STORAGE)) {
+            tag = whole(role, role == ChestRole.REQUEST ? ChestFilter.request(Map.of(COAL, 8)) : ChestFilter.rules(List.of(Rule.take(COAL))));
+            assertTrue(parts(page()).all().stream().noneMatch(one -> one.id().equals("all") || one.id().equals("picks")), role + "");
+        }
     }
 }

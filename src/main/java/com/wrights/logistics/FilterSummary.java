@@ -2,7 +2,6 @@ package com.wrights.logistics;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Function;
 
 import net.minecraft.resources.ResourceLocation;
@@ -17,7 +16,7 @@ public final class FilterSummary {
 
     /** What the words are about, for a caller that words the fixed ones itself. */
     public enum Kind {
-        /** No second line: a dump chest, or a supply chest. */
+        /** No second line: a dump chest or a supply chest that gives everything. */
         NONE,
         ANYTHING,
         /** A filter that names nothing yet, or a request with no lines. */
@@ -27,6 +26,9 @@ public final class FilterSummary {
         /** Everything but the named items and tags: a list of only "Not" rules. */
         ALL_BUT
     }
+
+    /** How the lists of a rule are sorted, on its page and on the sign over the block, so that both have the same thing first. */
+    public static final java.util.Comparator<String> BY_NAME = String.CASE_INSENSITIVE_ORDER.thenComparing(java.util.Comparator.naturalOrder());
 
     /** Stands before the name of something a chest does not take. */
     public static final String NOT = "-";
@@ -59,13 +61,21 @@ public final class FilterSummary {
         List<String> all = new ArrayList<>();
         switch (role) {
             case DUMP, SUPPLY -> {
-                return new Summary(Kind.NONE, List.of(), 0);
+                // The numbers of these say what is left behind, and are not said here: "Coal 8" would look like what is taken.
+                boolean everything = filter.everything();
+                filter.rules().stream().filter(rule -> rule.take() && !everything).map(rule -> (rule.tag() ? tagName : itemName).apply(rule.id())).sorted(BY_NAME).forEach(all::add);
+                boolean none = all.isEmpty();
+                filter.rules().stream().filter(rule -> !rule.take() && (everything || !none)).map(rule -> NOT + (rule.tag() ? tagName : itemName).apply(rule.id())).sorted(BY_NAME).forEach(all::add);
+                if (everything) {
+                    int shown = Math.min(SHOWN, all.size());
+                    return all.isEmpty() ? new Summary(Kind.NONE, List.of(), 0) : new Summary(Kind.ALL_BUT, List.copyOf(all.subList(0, shown)), all.size() - shown);
+                }
             }
             case REQUEST -> {
-                for (Map.Entry<ResourceLocation, Integer> line : filter.wanted().entrySet()) {
-                    all.add(itemName.apply(line.getKey()) + " " + line.getValue());
-                }
-                filter.amounts().forEach((thing, count) -> all.add((thing.tag() ? tagName : itemName).apply(thing.id()) + " " + count));
+                List<String[]> lines = new ArrayList<>();
+                filter.wanted().forEach((item, count) -> lines.add(new String[] {itemName.apply(item), " " + count}));
+                filter.amounts().forEach((thing, count) -> lines.add(new String[] {(thing.tag() ? tagName : itemName).apply(thing.id()), " " + count}));
+                lines.stream().sorted(java.util.Comparator.comparing(line -> line[0], BY_NAME)).forEach(line -> all.add(line[0] + line[1]));
             }
             case STORAGE, MACHINE -> {
                 if (filter.mode() == ChestFilter.Mode.ANY) {
@@ -74,7 +84,10 @@ public final class FilterSummary {
                 if (filter.ruled()) {
                     // What it takes in the order of its rules, then what it leaves out. A "Not" that changes nothing is not said.
                     FilterRules.Summary rules = FilterRules.summary(filter.rules(), tag -> java.util.Set.of());
-                    rules.takes().forEach(rule -> all.add((rule.tag() ? tagName : itemName).apply(rule.id())
+                    // Only a Storage chest has an order of the player's.
+                    var takes = role == ChestRole.STORAGE ? rules.takes().stream()
+                            : rules.takes().stream().sorted(java.util.Comparator.comparing(rule -> (rule.tag() ? tagName : itemName).apply(rule.id()), BY_NAME));
+                    takes.forEach(rule -> all.add((rule.tag() ? tagName : itemName).apply(rule.id())
                             + (filter.amount(rule.tag(), rule.id()) > 0 ? " " + filter.amount(rule.tag(), rule.id()) : "")));
                     rules.nots().forEach(rule -> all.add(NOT + (rule.tag() ? tagName : itemName).apply(rule.id())));
                     if (rules.kind() == FilterRules.Kind.ALL_BUT) {

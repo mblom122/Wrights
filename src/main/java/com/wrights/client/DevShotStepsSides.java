@@ -105,6 +105,7 @@ final class DevShotStepsSides {
                     PacketDistributor.sendToServer(StoragePayloads.SideEdit.role(furnace, 1, ChestRole.MACHINE));
                 }),
                 Map.entry("it is fed iron", () -> DevShotStepsChests.tapPart("bag/13")),
+                Map.entry("its fuel", () -> DevShotStepsChests.tapPart("into/fuel")),
                 Map.entry("and its fuel is picked", () -> DevShotStepsChests.tapPart("fuel/0")),
                 Map.entry("a storage chest", () -> game.setScreen(TagPage.screen(DevShotStepsChests.CHESTS.get("anything")))),
                 Map.entry("with a list of its own", () -> DevShotStepsChests.tapPart("mode/pick")),

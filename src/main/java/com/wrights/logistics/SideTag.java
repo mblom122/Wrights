@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
  * @param id        its number on the block, from 1. It stays the same for as long as the tag is there. 0 stands for the tag of a whole block
  * @param sides     the sides it uses, one bit for each: see {@link #bit}
  * @param role      what is done through those sides. Never {@link ChestRole#STORAGE}: that is always the whole block
- * @param filter    the lines of a Request tag, the rules of a Machine tag, or what a Dump or Supply tag gives; no rules there is everything
+ * @param filter    the lines of a Request tag, the rules of a Machine tag, or what a Dump or Supply tag gives: see {@link ChestFilter#everything}
  * @param restRules the rules it had as a Dump or Supply tag, kept while its role is another; null when it had none
  * @param restLines the lines it had as a Request tag, kept while its role is another; null when it had none
  * @param fuel      as {@link ChestTag#fuel}
@@ -76,8 +76,10 @@ public record SideTag(int id, int sides, ChestRole role, ChestFilter filter, @Nu
 
     /** The tag of a whole block as one of several, on all its sides. */
     static SideTag of(ChestTag whole, int id) {
-        boolean gives = whole.role() == ChestRole.DUMP || whole.role() == ChestRole.SUPPLY;
-        return new SideTag(id, ALL, whole.role(), gives && !whole.filter().locked() ? null : whole.filter(), whole.restRules(), whole.restLines(), whole.fuel());
+        // A whole Supply chest can have kept the rules it had as a Storage chest. They are about what goes in, and only a tag
+        // for its sides, which nothing is put into, makes them what it gives.
+        ChestFilter filter = !whole.gives() ? whole.filter() : whole.out() != null ? whole.out() : id != 0 && whole.filter().locked() ? whole.filter() : null;
+        return new SideTag(id, ALL, whole.role(), filter, whole.restRules(), whole.restLines(), whole.fuel());
     }
 
     public SideTag withSides(int next) {
@@ -99,14 +101,18 @@ public record SideTag(int id, int sides, ChestRole role, ChestFilter filter, @Nu
         };
     }
 
-    /** Whether a Dump or Supply tag gives this. Without rules it gives everything. */
+    /** Whether a Dump or Supply tag gives this: see {@link ChestFilter#gives}. */
     public boolean gives(ItemStack stack) {
-        return !stack.isEmpty() && (filter.ruled() && filter.rules().isEmpty() || filter.matches(stack));
+        return filter.gives(stack);
     }
 
     /** How many of what this stack is a Dump or Supply tag leaves where they are, and by which of its rules: null when it leaves none. */
     @Nullable
     SideAccess.Leave leaves(ItemStack stack) {
+        if (filter.everything()) {
+            // So many of each kind, for no line names them together.
+            return filter.taking().leave() <= 0 ? null : new SideAccess.Leave(stack.getItem(), filter.taking().leave());
+        }
         ChestFilter.Rule rule = filter.amounts().isEmpty() ? null : filter.rule(stack);
         int count = rule == null ? 0 : filter.amount(rule.tag(), rule.id());
         return count <= 0 ? null : new SideAccess.Leave(rule, count);

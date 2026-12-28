@@ -104,11 +104,24 @@ class RuleWordsTest {
         assertTrue(wide(said("menu.wrights.tag_types_new", 8)) <= 188);
         assertTrue(wide(said("menu.wrights.tag_rules")) * 0.9F <= 150F);
         assertTrue(wide(said("menu.wrights.tag_rules_many", 8)) * 0.9F <= 150F);
-        for (String key : List.of("keep", "keep_stack", "leave")) {
-            assertTrue(wide(said("menu.wrights.tag_" + key)) * 0.9F <= 74F, key + " is " + wide(said("menu.wrights.tag_" + key)));
+        for (String key : List.of("keep", "wait_for", "leave")) {
+            assertTrue(wide(said("menu.wrights.tag_" + key)) * 0.8F <= 58F, key + " is " + wide(said("menu.wrights.tag_" + key)));
         }
-        for (String key : List.of("request", "dump", "supply", "storage", "machine", "machine_on", "fuel", "fuel_on")) {
-            assertTrue(wide(said("menu.wrights.tag_slots_" + key)) * 0.9F <= 252F, key + " is " + wide(said("menu.wrights.tag_slots_" + key)));
+        assertTrue(wide(said("menu.wrights.tag_slots_request")) * 0.9F <= 184F);
+        assertTrue(wide(said("menu.wrights.tag_slots_storage")) * 0.9F <= 264F);
+        // Each on a button of the page of a block, with six to spare. A letter may shrink by a tenth.
+        Map.of("right_away", 62, "wait_for", 50, "stack", 34, "all", 60, "picks", 52, "into_feed", 60, "into_fuel", 60, "except", 86, "kinds", 94, "wait_stack", 55)
+                .forEach((key, room) -> assertTrue(wide(said("menu.wrights.tag_" + key)) * 0.9F <= room - 6, key + " is " + wide(said("menu.wrights.tag_" + key))));
+        assertTrue(wide(said("menu.wrights.tag_takes")) <= 46 && wide(said("menu.wrights.tag_never")) <= 46);
+        for (String key : List.of("fetch", "fetch_made")) {
+            assertTrue(wide(said("menu.wrights.tag_" + key)) * 0.75F <= 58F, key + " is " + wide(said("menu.wrights.tag_" + key)));
+        }
+        for (String key : List.of("all_line", "remembered_one")) {
+            assertTrue(wide(said("menu.wrights.tag_" + key)) * 0.9F <= 180F, key);
+        }
+        assertTrue(wide(said("menu.wrights.tag_remembered", 64)) * 0.9F <= 180F);
+        for (String key : List.of("pick_help", "pick_help_out", "pick_help_storage", "pick_help_slot")) {
+            assertTrue(wide(said("menu.wrights.tag_" + key)) * 0.9F <= 272F, key + " is " + wide(said("menu.wrights.tag_" + key)));
         }
         assertEquals("1 Keep filled (top)", said("hud.wrights.side_rule", 1, said("hud.wrights.storage_role_request"), said("hud.wrights.side_up")));
         assertFalse(said("hud.wrights.storage_explain").contains("Scroll to"), "The wheel alone moves along the hotbar");

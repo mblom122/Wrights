@@ -209,7 +209,7 @@ final class HaulRound {
         HaulPlanner.Move move = turn(HaulKind.REQUEST, crew, most -> request());
         // The player's own routes, from the top.
         move = move != null ? move : HaulRoutes.next(this, crew);
-        move = move != null ? move : turn(HaulKind.DUMP, crew, most -> dump(crew));
+        move = move != null ? move : turn(HaulKind.DUMP, crew, most -> dump(crew, most));
         // Then the machines: what they have made is carried out before more is put in.
         return move != null ? move : turn(HaulKind.MACHINE, crew, most -> {
             HaulPlanner.Move made = MachineFeed.fetch(this, most);
@@ -317,11 +317,12 @@ final class HaulRound {
     }
 
     @Nullable
-    private HaulPlanner.Move dump(Crew crew) {
+    private HaulPlanner.Move dump(Crew crew, int carry) {
         for (ChestTag dump : usable(ChestRole.DUMP)) {
             for (Item item : StorageIndex.of(dump.pos()).counts().keySet()) {
                 int there = there(dump, item);
-                if (there <= 0 || waiting.contains(item)) {
+                // The wright that is on its way takes all it can, so another flies only for a load of its own.
+                if (waiting.contains(item) || !MachineFeed.another(item, book.taken(dump.pos(), item), there, carry)) {
                     continue;
                 }
                 HaulPlanner.Target target = target(item, Set.of(dump.pos()), dump.pos(), dump.pos(), false);
@@ -354,9 +355,20 @@ final class HaulRound {
         return stuck;
     }
 
-    /** How many of the item lie in the chest that no wright is on its way for. */
+    /** How many of the item lie in the chest that no wright is on its way for. Of a Dump or Supply chest only what it gives, and is to be fetched now. */
     int there(ChestTag chest, Item item) {
-        return StorageIndex.of(chest.pos()).count(item) - book.taken(chest.pos(), item);
+        return ripe(chest, item) - book.taken(chest.pos(), item);
+    }
+
+    /** How many of the item the chest gives now, those that wrights are on their way for too. */
+    int ripe(ChestTag chest, Item item) {
+        Map<Item, Integer> counts = StorageIndex.of(chest.pos()).counts();
+        int lies = SideWork.lies(chest, counts, item);
+        if (lies <= 0 || chest.role() != ChestRole.DUMP || chest.out() == null) {
+            return lies;
+        }
+        MachineFeed.only(chest.pos(), MachineFeed.OWN, counts.keySet());
+        return MachineFeed.due(chest.pos(), MachineFeed.OWN, item, lies, chest.out().waits(new ItemStack(item)), level.getGameTime()) ? lies : 0;
     }
 
     /** Where a request's item is fetched from: a dump first, then storage, then supply. Then by priority, and the nearest. */
@@ -374,7 +386,8 @@ final class HaulRound {
             holding = new HashMap<>();
             for (ChestTag chest : usable()) {
                 if (HaulRules.sourceRank(chest.role(), true) != HaulRules.NOT_USED) {
-                    StorageIndex.of(chest.pos()).counts().keySet().forEach(kind -> holding.computeIfAbsent(kind, one -> new ArrayList<>()).add(chest));
+                    StorageIndex.of(chest.pos()).counts().keySet().stream().filter(kind -> chest.out() == null || ripe(chest, kind) > 0)
+                            .forEach(kind -> holding.computeIfAbsent(kind, one -> new ArrayList<>()).add(chest));
                 }
             }
         }
