@@ -777,7 +777,7 @@ public final class WrightsGameTestsHeld {
 
     // ------------------------------------------------------------------ a machine's output is fetched in loads
 
-    /** 64 raw iron through one furnace: the ingots are fetched a load at a time, not one by one, and all 64 end in their chest. */
+    /** 64 raw iron through one furnace: the ingots are fetched a load at a time when the rule waits for one, not one by one, and all 64 end in their chest. */
     @GameTest(template = "test_empty", timeoutTicks = 20000)
     public static void aFurnacesIngotsAreFetchedALoadAtATime(GameTestHelper helper) {
         var owner = WrightsGameTestsStorage.player(helper, "Batches");
@@ -789,6 +789,8 @@ public final class WrightsGameTestsHeld {
         var furnace = furnace(helper, owner, 0);
         GlobalPos machine = GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(MACHINE));
         int carry = WrightsConfig.haulCarry(port.swarm().units().getFirst().fabricator());
+        var wait = StorageBoards.taking(owner, com.wrights.network.StoragePayloads.TakingEdit.waits(machine, 0, carry));
+        helper.assertTrue(wait.ok(), "The furnace cannot be told to wait for a load: " + wait.outcome());
         Set<UUID> out = new HashSet<>();
         int[] least = {Integer.MAX_VALUE};
         helper.onEachTick(() -> {

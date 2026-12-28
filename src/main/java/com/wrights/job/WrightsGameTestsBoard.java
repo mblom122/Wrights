@@ -189,8 +189,8 @@ public final class WrightsGameTestsBoard {
         // Only a storage chest has a filter to set.
         GlobalPos dump = at(helper, DUMP);
         helper.assertTrue(StorageBoards.set(owner, PageSet.mode(dump, ChestFilter.Mode.PICK)).outcome() == Outcome.NO_TAG, "A dump chest was given a filter");
-        helper.assertTrue(StorageBoards.toggle(owner, new StoragePayloads.PageToggle(dump, DIRT)).outcome() == Outcome.NO_TAG, "An item was picked for a dump chest");
-        helper.assertTrue(ledger.tag(dump).role() == ChestRole.DUMP && !ledger.tag(dump).filter().locked(), "The dump chest changed: " + ledger.tag(dump));
+        helper.assertTrue(StorageBoards.toggle(owner, new StoragePayloads.PageToggle(dump, DIRT)).ok(), "No item can be picked for a chest that is emptied");
+        helper.assertTrue(ledger.tag(dump).role() == ChestRole.DUMP && ledger.tag(dump).out() != null && ledger.tag(dump).out().items().equals(Set.of(DIRT)), "The dump chest has not that pick: " + ledger.tag(dump));
         helper.succeed();
     }
 
