@@ -45,7 +45,7 @@ final class RouteItemsPage implements MenuPage {
 
     @Override
     public Component title() {
-        return draft.title();
+        return tagOf == null ? draft.title() : Component.translatable("menu.wrights.tag_groups_with", StorageTool.itemName(tagOf));
     }
 
     @Override
