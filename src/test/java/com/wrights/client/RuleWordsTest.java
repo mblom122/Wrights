@@ -103,6 +103,13 @@ class RuleWordsTest {
         }
         assertTrue(wide(said("menu.wrights.tag_types_new", 8)) <= 188);
         assertTrue(wide(said("menu.wrights.tag_rules")) * 0.9F <= 150F);
+        assertTrue(wide(said("menu.wrights.tag_rules_many", 8)) * 0.9F <= 150F);
+        for (String key : List.of("keep", "keep_stack", "leave")) {
+            assertTrue(wide(said("menu.wrights.tag_" + key)) * 0.9F <= 74F, key + " is " + wide(said("menu.wrights.tag_" + key)));
+        }
+        for (String key : List.of("request", "dump", "supply", "storage", "machine", "machine_on", "fuel", "fuel_on")) {
+            assertTrue(wide(said("menu.wrights.tag_slots_" + key)) * 0.9F <= 252F, key + " is " + wide(said("menu.wrights.tag_slots_" + key)));
+        }
         assertEquals("1 Keep filled (top)", said("hud.wrights.side_rule", 1, said("hud.wrights.storage_role_request"), said("hud.wrights.side_up")));
         assertFalse(said("hud.wrights.storage_explain").contains("Scroll to"), "The wheel alone moves along the hotbar");
         for (String key : List.of("hud.wrights.storage_explain", "hud.wrights.storage_hint_pick", "menu.wrights.storage_tag_tip", "help.wrights.modes.p_storage")) {

@@ -708,9 +708,10 @@ final class TagPage implements MenuPage {
         }
         SidePicture.Block block = desk.block();
         List<SideTag> rules = rules();
-        parts.text(new Area(LEFT, 37, LEFT_W, 9), text("rules"), 0.9F, HoloStyle.LIGHT_CYAN);
         int rows = rules.size() + (adding ? 1 : 0);
         int content = rows * TAG_ROW - 1;
+        // With more than there is room for, the line says that there are more.
+        parts.text(new Area(LEFT, 37, LEFT_W, 9), content > TAGS.h() ? text("rules_many", rows) : text("rules"), 0.9F, HoloStyle.LIGHT_CYAN);
         tagScroll = Mth.clamp(tagScroll, 0, Math.max(0, content - TAGS.h()));
         parts.scroll(TAGS, content, tagScroll, TAG_ROW, value -> tagScroll = value);
         for (int i = 0; i < rows; i++) {
@@ -787,7 +788,8 @@ final class TagPage implements MenuPage {
         Area grid = grid(tag, fuel);
         boolean machine = tag.role() == ChestRole.MACHINE;
         List<Named> named = named(tag, fuel);
-        Component label = text(fuel ? "slots_fuel" : "slots_" + tag.role().id());
+        // A machine has two lists, and what is clicked goes to one of them: each says whether it is that one.
+        Component label = machine ? text((fuel ? "slots_fuel" : "slots_machine") + (fuels == fuel ? "_on" : "")) : text("slots_" + tag.role().id());
         if (machine) {
             parts.add("into/" + (fuel ? "fuel" : "feed"), new Area(X, grid.y() - 12, W - 8, 11), (draw, at, hover) -> {
                 draw.rect(at.x(), at.y() + 2, 7, 7, HoloStyle.EDGE);
@@ -832,7 +834,7 @@ final class TagPage implements MenuPage {
             tip.append("\n").append(Component.translatable("menu.wrights.rule_never"));
         }
         parts.add((one.fuel() ? "fuel/" : "slot/") + i, cell, (draw, at, hover) -> {
-            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_TOP, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM,
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ITEM_ON_TOP : HoloStyle.ITEM_TOP, on ? HoloStyle.ITEM_ON_BOTTOM : HoloStyle.ITEM_BOTTOM,
                     on ? HoloStyle.CYAN : !one.rule().take() ? MenuParts.BAD : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
             draw.item(StorageTool.ruleIcon(one.rule()), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 15);
             MenuParts.overItems(draw, () -> {
@@ -881,7 +883,7 @@ final class TagPage implements MenuPage {
         String name = called(rule);
         parts.name(new Area(X, 155, storage ? 180 : 96, 9), name, 1F, HoloStyle.TEXT).tip(Component.literal(name));
         if (counts(tag) && rule.take()) {
-            parts.text(new Area(X + 100, 155, 72, 9), text(tag.brings() ? "keep" : "leave"), 0.9F, HoloStyle.LIGHT_CYAN).tip(text(tag.brings() ? "keep_tip" : "leave_tip"));
+            parts.text(new Area(X + 100, 155, 74, 9), text(!tag.brings() ? "leave" : one.count() == 0 ? "keep_stack" : "keep"), 0.9F, HoloStyle.LIGHT_CYAN).tip(text(tag.brings() ? "keep_tip" : "leave_tip"));
             boolean request = tag.role() == ChestRole.REQUEST;
             parts.count(X + 174, 150, new MenuNumber("amount", "", null, request ? 1 : 0, MOST_KEPT, () -> current(one), value -> count(tag, one, value)), WrightsUi.nudgeStep());
         }
@@ -895,6 +897,8 @@ final class TagPage implements MenuPage {
                 picked = new Named(false, rule.flipped(), 0, one.index());
                 desk.send(RuleEdit.flip(desk.at(), one.index()).on(tag.id()));
             }).tip(text(rule.take() ? "takes_tip" : "never_tip", name));
+        }
+        if (ruled && tag.filter().rules().size() > 1) {
             parts.button("sooner", new Area(X + 158, y, 20, 18), Component.literal("<"), false, () -> desk.send(RuleEdit.move(desk.at(), one.index(), one.index() - 1).on(tag.id())))
                     .tip(text("sooner_tip")).lock(one.index() == 0 ? Component.translatable("menu.wrights.rule_first") : null);
             parts.button("later", new Area(X + 181, y, 20, 18), Component.literal(">"), false, () -> desk.send(RuleEdit.move(desk.at(), one.index(), one.index() + 1).on(tag.id())))
@@ -943,7 +947,7 @@ final class TagPage implements MenuPage {
             boolean any = stack != null && !stack.isEmpty();
             boolean there = any && named.stream().anyMatch(one -> !one.rule().tag() && one.rule().id().equals(BuiltInRegistries.ITEM.getKey(stack.getItem())));
             MenuParts.Part part = parts.add("bag/" + i, cell, (draw, at, hover) -> {
-                draw.framed(at.x(), at.y(), at.w(), at.h(), 1, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, there ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
+                draw.framed(at.x(), at.y(), at.w(), at.h(), 1, any ? HoloStyle.ITEM_TOP : HoloStyle.PANEL_TOP, any ? HoloStyle.ITEM_BOTTOM : HoloStyle.PANEL_BOTTOM, there ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
                 if (any) {
                     draw.item(stack, at.x() + at.w() / 2F, at.y() + at.h() / 2F, 12);
                 }

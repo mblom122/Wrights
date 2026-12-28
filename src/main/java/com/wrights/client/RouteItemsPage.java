@@ -111,7 +111,7 @@ final class RouteItemsPage implements MenuPage {
         String name = StorageTool.itemName(item);
         Component tip = Component.translatable(tags ? "menu.wrights.storage_item_tags" : on ? "menu.wrights.route_item_drop" : "menu.wrights.route_item_add", name);
         parts.add("item/" + item, cell, (draw, at, hover) -> {
-            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_TOP, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM,
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ITEM_ON_TOP : HoloStyle.ITEM_TOP, on ? HoloStyle.ITEM_ON_BOTTOM : HoloStyle.ITEM_BOTTOM,
                     on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
             draw.item(new ItemStack(BuiltInRegistries.ITEM.get(item)), at.x() + at.w() / 2F, at.y() + (count > 0 ? 8 : 10), 13);
             if (count > 0) {

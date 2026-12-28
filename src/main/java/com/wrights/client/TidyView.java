@@ -334,9 +334,9 @@ final class TidyView {
             tip.append("\n").append(why(stay.why()).copy().withStyle(net.minecraft.ChatFormatting.GOLD));
         }
         parts.add("place_" + slot, place(slot), (draw, at, hover) -> {
-            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_SOLID,
-                    slot == picked ? HoloStyle.TEXT : hover ? HoloStyle.LIGHT_CYAN : stay != null ? HangarView.AMBER : edge(place.mode()));
             ItemStack shown = there.isEmpty() ? place.item() : there;
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, shown.isEmpty() ? HoloStyle.PANEL_BOTTOM : HoloStyle.ITEM_TOP, shown.isEmpty() ? HoloStyle.PANEL_SOLID : HoloStyle.ITEM_BOTTOM,
+                    slot == picked ? HoloStyle.TEXT : hover ? HoloStyle.LIGHT_CYAN : stay != null ? HangarView.AMBER : edge(place.mode()));
             if (!shown.isEmpty()) {
                 draw.item(shown, at.x() + 9, at.y() + 9, 16);
             }
@@ -583,7 +583,7 @@ final class TidyView {
 
     private void offer(MenuParts parts, Look look, Offer offer, int index, Area cell) {
         parts.add("pick_" + index, cell, (draw, at, hover) -> {
-            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.ITEM_TOP, HoloStyle.ITEM_BOTTOM, hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
             draw.item(offer.item(), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 14);
             if (offer.stored() > 0) {
                 Component many = Component.literal(StoragePage.shortCount(offer.stored()));

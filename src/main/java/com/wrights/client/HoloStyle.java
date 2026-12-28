@@ -19,6 +19,11 @@ final class HoloStyle {
     static final int TEXT = 0xFFFFFFFF;
     /** Face of a button or choice that is on. */
     static final int ON_FILL = 0xFF0C3340;
+    /** Behind an item in a slot: light enough for coal to be seen on it. The second pair is for the slot that is picked. */
+    static final int ITEM_TOP = 0xFF4C536C;
+    static final int ITEM_BOTTOM = 0xFF3A4058;
+    static final int ITEM_ON_TOP = 0xFF2A6C7E;
+    static final int ITEM_ON_BOTTOM = 0xFF1E5262;
     /** Unlit part of a value bar and the track of a scroll bar. */
     static final int BAR_OFF = 0xFF1C2733;
     static final int DARK_TEXT = 0xFF0A0C14;

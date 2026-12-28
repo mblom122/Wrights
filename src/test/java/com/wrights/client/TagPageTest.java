@@ -404,5 +404,9 @@ class TagPageTest {
         assertTrue(part(parts(page), "sooner").locked());
         part(parts(page), "drop").click().run();
         assertEquals(RuleEdit.remove(at, 0).on(3), sent.getLast());
+        tag = sides(side(3, BOTTOM, ChestRole.DUMP, ChestFilter.rules(List.of(Rule.take(COAL)))));
+        page = page();
+        part(parts(page), "slot/0").click().run();
+        assertTrue(parts(page).all().stream().noneMatch(one -> one.id().equals("sooner") || one.id().equals("later")), "One item alone has nowhere to move");
     }
 }
