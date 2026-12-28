@@ -228,6 +228,15 @@ public final class DigitalNetworks {
         return access == null ? 0 : access.extractExact(player, level, link.pos(), variant, count);
     }
 
+    /** How many of exactly this the network would give now, asked without taking any and without walking through what it holds. */
+    public static int extractableExact(ServerPlayer player, ServerLevel level, DigitalLink link, ItemStack variant, int count) {
+        if (count <= 0 || level == null || player == null || link == null || !link.bound() || variant == null || variant.isEmpty()) {
+            return 0;
+        }
+        DigitalAccess access = access(link.kind());
+        return access == null ? 0 : Math.max(0, access.extractableExact(player, level, link.pos(), variant, count));
+    }
+
     public static boolean craftable(ServerLevel level, DigitalLink link, Item item) {
         if (link == null || !link.bound()) {
             return false;

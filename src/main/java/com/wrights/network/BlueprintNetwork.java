@@ -106,6 +106,7 @@ public final class BlueprintNetwork {
         // 44: A route or a rule can wait because no side of a block takes the item.
         // 45: A list to pick an item from asks how many of each the player has stored.
         // 45: A rule says how long it waits, whether it takes everything, and what comes first in its list.
+        // 45: The Tidy page is told what the wrights carry for the player, and why none goes.
         PayloadRegistrar registrar = event.registrar("45");
         PortPayloads.register(registrar);
         TidyPayloads.register(registrar);

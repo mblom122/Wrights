@@ -183,7 +183,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
 
     private TidyView.Look tidyLook() {
         Inventory inventory = minecraft.player.getInventory();
-        return new TidyView.Look(TidyState.rules(), inventory::getItem, inventory.selected, TidyState.done(), TidyState.storage(), TidyState.last(), TidyState.uses(), minecraft.player.level().dimension(),
+        return new TidyView.Look(TidyState.rules(), inventory::getItem, inventory.selected, TidyState.done(), TidyState.storage(), TidyState.last(), TidyState.uses(), TidyState.going(), minecraft.player.level().dimension(),
                 this::offers, net.neoforged.fml.ModList.get().isLoaded("jei"));
     }
 

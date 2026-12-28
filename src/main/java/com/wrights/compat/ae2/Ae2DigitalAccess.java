@@ -142,12 +142,21 @@ public final class Ae2DigitalAccess implements DigitalAccess {
 
     @Override
     public int extractExact(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack variant, int count) {
+        return extract(player, level, pos, variant, count, Actionable.MODULATE);
+    }
+
+    @Override
+    public int extractableExact(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack variant, int count) {
+        return extract(player, level, pos, variant, count, Actionable.SIMULATE);
+    }
+
+    private int extract(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack variant, int count, Actionable how) {
         IGrid grid = grid(level, pos);
         AEItemKey key = AEItemKey.of(variant);
         if (grid == null || key == null || count <= 0) {
             return 0;
         }
-        return (int) grid.getStorageService().getInventory().extract(key, count, Actionable.MODULATE, IActionSource.ofPlayer(player));
+        return (int) grid.getStorageService().getInventory().extract(key, count, how, IActionSource.ofPlayer(player));
     }
 
     @Override

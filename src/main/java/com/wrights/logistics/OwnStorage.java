@@ -30,7 +30,7 @@ import com.wrights.storage.ItemSource;
 /**
  * The storage the wrights of a Personal Wrightport use: the player's bound chest, the chests of their own net, those that the
  * placed ports around them may use, and their linked digital storage. The chests are one net here, filled by their rules. It is the
- * player's own items that go in and out, at once and without a flight, so nothing is ever on its way.
+ * player's own items that go in and out. Who carries them asks first where they would go or lie, and then uses that place only.
  *
  * <p>Each placed port gives only what {@link PortStorage} lets it use, and of that only what is the player's own.
  *
@@ -68,6 +68,10 @@ public final class OwnStorage {
      * @param problem why it is not used now, or {@link Problem#OK}
      */
     public record Use(Kind kind, Component name, Optional<GlobalPos> at, int chests, Problem problem) {
+    }
+
+    /** One chest, or the digital storage where it is linked. */
+    public record Stop(GlobalPos at, boolean digital) {
     }
 
     /**
@@ -293,14 +297,37 @@ public final class OwnStorage {
      * @return what found no room; use that, not {@code stack}
      */
     public ItemStack put(ItemStack stack) {
-        ItemStack one = stack.copyWithCount(1);
-        ItemStack left = NetStock.sortIn(player.server, net, stack, this::away, book, (each, count) -> note(each.pos(), one, count, 0));
-        if (plain) {
-            left = into(bound, chest, left);
+        return put(stack, null, null);
+    }
+
+    /** The same, into that place only. */
+    public ItemStack put(ItemStack stack, Stop only) {
+        return put(stack, only, null);
+    }
+
+    /** Where {@link #put} would lay the stack, and how many in each place. In the order they are used. Nothing is moved. */
+    public Map<Stop, Integer> room(ItemStack stack) {
+        Map<Stop, Integer> room = new LinkedHashMap<>();
+        if (!stack.isEmpty()) {
+            put(stack.copy(), null, room);
         }
-        if (digital && !left.isEmpty()) {
+        return room;
+    }
+
+    /** @param dry when given, nothing is moved: it is told what would be */
+    private ItemStack put(ItemStack stack, @Nullable Stop only, @Nullable Map<Stop, Integer> dry) {
+        ItemStack one = stack.copyWithCount(1);
+        ItemStack left = only != null && only.digital() ? stack
+                : NetStock.sortIn(player.server, net, stack, this::away, book, (each, count) -> note(each.pos(), one, count, 0, dry), only == null ? null : only.at(), dry != null);
+        if (plain && uses(only, bound)) {
+            left = into(bound, chest, left, dry);
+        }
+        if (digital && !left.isEmpty() && (only == null || only.digital())) {
             int room = (int) Math.min(left.getCount(), DigitalNetworks.insertable(player, player.serverLevel(), link, left));
-            if (room > 0) {
+            if (room > 0 && dry != null) {
+                dry.merge(new Stop(link.pos(), true), room, Integer::sum);
+                left.shrink(room);
+            } else if (room > 0) {
                 long stored = DigitalNetworks.insert(player, player.serverLevel(), link, left.copyWithCount(room));
                 int taken = (int) Math.clamp(stored, 0L, room);
                 left.shrink(taken);
@@ -310,21 +337,35 @@ public final class OwnStorage {
             }
         }
         for (Bound each : others) {
-            left = into(each.pos(), each.access(), left);
+            left = uses(only, each.pos()) ? into(each.pos(), each.access(), left, dry) : left;
         }
         return left;
     }
 
-    private ItemStack into(GlobalPos at, ItemAccess access, ItemStack stack) {
+    private static boolean uses(@Nullable Stop only, GlobalPos at) {
+        return only == null || !only.digital() && only.at().equals(at);
+    }
+
+    private void note(GlobalPos at, ItemStack item, int stored, int fetched, @Nullable Map<Stop, Integer> dry) {
+        if (dry == null) {
+            note(at, item, stored, fetched);
+        } else {
+            dry.merge(new Stop(at, false), stored + fetched, Integer::sum);
+        }
+    }
+
+    private ItemStack into(GlobalPos at, ItemAccess access, ItemStack stack, @Nullable Map<Stop, Integer> dry) {
         if (stack.isEmpty()) {
             return stack;
         }
         int before = stack.getCount();
         ItemStack one = stack.copyWithCount(1);
-        ItemStack left = access.insert(stack);
+        ItemStack left = dry == null ? access.insert(stack) : NetStock.without(access, stack);
         if (left.getCount() < before) {
-            access.changed();
-            note(at, one, before - left.getCount(), 0);
+            if (dry == null) {
+                access.changed();
+            }
+            note(at, one, before - left.getCount(), 0, dry);
         }
         return left;
     }
@@ -380,23 +421,46 @@ public final class OwnStorage {
      * @return how many were taken out
      */
     public int take(ItemStack like, int count) {
-        int got = gives ? outOf(ChestSpots.normal(player.server.getLevel(bound.dimension()), bound.pos()), chest, like, count) : 0;
+        return take(like, count, null, null);
+    }
+
+    /** The same, out of that place only. */
+    public int take(ItemStack like, int count, Stop only) {
+        return take(like, count, only, null);
+    }
+
+    /** Where {@link #take} would find that many, and how many in each place. In the order they are used. Nothing is moved. */
+    public Map<Stop, Integer> lies(ItemStack like, int count) {
+        Map<Stop, Integer> lies = new LinkedHashMap<>();
+        take(like, count, null, lies);
+        return lies;
+    }
+
+    private int take(ItemStack like, int count, @Nullable Stop only, @Nullable Map<Stop, Integer> dry) {
+        GlobalPos own = gives ? ChestSpots.normal(player.server.getLevel(bound.dimension()), bound.pos()) : null;
+        int got = gives && uses(only, own) ? outOf(own, chest, like, count, dry) : 0;
         List<ChestTag> chests = NetStock.feeding(net, bound);
         // Chests that held none of it when they were last looked at are not opened.
         StorageLedger ledger = StorageLedger.get(player.server);
-        chests.removeIf(each -> StorageIndex.none(player.server, ledger, each.pos(), like.getItem()));
+        chests.removeIf(each -> !uses(only, each.pos()) || StorageIndex.none(player.server, ledger, each.pos(), like.getItem()));
         chests.sort(Comparator.<ChestTag>comparingInt(each -> each.role() == ChestRole.STORAGE ? 0 : 1)
                 .thenComparing(Comparator.comparingInt(ChestTag::priority).reversed()).thenComparingDouble(this::away));
         for (ChestTag each : chests) {
             ItemAccess access = got < count ? NetStock.open(player.server, each.pos()) : null;
             if (access != null) {
-                got += outOf(each.pos(), access, like, count - got);
+                got += outOf(each.pos(), access, like, count - got, dry);
             }
         }
         for (Bound each : others) {
-            got += each.gives() && got < count ? outOf(each.pos(), each.access(), like, count - got) : 0;
+            got += each.gives() && got < count && uses(only, each.pos()) ? outOf(each.pos(), each.access(), like, count - got, dry) : 0;
         }
-        if (digital && got < count) {
+        if (dry != null && digital && got < count) {
+            int there = DigitalNetworks.extractableExact(player, player.serverLevel(), link, like, count - got);
+            if (there > 0) {
+                dry.merge(new Stop(link.pos(), true), there, Integer::sum);
+            }
+            got += there;
+        } else if (digital && got < count && (only == null || only.digital())) {
             int out = Math.max(0, DigitalNetworks.extractExact(player, player.serverLevel(), link, like, count - got));
             if (out > 0) {
                 note(null, like.copyWithCount(1), 0, out);
@@ -406,10 +470,19 @@ public final class OwnStorage {
         return got;
     }
 
-    private int outOf(GlobalPos at, ItemAccess access, ItemStack like, int count) {
+    private int outOf(GlobalPos at, ItemAccess access, ItemStack like, int count, @Nullable Map<Stop, Integer> dry) {
         int promised = book.taken(at, like.getItem());
         int most = promised == 0 ? count : (int) Math.clamp(access.count(like.getItem()) - promised, 0L, count);
         int got = 0;
+        if (dry != null) {
+            for (int slot = 0; slot < access.slots() && got < most; slot++) {
+                got += ItemStack.isSameItemSameComponents(access.stack(slot), like) ? Math.min(most - got, access.stack(slot).getCount()) : 0;
+            }
+            if (got > 0) {
+                dry.merge(new Stop(at, false), got, Integer::sum);
+            }
+            return got;
+        }
         for (int slot = 0; slot < access.slots() && got < most; slot++) {
             while (got < most && ItemStack.isSameItemSameComponents(access.stack(slot), like)) {
                 int taken = access.extract(slot, most - got).getCount();

@@ -34,6 +34,7 @@ public final class TidyState {
     private static Result done;
     private static long doneUntil;
     private static List<OwnStorage.Use> uses = List.of();
+    private static TidyView.Going going = TidyView.Going.NONE;
     private static boolean looking;
 
     private TidyState() {
@@ -67,6 +68,11 @@ public final class TidyState {
         return uses;
     }
 
+    /** What the wrights are out with. */
+    static TidyView.Going going() {
+        return going;
+    }
+
     /** How the storage is. */
     static Result storage() {
         return storage;
@@ -77,12 +83,14 @@ public final class TidyState {
         rules = null;
         done = null;
         uses = List.of();
+        going = TidyView.Going.NONE;
         storage = new Result(0, 0, Trouble.NONE, ItemStack.EMPTY);
     }
 
     public static void hear(TidyPayloads.State said) {
         said.rules().ifPresent(now -> rules = now);
         uses = said.uses();
+        going = new TidyView.Going(said.ways(), said.why(), said.pile());
         if (said.done()) {
             done = said.result();
             doneUntil = Util.getMillis() + READ;

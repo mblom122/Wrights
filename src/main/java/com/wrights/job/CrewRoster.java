@@ -522,6 +522,7 @@ public final class CrewRoster {
     static boolean atOtherWork(ServerPlayer player, UUID unitId) {
         return com.wrights.ore.SurveyFleet.out(player.getServer(), unitId)
                 || com.wrights.logistics.Reservation.flying(com.wrights.logistics.StorageLedger.get(player.getServer()).trips(), unitId)
+                || com.wrights.tidy.TidyFleet.out(player.getServer(), unitId)
                 || FarWrights.travels(player.getServer(), unitId);
     }
 
@@ -529,7 +530,7 @@ public final class CrewRoster {
      * Whether a job without wrights waits for that one, which has just done a part of a survey or a load between chests. Then it goes
      * home instead of on to the next, so that a long survey does not keep it from a job.
      */
-    public static boolean wanted(@org.jetbrains.annotations.Nullable ServerPlayer player, UUID unitId, BlockPos home) {
+    public static boolean wanted(@org.jetbrains.annotations.Nullable ServerPlayer player, UUID unitId, @org.jetbrains.annotations.Nullable BlockPos home) {
         if (player == null || player.getServer() == null || JobManager.instant(player)) {
             return false;
         }
@@ -540,11 +541,16 @@ public final class CrewRoster {
             }
             ServerLevel level = player.getServer().getLevel(job.dimension());
             if (level != null && !HardWait.rests(level, job) && !atWorkingCap(player, library, job) && !JobManager.areaBlocksStart(library, job)
-                    && !handOver(player, library, job, List.of(unitId), List.of(home), owedFor(library, level, job), job.crewQuota()).isEmpty()) {
+                    && !handOver(player, library, job, List.of(unitId), java.util.Collections.singletonList(home), owedFor(library, level, job), job.crewQuota()).isEmpty()) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** At home with nothing to do. The player may be looking at the port it sits in. */
+    public static boolean free(ServerPlayer player, UUID unitId) {
+        return !claimedByOther(player, SchematicLibrary.get(player.getServer()), null, unitId);
     }
 
     /** At home with nothing to do and nobody working on it. */
@@ -606,12 +612,12 @@ public final class CrewRoster {
         return player.getServer() != null && com.wrights.drone.carry.CarryLedger.get(player.getServer()).carries(unitId);
     }
 
-    /** True when this wright has a live flyer on any unfinished job (on site or heading home), whoever the job's owner is, or carries a block. */
+    /** True when this wright has a live flyer on any unfinished job (on site or heading home), whoever the job's owner is, carries a block, or is out to tidy. */
     public static boolean isOutOnJob(ServerPlayer player, UUID unitId) {
         if (player == null || unitId == null || player.getServer() == null) {
             return false;
         }
-        if (carries(player, unitId)) {
+        if (carries(player, unitId) || com.wrights.tidy.TidyFleet.out(player.getServer(), unitId)) {
             return true;
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());

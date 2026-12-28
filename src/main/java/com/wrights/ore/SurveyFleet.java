@@ -484,7 +484,7 @@ public final class SurveyFleet {
         }
         ServerPlayer owner = server.getPlayerList().getPlayer(job.owner());
         return port.swarm().units().stream()
-                .filter(unit -> able(unit) && unit.parts().complete() && !out(server, unit.id()) && !WrightFlights.isReturning(unit.id())
+                .filter(unit -> able(unit) && unit.parts().complete() && !out(server, unit.id()) && !com.wrights.tidy.TidyFleet.out(server, unit.id()) && !WrightFlights.isReturning(unit.id())
                         && !Reservation.flying(StorageLedger.get(server).trips(), unit.id()) && !FarWrights.travels(server, unit.id()) && !HaulPlanner.onJob(server, job.owner(), unit.id())
                         && (owner == null || !ManageLock.blocks(owner, unit.id())))
                 .sorted(Comparator.comparingInt((Swarm.Unit unit) -> unit.parts().rotor()).reversed()).toList();

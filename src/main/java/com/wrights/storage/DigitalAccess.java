@@ -51,6 +51,9 @@ public interface DigitalAccess {
     /** Withdraws only the requested variant, including its name and other components. */
     int extractExact(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack variant, int count);
 
+    /** How many of that variant the network would give now, up to {@code count}. Nothing is taken. */
+    int extractableExact(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack variant, int count);
+
     /** Inserts as many of {@code stack} as the network can hold. Returns how many were stored. */
     default long insert(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack stack) {
         return 0L;

@@ -273,6 +273,7 @@ tasks.matching { it.name in ['runGameTestServer', 'runBuildMeasure'] }.configure
 tasks.named('jar', Jar) {
     exclude 'com/wrights/client/DevShot*.class', 'com/wrights/client/QuietGame*.class'
     exclude 'com/wrights/drone/carry/WrightsGameTests*.class'
+    exclude 'com/wrights/tidy/WrightsGameTests*.class'
     exclude 'com/wrights/job/WrightsGameTests*.class', 'data/wrights/structure/test_empty.nbt', 'data/wrights/old_saves/**', 'data/wrights_measure/**'
 }
 

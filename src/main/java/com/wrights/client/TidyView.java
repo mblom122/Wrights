@@ -28,7 +28,9 @@ import com.wrights.tidy.InventoryTidy.Result;
 import com.wrights.tidy.InventoryTidy.Stay;
 import com.wrights.tidy.InventoryTidy.Trouble;
 import com.wrights.tidy.InventoryTidy.Went;
+import com.wrights.tidy.TidyPort;
 import com.wrights.tidy.TidyRules;
+import com.wrights.tidy.TidyWait;
 import com.wrights.tidy.TidyRules.Mode;
 import com.wrights.tidy.TidyRules.Place;
 import com.wrights.tidy.TidyRules.Switch;
@@ -86,6 +88,20 @@ final class TidyView {
     record Row(Component name, Component more, boolean warns, @Nullable GlobalPos at) {
     }
 
+    /**
+     * What the wrights are doing for the player.
+     *
+     * @param why  why none goes
+     * @param pile how many items wait for room in the inventory
+     */
+    record Going(List<TidyPort.Way> ways, TidyWait why, int pile) {
+        static final Going NONE = new Going(List.of(), TidyWait.NONE, 0);
+
+        int count(boolean out) {
+            return ways.stream().filter(way -> way.out() == out).mapToInt(way -> way.item().getCount()).sum();
+        }
+    }
+
     /** An item that can be picked. @param stored how many the player has, or 0 when none are known of */
     record Offer(ItemStack item, Component name, long stored) {
     }
@@ -105,11 +121,12 @@ final class TidyView {
      * @param storage  how the storage is
      * @param last     what came of tidying the last time while the page is open, or null
      * @param uses     the places the storage is made of
+     * @param going    what is on its way
      * @param here     the dimension the player is in, or null
      * @param all      all items that fit what is typed
      * @param jei      items can be dragged here from JEI
      */
-    record Look(@Nullable TidyRules rules, IntFunction<ItemStack> item, int selected, @Nullable Result done, Result storage, @Nullable Result last, List<OwnStorage.Use> uses,
+    record Look(@Nullable TidyRules rules, IntFunction<ItemStack> item, int selected, @Nullable Result done, Result storage, @Nullable Result last, List<OwnStorage.Use> uses, Going going,
             @Nullable ResourceKey<Level> here, Supplier<List<Offer>> all, boolean jei) {
         long ports() {
             return uses.stream().filter(use -> use.kind() == OwnStorage.Kind.PORT && use.problem() == Problem.OK).count();
@@ -166,6 +183,21 @@ final class TidyView {
     /** What the line under the places says. */
     static Component line(Look look) {
         Result said = look.done() == null ? look.storage() : look.done();
+        TidyWait wait = look.going().why();
+        // Without a storage it does not matter who could carry.
+        if (look.storage().trouble() == Trouble.NONE && wait != TidyWait.NONE) {
+            return text("wait_" + wait.id());
+        }
+        if (!look.going().ways().isEmpty()) {
+            int out = look.going().count(true);
+            int in = look.going().count(false);
+            boolean leaves = look.going().ways().stream().anyMatch(TidyPort.Way::out);
+            boolean comes = look.going().ways().stream().anyMatch(way -> !way.out());
+            return !comes ? text("way_out", out) : !leaves ? text("way_in", in) : text("way_both", out, in);
+        }
+        if (look.going().pile() > 0) {
+            return text("pile", look.going().pile());
+        }
         if (said.trouble() != Trouble.NONE) {
             Component trouble = said.trouble().names() ? text("trouble_" + said.trouble().id(), said.about().getHoverName()) : text("trouble_" + said.trouble().id());
             // The reasons are in the list beside it.
@@ -179,6 +211,13 @@ final class TidyView {
     }
 
     static boolean warns(Look look) {
+        if (look.storage().trouble() == Trouble.NONE && look.going().why() != TidyWait.NONE) {
+            return true;
+        }
+        return look.going().ways().isEmpty() && (look.going().pile() > 0 || troubles(look));
+    }
+
+    private static boolean troubles(Look look) {
         return (look.done() == null ? look.storage() : look.done()).trouble() != Trouble.NONE;
     }
 
@@ -217,7 +256,7 @@ final class TidyView {
         if (picked < 0 && side == Side.HELP) {
             help(parts);
         } else if (picked < 0) {
-            List<Row> went = side == Side.WENT && look.last() != null ? went(look) : List.of();
+            List<Row> went = side == Side.WENT ? went(look) : List.of();
             list(parts, look, went.isEmpty() ? text("uses_title") : text("went_title"), went.isEmpty() ? uses(look) : went);
         }
     }
@@ -244,9 +283,22 @@ final class TidyView {
         return rows;
     }
 
-    /** What is not as it should be after the last time, and then where things went and came from. */
+    /** What is on its way, what is not as it should be, and then where things went and came from. */
     static List<Row> went(Look look) {
         List<Row> rows = new ArrayList<>();
+        for (boolean out : new boolean[] {false, true}) {
+            List<TidyPort.Way> ways = look.going().ways().stream().filter(way -> way.out() == out).toList();
+            for (int i = 0; i < ways.size(); i++) {
+                ItemStack item = ways.get(i).item();
+                if (ways.subList(0, i).stream().noneMatch(way -> ItemStack.isSameItemSameComponents(way.item(), item))) {
+                    int count = ways.stream().filter(way -> ItemStack.isSameItemSameComponents(way.item(), item)).mapToInt(way -> way.item().getCount()).sum();
+                    rows.add(new Row(item.getHoverName(), text(out ? "row_out" : "row_in", count), false, null));
+                }
+            }
+        }
+        if (look.last() == null) {
+            return rows;
+        }
         for (Stay stay : look.last().stays()) {
             ItemStack item = about(look, stay);
             Row row = new Row(item.getHoverName(), why(stay.why()), true, null);
@@ -342,6 +394,10 @@ final class TidyView {
         if (stay != null) {
             tip.append("\n").append(why(stay.why()).copy().withStyle(net.minecraft.ChatFormatting.GOLD));
         }
+        TidyPort.Way way = look.going().ways().stream().filter(each -> each.slot() == slot && (!each.out() || ItemStack.isSameItemSameComponents(each.item(), there))).findFirst().orElse(null);
+        if (way != null) {
+            tip.append("\n").append(text(way.out() ? "row_out" : "row_in", way.item().getCount()).copy().withStyle(net.minecraft.ChatFormatting.AQUA));
+        }
         parts.add("place_" + slot, place(slot), (draw, at, hover) -> {
             ItemStack shown = there.isEmpty() ? place.item() : there;
             draw.framed(at.x(), at.y(), at.w(), at.h(), 2, shown.isEmpty() ? HoloStyle.PANEL_BOTTOM : HoloStyle.ITEM_TOP, shown.isEmpty() ? HoloStyle.PANEL_SOLID : HoloStyle.ITEM_BOTTOM,
@@ -357,6 +413,10 @@ final class TidyView {
                     Component count = Component.literal(Integer.toString(there.getCount()));
                     float wide = draw.font.width(count) * 0.75F;
                     draw.text(count, at.x() + 17 - wide, at.y() + 11, wide, 0.75F, off ? HoloStyle.MUTED : HoloStyle.TEXT);
+                }
+                if (way != null) {
+                    draw.rect(at.x() + 2, at.y() + 12, 4, 4, SHADE);
+                    draw.rect(at.x() + 3, at.y() + 13, 2, 2, HoloStyle.LIGHT_CYAN);
                 }
                 if (place.mode() == Mode.LOCKED) {
                     draw.rect(at.x() + 1, at.y() + 1, 9, 11, SHADE);

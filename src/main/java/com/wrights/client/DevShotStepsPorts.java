@@ -102,6 +102,10 @@ final class DevShotStepsPorts {
         tidy(steps, "personal_tidy_done", 0, "place_11", "tidy_now");
         tidy(steps, "personal_tidy_full", 2, "tidy_now");
         tidy(steps, "personal_tidy_none", 1, "place_0");
+        // On its way, waiting for the only wright, and without one.
+        tidy(steps, "personal_tidy_way", 0, "tidy_now");
+        tidy(steps, "personal_tidy_busy", 0, "tidy_now");
+        tidy(steps, "personal_tidy_no_wright", 0);
         tidy(steps, "personal_tidy_ports", 3, "tidy_uses");
         tidy(steps, "personal_tidy_went", 3, "tidy_now");
         tidy(steps, "personal_tidy_went_more", 3, "tidy_now", "tidy_more");
@@ -247,6 +251,12 @@ final class DevShotStepsPorts {
             ItemStack port = player.getMainHandItem();
             bag.clearContent();
             bag.setItem(bag.selected, port);
+            // The wrights of the worn port do it.
+            ItemStack worn = name.equals("personal_tidy_no_wright") ? ItemStack.EMPTY : new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
+            if (!worn.isEmpty()) {
+                Swarm.write(worn, name.equals("personal_tidy_busy") ? Swarm.EMPTY.addUnit(Loadout.SCOUT, "") : many(4));
+            }
+            top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(handler -> handler.setEquippedCurio(com.wrights.drone.Wrightports.SLOT, 0, worn));
             var things = java.util.List.of(new ItemStack(Items.TORCH, 50), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 12), new ItemStack(Items.IRON_PICKAXE),
                     new ItemStack(Items.OAK_LOG, 33), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.REDSTONE, 5), new ItemStack(ModItems.CONTROLLER.get()), new ItemStack(Items.GLASS, 64));
             for (int i = 0; i < things.size(); i++) {

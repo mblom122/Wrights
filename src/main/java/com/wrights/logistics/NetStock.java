@@ -217,6 +217,15 @@ public final class NetStock {
      */
     static ItemStack sortIn(MinecraftServer server, StorageNet net, ItemStack stack, java.util.function.ToDoubleFunction<ChestTag> away, @Nullable Reservation.Book book,
             java.util.function.ObjIntConsumer<ChestTag> went) {
+        return sortIn(server, net, stack, away, book, went, null, false);
+    }
+
+    /**
+     * @param only when given, no other chest than this is used
+     * @param dry  nothing is put in: {@code went} is told what would be
+     */
+    static ItemStack sortIn(MinecraftServer server, StorageNet net, ItemStack stack, java.util.function.ToDoubleFunction<ChestTag> away, @Nullable Reservation.Book book,
+            java.util.function.ObjIntConsumer<ChestTag> went, @Nullable GlobalPos only, boolean dry) {
         if (!WrightsConfig.chestSorting() || net.isEmpty() || stack.isEmpty()) {
             return stack;
         }
@@ -226,7 +235,7 @@ public final class NetStock {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         List<Place> places = new ArrayList<>();
         for (ChestTag chest : net.chests()) {
-            if (chest.role() != ChestRole.REQUEST && chest.role() != ChestRole.STORAGE) {
+            if (chest.role() != ChestRole.REQUEST && chest.role() != ChestRole.STORAGE || only != null && !only.equals(chest.pos())) {
                 continue;
             }
             boolean request = chest.role() == ChestRole.REQUEST;
@@ -263,16 +272,25 @@ public final class NetStock {
                 StorageIndex.look(server, ledger, place.chest().pos());
                 offered = (int) Math.min(offered, Math.max(0L, book.room(place.chest().pos(), StorageIndex.of(place.chest().pos()), stack.getItem())));
             }
-            ItemStack rest = offered <= 0 ? ItemStack.EMPTY : access.insert(left.copyWithCount(offered));
+            ItemStack rest = offered <= 0 ? ItemStack.EMPTY : dry ? without(access, left.copyWithCount(offered)) : access.insert(left.copyWithCount(offered));
             if (rest.getCount() < offered) {
                 left.shrink(offered - rest.getCount());
                 went.accept(place.chest(), offered - rest.getCount());
+                if (dry) {
+                    continue;
+                }
                 access.changed();
                 // Keeps the index right for the wrights that haul, and lets a remembering chest learn the item.
                 StorageIndex.look(server, ledger, place.chest().pos());
             }
         }
         return left;
+    }
+
+    /** What of the stack the storage would not take. Nothing is put in it. The stack is used up. */
+    static ItemStack without(ItemAccess access, ItemStack stack) {
+        pour(access, each -> true, List.of(stack));
+        return stack;
     }
 
     /** Takes off {@code need} what the storage chests of the net have room for. Nothing is put in them. */

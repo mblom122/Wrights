@@ -24,6 +24,7 @@ import com.wrights.tidy.TidyBook;
 import com.wrights.tidy.TidyPort;
 import com.wrights.tidy.TidyRules;
 import com.wrights.tidy.TidyRules.Place;
+import com.wrights.tidy.WrightsGameTestsTidyRush;
 
 /** Tidying and filling by itself while the game runs, with no window open and nobody pressing anything. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -31,8 +32,8 @@ import com.wrights.tidy.TidyRules.Place;
 public final class WrightsGameTestsTidyAuto {
     private static final BlockPos CHEST = new BlockPos(2, 1, 0);
     private static final int PORT = 35;
-    /** Longer than it waits between two times. */
-    private static final int SOON = 150;
+    /** Longer than it waits between two times, and than the flights take. */
+    private static final int SOON = 400;
 
     private WrightsGameTestsTidyAuto() {
     }
@@ -50,6 +51,7 @@ public final class WrightsGameTestsTidyAuto {
         player.getInventory().clearContent();
         player.getInventory().selected = 0;
         player.getInventory().setItem(PORT, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
+        WrightsGameTestsTidyRush.wear(player, 5, 1);
     }
 
     /** The game ticks a player for each tick of their connection, which a guest in a test does not have. */
@@ -102,23 +104,23 @@ public final class WrightsGameTestsTidyAuto {
         });
     }
 
-    @GameTest(template = "test_empty", timeoutTicks = 300)
+    @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void itWorksWithNoWindowOpen(GameTestHelper helper) {
         works(helper, GameType.SURVIVAL, false);
     }
 
-    @GameTest(template = "test_empty", timeoutTicks = 300)
+    @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void itWorksInCreative(GameTestHelper helper) {
         works(helper, GameType.CREATIVE, false);
     }
 
-    @GameTest(template = "test_empty", timeoutTicks = 300)
+    @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void itWorksAfterThePlayerComesBack(GameTestHelper helper) {
         works(helper, GameType.SURVIVAL, true);
     }
 
     /** The storage had none at first. The player puts some in, and nothing they carry changes. */
-    @GameTest(template = "test_empty", timeoutTicks = 500)
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
     public static void itFillsSoonAfterTheStorageGetsSome(GameTestHelper helper) {
         var guest = WrightsGameTestsSpectator.Guest.join(helper, GameType.SURVIVAL);
         WrightsGameTestsStorage.researched(helper, guest.player());
@@ -130,7 +132,7 @@ public final class WrightsGameTestsTidyAuto {
     }
 
     /** What is in the hand is what gets used up. */
-    @GameTest(template = "test_empty", timeoutTicks = 300)
+    @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void theStackInTheHandIsFilledUp(GameTestHelper helper) {
         var guest = WrightsGameTestsSpectator.Guest.join(helper, GameType.SURVIVAL);
         WrightsGameTestsStorage.researched(helper, guest.player());
@@ -146,7 +148,7 @@ public final class WrightsGameTestsTidyAuto {
     }
 
     /** With the last one used up, the empty hand gets more. */
-    @GameTest(template = "test_empty", timeoutTicks = 300)
+    @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void theEmptyHandGetsItsItemAgain(GameTestHelper helper) {
         var guest = WrightsGameTestsSpectator.Guest.join(helper, GameType.SURVIVAL);
         WrightsGameTestsStorage.researched(helper, guest.player());
@@ -173,7 +175,7 @@ public final class WrightsGameTestsTidyAuto {
                 player.getInventory().setItem(0, new ItemStack(Items.DIRT, 30));
                 book.put(player.getUUID(), auto().with(0, place));
                 helper.assertTrue(!TidyPort.auto(player), "Something moved with " + place);
-                com.wrights.tidy.InventoryTidy.run(player, auto().with(0, place), Integer.MAX_VALUE);
+                WrightsGameTestsTidyRush.run(player, auto().with(0, place));
                 helper.assertTrue(player.getInventory().getItem(0).is(Items.DIRT) && player.getInventory().getItem(0).getCount() == 30 && chest.countItem(Items.DIRT) == 0, "Taken out of the hand with " + place);
             }
         } finally {
@@ -201,6 +203,7 @@ public final class WrightsGameTestsTidyAuto {
             helper.assertTrue(!TidyPort.auto(player), "With both off");
             book.put(player.getUUID(), both.with(TidyRules.Switch.AUTO_TIDY, false));
             helper.assertTrue(TidyPort.auto(player), "Auto fill did nothing");
+            WrightsGameTestsTidyRush.land(player);
             has(helper, player, 12, 64);
             helper.assertTrue(bag.getItem(13).getCount() == 5 && bag.getItem(20).getCount() == 8 && chest.isEmpty(), "Auto fill sent something away");
             helper.assertTrue(!TidyPort.auto(player), "Auto fill has nothing left to do");
@@ -208,6 +211,7 @@ public final class WrightsGameTestsTidyAuto {
             bag.setItem(12, ItemStack.EMPTY);
             book.put(player.getUUID(), both.with(TidyRules.Switch.AUTO_FILL, false));
             helper.assertTrue(TidyPort.auto(player), "Auto tidy did nothing");
+            WrightsGameTestsTidyRush.land(player);
             helper.assertTrue(bag.getItem(12).isEmpty() && bag.getItem(13).isEmpty() && bag.getItem(20).isEmpty() && chest.countItem(Items.TORCH) == 64
                     && chest.countItem(Items.DIRT) == 5 && chest.countItem(Items.GRAVEL) == 8, "Auto tidy did not only send away");
             helper.assertTrue(!TidyPort.auto(player), "Auto tidy has nothing left to do");

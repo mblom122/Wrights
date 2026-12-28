@@ -57,6 +57,8 @@ import com.wrights.tidy.TidyBook;
 import com.wrights.tidy.TidyPort;
 import com.wrights.tidy.TidyRules;
 import com.wrights.tidy.TidyRules.Place;
+import com.wrights.tidy.TidyWait;
+import com.wrights.tidy.WrightsGameTestsTidyRush;
 
 /** Tidying with the chests of the player's placed Wrightports: which are used, in what order, and that nothing is lost. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -70,7 +72,6 @@ public final class WrightsGameTestsTidyPorts {
     private static final BlockPos E = new BlockPos(2, 1, 2);
     private static final int CARRIED = 35;
     private static final int JOIN_TICKS = 60;
-    private static final int ALL = Integer.MAX_VALUE;
     private static final ResourceLocation COBBLE = ResourceLocation.parse("minecraft:cobblestone");
     private static final ResourceLocation COAL = ResourceLocation.parse("minecraft:coal");
 
@@ -119,7 +120,7 @@ public final class WrightsGameTestsTidyPorts {
         }
 
         Result tidy(TidyRules rules) {
-            return InventoryTidy.run(player, rules, ALL);
+            return WrightsGameTestsTidyRush.run(player, rules);
         }
 
         GlobalPos at(BlockPos relative) {
@@ -493,7 +494,7 @@ public final class WrightsGameTestsTidyPorts {
 
     // ------------------------------------------------------------------ nothing is lost
 
-    /** It goes at once, so whatever happens there are always as many as before. */
+    /** Whatever happens there are always as many as before. */
     @GameTest(template = "test_empty")
     public static void nothingIsLostWhenChestsPortsOrThePlayerGo(GameTestHelper helper) {
         with(helper, home -> {
@@ -514,9 +515,10 @@ public final class WrightsGameTestsTidyPorts {
             home.bag(9, Items.COBBLESTONE, 10);
             TidyBook.get(home.player.server).put(home.player.getUUID(), free().with(TidyRules.Switch.AUTO_TIDY, true));
             PersonalHangars.open(home.player, new WrightportPlaces.Spot(WrightportPlaces.BAG, CARRIED));
+            home.port.setSwarm(home.port.swarm().addUnit(com.wrights.drone.Loadout.SCOUT, ""));
             home.player.setHealth(0F);
             home.guest.send(new TidyPayloads.Now());
-            home.check(!TidyPort.auto(home.player) && home.has(Items.COBBLESTONE) == 10 && other.countItem(Items.COBBLESTONE) == 10, "Tidied for the dead");
+            home.check(!TidyPort.auto(home.player) && WrightsGameTestsTidyRush.trips(home.player) == 0 && home.has(Items.COBBLESTONE) == 10 && other.countItem(Items.COBBLESTONE) == 10, "Tidied for the dead");
             home.player.setHealth(20F);
             // The port is taken away: its chest is not used before it is the player's own again, and then as before.
             home.level.removeBlock(home.port.getBlockPos(), false);
@@ -558,10 +560,13 @@ public final class WrightsGameTestsTidyPorts {
             Container chest = home.chest(A, ChestRole.STORAGE, null);
             TidyBook.get(home.player.server).put(home.player.getUUID(), free().with(TidyRules.Switch.AUTO_TIDY, true));
             home.bag(9, Items.COBBLESTONE, 10);
+            WrightsGameTestsTidyRush.wear(home.player, 5, 1);
             home.stand(6);
             home.check(!TidyPort.auto(home.player), "Tidied far from the port");
             home.stand(0);
-            home.check(TidyPort.auto(home.player) && chest.countItem(Items.COBBLESTONE) == 10, "It still rests at home");
+            home.check(TidyPort.auto(home.player), "It still rests at home");
+            WrightsGameTestsTidyRush.land(home.player);
+            home.same("cobblestone in the chest", chest.countItem(Items.COBBLESTONE), 10);
         });
     }
 
@@ -573,7 +578,7 @@ public final class WrightsGameTestsTidyPorts {
             var uses = List.of(new OwnStorage.Use(OwnStorage.Kind.PORT, home.port.title(), Optional.of(home.at(B)), 4, PortStorage.Problem.OK),
                     new OwnStorage.Use(OwnStorage.Kind.DIGITAL, Component.empty(), Optional.empty(), 0, PortStorage.Problem.NET_OFF));
             var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), home.player.registryAccess(), ConnectionType.NEOFORGE);
-            TidyPayloads.State.STREAM_CODEC.encode(buf, new TidyPayloads.State(Optional.empty(), true, result, uses));
+            TidyPayloads.State.STREAM_CODEC.encode(buf, new TidyPayloads.State(Optional.empty(), true, result, uses, List.of(), TidyWait.NONE, 0));
             var read = TidyPayloads.State.STREAM_CODEC.decode(buf);
             home.check(buf.readableBytes() == 0 && read.result().went().equals(result.went()) && read.result().stays().equals(result.stays()) && read.uses().equals(uses), "Sent as " + read);
         });

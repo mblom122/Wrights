@@ -1163,9 +1163,10 @@ public final class BlueprintPayloads {
         }
     }
 
-    /** Where one wright on a job is, so it can be highlighted after the flyer is out of sight. 0 working, 1 flying home, 2 not out, 3 on a survey. */
+    /** Where one wright on a job is, so it can be highlighted after the flyer is out of sight. 0 working, 1 flying home, 2 not out, 3 on a survey, 4 out to tidy an inventory. */
     public record WrightSpot(UUID unit, String dimension, BlockPos pos, int state) {
         public static final int SURVEYING = 3;
+        public static final int TIDYING = 4;
     }
 
     public record WrightSpots(List<WrightSpot> spots) implements CustomPacketPayload {

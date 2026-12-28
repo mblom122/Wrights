@@ -47,6 +47,8 @@ import com.wrights.tidy.TidyPort;
 import com.wrights.tidy.TidyRules;
 import com.wrights.tidy.TidyRules.Mode;
 import com.wrights.tidy.TidyRules.Place;
+import com.wrights.tidy.TidyWait;
+import com.wrights.tidy.WrightsGameTestsTidyRush;
 
 /** The Tidy page of the Personal Wrightport: every item is counted before and after, in chests and in digital storage. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -184,7 +186,7 @@ public final class WrightsGameTestsTidy {
         return List.of(() -> {
             rules[0] = fill(player);
             before.putAll(all(player, stored));
-            Result result = InventoryTidy.run(player, rules[0], Integer.MAX_VALUE);
+            Result result = WrightsGameTestsTidyRush.run(player, rules[0]);
             lies(helper, player, 0, new ItemStack(Items.DIRT, 5));
             lies(helper, player, 1, new ItemStack(Items.TORCH, 32));
             lies(helper, player, 9, ItemStack.EMPTY);
@@ -203,12 +205,12 @@ public final class WrightsGameTestsTidy {
         }, () -> {
             counted(helper, "The first time", before, all(player, stored));
             // Once more changes nothing.
-            Result again = InventoryTidy.run(player, rules[0], Integer.MAX_VALUE);
+            Result again = WrightsGameTestsTidyRush.run(player, rules[0]);
             same(helper, "moved the second time", again.stored() + again.fetched(), 0);
         }, () -> {
             counted(helper, "The second time", before, all(player, stored));
             // The plain tool goes when the player says so. The controller and the port never do.
-            InventoryTidy.run(player, rules[0].with(TidyRules.Switch.TOOLS, false), Integer.MAX_VALUE);
+            WrightsGameTestsTidyRush.run(player, rules[0].with(TidyRules.Switch.TOOLS, false));
             helper.assertTrue(player.getInventory().getItem(13).isEmpty() && player.getInventory().getItem(14).is(ModItems.CONTROLLER.get())
                     && player.getInventory().getItem(PORT).is(ModItems.PERSONAL_WRIGHTPORT.get()), "The pickaxe stayed, or the controller or the port went");
         }, () -> counted(helper, "With the pickaxe", before, all(player, stored)));
@@ -274,7 +276,7 @@ public final class WrightsGameTestsTidy {
                 }
                 long walks = DigitalNetworks.walks(link);
                 player.getInventory().setItem(10, new ItemStack(Items.COAL, 3));
-                InventoryTidy.run(player, free().with(9, Place.keep(new ItemStack(Items.COAL), 1)), Integer.MAX_VALUE);
+                WrightsGameTestsTidyRush.run(player, free().with(9, Place.keep(new ItemStack(Items.COAL), 1)));
                 same(helper, "times the whole storage was read", DigitalNetworks.walks(link) - walks, 0);
             });
             steps.add(() -> {
@@ -300,14 +302,14 @@ public final class WrightsGameTestsTidy {
                 player.getInventory().setItem(9, new ItemStack(Items.DIRT, 10));
             }, () -> {
                 same(helper, "dirt in the storage before", WrightsGameTestsDigital.held(helper, link, Items.DIRT), full[0] - 4);
-                Result result = InventoryTidy.run(player, free(), Integer.MAX_VALUE);
+                Result result = WrightsGameTestsTidyRush.run(player, free());
                 helper.assertTrue(result.stored() == 4 && result.trouble() == Trouble.FULL && result.about().is(Items.DIRT), "A part of the stack: " + result);
                 lies(helper, player, 9, new ItemStack(Items.DIRT, 6));
             }, () -> {
                 same(helper, "dirt in the storage", WrightsGameTestsDigital.held(helper, link, Items.DIRT), full[0]);
                 // Fetching more than there is gives what there is, once.
                 same(helper, "taken out", DigitalNetworks.extractExact(player, player.serverLevel(), link, new ItemStack(Items.DIRT), (int) full[0] - 5), full[0] - 5);
-                Result result = InventoryTidy.run(player, free().with(9, Place.keep(new ItemStack(Items.DIRT), 64)), Integer.MAX_VALUE);
+                Result result = WrightsGameTestsTidyRush.run(player, free().with(9, Place.keep(new ItemStack(Items.DIRT), 64)));
                 helper.assertTrue(result.fetched() == 5 && result.trouble() == Trouble.SHORT, "Too few: " + result);
                 lies(helper, player, 9, new ItemStack(Items.DIRT, 11));
             }, () -> same(helper, "dirt left in the storage", WrightsGameTestsDigital.held(helper, link, Items.DIRT), 0));
@@ -327,7 +329,7 @@ public final class WrightsGameTestsTidy {
             var bag = player.getInventory();
             bag.setItem(9, new ItemStack(Items.COBBLESTONE, 30));
             bag.setItem(10, new ItemStack(Items.DIRT, 7));
-            Result result = InventoryTidy.run(player, free().with(11, Place.keep(new ItemStack(Items.COAL), 5)), Integer.MAX_VALUE);
+            Result result = WrightsGameTestsTidyRush.run(player, free().with(11, Place.keep(new ItemStack(Items.COAL), 5)));
             same(helper, "cobblestone asked for", asked.countItem(Items.COBBLESTONE), 4);
             same(helper, "cobblestone in its chest", stone.countItem(Items.COBBLESTONE), 26);
             same(helper, "dirt", any.countItem(Items.DIRT), 7);
@@ -336,7 +338,7 @@ public final class WrightsGameTestsTidy {
             // The highest priority comes first.
             helper.assertTrue(StorageNets.setPriority(player, player.serverLevel(), helper.absolutePos(CHEST), 9, false).ok(), "priority");
             bag.setItem(9, new ItemStack(Items.COBBLESTONE, 5));
-            InventoryTidy.run(player, free(), Integer.MAX_VALUE);
+            WrightsGameTestsTidyRush.run(player, free());
             same(helper, "cobblestone by priority", any.countItem(Items.COBBLESTONE), 5);
         });
     }
@@ -351,7 +353,7 @@ public final class WrightsGameTestsTidy {
             bag.setItem(1, new ItemStack(Items.TORCH, 10));
             bag.setItem(20, new ItemStack(Items.TORCH, 30));
             bag.setItem(21, new ItemStack(Items.TORCH, 6));
-            Result result = InventoryTidy.run(guest.player(), free().with(1, Place.keep(new ItemStack(Items.TORCH), 64)).with(21, Place.LOCKED), Integer.MAX_VALUE);
+            Result result = WrightsGameTestsTidyRush.run(guest.player(), free().with(1, Place.keep(new ItemStack(Items.TORCH), 64)).with(21, Place.LOCKED));
             lies(helper, guest.player(), 1, new ItemStack(Items.TORCH, 64));
             lies(helper, guest.player(), 20, ItemStack.EMPTY);
             lies(helper, guest.player(), 21, new ItemStack(Items.TORCH, 6));
@@ -368,11 +370,11 @@ public final class WrightsGameTestsTidy {
             bag.setItem(3, new ItemStack(Items.DIRT, 8));
             bag.setItem(20, new ItemStack(Items.GRAVEL, 8));
             TidyRules rules = free();
-            InventoryTidy.run(guest.player(), rules.with(TidyRules.Switch.INVENTORY, false).with(TidyRules.Switch.HOTBAR, false), Integer.MAX_VALUE);
+            WrightsGameTestsTidyRush.run(guest.player(), rules.with(TidyRules.Switch.INVENTORY, false).with(TidyRules.Switch.HOTBAR, false));
             helper.assertTrue(chest.isEmpty(), "Something went with both parts off");
-            InventoryTidy.run(guest.player(), rules.with(TidyRules.Switch.HOTBAR, false), Integer.MAX_VALUE);
+            WrightsGameTestsTidyRush.run(guest.player(), rules.with(TidyRules.Switch.HOTBAR, false));
             helper.assertTrue(chest.countItem(Items.GRAVEL) == 8 && chest.countItem(Items.DIRT) == 0, "Not only the inventory");
-            InventoryTidy.run(guest.player(), rules.with(TidyRules.Switch.INVENTORY, false), Integer.MAX_VALUE);
+            WrightsGameTestsTidyRush.run(guest.player(), rules.with(TidyRules.Switch.INVENTORY, false));
             same(helper, "dirt", chest.countItem(Items.DIRT), 8);
         });
     }
@@ -383,7 +385,7 @@ public final class WrightsGameTestsTidy {
     private static void stands(GameTestHelper helper, ServerPlayer player, Trouble why) {
         player.getInventory().setItem(9, new ItemStack(Items.COBBLESTONE, 33));
         player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 2));
-        Result result = InventoryTidy.run(player, free().with(1, Place.keep(new ItemStack(Items.COBBLESTONE), 5)).with(2, Place.keep(new ItemStack(Items.COAL), 5)), Integer.MAX_VALUE);
+        Result result = WrightsGameTestsTidyRush.run(player, free().with(1, Place.keep(new ItemStack(Items.COBBLESTONE), 5)).with(2, Place.keep(new ItemStack(Items.COAL), 5)));
         same(helper, "moved with " + why, result.stored() + result.fetched(), 0);
         same(helper, "cobblestone with " + why, has(player, Items.COBBLESTONE), 35);
         helper.assertTrue(result.trouble() == why, "The reason is " + result.trouble() + ", not " + why);
@@ -423,7 +425,7 @@ public final class WrightsGameTestsTidy {
             guest.player().getInventory().setItem(9, new ItemStack(Items.DIRT, 10));
             // Only this chest: tests beside this one carry with what is known of theirs.
             com.wrights.logistics.StorageIndex.look(guest.player().getServer(), com.wrights.logistics.StorageLedger.get(guest.player().getServer()), GlobalPos.of(guest.player().level().dimension(), helper.absolutePos(CHEST)));
-            Result result = InventoryTidy.run(guest.player(), free(), Integer.MAX_VALUE);
+            Result result = WrightsGameTestsTidyRush.run(guest.player(), free());
             helper.assertTrue(result.stored() == 4 && result.trouble() == Trouble.FULL && result.about().is(Items.DIRT), "A part of the stack: " + result);
             helper.assertTrue(has(guest.player(), Items.DIRT) == 6 && chest.countItem(Items.DIRT) == 64, "Dirt was lost or doubled");
         });
@@ -479,6 +481,7 @@ public final class WrightsGameTestsTidy {
             bag.setItem(3, new ItemStack(Items.DIRT, 8));
             bag.setItem(12, new ItemStack(Items.DIAMOND_PICKAXE));
             bag.setItem(20, new ItemStack(Items.GRAVEL, 8));
+            WrightsGameTestsTidyRush.wear(player, 5, 1);
             TidyBook book = TidyBook.get(player.server);
             guest.send(new TidyPayloads.Ask(true));
             guest.send(new TidyPayloads.Set(20, Place.LOCKED));
@@ -505,6 +508,8 @@ public final class WrightsGameTestsTidy {
             guest.send(new TidyPayloads.Set(21, Place.keep(new ItemStack(Items.TORCH), 500)));
             same(helper, "kept", book.of(player.getUUID()).place(21).count(), 64);
             guest.send(new TidyPayloads.Now());
+            helper.assertTrue(chest.isEmpty() && WrightsGameTestsTidyRush.trips(player) == 1, "It was done without a wright");
+            WrightsGameTestsTidyRush.land(player);
             helper.assertTrue(chest.countItem(Items.GRAVEL) == 8 && chest.countItem(Items.DIRT) == 0 && bag.getItem(12).is(Items.DIAMOND_PICKAXE), "Now: " + chest.countItem(Items.GRAVEL));
             // A port that is gone from its place gives nothing more.
             bag.setItem(PORT, ItemStack.EMPTY);
@@ -534,22 +539,27 @@ public final class WrightsGameTestsTidy {
             bag.setItem(20, new ItemStack(Items.GRAVEL, 8));
             bag.setItem(21, new ItemStack(Items.TORCH, 6));
             TidyBook.get(player.server).put(player.getUUID(), free().with(21, Place.LOCKED));
+            WrightsGameTestsTidyRush.wear(player, 5, 1);
             open(player);
             guest.send(new TidyPayloads.Set(12, Place.keep(new ItemStack(Items.TORCH), 64)));
+            WrightsGameTestsTidyRush.land(player);
             lies(helper, player, 12, new ItemStack(Items.TORCH, 64));
             lies(helper, player, 20, new ItemStack(Items.GRAVEL, 8));
             lies(helper, player, 21, new ItemStack(Items.TORCH, 6));
             helper.assertTrue(chest.countItem(Items.COBBLESTONE) == 40 && chest.countItem(Items.TORCH) == 20, "The chest has " + chest.countItem(Items.COBBLESTONE) + " and " + chest.countItem(Items.TORCH));
             // Another amount of the same item is no other item.
             guest.send(new TidyPayloads.Set(12, Place.keep(new ItemStack(Items.TORCH), 10)));
+            helper.assertTrue(WrightsGameTestsTidyRush.trips(player) == 0, "A wright went for another amount");
             lies(helper, player, 12, new ItemStack(Items.TORCH, 64));
             // Back again: the torches go, and the 40 come.
             guest.send(new TidyPayloads.Set(12, Place.keep(new ItemStack(Items.COBBLESTONE), 64)));
+            WrightsGameTestsTidyRush.land(player);
             lies(helper, player, 12, new ItemStack(Items.COBBLESTONE, 40));
             same(helper, "torches in the chest", chest.countItem(Items.TORCH), 84);
             // Without the screen of the port nothing is set and nothing moves.
             player.closeContainer();
             guest.send(new TidyPayloads.Set(12, Place.keep(new ItemStack(Items.TORCH), 64)));
+            WrightsGameTestsTidyRush.land(player);
             lies(helper, player, 12, new ItemStack(Items.COBBLESTONE, 40));
         });
     }
@@ -561,7 +571,7 @@ public final class WrightsGameTestsTidy {
             ServerPlayer player = guest.player();
             var bag = player.getInventory();
             bag.setItem(12, new ItemStack(Items.COBBLESTONE, 40));
-            Result none = InventoryTidy.pick(player, torches(12), 12);
+            Result none = WrightsGameTestsTidyRush.pick(player, torches(12), 12);
             helper.assertTrue(none.stays().equals(List.of(new InventoryTidy.Stay(12, Trouble.NO_STORAGE))), "Without a storage: " + none);
             Container chest = WrightsGameTestsStorage.barrel(helper, CHEST);
             for (int slot = 0; slot < chest.getContainerSize(); slot++) {
@@ -569,12 +579,12 @@ public final class WrightsGameTestsTidy {
             }
             bind(helper, player, CHEST);
             int torches = chest.countItem(Items.TORCH);
-            Result full = InventoryTidy.pick(player, torches(12), 12);
+            Result full = WrightsGameTestsTidyRush.pick(player, torches(12), 12);
             helper.assertTrue(full.stays().equals(List.of(new InventoryTidy.Stay(12, Trouble.FULL))) && full.stored() + full.fetched() == 0, "Into a full chest: " + full);
             lies(helper, player, 12, new ItemStack(Items.COBBLESTONE, 40));
             // Room for a part: that part goes, and the rest stays.
             chest.setItem(3, new ItemStack(Items.COBBLESTONE, 54));
-            Result part = InventoryTidy.pick(player, torches(12), 12);
+            Result part = WrightsGameTestsTidyRush.pick(player, torches(12), 12);
             helper.assertTrue(part.stored() == 10 && part.fetched() == 0 && part.trouble() == Trouble.FULL, "Room for ten: " + part);
             lies(helper, player, 12, new ItemStack(Items.COBBLESTONE, 30));
             same(helper, "torches", chest.countItem(Items.TORCH), torches - 64);
@@ -582,7 +592,7 @@ public final class WrightsGameTestsTidy {
             chest.clearContent();
             // A chest that was full is not opened again for some seconds, unless somebody looks at it, as when the player closes it.
             com.wrights.logistics.StorageIndex.look(player.server, com.wrights.logistics.StorageLedger.get(player.server), GlobalPos.of(player.level().dimension(), helper.absolutePos(CHEST)));
-            Result empty = InventoryTidy.pick(player, torches(12), 12);
+            Result empty = WrightsGameTestsTidyRush.pick(player, torches(12), 12);
             helper.assertTrue(empty.stored() == 30 && empty.stays().equals(List.of(new InventoryTidy.Stay(12, Trouble.SHORT))) && bag.getItem(12).isEmpty(), "None in the storage: " + empty);
         });
     }
@@ -600,14 +610,14 @@ public final class WrightsGameTestsTidy {
                     bag.setItem(slot, new ItemStack(ModItems.CONTROLLER.get()));
                 }
                 ItemStack there = bag.getItem(slot).copy();
-                Result result = InventoryTidy.pick(player, torches(slot), slot);
+                Result result = WrightsGameTestsTidyRush.pick(player, torches(slot), slot);
                 helper.assertTrue(result.stays().equals(List.of(new InventoryTidy.Stay(slot, Trouble.STAYS))) && result.fetched() == 0, "In place " + slot + ": " + result);
                 lies(helper, player, slot, there);
             }
             bag.setItem(0, new ItemStack(Items.IRON_PICKAXE));
             bag.setItem(20, new ItemStack(Items.TORCH, 30));
             // The hotbar is off, but the player asked for this place. What they carry loose goes there first.
-            Result result = InventoryTidy.pick(player, torches(0).with(TidyRules.Switch.HOTBAR, false), 0);
+            Result result = WrightsGameTestsTidyRush.pick(player, torches(0).with(TidyRules.Switch.HOTBAR, false), 0);
             helper.assertTrue(result.stored() == 1 && result.fetched() == 34 && result.trouble() == Trouble.NONE, "From the hand: " + result);
             lies(helper, player, 0, new ItemStack(Items.TORCH, 64));
             lies(helper, player, 20, ItemStack.EMPTY);
@@ -628,6 +638,7 @@ public final class WrightsGameTestsTidy {
             Container chest = WrightsGameTestsStorage.barrel(helper, CHEST);
             bind(helper, player, CHEST);
             bag.setItem(20, new ItemStack(Items.GRAVEL, 8));
+            WrightsGameTestsTidyRush.wear(player, 5, 3);
             TidyBook book = TidyBook.get(player.server);
             helper.assertTrue(!TidyPort.auto(player), "For a player who never opened the page");
             book.put(player.getUUID(), free());
@@ -643,20 +654,24 @@ public final class WrightsGameTestsTidy {
             helper.assertTrue(!TidyPort.auto(player), "With the inventory open");
             guest.send(new TidyPayloads.Looking(false));
             bag.setItem(PORT, ItemStack.EMPTY);
+            WrightsGameTestsTidyRush.wear(player, 5, 0);
             helper.assertTrue(!TidyPort.auto(player), "Without a port");
+            WrightsGameTestsTidyRush.wear(player, 5, 3);
             bag.setItem(PORT, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
-            helper.assertTrue(chest.isEmpty(), "Something moved");
-            helper.assertTrue(TidyPort.auto(player) && chest.countItem(Items.GRAVEL) == 8, "It did not tidy");
+            helper.assertTrue(chest.isEmpty() && WrightsGameTestsTidyRush.trips(player) == 0, "Something moved");
+            helper.assertTrue(TidyPort.auto(player), "No wright went");
+            WrightsGameTestsTidyRush.land(player);
+            helper.assertTrue(chest.countItem(Items.GRAVEL) == 8, "It did not tidy");
             helper.assertTrue(!TidyPort.auto(player), "There was nothing left to do");
-            // A few places at a time.
+            // One wright takes as much as it can, and no other goes with it.
             for (int slot = 9; slot < 29; slot++) {
                 bag.setItem(slot, new ItemStack(Items.DIRT, 2));
             }
-            TidyPort.auto(player);
-            same(helper, "dirt after one time", chest.countItem(Items.DIRT), 18);
-            TidyPort.auto(player);
-            TidyPort.auto(player);
-            same(helper, "dirt after three", chest.countItem(Items.DIRT), 40);
+            helper.assertTrue(TidyPort.auto(player) && !TidyPort.auto(player), "Not one wright went");
+            same(helper, "wrights", WrightsGameTestsTidyRush.trips(player), 1);
+            same(helper, "dirt with the wright", WrightsGameTestsTidyRush.held(player, Items.DIRT), 40);
+            WrightsGameTestsTidyRush.land(player);
+            same(helper, "dirt in the chest", chest.countItem(Items.DIRT), 40);
         });
     }
 
@@ -672,11 +687,13 @@ public final class WrightsGameTestsTidy {
             book.put(player.getUUID(), rules);
             alike(helper, rules, TidyBook.load(book.save(new CompoundTag(), registries), registries).of(player.getUUID()));
             RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries, ConnectionType.NEOFORGE);
-            var state = new TidyPayloads.State(java.util.Optional.of(rules), true, new Result(3, 4, Trouble.SHORT, named(Items.IRON_INGOT, 1, "Mine")), List.of());
+            var state = new TidyPayloads.State(java.util.Optional.of(rules), true, new Result(3, 4, Trouble.SHORT, named(Items.IRON_INGOT, 1, "Mine")), List.of(),
+                    List.of(new TidyPort.Way(7, new ItemStack(Items.DIRT, 5), true)), TidyWait.BUSY, 12);
             TidyPayloads.State.STREAM_CODEC.encode(buf, state);
             var read = TidyPayloads.State.STREAM_CODEC.decode(buf);
             alike(helper, rules, read.rules().orElseThrow());
-            helper.assertTrue(buf.readableBytes() == 0 && read.done() && read.result().stored() == 3 && read.result().fetched() == 4 && read.result().trouble() == Trouble.SHORT, "sent as " + read);
+            helper.assertTrue(buf.readableBytes() == 0 && read.done() && read.result().stored() == 3 && read.result().fetched() == 4 && read.result().trouble() == Trouble.SHORT
+                    && read.why() == TidyWait.BUSY && read.pile() == 12 && read.ways().size() == 1 && read.ways().getFirst().slot() == 7 && read.ways().getFirst().item().getCount() == 5 && read.ways().getFirst().out(), "sent as " + read);
             // From before there were two switches: one did both.
             CompoundTag before = book.save(new CompoundTag(), registries);
             CompoundTag mine = before.getList("players", 10).getCompound(0);

@@ -246,7 +246,7 @@ public final class OreBoard {
         boolean free = FreeWork.of(player);
         var power = new com.wrights.energy.WrightPower.Check(player);
         return ports.stream().flatMap(port -> port.swarm().units().stream()
-                .filter(unit -> unit.parts().complete() && (port == shown || !book.stays(player.getUUID(), unit.id())) && !SurveyFleet.out(server, unit.id()) && !HaulPlanner.onJob(server, player.getUUID(), unit.id())
+                .filter(unit -> unit.parts().complete() && (port == shown || !book.stays(player.getUUID(), unit.id())) && !SurveyFleet.out(server, unit.id()) && !com.wrights.tidy.TidyFleet.out(server, unit.id()) && !HaulPlanner.onJob(server, player.getUUID(), unit.id())
                         && !(powered && power.lacks(port, unit, WrightsConfig.digEnergy(mode, DigGear.level(WrightModules.of(unit), mode)))))
                 .map(unit -> digger(unit, free))).toList();
     }

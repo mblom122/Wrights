@@ -155,6 +155,7 @@ public class DroneEntity extends Entity {
     /** Set while this wright carries items between tagged chests. The haul, not a job, decides where it flies. */
     private UUID haulTrip;
     private boolean surveying;
+    private boolean tidying;
     /** Server-side haul totals for the cargo icon under the wright (majority / last-picked). */
     private final List<HaulLine> haul = new ArrayList<>();
     private int haulSeq;
@@ -166,6 +167,11 @@ public class DroneEntity extends Entity {
         super(type, level);
         this.noPhysics = true;
         this.setNoGravity(true);
+    }
+
+    /** Out to tidy a player's inventory. {@link com.wrights.tidy.TidyFleet} decides where it flies. */
+    public void setTidying(boolean tidying) {
+        this.tidying = tidying;
     }
 
     /** Out on a survey. {@link com.wrights.ore.SurveyFleet} decides where it flies. */
@@ -1375,6 +1381,12 @@ public class DroneEntity extends Entity {
         }
         if (this.surveying) {
             if (!com.wrights.ore.SurveyFleet.flies(serverLevel.getServer(), this.unitId, this.getUUID())) {
+                this.discard();
+            }
+            return;
+        }
+        if (this.tidying) {
+            if (!com.wrights.tidy.TidyFleet.flies(serverLevel.getServer(), this.unitId, this.getUUID())) {
                 this.discard();
             }
             return;

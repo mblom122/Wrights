@@ -82,6 +82,11 @@ public final class WrightFlights {
                 spots.add(new BlueprintPayloads.WrightSpot(surveyor.unitId(), surveyor.level().dimension().location().toString(), surveyor.blockPosition(), BlueprintPayloads.WrightSpot.SURVEYING));
             }
         }
+        for (DroneEntity carrying : com.wrights.tidy.TidyFleet.flyers(player.getServer(), player.getUUID())) {
+            if (seen.add(carrying.unitId())) {
+                spots.add(new BlueprintPayloads.WrightSpot(carrying.unitId(), carrying.level().dimension().location().toString(), carrying.blockPosition(), BlueprintPayloads.WrightSpot.TIDYING));
+            }
+        }
         int now = returnClock;
         for (BuildJob job : library.jobsFor(player.getUUID())) {
             if (job.finished()) {

@@ -23,6 +23,12 @@
   - "Changed to …" by the hotbar no longer runs under the slot of your other hand, and the type buttons of a furnace on the Storage page have room for their words.
   - The research Chest Tags is now called Chest Rules. What you have researched stays. The lines of a filter are no longer called rules.
 - **The scroll wheel is free again in Storage mode.** It goes along your hotbar as usual. Hold Shift and scroll to change the type of rule.
+- **You see your wrights tidy.** Tidy now, Auto tidy, Auto fill and another item for a slot are now done by a wright. It leaves the Wrightport you wear, or else a placed one near you, flies to your storage, and comes back to you with what was missing.
+  - You need a wright for it, in a port you wear or in a placed one nearby. It must be free, and may Carry on the Crew page. It takes no power.
+  - A wright carries as much as its Fabricator lets it, and goes again until all is done. A click sends as many wrights as there is work for. Auto tidy and Auto fill send one at a time, and never one that a job waits for.
+  - The Tidy page shows what is on its way, and says so when it waits for a free wright.
+  - Nothing is lost when you leave, die, go to another dimension or take the port off on the way.
+  - Network version 45: the server and every player need this version.
 - **A wright you put in close by is just there.** No portal and no flight when you stand at the Wrightport or use your Personal Wrightport. Wrights still fly in when you do it from far away. Wrights that come out of a chest or digital storage always fly in.
 - **Pick any item for a slot on the Tidy page.** Set an empty slot to Keep, or press **Keep another item**, and a list opens under the slots: what you carry, or all items with an empty search field. You can also drag an item from JEI onto a slot. Your own items are not used up.
   - A search shows the item with just that name first: "glass" gives Glass before all the coloured ones.

@@ -136,12 +136,21 @@ public final class RsDigitalAccess implements DigitalAccess {
 
     @Override
     public int extractExact(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack variant, int count) {
+        return extract(player, level, pos, variant, count, Action.EXECUTE);
+    }
+
+    @Override
+    public int extractableExact(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack variant, int count) {
+        return extract(player, level, pos, variant, count, Action.SIMULATE);
+    }
+
+    private int extract(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack variant, int count, Action how) {
         Network network = network(level, pos);
         if (network == null || count <= 0) {
             return 0;
         }
         var storage = network.getComponent(StorageNetworkComponent.class);
-        return (int) storage.extract(ItemResource.ofItemStack(variant), count, Action.EXECUTE, new PlayerActor(player));
+        return (int) storage.extract(ItemResource.ofItemStack(variant), count, how, new PlayerActor(player));
     }
 
     @Override

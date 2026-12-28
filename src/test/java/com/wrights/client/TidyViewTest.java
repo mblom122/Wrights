@@ -22,6 +22,7 @@ import com.wrights.tidy.InventoryTidy.Went;
 import com.wrights.tidy.TidyRules;
 import com.wrights.tidy.TidyRules.Mode;
 import com.wrights.tidy.TidyRules.Place;
+import com.wrights.tidy.TidyWait;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -93,6 +94,12 @@ class TidyViewTest {
     private List<Use> uses = List.of();
     /** How many items fit what is typed. There are no real items in a unit test. */
     private static int fits = 100;
+    private static TidyView.Going going = TidyView.Going.NONE;
+
+    @org.junit.jupiter.api.AfterEach
+    void nothingIsOnItsWay() {
+        going = TidyView.Going.NONE;
+    }
 
     /** As it is for a player who opens the page with nothing on them. */
     private static TidyRules rules() {
@@ -108,7 +115,7 @@ class TidyViewTest {
     }
 
     private static TidyView.Look look(TidyRules rules, Result done, Result last, List<Use> uses) {
-        return new TidyView.Look(rules, slot -> ItemStack.EMPTY, 0, done, FINE, last, uses, net.minecraft.world.level.Level.OVERWORLD,
+        return new TidyView.Look(rules, slot -> ItemStack.EMPTY, 0, done, FINE, last, uses, going, net.minecraft.world.level.Level.OVERWORLD,
                 () -> java.util.Collections.nCopies(fits, new TidyView.Offer(ItemStack.EMPTY, Component.literal("Item"), 0)), true);
     }
 
@@ -274,6 +281,34 @@ class TidyViewTest {
                 }
                 assertTrue(com.wrights.TestLang.has(key), key);
             }
+        }
+    }
+
+    /** What a wright is out with, and what keeps them all home, is said before what came of the last time. */
+    @Test
+    void theLineTellsWhatTheWrightsDo() {
+        var out = new com.wrights.tidy.TidyPort.Way(12, ItemStack.EMPTY, true);
+        var in = new com.wrights.tidy.TidyPort.Way(13, ItemStack.EMPTY, false);
+        going = new TidyView.Going(List.of(out), TidyWait.NONE, 0);
+        assertEquals("screen.wrights.tidy_way_out", key(look(FINE)));
+        assertFalse(TidyView.warns(look(FINE)));
+        going = new TidyView.Going(List.of(in), TidyWait.NONE, 5);
+        assertEquals("screen.wrights.tidy_way_in", key(look(null)));
+        going = new TidyView.Going(List.of(in, out), TidyWait.NONE, 0);
+        assertEquals("screen.wrights.tidy_way_both", key(look(null)));
+        going = new TidyView.Going(List.of(), TidyWait.NONE, 5);
+        assertEquals("screen.wrights.tidy_pile", key(look(null)));
+        assertTrue(TidyView.warns(look(null)));
+        for (TidyWait wait : TidyWait.values()) {
+            going = new TidyView.Going(List.of(in), wait, 5);
+            if (wait != TidyWait.NONE) {
+                assertEquals("screen.wrights.tidy_wait_" + wait.id(), key(look(FINE)));
+                assertTrue(com.wrights.TestLang.has("screen.wrights.tidy_wait_" + wait.id()) && TidyView.warns(look(FINE)), wait.id());
+                list();
+            }
+        }
+        for (String key : List.of("way_out", "way_in", "way_both", "row_out", "row_in", "pile")) {
+            assertTrue(com.wrights.TestLang.has("screen.wrights.tidy_" + key), key);
         }
     }
 

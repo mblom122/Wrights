@@ -19,6 +19,8 @@ enum WrightStatus {
     DIGGING(0xFFFFC83D),
     /** Out looking for ores. */
     SURVEYING(HoloStyle.CYAN),
+    /** Out to tidy the player's inventory. */
+    CARRYING(HoloStyle.CYAN),
     WAITING(0xFFFFA62B),
     HOMEWARD(HoloStyle.LIGHT_CYAN),
     /** At the Advanced Assembler, or on its way home from there. */
@@ -75,6 +77,9 @@ enum WrightStatus {
         WrightSpot spot = WrightsClientState.wrightSpot(wright);
         if (spot != null && spot.state() == WrightSpot.SURVEYING) {
             return SURVEYING;
+        }
+        if (spot != null && spot.state() == WrightSpot.TIDYING) {
+            return CARRYING;
         }
         JobLine job = JobCrew.jobOf(wright);
         CrewHand hand = job == null ? null : job.crewHand(wright);
