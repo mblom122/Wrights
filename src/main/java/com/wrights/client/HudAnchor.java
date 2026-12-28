@@ -22,6 +22,8 @@ public final class HudAnchor {
     public static final int HOTBAR_WIDTH = 182;
     /** Gap between the mode menu and the hotbar edge. */
     public static final int HOTBAR_GAP = 4;
+    /** How wide the game's slot beside the hotbar is, for a thing in the other hand. */
+    static final int OTHER_HAND = 29;
 
     private HudAnchor() {
     }
@@ -34,6 +36,11 @@ public final class HudAnchor {
     /** Right edge of the centered vanilla hotbar. */
     public static int hotbarRight(int screen) {
         return hotbarLeft(screen) + HOTBAR_WIDTH;
+    }
+
+    /** Left and right edge of the hotbar with the slot the game draws beside it for a thing in the other hand. */
+    static int[] hotbar(int screen, boolean slotLeft, boolean slotRight) {
+        return new int[] {hotbarLeft(screen) - (slotLeft ? OTHER_HAND : 0), hotbarRight(screen) + (slotRight ? OTHER_HAND : 0)};
     }
 
     /**
@@ -135,15 +142,26 @@ public final class HudAnchor {
      * Where a box of the mode menu goes: beside the hotbar when it fits there, else over the bars, and never on the help lines.
      *
      * @param help left, top, right and bottom of the help lines over the hotbar
+     * @param bar  left and right edge of the hotbar, from {@link #hotbar}
      */
-    public static int[] modeBox(int screenW, int screenH, int width, int height, int[] help) {
-        return clear(modeX(screenW, width), modeY(screenH, height), screenW, screenH, width, height, help);
+    static int[] modeBox(int screenW, int screenH, int width, int height, int[] help, int[] bar) {
+        int spot = modeSpot();
+        return clear(beside(modeX(screenW, width), spot, screenW, width, bar), modeY(screenH, height), screenW, screenH, width, height, help, bar);
+    }
+
+    /** A box beside the hotbar goes further out when a slot for the other hand is there. */
+    static int beside(int x, int spot, int screenW, int width, int[] bar) {
+        return switch (spot) {
+            case LEFT -> Math.max(2, Math.min(x, bar[0] - HOTBAR_GAP - width));
+            case RIGHT -> Math.max(2, Math.min(screenW - width - 2, Math.max(x, bar[1] + HOTBAR_GAP)));
+            default -> x;
+        };
     }
 
     /** The same for a box that would stand at {@code x, y}. */
-    static int[] clear(int x, int y, int screenW, int screenH, int width, int height, int[] help) {
+    static int[] clear(int x, int y, int screenW, int screenH, int width, int height, int[] help, int[] bar) {
         int bars = screenH - HOTBAR_CLEARANCE;
-        if (x < hotbarRight(screenW) && x + width > hotbarLeft(screenW) && y + height > bars) {
+        if (x < bar[1] && x + width > bar[0] && y + height > bars) {
             y = bars - height;
         }
         if (x < help[2] && x + width > help[0] && y < help[3] && y + height > help[1]) {

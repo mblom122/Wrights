@@ -22,14 +22,20 @@ class HudPlacesTest {
                 int[] help = {w / 2 - 100, top, w / 2 + 100, h - HudAnchor.HOTBAR_CLEARANCE};
                 // Where "Left" puts it, as the player has it at first.
                 int x = Math.max(2, HudAnchor.hotbarLeft(w) - HudAnchor.HOTBAR_GAP - width);
-                int[] box = HudAnchor.clear(x, h - 24, w, h, width, 22, help);
-                String where = width + " wide on " + w + " x " + h;
-                assertFalse(meet(box, width, 22, HudAnchor.hotbarLeft(w), h - 39, HudAnchor.hotbarRight(w), h), where + " is behind the hotbar");
-                assertFalse(meet(box, width, 22, help[0], help[1], help[2], help[3]), where + " is on the help");
-                assertTrue(box[0] >= 0 && box[0] + width <= w && box[1] >= 0 && box[1] + 22 <= h, where + " is off the screen");
+                for (int hand = 0; hand < 3; hand++) {
+                    // Nothing in the other hand, a slot for it on the left, or on the right.
+                    int[] bar = HudAnchor.hotbar(w, hand == 1, hand == 2);
+                    int[] box = HudAnchor.clear(HudAnchor.beside(x, HudAnchor.LEFT, w, width, bar), h - 24, w, h, width, 22, help, bar);
+                    String where = width + " wide on " + w + " x " + h + ", hand " + hand;
+                    assertFalse(meet(box, width, 22, bar[0], h - 39, bar[1], h), where + " is behind the hotbar");
+                    assertFalse(meet(box, width, 22, help[0], help[1], help[2], help[3]), where + " is on the help");
+                    assertTrue(box[0] >= 0 && box[0] + width <= w && box[1] >= 0 && box[1] + 22 <= h, where + " is off the screen");
+                }
             }
         }
-        assertArrayEquals(new int[] {65, 246}, HudAnchor.clear(65, 246, 480, 270, 80, 22, new int[] {180, 180, 300, 224}), "With room it stays beside the hotbar");
+        assertArrayEquals(new int[] {65, 246}, HudAnchor.clear(65, 246, 480, 270, 80, 22, new int[] {180, 180, 300, 224}, HudAnchor.hotbar(480, false, false)), "With room it stays beside the hotbar");
+        assertEquals(36, HudAnchor.beside(65, HudAnchor.LEFT, 480, 80, HudAnchor.hotbar(480, true, false)), "It goes further out for the slot of the other hand");
+        assertEquals(364, HudAnchor.beside(335, HudAnchor.RIGHT, 480, 80, HudAnchor.hotbar(480, false, true)), "The same on the right");
     }
 
     @Test

@@ -12,6 +12,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
 import com.wrights.WrightsClientConfig;
@@ -146,6 +149,9 @@ final class DevShotStepsControls {
         }, () -> StorageTool.active() && StorageTool.picked() == 2));
         moves.add(new Move("out of the world and in again", DevShotStepsControls::relog, StorageTool::active));
         moves.add(new Move("the same role", () -> { }, () -> StorageTool.active() && StorageTool.picked() == 2));
+        moves.add(new Move("a shield in the other hand", () -> DevShots.server((player, pos) -> player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD))),
+                () -> !game.player.getOffhandItem().isEmpty()));
+        moves.add(new Move("what is changed stands clear of its slot", () -> shiftScroll(1), () -> StorageTool.picked() == 1));
         return moves;
     }
 
@@ -255,7 +261,11 @@ final class DevShotStepsControls {
     }
 
     private static void walk(Map<String, Step> steps, String name, List<Move> moves) {
-        steps.put(name, new Step((player, pos) -> DevShotStepsMenus.stand(player, pos, Blocks.STONE), () -> {
+        steps.put(name, new Step((player, pos) -> {
+            DevShotStepsMenus.stand(player, pos, Blocks.STONE);
+            // What another step left there would keep a tool on when the hotbar moves.
+            player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        }, () -> {
             shift(false);
             WrightsClientConfig.setMenuIntroSeen(true);
             Minecraft.getInstance().getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);

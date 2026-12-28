@@ -427,9 +427,16 @@ public final class WrightsHud {
         } else if (showCtrlHelp(minecraft)) {
             drawCtrlHelp(graphics, minecraft, avoid);
         } else if (keyHintsShown()) {
-            drawKeyHints(graphics, minecraft, new int[] {Math.min(avoid[0], HudAnchor.hotbarLeft(graphics.guiWidth())), avoid[1],
-                    Math.max(avoid[2], HudAnchor.hotbarRight(graphics.guiWidth())), graphics.guiHeight()});
+            int[] bar = hotbar(graphics, minecraft);
+            drawKeyHints(graphics, minecraft, new int[] {Math.min(avoid[0], bar[0]), avoid[1], Math.max(avoid[2], bar[1]), graphics.guiHeight()});
         }
+    }
+
+    /** The hotbar, and the slot beside it while something is in the other hand. */
+    private static int[] hotbar(GuiGraphics graphics, Minecraft minecraft) {
+        boolean slot = !minecraft.player.getOffhandItem().isEmpty();
+        boolean left = minecraft.player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
+        return HudAnchor.hotbar(graphics.guiWidth(), slot && left, slot && !left);
     }
 
     /** How to set a material, or null when the pick key does not do it now. */
@@ -753,7 +760,7 @@ public final class WrightsHud {
         width = Math.max(width, minecraft.font.width(down) + 28);
         width = Math.max(width, minecraft.font.width(tip) + 28);
         int height = 28 + 18 * 2 + 16;
-        int[] at = HudAnchor.modeBox(graphics.guiWidth(), graphics.guiHeight(), width, height, avoid);
+        int[] at = HudAnchor.modeBox(graphics.guiWidth(), graphics.guiHeight(), width, height, avoid, hotbar(graphics, minecraft));
         int x = at[0];
         int y = at[1];
         mode = new int[] {x, y, x + width, y + height};
@@ -914,7 +921,7 @@ public final class WrightsHud {
         Component text = Component.translatable("hud.wrights.mode_now", taskLine());
         int width = minecraft.font.width(text) + 24;
         int height = 22;
-        int[] at = HudAnchor.modeBox(graphics.guiWidth(), graphics.guiHeight(), width, height, avoid);
+        int[] at = HudAnchor.modeBox(graphics.guiWidth(), graphics.guiHeight(), width, height, avoid, hotbar(graphics, minecraft));
         int x = at[0];
         int y = at[1];
         mode = new int[] {x, y, x + width, y + height};
