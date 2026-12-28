@@ -198,7 +198,7 @@ final class RoutePage implements MenuPage {
     private void what(MenuParts parts, int y) {
         boolean everything = draft.said && draft.what.isEmpty();
         Component label = draft.said ? Component.literal(LogisticsPage.what(draft.what)) : text("pick_what");
-        parts.add("what", new Area(FIELD, y, 154, 20), (draw, box, hover) -> {
+        parts.add("what", new Area(FIELD, y, 148, 20), (draw, box, hover) -> {
             draw.framed(box.x(), box.y(), box.w(), box.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
             int left = 6;
             if (!draft.what.isEmpty()) {
@@ -207,9 +207,9 @@ final class RoutePage implements MenuPage {
             }
             draw.text(draw.cut(label.getString(), box.w() - left - 5, 1F), box.x() + left, box.y() + 6, box.w() - left - 5, 1F, draft.said ? HoloStyle.TEXT : HoloStyle.MUTED);
         }).click(() -> open(new RouteItemsPage(world, draft, false))).tip(label);
-        parts.button("item", new Area(234, y, 46, 20), text("add_item"), false, () -> open(new RouteItemsPage(world, draft, false))).tip(text("add_item_tip"));
-        parts.button("tag", new Area(283, y, 48, 20), text("add_tag"), false, () -> open(new RouteItemsPage(world, draft, true))).tip(text("add_tag_tip"));
-        parts.button("everything", new Area(334, y, 64, 20), text("all"), everything, draft::everything).tip(text("all_tip"));
+        parts.button("item", new Area(228, y, 36, 20), text("add_item"), false, () -> open(new RouteItemsPage(world, draft, false))).tip(text("add_item_tip"));
+        parts.button("tag", new Area(266, y, 70, 20), text("add_tag"), false, () -> open(new RouteItemsPage(world, draft, true))).tip(text("add_tag_tip"));
+        parts.button("everything", new Area(338, y, 60, 20), text("all"), everything, draft::everything).tip(text("all_tip"));
     }
 
     /** The two chests with the way between them. */

@@ -1102,7 +1102,7 @@ final class StoragePage implements MenuPage {
         }
     }
 
-    /** The buttons under the rules: an item more, an item tag more, and the whole list with its order. */
+    /** The buttons under the rules: an item more, a group more, and the whole list with its order. */
     private void adds(MenuParts parts, StorageBoard.Row row, int x) {
         if (row.role() == ChestRole.REQUEST) {
             parts.button("add", new Area(x, 135, 74, 14), Component.translatable("menu.wrights.storage_add_item"), pick == Pick.WANT, () -> pick(Pick.WANT))
@@ -1112,12 +1112,12 @@ final class StoragePage implements MenuPage {
         if (row.role() != ChestRole.STORAGE && row.role() != ChestRole.MACHINE || !row.roles().isEmpty()) {
             return;
         }
-        parts.button("add", new Area(x, 135, 44, 14), Component.translatable("menu.wrights.storage_add_item"), pick == Pick.RULE, () -> adding(row, Pick.RULE))
+        parts.button("add", new Area(x, 135, 37, 14), Component.translatable("menu.wrights.storage_add_item"), pick == Pick.RULE, () -> adding(row, Pick.RULE))
                 .tip(Component.translatable("menu.wrights.storage_add_item_tip"));
-        parts.button("add_tag", new Area(x + 46, 135, 58, 14), Component.translatable("menu.wrights.storage_add_tag"), pick == Pick.TAG, () -> adding(row, Pick.TAG))
+        parts.button("add_tag", new Area(x + 39, 135, 70, 14), Component.translatable("menu.wrights.storage_add_tag"), pick == Pick.TAG, () -> adding(row, Pick.TAG))
                 .tip(Component.translatable("menu.wrights.storage_add_tag_tip"));
         if (ruled(row)) {
-            parts.button("rules", new Area(x + 106, 135, 44, 14), Component.translatable("menu.wrights.rules", row.filter().rules().size()), ruling, () -> {
+            parts.button("rules", new Area(x + 111, 135, 39, 14), Component.translatable("menu.wrights.rules", row.filter().rules().size()), ruling, () -> {
                 boolean next = !ruling;
                 open(Tab.CHESTS);
                 ruling = next;

@@ -50,8 +50,7 @@ class RuleWordsTest {
         Pattern real = Pattern.compile("(item|block) tags?|items and tags|also swap tag cousins", Pattern.CASE_INSENSITIVE);
         List<String> wrong = new ArrayList<>();
         for (Map.Entry<String, JsonElement> text : texts().entrySet()) {
-            // The button of a route that adds a group of items says "+ Tag", and so it is one.
-            if (!text.getKey().equals("menu.wrights.route_add_tag") && tag.matcher(real.matcher(text.getValue().getAsString()).replaceAll("")).find()) {
+            if (tag.matcher(real.matcher(text.getValue().getAsString()).replaceAll("")).find()) {
                 wrong.add(text.getKey() + ": " + text.getValue().getAsString());
             }
         }
