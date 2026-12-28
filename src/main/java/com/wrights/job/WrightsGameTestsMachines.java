@@ -236,7 +236,8 @@ public final class WrightsGameTestsMachines {
         var ledger = StorageLedger.get(level.getServer());
         var loaded = StorageLedger.load(ledger.save(new net.minecraft.nbt.CompoundTag(), level.registryAccess()), level.registryAccess()).tag(pos);
         helper.assertTrue(loaded.role() == ChestRole.MACHINE && loaded.fuels().equals(List.of(CHARCOAL, planks))
-                && loaded.filter().rules().equals(List.of(Rule.take(RAW_IRON), Rule.not(RAW_GOLD))) && loaded.feeds(), "Saved and loaded: " + loaded.fuels() + " " + loaded.filter().rules());
+                // A list that is shown by name is kept with what is never taken first, so that it always counts.
+                && loaded.filter().rules().equals(List.of(Rule.not(RAW_GOLD), Rule.take(RAW_IRON))) && loaded.feeds(), "Saved and loaded: " + loaded.fuels() + " " + loaded.filter().rules());
         // None at all is a choice, and the usual ones come back with one click.
         helper.assertTrue(StorageBoards.fuel(owner, new FuelEdit(pos, FuelEdit.REMOVE, Optional.of(CHARCOAL))).ok()
                 && StorageBoards.fuel(owner, new FuelEdit(pos, FuelEdit.REMOVE, Optional.of(planks))).ok() && tag(helper, MACHINE).fuels().isEmpty(), "Not emptied");
