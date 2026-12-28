@@ -151,13 +151,16 @@ public final class CableNet {
                 }
             }
             int left = budget;
+            int[] got = new int[takers.size()];
             for (int i = 0; i < takers.size() && left > 0; i++) {
                 int rest = takers.size() - i;
-                left -= Math.clamp(takers.get(i).receiveEnergy((left + rest - 1) / rest, simulate), 0, left);
+                got[i] = Math.clamp(takers.get(i).receiveEnergy((left + rest - 1) / rest, simulate), 0, left);
+                left -= got[i];
             }
-            // What one would not take goes to those that take more. Asking twice while only looking would count a taker twice.
-            for (int i = 0; i < takers.size() - 1 && left > 0 && !simulate; i++) {
-                left -= Math.clamp(takers.get(i).receiveEnergy(left, false), 0, left);
+            // What one would not take goes to those that take more. While only looking, what each has said yes to is still to come.
+            for (int i = 0; i < takers.size() - 1 && left > 0; i++) {
+                int had = simulate ? got[i] : 0;
+                left -= Math.clamp((long) takers.get(i).receiveEnergy(had + left, simulate) - had, 0, left);
             }
             int given = budget - left;
             if (!simulate && given > 0) {
