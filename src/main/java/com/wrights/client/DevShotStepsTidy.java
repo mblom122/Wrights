@@ -100,7 +100,7 @@ final class DevShotStepsTidy {
     }
 
     /** Only loaded when JEI is there. */
-    private static final class Jei {
+    static final class Jei {
         /** Where JEI's list has that item, after a search for it, or null. */
         static double[] find(String item) {
             try {

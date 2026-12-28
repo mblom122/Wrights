@@ -40,7 +40,8 @@ final class DevShotStepsRules {
                     tap("a click on it", "role/machine"),
                     move("closed", () -> Minecraft.getInstance().setScreen(null)))));
             steps.put("rules_list_scale" + scale, DevShotWalk.at(scale, "rules_list_scale" + scale, 14, DevShotStepsRules::scene, () -> Minecraft.getInstance().setScreen(TagPage.screen(at("dump chest"))), DevShotStepsRules::lists));
-            steps.put("rules_sign_scale" + scale, DevShotWalk.at(scale, "rules_sign_scale" + scale, 16, DevShotStepsRules::scene, () -> { }, DevShotStepsRules::signs));
+            steps.put("rules_find_scale" + scale, DevShotWalk.at(scale, "rules_find_scale" + scale, 14, DevShotStepsRules::scene, () -> Minecraft.getInstance().setScreen(TagPage.screen(at("dump chest"))), DevShotStepsRules::find));
+            steps.put("rules_sign_scale" + scale, DevShotWalk.at(scale, "rules_sign_scale" + scale, 16, DevShotStepsRules::road, () -> { }, DevShotStepsRules::signs));
             steps.put("rules_hud_scale" + scale, DevShotWalk.at(scale, "rules_hud_scale" + scale, 16, DevShotStepsRules::scene, WrightsClientState::enterStorage, DevShotStepsRules::world));
         }
     }
@@ -164,7 +165,9 @@ final class DevShotStepsRules {
                 over("Wait for under the pointer", "fetch/wait"),
                 tap("it waits for a stack", "fetch/wait"),
                 over("the number under the pointer", "fetch/count/value"),
-                tap("the number is typed", "fetch/count/value"),
+                tap("the number is being typed", "fetch/count/value"),
+                move("two digits so far", () -> DevShotWalk.type("16")),
+                move("and Enter", DevShotStepsRules::enter),
                 tap("raw iron is picked, and the list is there", "bag/13"),
                 tap("and coal", "bag/9"),
                 tap("and ingots", "bag/17"),
@@ -184,6 +187,10 @@ final class DevShotStepsRules {
                 tap("My picks again", "picks"),
                 move("a long list", () -> take("dump chest", 0, "sand", "dirt", "gravel", "clay_ball", "oak_log", "birch_log", "redstone", "lapis_lazuli")),
                 move("its end", () -> DevShotWalk.roll(260, 140, -12)),
+                move("long names", () -> take("dump chest", 0, "waxed_weathered_cut_copper_stairs", "light_gray_glazed_terracotta", "polished_blackstone_brick_stairs", "silence_armor_trim_smithing_template", "ender_pearl", "iron_sword")),
+                move("and those", () -> DevShotWalk.roll(260, 140, -20)),
+                tap("one with a long name is picked", "slot/*"),
+                tap("Everything with many picks", "all"),
                 move("a chest for Supply", () -> game.setScreen(TagPage.screen(at("supply")))),
                 tap("with a pick", "bag/9"),
                 move("a chest that is kept filled", () -> game.setScreen(TagPage.screen(at("request")))),
@@ -203,6 +210,65 @@ final class DevShotStepsRules {
                 move("closed", () -> game.setScreen(null)));
     }
 
+    private static void enter() {
+        var screen = Minecraft.getInstance().screen;
+        if (screen != null) {
+            screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0);
+        }
+    }
+
+    /** Items found in each place that offers them, those the player has the most of first, and one dragged from JEI onto the list. */
+    private static List<Move> find() {
+        Minecraft game = Minecraft.getInstance();
+        return List.of(
+                tap("My picks, with nothing in it", "picks"),
+                tap("Search all items", "search"),
+                over("the first one under the pointer", "item/*"),
+                move("a search for iron", () -> DevShotWalk.type("iron")),
+                tap("the first one is picked", "item/*"),
+                move("back with it", () -> DevShotWalk.tap("back")),
+                tap("Add a group", "groups"),
+                tap("the groups of the first item", "item/*"),
+                move("the rules again", () -> game.setScreen(TagPage.screen(at("dump chest")))),
+                tap("Everything", "all"),
+                move("a search in JEI", () -> DevShotStepsTidy.Jei.search("gunpowder")),
+                move("an item of JEI is grabbed", () -> {
+                    double[] from = DevShotStepsTidy.Jei.find("gunpowder");
+                    if (from != null) {
+                        DevShotWalk.point(from[0], from[1]);
+                        DevShotWalk.button(true);
+                    }
+                }),
+                over("and dragged onto the list", "list"),
+                move("let go of there", () -> {
+                    DevShotWalk.over("list");
+                    DevShotWalk.button(false);
+                }),
+                move("the list has it", () -> {
+                    var tag = StorageTool.tagAt(at("dump chest"));
+                    boolean there = tag != null && !tag.tags().getFirst().filter().everything() && tag.tags().getFirst().filter().rules().stream().anyMatch(rule -> rule.id().getPath().equals("gunpowder"));
+                    WrightsMod.LOGGER.info("QA walk: {} the list from JEI is {}", there ? "ok" : "FAULT", tag == null ? null : tag.tags().getFirst().filter());
+                    DevShotStepsTidy.Jei.search("");
+                }),
+                move("Storage", () -> StorageTool.openPage(DevShotStepsChests.base.offset(0, 0, 6))),
+                tap("a storage chest there", "chest/" + at("metals").toShortString()),
+                tap("an item for it", "add"),
+                move("a search there", () -> DevShotWalk.type("iron")),
+                move("the block picker", () -> BlockPickerScreen.openBlocks(null, List.of(), picked -> { })),
+                move("all blocks", () -> game.screen.children().stream().filter(one -> one instanceof WrightsButton button && button.getMessage().getString().startsWith("All"))
+                        .findFirst().ifPresent(one -> ((WrightsButton) one).onPress())),
+                move("closed", () -> game.setScreen(null)));
+    }
+
+    /** The scene with a way to stand on in front of the furnace, sixteen blocks long. */
+    private static void road(ServerPlayer player, BlockPos pos) {
+        scene(player, pos);
+        BlockPos base = DevShotStepsChests.base;
+        for (BlockPos at : BlockPos.betweenClosed(base.offset(-5, -1, -14), base.offset(5, 6, -3))) {
+            player.serverLevel().setBlockAndUpdate(at, (at.getY() < base.getY() ? net.minecraft.world.level.block.Blocks.SMOOTH_STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState());
+        }
+    }
+
     /** The signs over the blocks: a star for everything, else the first item of each rule. The controller is in the hand and Storage mode is off. */
     private static List<Move> signs() {
         return List.of(
@@ -220,6 +286,11 @@ final class DevShotStepsRules {
                     take("furnace", 3, "iron_ingot", "gold_ingot");
                     take("dump chest", 0, "sand", "diamond", "cobblestone");
                 }),
+                move("right in front of it", () -> DevShotStepsChests.look(0.5D, 2.0D, 25.0F)),
+                move("eight blocks away", () -> DevShotStepsChests.look(0.5D, -4.0D, 7.5F)),
+                move("the chest from eight blocks away", () -> DevShotStepsChests.look(-1.5D, -4.0D, 7.5F)),
+                move("sixteen blocks away", () -> DevShotStepsChests.look(0.5D, -12.0D, 3.8F)),
+                move("the chest from sixteen blocks away", () -> DevShotStepsChests.look(-1.5D, -12.0D, 3.8F)),
                 move("the chests further back", () -> DevShotStepsChests.look(0.5D, 4.0D, 10.0F)),
                 move("from the side", () -> DevShotStepsChests.look(3.5D, 1.5D, 20.0F)),
                 move("a chest looked at from far away", () -> DevShotStepsChests.look(-4.0D, -1.5D, 6.0F)));
