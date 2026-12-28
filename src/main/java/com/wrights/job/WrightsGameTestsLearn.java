@@ -156,7 +156,7 @@ public final class WrightsGameTestsLearn {
         // Far enough off that the wright flies in.
         player.moveTo(player.getX() + com.wrights.drone.HangarDock.CLOSE_BLOCKS * 2, player.getY(), player.getZ());
         com.wrights.drone.HangarDock.show(player, com.wrights.drone.CraftDeliveries.Hangar.placed(player.getUUID(), helper.getLevel().dimension(), helper.absolutePos(pos)),
-                java.util.List.of(com.wrights.drone.Loadout.SCOUT));
+                java.util.List.of(com.wrights.drone.Loadout.SCOUT), true);
         var around = player.getBoundingBox().inflate(60, 200, 60);
         java.util.function.IntSupplier flying = () -> (int) helper.getLevel().getEntitiesOfClass(com.wrights.entity.DroneEntity.class, around).stream()
                 .filter(drone -> player.getUUID().equals(drone.ownerId())).count();

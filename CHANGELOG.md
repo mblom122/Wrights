@@ -23,7 +23,7 @@
   - "Changed to …" by the hotbar no longer runs under the slot of your other hand, and the type buttons of a furnace on the Storage page have room for their words.
   - The research Chest Tags is now called Chest Rules. What you have researched stays. The lines of a filter are no longer called rules.
 - **The scroll wheel is free again in Storage mode.** It goes along your hotbar as usual. Hold Shift and scroll to change the type of rule.
-- **A wright you put in close by is just there.** No portal and no flight when you stand at the Wrightport or use your Personal Wrightport. Wrights still fly in when you do it from far away.
+- **A wright you put in close by is just there.** No portal and no flight when you stand at the Wrightport or use your Personal Wrightport. Wrights still fly in when you do it from far away. Wrights that come out of a chest or digital storage always fly in.
 - **Pick any item for a slot on the Tidy page.** Set an empty slot to Keep, or press **Keep another item**, and a list opens under the slots: what you carry, or all items with an empty search field. You can also drag an item from JEI onto a slot. Your own items are not used up.
   - A search shows the item with just that name first: "glass" gives Glass before all the coloured ones.
   - What lies in the slot goes to your storage, and the new item is fetched at once. If the storage has no room, it stays there and the page says why.

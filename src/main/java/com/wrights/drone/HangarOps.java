@@ -150,7 +150,7 @@ public final class HangarOps {
         Loadout parts = WrightItem.parts(stack);
         Swarm next = swarm.addWright(stack, null);
         stack.shrink(1);
-        HangarDock.show(player, CraftDeliveries.Hangar.personal(player.getUUID(), kind, index), java.util.List.of(parts));
+        HangarDock.show(player, CraftDeliveries.Hangar.personal(player.getUUID(), kind, index), java.util.List.of(parts), true);
         WrightportPlaces.write(player, kind, index, next);
         if (capRoom <= 1) {
             Messages.actionBar(player, "message.wrights.wright_cap_added", 1, WrightsConfig.maxWrightsOwned());
@@ -242,7 +242,9 @@ public final class HangarOps {
         if (want <= 0) {
             return swarm;
         }
+        int before = inHand(player);
         List<ItemStack> wrights = ready ? pullWrights(player, want) : new ArrayList<>();
+        int byHand = before - inHand(player);
         while (player.getAbilities().instabuild && wrights.size() < want) {
             wrights.add(WrightItem.stack(Loadout.SCOUT, "", 1));
         }
@@ -251,7 +253,7 @@ public final class HangarOps {
             next = next.addWright(wright, null);
         }
         if (!wrights.isEmpty()) {
-            HangarDock.show(player, wrights.stream().map(WrightItem::parts).toList());
+            HangarDock.show(player, wrights.stream().map(WrightItem::parts).toList(), byHand);
             if (wrights.size() >= WrightLedger.room(player.serverLevel().getServer(), owner)) {
                 Messages.actionBar(player, "message.wrights.wright_cap_added", wrights.size(), WrightsConfig.maxWrightsOwned());
             } else {
@@ -280,6 +282,12 @@ public final class HangarOps {
             return 0;
         }
         return Math.min(portRoom, capRoom);
+    }
+
+    /** How many wrights the player has on their pointer and in their inventory. */
+    private static int inHand(ServerPlayer player) {
+        ItemStack carried = player.containerMenu == null ? ItemStack.EMPTY : player.containerMenu.getCarried();
+        return player.getInventory().countItem(ModItems.WRIGHT.get()) + (carried.getItem() instanceof WrightItem ? carried.getCount() : 0);
     }
 
     /** Takes that many wrights, each as an item of its own: from the cursor, the inventory, the bound chest and then digital storage. */

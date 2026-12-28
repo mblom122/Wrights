@@ -163,4 +163,30 @@ public final class WrightsGameTestsNearAdd {
             port.setSwarm(Swarm.EMPTY);
         });
     }
+
+    /** Only what the player had on them is just there. One out of their chest is seen to come, also close by and into the worn port. */
+    @GameTest(template = "test_empty")
+    public static void oneOutOfAChestIsSeenToComeAlsoCloseBy(GameTestHelper helper) {
+        online(helper, player -> {
+            WrightportBlockEntity port = port(helper, player);
+            BlockPos pos = port.getBlockPos();
+            standBy(player, pos, 1.0D);
+            var chest = WrightsGameTestsStorage.barrel(helper, new BlockPos(2, 1, 0), WrightItem.stack(Loadout.SCOUT, "", 3));
+            var at = net.minecraft.core.GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(new BlockPos(2, 1, 0)));
+            com.wrights.blueprint.BlueprintSessions.get(player).setSupply(at.pos(), at.dimension());
+            com.wrights.schematic.SchematicLibrary.get(player.server).setSupply(player.getUUID(), at);
+            player.getInventory().clearContent();
+            player.getInventory().setItem(0, WrightItem.stack(Loadout.SCOUT, "", 1));
+            PlacedPortManage.batch(player, helper.getLevel().dimension().location().toString(), pos, HangarOps.ADD_STOCK, 3, new int[0]);
+            helper.assertTrue(port.swarm().units().size() == 3 && chest.countItem(ModItems.WRIGHT.get()) == 1 && inBag(player) == 0, port.swarm().units().size() + " in the port");
+            helper.assertTrue(flying(helper, player, pos) == 2, flying(helper, player, pos) + " are seen to come, not the 2 from the chest");
+            land(helper, player, pos);
+            player.getInventory().setItem(8, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
+            var spot = WrightportPlaces.list(player).getFirst();
+            HangarOps.batchPort(player, spot.kind(), spot.index(), HangarOps.ADD_STOCK, 1, new int[0]);
+            helper.assertTrue(personal(player).units().size() == 1 && chest.isEmpty() && flying(helper, player, pos) == 1, flying(helper, player, pos) + " are seen to come to the worn port");
+            land(helper, player, pos);
+            port.setSwarm(Swarm.EMPTY);
+        });
+    }
 }

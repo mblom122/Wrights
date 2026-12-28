@@ -15,7 +15,7 @@ import com.wrights.sound.WrightSounds;
 
 /**
  * The short flight that shows a wright going into its port from a distance. The wright is in its bay already, so nothing waits
- * for it. One that the player puts in close by is just there, with the sound of the port and no flight.
+ * for it. One that the player puts in close by out of their own inventory is just there, with the sound of the port and no flight.
  */
 public final class HangarDock {
     /**
@@ -33,12 +33,14 @@ public final class HangarDock {
                 && player.getEyePosition().distanceToSqr(Vec3.atCenterOf(hangar.pos())) <= CLOSE_BLOCKS * CLOSE_BLOCKS;
     }
 
-    /** Uses the hangar currently pushed on {@link CraftDeliveries}. */
-    public static void show(ServerPlayer player, List<Loadout> tiers) {
-        show(player, CraftDeliveries.active(), tiers);
+    /** Uses the hangar currently pushed on {@link CraftDeliveries}. The first {@code byHand} come from the player's own inventory, the others from storage. */
+    public static void show(ServerPlayer player, List<Loadout> tiers, int byHand) {
+        show(player, CraftDeliveries.active(), tiers.subList(0, byHand), true);
+        show(player, CraftDeliveries.active(), tiers.subList(byHand, tiers.size()), false);
     }
 
-    public static void show(ServerPlayer player, @Nullable CraftDeliveries.Hangar hangar, List<Loadout> tiers) {
+    /** @param byHand the player had them. What comes out of a chest or digital storage flies in, also close by */
+    public static void show(ServerPlayer player, @Nullable CraftDeliveries.Hangar hangar, List<Loadout> tiers, boolean byHand) {
         if (player == null || tiers == null || tiers.isEmpty()) {
             return;
         }
@@ -52,7 +54,7 @@ public final class HangarDock {
                 return;
             }
         }
-        if (close(player, hangar)) {
+        if (byHand && close(player, hangar)) {
             if (hangar.placed()) {
                 WrightSounds.port(player.serverLevel(), hangar.pos(), ModSounds.WRIGHTPORT_DOCK.get());
             } else {

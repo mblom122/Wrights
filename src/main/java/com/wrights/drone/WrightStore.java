@@ -79,14 +79,15 @@ public final class WrightStore {
             }
             int left = WrightLedger.room(player.server, owner);
             ItemStack wright = fromBag(player.getInventory(), wanted);
-            if (wright.isEmpty()) {
+            boolean byHand = !wright.isEmpty();
+            if (!byHand) {
                 wright = ModuleStore.source(player, home).take(wanted);
             }
             if (wright.isEmpty()) {
                 Messages.actionBar(player, 0xFFFF5555, "message.wrights.wright_not_there");
                 return swarm;
             }
-            HangarDock.show(player, home.of(owner), List.of(WrightItem.parts(wright)));
+            HangarDock.show(player, home.of(owner), List.of(WrightItem.parts(wright)), byHand);
             if (left <= 1) {
                 Messages.actionBar(player, "message.wrights.wright_cap_added", 1, WrightsConfig.maxWrightsOwned());
             } else {

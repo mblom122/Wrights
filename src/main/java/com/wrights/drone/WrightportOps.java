@@ -123,7 +123,7 @@ public final class WrightportOps {
         stack.shrink(1);
         HangarDock.show(player,
                 CraftDeliveries.Hangar.placed(owner, player.level().dimension(), menu.pos()),
-                java.util.List.of(parts));
+                java.util.List.of(parts), true);
         port.setSwarm(next);
         if (capRoom <= 1) {
             Messages.actionBar(player, "message.wrights.wright_cap_added", 1, WrightsConfig.maxWrightsOwned());
