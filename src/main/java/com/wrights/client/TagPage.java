@@ -453,6 +453,11 @@ final class TagPage implements MenuPage {
     @Override
     public void parts(MenuParts parts) {
         SideTag tag = now();
+        if (tag == null) {
+            // Its rules were taken away while the page was open: then the choice is about the first one again.
+            adding = false;
+            changing = false;
+        }
         block(parts, tag);
         if (tag == null || adding || changing) {
             types(parts, tag);
