@@ -356,11 +356,12 @@ public final class WrightsGameTestsBeamRow {
             // From beside it nothing changes. From under it, it does.
             helper.assertTrue(middle.socket(Direction.EAST).receiveEnergy(1_000, false) == 1_000, "It took nothing from beside it");
             BeamNets.pass(middle);
-            helper.assertTrue(held(row.labs[0]) >= first, "The lab was emptied");
+            helper.assertTrue(held(row.labs[0]) == first + MADE, "With power from beside it too the lab got " + (held(row.labs[0]) - first));
             row.rooms(MADE, MADE);
             int had = held(row.labs[0]);
+            row.source.buffer().add(MADE);
             BeamNets.pass(middle);
-            helper.assertTrue(held(row.labs[0]) > had, "After power from beside it the lab got nothing");
+            helper.assertTrue(held(row.labs[0]) == had + MADE, "After power from beside it the lab got " + (held(row.labs[0]) - had));
             helper.assertTrue(middle.socket(middle.facing().getOpposite()).receiveEnergy(1_000, false) == 1_000, "It took nothing from the block it sits on");
             row.rooms(MADE, MADE);
             had = held(row.labs[0]);

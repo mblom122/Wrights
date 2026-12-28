@@ -615,15 +615,21 @@ public final class WrightsGameTestsBeamLink {
         helper.assertTrue(held(machine) == 0, "A Receive link sent power");
         BeamLinking.change(owner, send);
         helper.assertTrue(send.mode() == BeamMode.SEND && send.targets().isEmpty(), "It did not become a Send link again");
-        // A Receive link that becomes a Send link keeps the beam another link has to it: the two are a chain now.
+        // A Receive link that becomes a Send link keeps the beam another link has to it: the two are a row now, and it
+        // still fills its own machine.
         send.connect(receive.getBlockPos());
         BeamLinking.change(owner, receive);
         pass(send);
-        helper.assertTrue(send.targets().equals(List.of(receive.getBlockPos())) && BeamNets.size(send) == 2 && held(machine) == 0, "The beam to a link that now sends is gone, or it fed the machine");
-        // And when it receives again, the power comes.
+        helper.assertTrue(send.targets().equals(List.of(receive.getBlockPos())) && BeamNets.size(send) == 2 && held(machine) == 10_000, "The beam to a link that now sends is gone, or the machine got " + held(machine));
+        // And when it receives again, the power still comes. The machine has had what it takes in this tick, so it may take more now.
         BeamLinking.change(owner, receive);
-        pass(send);
-        helper.assertTrue(held(machine) == 10_000, "Back as a Receive link it got " + held(machine));
+        Runnable back = wide();
+        try {
+            pass(send);
+        } finally {
+            back.run();
+        }
+        helper.assertTrue(held(machine) == 20_000, "Back as a Receive link the machine holds " + held(machine));
         helper.succeed();
     }
 
