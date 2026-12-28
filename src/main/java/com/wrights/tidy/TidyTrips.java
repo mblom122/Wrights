@@ -96,6 +96,15 @@ final class TidyTrips extends SavedData {
         return book;
     }
 
+    /** Saved after the chunks with the chests that wrights have changed. Else a crash could leave things in neither of them. */
+    @Override
+    public void save(java.io.File file, HolderLookup.Provider registries) {
+        com.wrights.job.JobSaves.write(this, file, tag -> {
+            save(tag, registries);
+            return rest -> { };
+        });
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag flying = new ListTag();
