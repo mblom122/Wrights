@@ -48,6 +48,8 @@ final class StorageTags {
                 looked = hit.getBlockPos();
             }
         }
+        // The lines of the Storage mode say all this about the block looked at, so it is not said over the block as well.
+        BlockPos told = StorageTool.aimed(minecraft);
         // First every tag that shows, with where its text would be on the screen. Then they are given room.
         var eye = minecraft.gameRenderer.getMainCamera();
         Vec3 look = new Vec3(eye.getLookVector());
@@ -67,6 +69,9 @@ final class StorageTags {
             double distance = top.distanceTo(camera);
             if (!shows(tag, minecraft.player == null ? camera : minecraft.player.getEyePosition(), looked, controller) || !minecraft.level.isLoaded(pos)
                     || !StorageTool.holdsItems(minecraft.level, pos)) {
+                continue;
+            }
+            if (told != null && StorageTool.waiting(pos) == null && (told.equals(pos) || tag.other().isPresent() && told.equals(tag.other().get()))) {
                 continue;
             }
             float scale = SCALE * (float) Math.min(MOST, Math.max(1.0D, distance / NEAR));

@@ -8,6 +8,7 @@
   - Run machine is the first choice for a furnace: click it, click your raw iron, and wrights do the rest. It needs the research Machine Feeding, and the page says so.
   - The page warns when something cannot go in at the side you chose, and says which sides take it.
   - The words over the slots say what they are for. Run machine shows which of its two lists a click adds to. Coal and other dark items can be seen in their slots.
+  - In Storage mode the names of the types stand on a dark strip, and the lines tell which items the rule on that side has. The same words no longer float over the block you look at.
   - The research Chest Tags is now called Chest Rules. What you have researched stays. The lines of a filter are no longer called rules.
 - **The scroll wheel is free again in Storage mode.** It goes along your hotbar as usual. Hold Shift and scroll to change the type of rule.
 - **A wright you put in close by is just there.** No portal and no flight when you stand at the Wrightport or use your Personal Wrightport. Wrights still fly in when you do it from far away.

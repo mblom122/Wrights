@@ -2439,7 +2439,7 @@
   "jade.wrights.beam_link_own": "Into its own block · %s FE per tick",
   "jade.wrights.beam_link_sending_on": "Of that sent on · %s FE per tick",
   "jade.wrights.beam_link_idle": "No power goes through",
-  "jade.wrights.beam_link_reach": "Each beam reaches %s blocks · up to %s FE per tick",
+  "jade.wrights.beam_link_reach": "Reaches %s blocks · up to %s FE per tick",
   "config.jade.plugin_wrights.beam_link": "Beam Link",
   "config.jade.plugin_wrights.crystal_generator": "Crystal Generator",
   "config.jade.plugin_wrights.solar_panel": "Solar Panel",

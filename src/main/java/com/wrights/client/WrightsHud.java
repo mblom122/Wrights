@@ -40,11 +40,40 @@ public final class WrightsHud {
     private static int panelRight;
     private static int heightBefore = -1;
 
+    /** The game writes the name of what is taken in the hand where the tool of the controller stands, and in Storage mode the types. */
+    @SubscribeEvent
+    public static void onItemName(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (event.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.SELECTED_ITEM_NAME) && minecraft.player != null
+                && (minecraft.player.getMainHandItem().getItem() instanceof com.wrights.item.ControllerItem || StorageTool.aimed(minecraft) != null)) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static final java.lang.reflect.Field MESSAGE = net.neoforged.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.client.gui.Gui.class, "overlayMessageString");
+    private static final java.lang.reflect.Field MESSAGE_TIME = net.neoforged.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.client.gui.Gui.class, "overlayMessageTime");
+    /** Where the game's short message stands in this picture. */
+    private static int[] spoken = {0, 0, 0, 0};
+
+    private static int[] spoken(Minecraft minecraft, int width, int height) {
+        try {
+            if (MESSAGE_TIME.getInt(minecraft.gui) <= 0 || !(MESSAGE.get(minecraft.gui) instanceof Component text)) {
+                return NOTHING;
+            }
+            int half = minecraft.font.width(text) / 2 + 2;
+            int middle = height - Math.max(Math.max(minecraft.gui.leftHeight, minecraft.gui.rightHeight) + 9, 68);
+            return new int[] {width / 2 - half, middle - 6, width / 2 + half, middle + 6};
+        } catch (IllegalAccessException e) {
+            return NOTHING;
+        }
+    }
+
     /** The game writes its short messages where that panel is. While the panel shows, they go right above it. */
     @SubscribeEvent
     public static void onMessage(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre event) {
         if (event.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.OVERLAY_MESSAGE)) {
             Minecraft minecraft = Minecraft.getInstance();
+            spoken = NOTHING;
             if (menuShown(minecraft)) {
                 // The Shift menu covers that place, so it writes the message under its title.
                 messageLayer = event.getLayer();
@@ -55,6 +84,7 @@ public final class WrightsHud {
             var gui = minecraft.gui;
             heightBefore = gui.leftHeight;
             gui.leftHeight = HudAnchor.messageHeight(event.getGuiGraphics().guiHeight(), Math.max(gui.leftHeight, gui.rightHeight), panelTop, panelBottom);
+            spoken = spoken(minecraft, event.getGuiGraphics().guiWidth(), event.getGuiGraphics().guiHeight());
         }
     }
 
@@ -523,6 +553,9 @@ public final class WrightsHud {
         if (meet(middleBefore, x, y, Math.round(width * scale), Math.round(height * scale))) {
             // A small window: over the words in the middle.
             y = Math.max(2, middleBefore[1] - 4 - Math.round(height * scale));
+        }
+        if (meet(spoken, x, y, Math.round(width * scale), Math.round(height * scale))) {
+            y = Math.max(2, spoken[1] - 2 - Math.round(height * scale));
         }
         mode = new int[] {x, y, x + Math.round(width * scale), y + Math.round(height * scale)};
         float fade = Math.min(1.0F, keyHintTicks / (float) KEY_HINT_FADE);

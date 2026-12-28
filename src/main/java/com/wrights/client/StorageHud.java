@@ -90,10 +90,17 @@ final class StorageHud {
         if (spot.side() != null && spot.side().use(pick.role()) != null) {
             tip = Component.translatable("hud.wrights.side_tip_" + pick.role().id());
         }
-        head(draw, middle, places.head(), block, tag, fixed != null, fixed != null ? Component.translatable("hud.wrights.storage_role_tip_" + fixed.id()) : tip,
+        if (tag != null && !tag.name().isBlank()) {
+            block = Component.literal(tag.name());
+        }
+        head(draw, middle, places.head(), block, tag, spot.side() == null ? null : spot.side().face(), fixed != null, fixed != null ? Component.translatable("hud.wrights.storage_role_tip_" + fixed.id()) : tip,
                 hints(minecraft.level, pos, pick, spot));
         // One of the mod's own chests shows its one role: there is nothing to scroll to.
         ChestRole[] roles = fixed != null ? new ChestRole[] {fixed} : StorageTool.ROLES;
+        // A dark strip behind the names: the controller in the hand is nearly white.
+        float under = places.row() + RADIUS * HoldMenuLayout.SQUASH;
+        draw.framed(middle - STEP * roles.length / 2F, under + 3, STEP * roles.length, 15, 3, HoloStyle.HUD_TOP, HoloStyle.HUD_BOTTOM, HoloStyle.INNER_EDGE);
+        draw.graphics.flush();
         for (int i = 0; i < roles.length; i++) {
             float x = middle + (i - (roles.length - 1) / 2F) * STEP;
             boolean selected = fixed != null || i == StorageTool.picked();
@@ -102,7 +109,7 @@ final class StorageHud {
             boolean dimmed = role == ChestRole.MACHINE && !machine;
             draw.platform(x, places.row(), RADIUS, selected && !dimmed, dimmed);
             draw.hologram(StorageTool.icon(role), x, places.row(), 0.55F, selected && !dimmed, dimmed, i);
-            float nameY = places.row() + RADIUS * HoldMenuLayout.SQUASH + 7;
+            float nameY = under + 7;
             draw.centered(Component.translatable(StorageTool.nameKey(role)), x, nameY, STEP - 4, 1F,
                     dimmed ? HoloStyle.MUTED : selected ? HoloStyle.TEXT : StorageTool.color(role));
             // A line under the role the chest has now, or the roles of its tags.
@@ -117,20 +124,27 @@ final class StorageHud {
     }
 
     /** "Looking at: Chest", and under it what the chest is tagged as. */
-    private static void head(HoloDraw draw, float middle, float y, Component block, StoragePayloads.TagView tag, boolean builtIn, @javax.annotation.Nullable Component tip, java.util.List<Component> hints) {
+    private static void head(HoloDraw draw, float middle, float y, Component block, StoragePayloads.TagView tag,
+            @javax.annotation.Nullable net.minecraft.core.Direction face, boolean builtIn, @javax.annotation.Nullable Component tip, java.util.List<Component> hints) {
         Component looking = Component.translatable("hud.wrights.storage_looking", block);
         MutableComponent now = Component.translatable(StorageTool.nameKey(tag == null ? null : tag.role()));
         Component summary = tag == null || tag.sided() ? null : StorageTool.summary(tag);
         if (tag != null && tag.sided()) {
             now = Component.empty();
-            for (com.wrights.logistics.SideTag part : tag.tags()) {
+            // The rules of the side looked at, with their items. On a side that has none, all of them by name.
+            java.util.List<com.wrights.logistics.SideTag> here = tag.tags().stream().filter(part -> face != null && part.on(face)).toList();
+            for (com.wrights.logistics.SideTag part : here.isEmpty() ? tag.tags() : here) {
                 now.append(now.getSiblings().isEmpty() ? "" : " · ").append(StorageSides.title(Minecraft.getInstance().level, tag.pos(), part, StorageTool.number(tag.tags(), part.id())));
+                Component told = here.isEmpty() || part.filter().rules().isEmpty() && part.filter().wanted().isEmpty() ? null : StorageTool.summary(tag.view(part));
+                if (told != null) {
+                    now.append(": ").append(told);
+                }
             }
         }
         if (summary != null) {
             now.append(": ").append(summary);
         }
-        if (builtIn) {
+        if (builtIn && tag != null) {
             now.append(" · ").append(Component.translatable("hud.wrights.storage_role_built_in"));
         }
         float width = Math.min(440F, Math.max(tip == null ? 0 : draw.font.width(tip), Math.max(hints.stream().mapToInt(draw.font::width).max().orElse(0), Math.max(draw.font.width(looking), draw.font.width(now)))) + 16F);
