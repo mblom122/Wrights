@@ -68,13 +68,14 @@ public final class ChestSorter {
             }
         }
         Map<Item, Integer> order = creativeOrder(level);
-        List<ChestSort.Pile<Kind>> planned = sort.plan(piles, kind -> kind.sample().getHoverName().getString(),
+        var plan = sort.plan(piles, kind -> kind.sample().getHoverName().getString(),
                 kind -> order.getOrDefault(kind.sample().getItem(), Integer.MAX_VALUE / 2 + BuiltInRegistries.ITEM.getId(kind.sample().getItem())),
-                kind -> stackSize(access, slots, kind.sample()));
-        if (planned.size() > slots) {
+                kind -> stackSize(access, slots, kind.sample()), slots);
+        if (plan.isEmpty()) {
             // More stacks than slots: the storage holds less in a slot than some stack in it has now. Nothing is touched.
             return false;
         }
+        var planned = plan.get();
         if (matches(access, slots, planned)) {
             return true;
         }

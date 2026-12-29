@@ -155,7 +155,6 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
         state = perTick <= 0 ? State.OFF : step.made() > 0 ? State.BURNING : burnLeft > 0 || usable ? State.FULL : State.NO_FUEL;
         charging.charge(buffer);
         PowerShare.tick(world, pos, buffer);
-        buffer.saveSoon();
         boolean lit = now < glowsUntil;
         if (blockState.getValue(CoalGeneratorBlock.LIT) != lit || blockState.getValue(CoalGeneratorBlock.LEVEL) != level) {
             world.setBlock(pos, blockState.setValue(CoalGeneratorBlock.LIT, lit).setValue(CoalGeneratorBlock.LEVEL, level), Block.UPDATE_CLIENTS);

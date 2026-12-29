@@ -92,7 +92,6 @@ public class SolarPanelBlockEntity extends BlockEntity implements MenuProvider, 
         buffer.add(SolarMath.made(perTick, sun, level.getGameTime(), buffer.room()));
         charging.charge(buffer);
         PowerShare.tick(level, pos, buffer);
-        buffer.saveSoon();
         boolean lit = perTick > 0 && sun != Sun.NONE;
         if (state.getValue(SolarPanelBlock.LIT) != lit) {
             level.setBlock(pos, state.setValue(SolarPanelBlock.LIT, lit), Block.UPDATE_CLIENTS);

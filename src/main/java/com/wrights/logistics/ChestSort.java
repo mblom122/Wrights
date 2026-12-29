@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
 
@@ -57,6 +58,12 @@ public enum ChestSort {
      * @param stack how many of a kind fit in one slot
      */
     public <K> List<Pile<K>> plan(List<Pile<K>> piles, Function<K, String> name, ToIntFunction<K> type, ToIntFunction<K> stack) {
+        return plan(piles, name, type, stack, Integer.MAX_VALUE).orElseThrow();
+    }
+
+    /** Reject oversized plans before expanding a bulk storage slot into individual stacks. */
+    <K> Optional<List<Pile<K>>> plan(List<Pile<K>> piles, Function<K, String> name, ToIntFunction<K> type,
+            ToIntFunction<K> stack, int slots) {
         Map<K, Long> totals = new LinkedHashMap<>();
         for (Pile<K> pile : piles) {
             if (pile.count() > 0) {
@@ -77,12 +84,15 @@ public enum ChestSort {
         for (K kind : kinds) {
             long left = totals.get(kind);
             int most = Math.max(1, stack.applyAsInt(kind));
+            if (left > (long) (slots - planned.size()) * most) {
+                return Optional.empty();
+            }
             while (left > 0) {
                 int count = (int) Math.min(most, left);
                 planned.add(new Pile<>(kind, count));
                 left -= count;
             }
         }
-        return planned;
+        return Optional.of(planned);
     }
 }

@@ -324,7 +324,6 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         charging.charge(buffer);
         // It hands power on from both its blocks.
         PowerShare.tick(world, buffer, pos, pos.above());
-        buffer.saveSoon();
         boolean lit = now < glowsUntil;
         if (blockState.getValue(CrystalGeneratorBlock.LIT) != lit || blockState.getValue(CrystalGeneratorBlock.OVERDRIVE) != over) {
             world.setBlock(pos, blockState.setValue(CrystalGeneratorBlock.LIT, lit).setValue(CrystalGeneratorBlock.OVERDRIVE, over), Block.UPDATE_CLIENTS);

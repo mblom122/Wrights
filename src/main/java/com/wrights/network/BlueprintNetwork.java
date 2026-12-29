@@ -68,11 +68,10 @@ public final class BlueprintNetwork {
         // 7: A digging job is sent with its way to dig, and each wright on a job with whether it digs.
         // 8: Who does which kind of job.
         // 9: Harvest crystals.
+        // 11: Digital storage on the Storage page, and what a tagged chest keeps unused is counted for the removal warning.
         // 12: A copy goes straight on to paste.
         // 13: A port's screen is told how its chest is.
-        // 14: Digital storage on the Storage page, and what a tagged chest keeps unused is counted for the removal warning.
-        // A chest there is sent with whether the digital storage sees it.
-        // 15: The modules a player can fit are counted and chosen from.
+        // 14: A chest on the Storage page is sent with whether the digital storage sees it.
         // 16: The Machine role: a tagged machine is sent with its fuel list, and the list is edited from its settings.
         // 17: The Storage page is sent what waits at the port because no chest took it, and can ask to take it.
         // 19: Scanned ores are sent with their kind, and what the player can tell apart and looks for. The ore map.

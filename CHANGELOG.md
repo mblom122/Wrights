@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
+
+This release covers all changes since 0.3.0, including work previously listed under 0.3.1. See the [release notes](https://github.com/mblom122/Wrights/releases/tag/1.0.0) for the final controls, requirements and upgrade steps.
+
+### Release fixes
+
+- Save energy changes immediately when generators transfer power or machines receive it, including the Research Lab and Crystal Grower.
+- Prevent large inventories from wrapping to negative totals. Refuse chest sorts that cannot fit the original items and preserve every stack when a sort fails.
+- Keep client-side storage GameTest classes out of the distributed jar.
+
+### Development history
+
+The entries below record changes during development. Later revisions supersede earlier controls, research requirements and network versions. Install the same 1.0.0 jar on every client and server.
 
 - **Lists you pick an item from show what you have the most of first**, then by name: filters, route and rule items, the Tidy page, the Storage page while you pick for a chest, and the block picker. What you have is what you carry, what lies in your chests and your digital storage. With a search word, the item with just that name stays first. The list holds still while you look at it.
 - **Wrights fetch right away, or wait for the amount you choose.** A furnace that is emptied no longer waits for 8 ingots. Rules that take things out, Empty it and Run machine, now have a choice: **Right away**, as soon as anything is there, or **Wait for** a number you set or a full stack. Right away is the usual, also for the rules you have.
@@ -581,9 +593,7 @@
 - Holograms share a single display limit and favor nearby blocks. Large Shape previews no longer hide subsequent path previews. Client session data is cleared when disconnecting.
 
 
-## 0.3.1
-
-### Changes
+### Earlier progression changes from the 0.3.1 development build
 - **Build tools are researched.** Only **Place** (To me, Bridge, and Stairs) works from the start. The other Build tools are new projects under Controller in the Research Lab:
   - Shape (4 samples) leads to Exchange (6). Blueprints (6) leads to Mirror (10).
   - Locked tools stay in the Shift list and the B menu, marked as needing research, but you cannot pick them or open their pages. The controller switches to Place if the tool it was on is locked.

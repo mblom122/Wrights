@@ -54,6 +54,11 @@ public final class StorageIndex {
         }
     }
 
+    /** Several slots of a bulk store can hold more than the index can represent. */
+    static int addCounts(int total, int count) {
+        return (int) Math.min(Integer.MAX_VALUE, (long) total + count);
+    }
+
     private static final Map<GlobalPos, Entry> ENTRIES = new HashMap<>();
     /** When each chest was last opened to look at it. */
     private static final Map<GlobalPos, Long> LOOKED = new HashMap<>();
@@ -186,11 +191,11 @@ public final class StorageIndex {
                 continue;
             }
             slots++;
-            counts.merge(stack.getItem(), stack.getCount(), Integer::sum);
+            counts.merge(stack.getItem(), stack.getCount(), StorageIndex::addCounts);
             // The storage's own limit for the slot, which can be less than the item's stack size.
             int limit = access.limit(slot, stack);
             if (open && stack.isComponentsPatchEmpty() && stack.getCount() < limit) {
-                room.merge(stack.getItem(), limit - stack.getCount(), Integer::sum);
+                room.merge(stack.getItem(), limit - stack.getCount(), StorageIndex::addCounts);
             }
             seen.add(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         }

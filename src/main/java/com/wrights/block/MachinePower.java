@@ -1,5 +1,7 @@
 package com.wrights.block;
 
+import com.wrights.power.PowerBuffer;
+
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
@@ -10,7 +12,6 @@ public abstract class MachinePower implements IEnergyStorage {
     /** The game tick something last came in, and how much came in that tick. */
     private long tick = Long.MIN_VALUE;
     private int taken;
-    private boolean unsaved;
 
     MachinePower(BlockEntity block) {
         this.block = block;
@@ -34,16 +35,16 @@ public abstract class MachinePower implements IEnergyStorage {
     }
 
     public void set(int energy) {
-        stored = Math.clamp(energy, 0, getMaxEnergyStored());
-        unsaved = true;
+        int next = Math.clamp(energy, 0, getMaxEnergyStored());
+        if (next != stored) {
+            stored = next;
+            PowerBuffer.markChanged(block);
+        }
     }
 
-    /** Now and then, so a charge that changes every tick does not mark the chunk every tick. */
-    void saveSoon() {
-        if (unsaved && block.getLevel() != null && block.getLevel().getGameTime() % 20 == 0) {
-            unsaved = false;
-            block.getLevel().blockEntityChanged(block.getBlockPos());
-        }
+    /** Loading a snapshot is not a new transfer. */
+    void load(int energy) {
+        stored = Math.clamp(energy, 0, getMaxEnergyStored());
     }
 
     @Override
@@ -59,7 +60,7 @@ public abstract class MachinePower implements IEnergyStorage {
             taken = before + in;
             // Never over what it can store: that was looked at above.
             stored += in;
-            unsaved = true;
+            PowerBuffer.markChanged(block);
         }
         return in;
     }

@@ -404,7 +404,6 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         if (level instanceof ServerLevel server) {
             lab.ports.tick(level, pos, lab.owner, lab.power);
             lab.work(server);
-            lab.power.saveSoon();
             int display = lab.display().pack();
             if (display != lab.sentDisplay) {
                 lab.sentDisplay = display;
@@ -640,7 +639,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         oldCrystal.load(tag, registries);
         owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
         ownerName = tag.getString("OwnerName");
-        power.set(tag.getInt("Energy"));
+        power.load(tag.getInt("Energy"));
         oldQueue.clear();
         addOld(tag.getString("Target"));
         for (Tag node : tag.getList("Queue", Tag.TAG_STRING)) {

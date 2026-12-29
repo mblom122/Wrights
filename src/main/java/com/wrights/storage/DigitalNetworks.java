@@ -133,12 +133,6 @@ public final class DigitalNetworks {
         return stock;
     }
 
-    /** Whether a device of the network stands next to the block at {@code chest} and reaches into it. Only read from the world. */
-    public static boolean reaches(ServerLevel level, DigitalLink link, BlockPos chest) {
-        DigitalAccess access = level == null || link == null || !link.bound() || chest == null ? null : access(link.kind());
-        return access != null && access.reaches(level, link.pos(), chest);
-    }
-
     /** Every stored variant of the items asked for, in one walk of the network's inventory. Nothing from one that is off. */
     public static void variants(ServerLevel level, DigitalLink link, java.util.function.Predicate<Item> wanted, java.util.function.ObjLongConsumer<ItemStack> visitor) {
         DigitalAccess access = level == null || link == null || !link.bound() ? null : access(link.kind());
@@ -146,6 +140,12 @@ public final class DigitalNetworks {
             walked(link);
             access.forEachVariant(level, link.pos(), wanted, visitor);
         }
+    }
+
+    /** Whether a device of the network stands next to the block at {@code chest} and reaches into it. Only read from the world. */
+    public static boolean reaches(ServerLevel level, DigitalLink link, BlockPos chest) {
+        DigitalAccess access = level == null || link == null || !link.bound() || chest == null ? null : access(link.kind());
+        return access != null && access.reaches(level, link.pos(), chest);
     }
 
     public static long count(ServerLevel level, DigitalLink link, Item item) {

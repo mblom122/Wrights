@@ -2,6 +2,8 @@ package com.wrights.power;
 
 import java.util.function.IntSupplier;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
@@ -10,7 +12,6 @@ public final class PowerBuffer implements IEnergyStorage {
     private final BlockEntity block;
     private final IntSupplier capacity;
     private int stored;
-    private boolean unsaved;
 
     public PowerBuffer(BlockEntity block, IntSupplier capacity) {
         this.block = block;
@@ -26,7 +27,7 @@ public final class PowerBuffer implements IEnergyStorage {
         int in = Math.clamp(energy, 0, room());
         if (in > 0) {
             stored += in;
-            unsaved = true;
+            markChanged(block);
         }
         return in;
     }
@@ -36,7 +37,7 @@ public final class PowerBuffer implements IEnergyStorage {
         int out = Math.clamp(energy, 0, stored);
         if (out > 0) {
             stored -= out;
-            unsaved = true;
+            markChanged(block);
         }
         return out;
     }
@@ -46,11 +47,10 @@ public final class PowerBuffer implements IEnergyStorage {
         stored = Math.max(0, energy);
     }
 
-    /** Now and then, so a charge that changes every tick does not mark the chunk every tick. */
-    public void saveSoon() {
-        if (unsaved && block.getLevel() != null && block.getLevel().getGameTime() % 20 == 0) {
-            unsaved = false;
-            block.getLevel().blockEntityChanged(block.getBlockPos());
+    /** A save can start between two transfers, even within one tick. Only flag an already loaded chunk. */
+    public static void markChanged(BlockEntity block) {
+        if (block.getLevel() instanceof ServerLevel level) {
+            BeamNet.saveLater(level, ChunkPos.asLong(block.getBlockPos()));
         }
     }
 

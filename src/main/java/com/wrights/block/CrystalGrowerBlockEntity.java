@@ -76,7 +76,6 @@ public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvide
     public static void serverTick(Level level, BlockPos pos, BlockState state, CrystalGrowerBlockEntity grower) {
         int before = grower.crystal.stage();
         boolean changed = grower.crystal.tick();
-        grower.power.saveSoon();
         int glow = grower.crystal.finished() ? CrystalGrowerBlock.DONE : switch (grower.crystal.state()) {
             case GROWING -> CrystalGrowerBlock.WORKS;
             case NO_POWER -> CrystalGrowerBlock.DARK;
@@ -111,7 +110,7 @@ public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvide
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         owner = tag.hasUUID(OWNER) ? tag.getUUID(OWNER) : null;
-        power.set(tag.getInt(ENERGY));
+        power.load(tag.getInt(ENERGY));
         crystal.load(tag, registries);
     }
 
