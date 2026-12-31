@@ -126,7 +126,7 @@ public final class WrightsGameTestsParts {
         makes(helper, "chassis_mk1", 1, "PRP/ A /PRP", 'P', item("copper_plating"), 'R', redstone, 'A', shard);
         makes(helper, "rotor_mk1", 1, "GPG/R R/GGG", 'G', pane, 'P', item("copper_plating"), 'R', redstone);
         makes(helper, "fabricator_mk1", 1, "GCG/ACA/GGG", 'G', pane, 'C', copper, 'A', shard);
-        makes(helper, "core_mk1", 1, "GPG/L L/GGG", 'G', pane, 'P', item("copper_plating"), 'L', glow);
+        makes(helper, "core_mk1", 1, "GPG/A A/GGG", 'G', pane, 'P', item("copper_plating"), 'A', shard);
         for (int tier = 2; tier <= 5; tier++) {
             Item plating = item(PLATINGS.get(tier - 1)), metal = METALS.get(tier - 1);
             // The same as they cost in a crafting grid before, and the rotors four at a time.
@@ -139,7 +139,8 @@ public final class WrightsGameTestsParts {
                 assembled(helper, "fabricator_mk" + tier, 1, Map.of(metal, 1, shard, 2, head, 1, thread, 2));
             }
             switch (tier) {
-                case 2, 3 -> assembled(helper, "core_mk" + tier, 1, Map.of(plating, 1, glow, 2, core, 1));
+                case 2 -> assembled(helper, "core_mk2", 1, Map.of(plating, 1, redstone, 4, core, 1));
+                case 3 -> assembled(helper, "core_mk3", 1, Map.of(plating, 1, Items.AMETHYST_SHARD, 2, core, 1));
                 case 4 -> assembled(helper, "core_mk4", 1, Map.of(plating, 1, glow, 2, core, 1, crystal, 1));
                 default -> assembled(helper, "core_mk5", 1, Map.of(coil, 4, crystal, 1, plating, 2, core, 1));
             }
@@ -208,6 +209,7 @@ public final class WrightsGameTestsParts {
     private static int tier(Item item) {
         String id = BuiltInRegistries.ITEM.getKey(item).getPath();
         return switch (id) {
+            case "scout_solar_panel" -> 1;
             case "lift_coil" -> 2;
             case "swarm_thread" -> 3;
             case "resonance_crystal", "carry_module", "crystal_generator", "beam_link" -> 4;
@@ -246,6 +248,34 @@ public final class WrightsGameTestsParts {
         }
         for (String id : MATERIALS) {
             helper.assertTrue(done.contains(item(id)), "No part uses " + id);
+        }
+        helper.succeed();
+    }
+
+    /** A Scout and a Ranger, the benches and samples on the way to them, and the first solar power are made of cheap things from the Overworld. */
+    @GameTest(template = "test_empty")
+    public static void nothingUpToAVectorNeedsTheNether(GameTestHelper helper) {
+        Set<Item> used = new LinkedHashSet<>();
+        for (int tier = WrightTier.SCOUT; tier <= WrightTier.RANGER; tier++) {
+            for (PartSlot slot : PartSlot.values()) {
+                walk(helper, slot.item(tier), new LinkedHashSet<>(), used);
+            }
+        }
+        for (String id : List.of("wrightport", "controller", "basic_assembler", "basic_research_lab", "research_sample", "research_sample_ranger", "scout_solar_panel", "solar_module")) {
+            walk(helper, item(id), new LinkedHashSet<>(), used);
+        }
+        walk(helper, com.wrights.research.Breakthrough.price(1).core(), new LinkedHashSet<>(), used);
+        used.removeIf(item -> !BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("minecraft"));
+        Set<Item> cheap = Set.of(Items.COPPER_INGOT, Items.IRON_INGOT, Items.REDSTONE, Items.AMETHYST_SHARD, Items.GLASS, Items.GLASS_PANE, Items.PAPER, Items.LAPIS_LAZULI);
+        used.removeAll(cheap);
+        helper.assertTrue(used.isEmpty(), "A Scout or a Ranger also needs " + used);
+        // A Vector comes before the diamonds a Nether portal takes.
+        Set<Item> vector = new LinkedHashSet<>();
+        for (PartSlot slot : PartSlot.values()) {
+            walk(helper, slot.item(WrightTier.VECTOR), new LinkedHashSet<>(), vector);
+        }
+        for (Item late : List.of(Items.GLOWSTONE_DUST, Items.QUARTZ, Items.DIAMOND, Items.OBSIDIAN, Items.NETHERITE_INGOT)) {
+            helper.assertTrue(!vector.contains(late), "A Vector needs " + late);
         }
         helper.succeed();
     }

@@ -2,9 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "CCC",
-    "ITI",
-    "III"
+    "CIC",
+    "CRC",
+    "CIC"
   ],
   "key": {
     "C": {
@@ -13,8 +13,8 @@
     "I": {
       "item": "minecraft:iron_ingot"
     },
-    "T": {
-      "item": "minecraft:crafting_table"
+    "R": {
+      "item": "minecraft:redstone"
     }
   },
   "result": {

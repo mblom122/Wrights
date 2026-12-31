@@ -3,7 +3,7 @@
   "category": "redstone",
   "pattern": [
     "GGG",
-    "PDP",
+    "PAP",
     " R "
   ],
   "key": {
@@ -13,8 +13,8 @@
     "P": {
       "item": "wrights:copper_plating"
     },
-    "D": {
-      "item": "minecraft:daylight_detector"
+    "A": {
+      "item": "minecraft:amethyst_shard"
     },
     "R": {
       "item": "minecraft:redstone"

@@ -40,7 +40,7 @@ public final class WrightsGameTestsOwnParts {
     }
 
     /** Raw things and old parts, enough for all that a Ranger needs. */
-    private static final Map<Item, Integer> RAW = Map.of(Items.IRON_INGOT, 64, Items.COPPER_INGOT, 64, Items.REDSTONE, 64, Items.GLOWSTONE_DUST, 64, Items.AMETHYST_SHARD, 64);
+    private static final Map<Item, Integer> RAW = Map.of(Items.IRON_INGOT, 64, Items.COPPER_INGOT, 64, Items.REDSTONE, 64, Items.AMETHYST_SHARD, 64);
 
     private static void old(GameTestHelper helper, AdvancedAssemblerBlockEntity assembler) {
         feed(helper, assembler, PartSlot.ROTOR.item(1), 4);
@@ -69,7 +69,7 @@ public final class WrightsGameTestsOwnParts {
             }
             helper.assertTrue(port.swarm().units().size() == 1 && port.swarm().units().getFirst().parts().equals(new Loadout(2, 2, 2, 2))
                     && port.swarm().units().getFirst().name().equals("Berta"), "Not home as a Ranger: " + port.swarm().units() + ", job " + assembler.job());
-            Map<Item, Integer> left = Map.of(Items.IRON_INGOT, 64 - 25, Items.COPPER_INGOT, 64 - 16, Items.REDSTONE, 64 - 18, Items.GLOWSTONE_DUST, 62, Items.AMETHYST_SHARD, 62,
+            Map<Item, Integer> left = Map.of(Items.IRON_INGOT, 64 - 25, Items.COPPER_INGOT, 64 - 16, Items.REDSTONE, 64 - 22, Items.AMETHYST_SHARD, 62,
                     ModItems.PLATINGS.get(1).get(), 3, ModItems.LIFT_COIL.get(), 2, PartSlot.ROTOR.item(2), 0);
             left.forEach((item, count) -> helper.assertTrue(holds(assembler, item) == count, "Left of " + item + ": " + holds(assembler, item) + ", not " + count));
             run(assembler, 2 * whole());
@@ -236,9 +236,9 @@ public final class WrightsGameTestsOwnParts {
             var assembler = assembler(helper, player);
             charge(assembler, FULL);
             // The Ranger Core lacks a Scout Core, and that is on the wright: it comes off when the Ranger is done.
-            Map.of(ModItems.PLATINGS.get(1).get(), 1, Items.GLOWSTONE_DUST, 2, Items.IRON_INGOT, 40).forEach((item, count) -> feed(helper, assembler, item, count));
+            Map.of(ModItems.PLATINGS.get(1).get(), 1, Items.REDSTONE, 4, Items.IRON_INGOT, 40).forEach((item, count) -> feed(helper, assembler, item, count));
             order(helper, assembler, PartSlot.CORE.item(2));
-            Map.of(Items.COPPER_INGOT, 16, Items.REDSTONE, 64, Items.AMETHYST_SHARD, 2).forEach((item, count) -> feed(helper, assembler, item, count));
+            Map.of(Items.COPPER_INGOT, 16, Items.REDSTONE, 60, Items.AMETHYST_SHARD, 2).forEach((item, count) -> feed(helper, assembler, item, count));
             feed(helper, assembler, PartSlot.ROTOR.item(1), 4);
             feed(helper, assembler, PartSlot.FABRICATOR.item(1), 1);
             feed(helper, assembler, PartSlot.CORE.item(2), 1);

@@ -2,6 +2,14 @@
 
 ## 1.1.0 (unreleased)
 
+### Recipes
+
+- Scout, Ranger and Vector Wrights no longer need anything from the Nether. A Scout Power Core takes 2 Amethyst Shards instead of Glowstone Dust, a Ranger Power Core takes 4 Redstone, and a Vector Power Core takes 2 Amethyst Shards.
+- The Basic Assembler takes 6 Copper Ingots, 2 Iron Ingots and 1 Redstone. It no longer needs a Crafting Table.
+- The Wrightport takes 6 Iron Ingots, 2 Copper Ingots and 1 Amethyst Shard.
+- The Scout Solar Panel and the Solar Module take an Amethyst Shard instead of a Daylight Detector, which needed Nether Quartz.
+- The Supply Chest takes 1 Redstone instead of an Emerald.
+
 ### JEI
 
 - Wrights now have recipe pages. Look up a Scout, Ranger, Vector, Tempest or Apex to see the parts it takes, on the tab of each assembler that can build it.

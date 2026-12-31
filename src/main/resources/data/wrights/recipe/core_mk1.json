@@ -3,7 +3,7 @@
   "category": "equipment",
   "pattern": [
     "GPG",
-    "L L",
+    "A A",
     "GGG"
   ],
   "key": {
@@ -13,8 +13,8 @@
     "P": {
       "item": "wrights:copper_plating"
     },
-    "L": {
-      "item": "minecraft:glowstone_dust"
+    "A": {
+      "item": "minecraft:amethyst_shard"
     }
   },
   "result": {

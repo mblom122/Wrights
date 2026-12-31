@@ -3,7 +3,7 @@
   "category": "equipment",
   "pattern": [
     "GGG",
-    "LDL",
+    "LAL",
     "ICI"
   ],
   "key": {
@@ -13,8 +13,8 @@
     "L": {
       "item": "minecraft:lapis_lazuli"
     },
-    "D": {
-      "item": "minecraft:daylight_detector"
+    "A": {
+      "item": "minecraft:amethyst_shard"
     },
     "I": {
       "item": "minecraft:iron_ingot"
