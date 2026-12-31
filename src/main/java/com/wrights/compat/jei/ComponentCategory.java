@@ -13,14 +13,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.WrightsMod;
-import com.wrights.block.AdvancedAssemblerBlockEntity;
 import com.wrights.block.ModBlocks;
 import com.wrights.recipe.AssemblerRecipe;
 
-/** JEI's page for what one of the assemblers makes. Each assembler has its own, so that a page never names one that cannot do it. */
+/** JEI's page for what one of the assemblers makes: wrights, parts and materials. Each assembler has its own, so that a page never names one that cannot do it. */
 final class ComponentCategory implements IRecipeCategory<AssemblerRecipe> {
-    static final RecipeType<AssemblerRecipe> BASIC = RecipeType.create(WrightsMod.MOD_ID, "component_basic", AssemblerRecipe.class);
-    static final RecipeType<AssemblerRecipe> ADVANCED = RecipeType.create(WrightsMod.MOD_ID, "component", AssemblerRecipe.class);
+    // JEI orders a mod's tabs by these names: the Basic Assembler first.
+    static final RecipeType<AssemblerRecipe> BASIC = RecipeType.create(WrightsMod.MOD_ID, "assembler_1_basic", AssemblerRecipe.class);
+    static final RecipeType<AssemblerRecipe> ADVANCED = RecipeType.create(WrightsMod.MOD_ID, "assembler_2_advanced", AssemblerRecipe.class);
     private static final int STEP = 20;
     private static final int IN_ROW = 4;
     private static final int ARROW_X = 86;
@@ -33,7 +33,8 @@ final class ComponentCategory implements IRecipeCategory<AssemblerRecipe> {
 
     ComponentCategory(IGuiHelper gui, AssemblerRecipe.Maker maker) {
         this.maker = maker;
-        rows = 1 + maker.makes(net.minecraft.client.Minecraft.getInstance().level).stream().mapToInt(each -> (each.takes().size() - 1) / IN_ROW).max().orElse(0);
+        rows = 1 + java.util.stream.Stream.concat(WrightBuilds.of(maker).stream(), maker.makes(net.minecraft.client.Minecraft.getInstance().level).stream())
+                .mapToInt(each -> (each.takes().size() - 1) / IN_ROW).max().orElse(0);
         icon = gui.createDrawableItemStack(block(maker));
     }
 
@@ -67,12 +68,14 @@ final class ComponentCategory implements IRecipeCategory<AssemblerRecipe> {
 
     @Override
     public int getHeight() {
-        return 20 + rows * STEP;
+        return 30 + rows * STEP;
     }
 
     @Override
     public ResourceLocation getRegistryName(AssemblerRecipe recipe) {
-        return BuiltInRegistries.ITEM.getKey(recipe.makes().getItem()).withPrefix(maker == AssemblerRecipe.Maker.BASIC ? "component_basic/" : "component/");
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(recipe.makes().getItem()).withPrefix(maker == AssemblerRecipe.Maker.BASIC ? "component_basic/" : "component/");
+        // Every tier of wright is the same item.
+        return WrightBuilds.is(recipe) ? id.withSuffix("_mk" + recipe.tier()) : id;
     }
 
     private int middle() {
@@ -91,8 +94,12 @@ final class ComponentCategory implements IRecipeCategory<AssemblerRecipe> {
     public void createRecipeExtras(IRecipeExtrasBuilder builder, AssemblerRecipe recipe, IFocusGroup focuses) {
         builder.addAnimatedRecipeArrow(100).setPosition(ARROW_X, middle());
         Component power = maker == AssemblerRecipe.Maker.BASIC ? Component.translatable("jei.wrights.component_no_energy")
-                : Component.translatable("jei.wrights.component_energy", String.format(java.util.Locale.ROOT, "%,d", AdvancedAssemblerBlockEntity.energy(recipe)));
+                : Component.translatable("jei.wrights.component_energy", String.format(java.util.Locale.ROOT, "%,d", WrightBuilds.energy(recipe)));
         builder.addText(power, getWidth(), 10)
                 .setPosition(0, 10 + rows * STEP).setColor(0xFF404040);
+        if (WrightBuilds.upgrades(recipe)) {
+            builder.addText(Component.translatable(maker == AssemblerRecipe.Maker.BASIC ? "jei.wrights.old_parts_back" : "jei.wrights.old_parts_stock"), getWidth(), 10)
+                    .setPosition(0, 20 + rows * STEP).setColor(0xFF404040);
+        }
     }
 }

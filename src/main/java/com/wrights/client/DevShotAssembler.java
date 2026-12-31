@@ -76,6 +76,12 @@ final class DevShotAssembler {
         return bench;
     }
 
+    private static Step jei(java.util.function.Supplier<ItemStack> made) {
+        return new Step((player, pos) -> {
+        }, () -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)),
+                () -> DevShotStepsTidy.Jei.recipes(made.get()));
+    }
+
     static void add(Map<String, Step> steps) {
         for (int i = 1; i <= 5; i++) {
             int tier = i;
@@ -92,6 +98,12 @@ final class DevShotAssembler {
                 Minecraft.getInstance().options.guiScale().set(scale);
                 Minecraft.getInstance().resizeDisplay();
             }, NOTHING));
+        }
+        // JEI's pages of how a wright and a part are made.
+        for (int i = 1; i <= 5; i++) {
+            int tier = i;
+            steps.put("jei_wright_" + tier, jei(() -> WrightItem.tierStack(tier)));
+            steps.put("jei_part_" + tier, jei(() -> new ItemStack(PartSlot.CHASSIS.item(tier))));
         }
         // A whole way up from nothing, with every part there.
         steps.put("chain_menu", menu(5, false, (player, at) -> {

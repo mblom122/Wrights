@@ -2,6 +2,11 @@
 
 ## 1.1.0 (unreleased)
 
+### JEI
+
+- Wrights now have recipe pages. Look up a Scout, Ranger, Vector, Tempest or Apex to see the parts it takes, on the tab of each assembler that can build it.
+- Wrights, and parts that only an assembler makes, now open on the assembler's tab instead of an information page. The Basic Assembler comes first.
+
 ### Controller
 
 - Hold Shift with the controller to see which finished build is next and how many you can undo. Tap Z once per build. You can change the shortcut in Controls.

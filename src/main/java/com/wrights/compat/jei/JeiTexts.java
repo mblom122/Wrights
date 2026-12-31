@@ -9,14 +9,22 @@ import com.wrights.drone.AssemblyPlan;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.ModItems;
+import com.wrights.item.PartMaterialItem;
 import com.wrights.item.WrightItem;
+import com.wrights.item.WrightPartItem;
 import com.wrights.logistics.ChestRole;
+import com.wrights.recipe.AssemblerRecipe;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.Level;
 
-/** The text on the "i" tab for every item of the mod. Kept apart from the plugin, so a test can read it without JEI. */
+/**
+ * The text on the "i" tab for the items of the mod. JEI opens that tab before a mod's own, so what only an assembler makes
+ * of wrights and their parts has none: it opens on the assembler's page instead. Kept apart from the plugin, so a test can read it without JEI.
+ */
 public final class JeiTexts {
     /** One page of text, and the items that show it. */
     public record Info(List<ItemStack> items, Component text) {
@@ -25,20 +33,25 @@ public final class JeiTexts {
     private JeiTexts() {
     }
 
-    public static List<Info> all() {
+    /** Whether the assembler's page tells all there is to tell: a wright, or a part or material nothing else makes. */
+    public static boolean onlyAssembled(ItemStack stack, Level level) {
+        Item item = stack.getItem();
+        return item instanceof WrightItem || (item instanceof WrightPartItem || item instanceof PartMaterialItem)
+                && AssemblerRecipe.making(AssemblerRecipe.all(level), item) != null && !AssemblerRecipe.craftable(level, item);
+    }
+
+    public static List<Info> all(Level level) {
+        return texts().stream().map(info -> new Info(info.items().stream().filter(stack -> !onlyAssembled(stack, level)).toList(), info.text()))
+                .filter(info -> !info.items().isEmpty()).toList();
+    }
+
+    private static List<Info> texts() {
         List<Info> all = new ArrayList<>();
         one(all, ModItems.CONTROLLER.get(), "controller");
         one(all, ModItems.CREATIVE_CONTROLLER.get(), "creative_controller");
         one(all, ModItems.BLUEPRINT.get(), "blueprint");
         one(all, ModItems.BLUEPRINT_FOLDER.get(), "blueprint_folder");
 
-        // No wright has a recipe. A text says which assembler makes each tier, and how.
-        all.add(new Info(List.of(WrightItem.tierStack(WrightTier.SCOUT)), text("scout")));
-        for (int tier = WrightTier.RANGER; tier <= WrightTier.APEX; tier++) {
-            all.add(new Info(List.of(WrightItem.tierStack(tier), new ItemStack(PartSlot.CHASSIS.item(tier))),
-                    text(tier <= AssemblyPlan.BASIC_TOP ? "upgrade" : "upgrade_advanced", Component.translatable(WrightTier.nameKey(tier)),
-                            Component.translatable(WrightTier.nameKey(tier - 1)), Component.translatable(PartSlot.CHASSIS.fittedKey(tier)))));
-        }
         one(all, PartSlot.CHASSIS.item(WrightTier.SCOUT), "chassis");
         group(all, ModItems.ROTORS, "rotor");
         group(all, ModItems.FABRICATORS, "fabricator");

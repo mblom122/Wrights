@@ -241,6 +241,16 @@ final class DevShotStepsTidy {
             return null;
         }
 
+        /** Opens the pages of how that is made. */
+        static void recipes(ItemStack stack) {
+            try {
+                var runtime = (mezz.jei.api.runtime.IJeiRuntime) Class.forName("mezz.jei.common.Internal").getMethod("getJeiRuntime").invoke(null);
+                runtime.getRecipesGui().show(runtime.getJeiHelpers().getFocusFactory().createFocus(mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT, mezz.jei.api.constants.VanillaTypes.ITEM_STACK, stack));
+            } catch (ReflectiveOperationException e) {
+                WrightsMod.LOGGER.error("QA walk: FAULT no JEI", e);
+            }
+        }
+
         static void search(String text) {
             try {
                 ((mezz.jei.api.runtime.IJeiRuntime) Class.forName("mezz.jei.common.Internal").getMethod("getJeiRuntime").invoke(null)).getIngredientFilter().setFilterText(text);

@@ -84,11 +84,13 @@ public class WrightsJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
         registration.addRecipes(CrystalCategory.TYPE, List.of(new CrystalCategory.Growing()));
         for (AssemblerRecipe.Maker maker : AssemblerRecipe.Maker.values()) {
-            registration.addRecipes(ComponentCategory.type(maker), maker.makes(net.minecraft.client.Minecraft.getInstance().level));
+            registration.addRecipes(ComponentCategory.type(maker), WrightBuilds.of(maker));
+            registration.addRecipes(ComponentCategory.type(maker), maker.makes(level));
         }
-        for (JeiTexts.Info info : JeiTexts.all()) {
+        for (JeiTexts.Info info : level == null ? List.<JeiTexts.Info>of() : JeiTexts.all(level)) {
             registration.addIngredientInfo(info.items(), VanillaTypes.ITEM_STACK, info.text());
         }
     }
