@@ -46,6 +46,7 @@ import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.network.TidyPayloads;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.tidy.InventoryTidy;
@@ -93,7 +94,7 @@ public final class WrightsGameTestsTidyPorts {
             player = guest.player();
             WrightsGameTestsStorage.researched(helper, player);
             player.getInventory().clearContent();
-            player.getInventory().selected = 0;
+            Players.select(player.getInventory(), 0);
             player.getInventory().setItem(CARRIED, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
             port = WrightsGameTestsStorage.port(helper, player);
         }

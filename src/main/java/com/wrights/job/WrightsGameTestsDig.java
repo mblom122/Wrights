@@ -41,8 +41,10 @@ import com.wrights.dig.DigCracks;
 import com.wrights.dig.DigMode;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -299,7 +301,7 @@ public final class WrightsGameTestsDig {
             if (!saved[0] && site.digging()) {
                 saved[0] = true;
                 var access = site.level.registryAccess();
-                var loaded = BuildJob.load(site.job.save(access), BuiltInRegistries.BLOCK.asLookup(), access);
+                var loaded = BuildJob.load(site.job.save(access), Ids.lookup(BuiltInRegistries.BLOCK), access);
                 site.check(loaded.digMode() == DigMode.FORTUNE && loaded.hands().getFirst().digs.cells().isEmpty(), "Started blocks were saved");
                 site.check(loaded.hands().getFirst().modules().has(ModItems.FORTUNE_MODULE_1.get()), "The module was lost");
                 site.check(site.paid() == 0, "Paid before it broke");
@@ -360,7 +362,7 @@ public final class WrightsGameTestsDig {
                 site.check(why != null && why.stop() == CrewWhy.Stop.WEAK && reads(why.text(), "message.wrights.crew_why_weak"), "It says " + why);
                 site.check(site.job.placed() == 2 && site.is(0, Blocks.OBSIDIAN) && site.is(2, Blocks.OBSIDIAN) && site.cracks() == 0, "Not only the hard ones wait");
                 var access = site.level.registryAccess();
-                site.check(BuildJob.load(site.job.save(access), BuiltInRegistries.BLOCK.asLookup(), access).waitsForBetter(), "A saved one does not wait");
+                site.check(BuildJob.load(site.job.save(access), Ids.lookup(BuiltInRegistries.BLOCK), access).waitsForBetter(), "A saved one does not wait");
                 site.port.setSwarm(site.port.swarm().addWright(tier(WrightTier.VECTOR), null));
             }
             if (site.job.finished()) {
@@ -566,7 +568,7 @@ public final class WrightsGameTestsDig {
                 for (int i = 1; i < cap; i++) {
                     var tag = site.job.save(access);
                     Nbt.putUUID(tag, "id", UUID.randomUUID());
-                    BuildJob copy = BuildJob.load(tag, BuiltInRegistries.BLOCK.asLookup(), access);
+                    BuildJob copy = BuildJob.load(tag, Ids.lookup(BuiltInRegistries.BLOCK), access);
                     library.addJob(copy);
                     more.add(copy);
                 }
@@ -678,7 +680,7 @@ public final class WrightsGameTestsDig {
                 site.check(site.job.finished() && site.job.schematicId().equals(whole) && blocks(site) == 2 && site.job.mineFirst() == 1, "A stopped one has " + blocks(site) + " blocks");
                 site.check(!rest.equals(whole) && library.schematic(rest).isEmpty(), "The rest is left in the library");
                 var access = site.level.registryAccess();
-                BuildJob again = BuildJob.load(site.job.save(access), BuiltInRegistries.BLOCK.asLookup(), access);
+                BuildJob again = BuildJob.load(site.job.save(access), Ids.lookup(BuiltInRegistries.BLOCK), access);
                 again.restart();
                 again.setQueued(true);
                 site.check(!again.waitsForBetter() && again.tooHard() == 0 && again.hardNeeds() == 0, "It counts as one that waits for a better wright");
@@ -733,9 +735,9 @@ public final class WrightsGameTestsDig {
             var before = saved.copy();
             before.remove("whole");
             before.remove("wholeFirst");
-            BuildJob old = BuildJob.load(before, BuiltInRegistries.BLOCK.asLookup(), access);
+            BuildJob old = BuildJob.load(before, Ids.lookup(BuiltInRegistries.BLOCK), access);
             it.check(old.wholeId() == null && old.schematicId().equals(it.job.schematicId()) && old.waitsForBetter(), "An old one loads wrong");
-            BuildJob loaded = BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), access);
+            BuildJob loaded = BuildJob.load(saved, Ids.lookup(BuiltInRegistries.BLOCK), access);
             it.check(whole.equals(loaded.wholeId()) && loaded.schematicId().equals(it.job.schematicId()) && !whole.equals(loaded.schematicId()), "The whole is not saved");
             // The loaded one takes its place, as after a restart.
             library.addJob(loaded);
@@ -753,7 +755,7 @@ public final class WrightsGameTestsDig {
         }
         site.chest.setItem(0, new ItemStack(Items.COBBLESTONE, cobblestone));
         site.chest.setItem(1, new ItemStack(Items.DIRT, dirt));
-        site.player.getInventory().items.replaceAll(stack -> new ItemStack(Items.DIRT, 64));
+        Players.items(site.player.getInventory()).replaceAll(stack -> new ItemStack(Items.DIRT, 64));
     }
 
     /** The player's own chest has room, but a wright only puts things in the chest of its port. So the job is not full before a wright stands with something. */
@@ -833,11 +835,11 @@ public final class WrightsGameTestsDig {
             } else if (step[0] == 1 && ++step[1] == 40) {
                 site.check(held(site.job) == 7 && site.job.waitsForBetter() && site.job.waitKind() == BuildJob.WAIT_FULL, "It holds " + held(site.job) + " and waits for " + site.job.waitKind());
                 var access = site.level.registryAccess();
-                BuildJob loaded = BuildJob.load(site.job.save(access), BuiltInRegistries.BLOCK.asLookup(), access);
+                BuildJob loaded = BuildJob.load(site.job.save(access), Ids.lookup(BuiltInRegistries.BLOCK), access);
                 site.check(held(loaded) == 7 && loaded.waitsForBetter() && whole.equals(loaded.wholeId()), "After a restart it holds " + held(loaded));
                 // Room in the bag: it is stored, and the job goes on waiting.
-                site.player.getInventory().items.set(5, ItemStack.EMPTY);
-                site.player.getInventory().items.set(6, ItemStack.EMPTY);
+                Players.items(site.player.getInventory()).set(5, ItemStack.EMPTY);
+                Players.items(site.player.getInventory()).set(6, ItemStack.EMPTY);
             } else if (step[0] == 1 && step[1] == 80) {
                 site.check(held(site.job) == 0 && site.player.getInventory().countItem(Items.RAW_IRON) == 7, "Of 7 raw iron " + site.player.getInventory().countItem(Items.RAW_IRON) + " are stored");
                 site.check(site.job.waitsForBetter() && site.job.waitKind() == BuildJob.WAIT_NONE, "It is stuck on " + site.job.waitKind());
@@ -1158,7 +1160,7 @@ public final class WrightsGameTestsDig {
         job.setMineTool(JobManager.silkTouchPick(level.getServer()));
         var tag = job.save(level.registryAccess());
         helper.assertTrue(!tag.contains("digMode"), "An old job has a mode");
-        var old = BuildJob.load(tag, BuiltInRegistries.BLOCK.asLookup(), level.registryAccess());
+        var old = BuildJob.load(tag, Ids.lookup(BuiltInRegistries.BLOCK), level.registryAccess());
         var hand = new BuildJob.Hand();
         hand.fabricator = WrightTier.SCOUT;
         helper.assertTrue(old.digMode() == null && !HandDig.takesTime(old, hand), "An old job takes its time");
@@ -1239,7 +1241,7 @@ public final class WrightsGameTestsDig {
         BuildJob[] job = {null};
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(camp.level.isPositionEntityTicking(stone), "Not awake"))
-                .thenExecute(() -> camp.around(1).stream().filter(chunk -> chunk.x > camp.middle.x).forEach(chunk -> camp.hold(chunk, false)))
+                .thenExecute(() -> camp.around(1).stream().filter(chunk -> Chunks.x(chunk) > Chunks.x(camp.middle)).forEach(chunk -> camp.hold(chunk, false)))
                 .thenWaitUntil(() -> helper.assertTrue(camp.level.isLoaded(home) && !camp.level.isPositionEntityTicking(home), "The port does not sleep"))
                 .thenExecute(() -> {
                     var entry = new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false);
@@ -1450,10 +1452,10 @@ public final class WrightsGameTestsDig {
                 site.check(site.job.placed() == 7 && site.job.operations() == 3, site.job.placed() + " blocks in " + site.job.operations() + " operations");
                 var access = site.level.registryAccess();
                 var tag = site.job.save(access);
-                site.check(BuildJob.load(tag, BuiltInRegistries.BLOCK.asLookup(), access).operations() == site.job.operations(), "The count was not saved");
+                site.check(BuildJob.load(tag, Ids.lookup(BuiltInRegistries.BLOCK), access).operations() == site.job.operations(), "The count was not saved");
                 // Saved before they were counted.
                 tag.remove("operations");
-                site.check(BuildJob.load(tag, BuiltInRegistries.BLOCK.asLookup(), access).operations() == 0, "An old job has a count");
+                site.check(BuildJob.load(tag, Ids.lookup(BuiltInRegistries.BLOCK), access).operations() == 0, "An old job has a count");
                 helper.succeed();
             }
         });

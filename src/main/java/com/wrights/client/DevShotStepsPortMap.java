@@ -66,7 +66,7 @@ final class DevShotStepsPortMap {
         Step hold = hold(0);
         steps.put("ports_hold_air", new Step((player, pos) -> {
             hold.setup().accept(player, pos);
-            player.teleportTo(Players.level(player), player.getX(), player.getY() + 12, player.getZ(), -50.0F, 8.0F);
+            Players.teleport(player, Players.level(player), player.getX(), player.getY() + 12, player.getZ(), -50.0F, 8.0F);
         }, hold.open(), hold.after()));
     }
 
@@ -159,7 +159,7 @@ final class DevShotStepsPortMap {
             for (BlockPos floor : BlockPos.betweenClosed(ground.offset(-4, -1, -6), ground.offset(4, -1, 2))) {
                 level.setBlockAndUpdate(floor, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
             }
-            player.teleportTo(level, ground.getX() + 0.5D, ground.getY(), ground.getZ() + 0.5D, 180.0F, 40.0F);
+            Players.teleport(player, level, ground.getX() + 0.5D, ground.getY(), ground.getZ() + 0.5D, 180.0F, 40.0F);
         }, () -> {
         }, () -> {
         });

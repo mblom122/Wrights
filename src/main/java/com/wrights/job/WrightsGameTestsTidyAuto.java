@@ -19,6 +19,7 @@ import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.item.ModItems;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.StorageNets;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.tidy.TidyBook;
 import com.wrights.tidy.TidyPort;
@@ -49,7 +50,7 @@ public final class WrightsGameTestsTidyAuto {
 
     private static void equip(ServerPlayer player) {
         player.getInventory().clearContent();
-        player.getInventory().selected = 0;
+        Players.select(player.getInventory(), 0);
         player.getInventory().setItem(PORT, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
         WrightsGameTestsTidyRush.wear(player, 5, 1);
     }

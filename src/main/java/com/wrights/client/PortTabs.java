@@ -1,12 +1,12 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.ToServer;
 import java.util.Locale;
 
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.platform.Ids;
@@ -58,7 +58,7 @@ enum PortTabs {
     }
 
     MenuPage page(@Nullable Chosen port) {
-        return this == MAP ? PortMapPage.live(port) : new HangarPage(HangarPage::live, PacketDistributor::sendToServer, PlanActions::carries).on(port);
+        return this == MAP ? PortMapPage.live(port) : new HangarPage(HangarPage::live, ToServer::send, PlanActions::carries).on(port);
     }
 
     static void open(@Nullable MenuFrame frame, PortTabs tab, @Nullable Chosen port) {

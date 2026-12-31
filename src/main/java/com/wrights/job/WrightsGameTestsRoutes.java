@@ -56,6 +56,7 @@ import com.wrights.logistics.WaitReason;
 import com.wrights.network.LogisticsPayloads.KindSet;
 import com.wrights.network.LogisticsPayloads.RoutesControl;
 import com.wrights.network.LogisticsPayloads.View;
+import com.wrights.platform.Chunks;
 
 /**
  * The player's own routes between two tagged chests, and the switches for what wrights carry by themselves. Every item
@@ -358,10 +359,10 @@ public final class WrightsGameTestsRoutes {
         ledger.put(new ChestTag(far, null, scene.owner().getUUID(), scene.home(), ChestRole.STORAGE, ChestFilter.any(), 0, "", false));
         HaulRoute there = scene.save(new HaulRoute(new UUID(0, 0), scene.owner().getUUID(), "There", scene.at(FIRST), far, List.of(), Much.ALL, 0, CrewChoice.EVERYONE, 0, false, scene.home()));
         HaulRoute back = scene.save(new HaulRoute(new UUID(0, 0), scene.owner().getUUID(), "Back", far, scene.at(FIRST), List.of(Rule.take(DIRT)), Much.ALL, 0, CrewChoice.EVERYONE, 0, false, scene.home()));
-        ChunkPos land = new ChunkPos(far.pos());
+        ChunkPos land = Chunks.at(far.pos());
         helper.onEachTick(() -> {
             helper.assertTrue(scene.trips().isEmpty(), "A wright was sent toward a chunk that is not loaded");
-            helper.assertTrue(!level.getChunkSource().hasChunk(land.x, land.z), "The chunk was loaded");
+            helper.assertTrue(!level.getChunkSource().hasChunk(Chunks.x(land), Chunks.z(land)), "The chunk was loaded");
         });
         helper.runAfterDelay(120, () -> {
             helper.assertTrue(near.countItem(Items.COBBLESTONE) == 6, "Items left the chest");

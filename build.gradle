@@ -250,9 +250,18 @@ publishing {
 // Classes that only changed name or package. src/ uses the 1.21.1 names.
 // Anything that works differently belongs in com.wrights.platform instead.
 def modern = stonecutter.eval(stonecutter.current.version, '>=26.1')
+if (modern) {
+    // Classes that only the newer versions need. They are written with the new names and are not changed.
+    sourceSets.main.java.srcDir rootProject.file('src/modern/java')
+}
 stonecutter {
     replacements {
         [
+                ['net.minecraft.gametest.framework.GameTest', 'com.wrights.gametest.GameTest'],
+                ['net.minecraft.gametest.framework.GameTestGenerator', 'com.wrights.gametest.GameTestGenerator'],
+                ['net.minecraft.gametest.framework.TestFunction', 'com.wrights.gametest.TestFunction'],
+                ['net.neoforged.neoforge.gametest.GameTestHolder', 'com.wrights.gametest.GameTestHolder'],
+                ['net.neoforged.neoforge.gametest.PrefixGameTestTemplate', 'com.wrights.gametest.PrefixGameTestTemplate'],
                 ['net.minecraft.Util', 'net.minecraft.util.Util'],
                 ['net.minecraft.client.renderer.RenderType', 'net.minecraft.client.renderer.rendertype.RenderType'],
                 ['net.minecraft.client.renderer.LightTexture', 'net.minecraft.util.LightCoordsUtil'],
@@ -308,7 +317,7 @@ tasks.matching { it.name in ['runGameTestServer', 'runBuildMeasure'] }.configure
 // Keep developer tools, integration tests and the test structure out of the release.
 tasks.named('jar', Jar) {
     exclude 'com/wrights/client/DevShot*.class', 'com/wrights/client/QuietGame*.class'
-    exclude 'com/wrights/**/WrightsGameTests*.class'
+    exclude 'com/wrights/**/WrightsGameTests*.class', 'com/wrights/gametest/**'
     exclude 'data/wrights/structure/test_empty.nbt', 'data/wrights/old_saves/**', 'data/wrights_measure/**'
 }
 

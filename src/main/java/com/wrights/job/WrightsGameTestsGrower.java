@@ -39,6 +39,8 @@ import com.wrights.block.GrowerPrice.Mode;
 import com.wrights.block.ModBlocks;
 import com.wrights.item.ModItems;
 import com.wrights.menu.CrystalGrowerMenu;
+import com.wrights.platform.Entities;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.power.CoalGeneratorBlockEntity;
 import com.wrights.research.ResearchCrafting;
@@ -68,7 +70,7 @@ public final class WrightsGameTestsGrower {
                 return openMenu(menu, (java.util.function.Consumer<net.minecraft.network.RegistryFriendlyByteBuf>) null);
             }
         };
-        player.moveTo(helper.absoluteVec(AT.getCenter().add(0, 1.5, 0)));
+        Entities.put(player, helper.absoluteVec(AT.getCenter().add(0, 1.5, 0)));
         for (ResearchNode node : done) {
             ResearchLedger.get(helper.getLevel().getServer()).finish(player.getUUID(), node);
         }
@@ -78,7 +80,7 @@ public final class WrightsGameTestsGrower {
     private static CrystalGrowerBlockEntity grower(GameTestHelper helper, BlockPos at, ServerPlayer owner) {
         helper.setBlock(at, Blocks.AIR);
         helper.setBlock(at, ModBlocks.CRYSTAL_GROWER.get());
-        CrystalGrowerBlockEntity grower = helper.getBlockEntity(at);
+        CrystalGrowerBlockEntity grower = WrightsGameTestsHelp.blockEntity(helper, at);
         if (owner != null) {
             grower.claim(owner);
         }
@@ -357,13 +359,13 @@ public final class WrightsGameTestsGrower {
         var owner = player(helper, ResearchNode.CORE_TEMPEST);
         var grower = grower(helper, AT.above(), owner);
         helper.setBlock(AT.above().west(), ModBlocks.COAL_GENERATOR.get());
-        CoalGeneratorBlockEntity beside = helper.getBlockEntity(AT.above().west());
+        CoalGeneratorBlockEntity beside = WrightsGameTestsHelp.blockEntity(helper, AT.above().west());
         beside.buffer().set(1_000);
         CoalGeneratorBlockEntity.serverTick(beside.getLevel(), beside.getBlockPos(), beside.getBlockState(), beside);
         helper.assertTrue(grower.power().getEnergyStored() == 0 && beside.buffer().getEnergyStored() == 1_000, "Power went in at its side");
         // The same one under it fills it.
         helper.setBlock(AT, ModBlocks.COAL_GENERATOR.get());
-        CoalGeneratorBlockEntity under = helper.getBlockEntity(AT);
+        CoalGeneratorBlockEntity under = WrightsGameTestsHelp.blockEntity(helper, AT);
         under.buffer().set(1_000);
         CoalGeneratorBlockEntity.serverTick(under.getLevel(), under.getBlockPos(), under.getBlockState(), under);
         helper.assertTrue(grower.power().getEnergyStored() == 1_000 && under.buffer().getEnergyStored() == 0, "From below it got " + grower.power().getEnergyStored());
@@ -549,9 +551,9 @@ public final class WrightsGameTestsGrower {
         var grower = grower(helper, middle, player(helper, ResearchNode.CORE_TEMPEST));
         grower.crystal().items().setStackInSlot(CrystalGrowth.RESULT, new ItemStack(ModItems.RESONANCE_CRYSTAL.get()));
         helper.setBlock(middle.west(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.EAST));
-        HopperBlockEntity in = helper.getBlockEntity(middle.west());
+        HopperBlockEntity in = WrightsGameTestsHelp.blockEntity(helper, middle.west());
         in.setItem(0, part(1, 1));
-        HopperBlockEntity under = helper.getBlockEntity(AT);
+        HopperBlockEntity under = WrightsGameTestsHelp.blockEntity(helper, AT);
         helper.runAtTickTime(60, () -> {
             helper.assertTrue(under.getItem(0).is(ModItems.RESONANCE_CRYSTAL.get()) && under.getItem(1).isEmpty(), "The hopper under it has " + under.getItem(0));
             helper.assertTrue(ItemStack.matches(in.getItem(0), part(1, 1)), "The hopper beside it put something in");
@@ -565,7 +567,7 @@ public final class WrightsGameTestsGrower {
         helper.setBlock(AT, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
         var grower = grower(helper, middle, player(helper, ResearchNode.CORE_TEMPEST));
         fill(grower, 2);
-        HopperBlockEntity under = helper.getBlockEntity(AT);
+        HopperBlockEntity under = WrightsGameTestsHelp.blockEntity(helper, AT);
         helper.runAtTickTime(30, () -> {
             helper.assertTrue(under.isEmpty(), "The hopper took ingredients: " + under.getItem(0));
             holds(helper, grower, 2, 0, "Before it has power");
@@ -592,7 +594,7 @@ public final class WrightsGameTestsGrower {
         var registries = helper.getLevel().registryAccess();
         var back = new CrystalGrowerBlockEntity(grower.getBlockPos(), grower.getBlockState());
         back.setLevel(helper.getLevel());
-        back.loadWithComponents(grower.saveWithoutMetadata(registries), registries);
+        Levels.load(back, grower.saveWithoutMetadata(registries), registries);
         holds(helper, back, 1, 1, "After loading");
         helper.assertTrue(grown(back) == 1234 && back.power().getEnergyStored() == 345_678 && grower.owner().equals(back.owner()),
                 "Loaded " + grown(back) + " ticks and " + back.power().getEnergyStored() + " FE");
@@ -613,7 +615,7 @@ public final class WrightsGameTestsGrower {
         crystal.put("Items", slots.serializeNBT(registries));
         crystal.putInt("Grown", grown);
         tag.put("Crystal", crystal);
-        grower.loadWithComponents(tag, registries);
+        Levels.load(grower, tag, registries);
         return grower;
     }
 
@@ -631,7 +633,7 @@ public final class WrightsGameTestsGrower {
         helper.assertTrue(grown(grower) == 3000 && diamonds(grower) == 5, "Loaded " + grown(grower) + " ticks and " + diamonds(grower) + " diamonds");
         // Saved the new way and loaded again.
         var registries = helper.getLevel().registryAccess();
-        grower.loadWithComponents(grower.saveWithoutMetadata(registries), registries);
+        Levels.load(grower, grower.saveWithoutMetadata(registries), registries);
         work(grower, total() - 3000);
         holds(helper, grower, 0, 3, "Finished");
         helper.assertTrue(diamonds(grower) == 5, "The crystal used diamonds: " + diamonds(grower));
@@ -688,7 +690,7 @@ public final class WrightsGameTestsGrower {
             var turned = state.setValue(CrystalGrowerBlock.FACING, facing);
             helper.assertTrue(turned.rotate(helper.getLevel(), pos, net.minecraft.world.level.block.Rotation.CLOCKWISE_90).getValue(CrystalGrowerBlock.FACING) == facing.getClockWise(), "It does not turn");
         }
-        var drops = net.minecraft.world.level.block.Block.getDrops(state, helper.getLevel(), pos, helper.getBlockEntity(AT), null, new ItemStack(Items.IRON_PICKAXE));
+        var drops = net.minecraft.world.level.block.Block.getDrops(state, helper.getLevel(), pos, WrightsGameTestsHelp.blockEntity(helper, AT), null, new ItemStack(Items.IRON_PICKAXE));
         helper.assertTrue(drops.size() == 1 && drops.getFirst().is(ModBlocks.CRYSTAL_GROWER.get().asItem()), "Dropped " + drops);
         helper.assertTrue(state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE), "A pickaxe is no help");
         helper.succeed();

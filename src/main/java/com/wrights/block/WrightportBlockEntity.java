@@ -36,6 +36,7 @@ import com.wrights.item.PortItems;
 import com.wrights.item.PortUpgrades;
 import com.wrights.menu.WrightportMenu;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 
 public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
@@ -592,12 +593,12 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         }
         var online = server.getServer().getPlayerList().getPlayer(owner);
         if (online != null) {
-            assignOwner(owner, online.getGameProfile().getName());
+            assignOwner(owner, Players.name(online.getGameProfile()));
             return;
         }
         server.getServer().getProfileCache().get(owner).ifPresent(profile -> {
-            if (profile.getName() != null && !profile.getName().isBlank()) {
-                assignOwner(owner, profile.getName());
+            if (Players.name(profile) != null && !Players.name(profile).isBlank()) {
+                assignOwner(owner, Players.name(profile));
             }
         });
     }

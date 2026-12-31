@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.Component;
 
 import com.wrights.learn.Lesson;
+import com.wrights.platform.client.Draw;
 
 /** The lesson going on, at the top left while playing. */
 final class LessonCard {
@@ -44,7 +45,7 @@ final class LessonCard {
         int now = over ? Lesson.STEPS : LearnState.step;
         HoloDraw draw = new HoloDraw(graphics);
         draw.framed(X, Y, W, H, 4, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, over ? MenuParts.GOOD : HoloStyle.CYAN);
-        graphics.flush();
+        Draw.flush(graphics);
         draw.text(Component.translatable(lesson.key("name")), X + 8, Y + 7, W - 16, 1F, HoloStyle.CYAN);
         for (int i = 0; i < Lesson.STEPS; i++) {
             float y = Y + 20 + i * 12;
@@ -53,11 +54,11 @@ final class LessonCard {
             } else {
                 draw.rect(X + 10, y + 2, 4, 4, i == now ? HoloStyle.TEXT : HoloStyle.INNER_EDGE);
             }
-            graphics.flush();
+            Draw.flush(graphics);
             draw.text(Component.translatable(lesson.key("step" + (i + 1))), X + 22, y, W - 30, 0.85F, i < now ? MenuParts.GOOD : i == now ? HoloStyle.TEXT : HoloStyle.MUTED);
         }
         draw.rect(X + 8, Y + 57, W - 16, 1, HoloStyle.INNER_EDGE);
-        graphics.flush();
+        Draw.flush(graphics);
         Component line = !over ? Component.translatable(lesson.key("now" + (now + 1)))
                 : LearnState.got > 0 ? Component.translatable("menu.wrights.learn_got", LearnState.got) : Component.translatable("menu.wrights.learn_well_done");
         float y = Y + 61;

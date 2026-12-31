@@ -32,6 +32,8 @@ import com.wrights.network.OrePayloads;
 import com.wrights.ore.OreBoard;
 import com.wrights.ore.OreOrder;
 import com.wrights.ore.OreOrders;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
@@ -70,7 +72,7 @@ public final class WrightsGameTestsOreSpeed {
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             // They stand by the ports, not in the hole that the wrights dig.
             camp.level.setBlockAndUpdate(new BlockPos(camp.at.pos().getX() + 3 + i, 99, camp.at.pos().getZ() + 3), Blocks.STONE.defaultBlockState());
-            player.teleportTo(camp.level, camp.at.pos().getX() + 3.5D + i, 100, camp.at.pos().getZ() + 3.5D, 0, 0);
+            Players.teleport(player, camp.level, camp.at.pos().getX() + 3.5D + i, 100, camp.at.pos().getZ() + 3.5D, 0, 0);
             var ledger = ResearchLedger.get(camp.level.getServer());
             for (ResearchNode node : ResearchNode.values()) {
                 ledger.finish(player.getUUID(), node);
@@ -139,7 +141,7 @@ public final class WrightsGameTestsOreSpeed {
 
     /** Stone up to 63 with 60 small veins, as much as in a real chunk. */
     private static void fill(Camp camp, ChunkPos chunk) {
-        var random = net.minecraft.util.RandomSource.create(chunk.toLong());
+        var random = net.minecraft.util.RandomSource.create(Chunks.key(chunk));
         BlockPos.betweenClosed(chunk.getMinBlockX(), 0, chunk.getMinBlockZ(), chunk.getMaxBlockX(), 63, chunk.getMaxBlockZ())
                 .forEach(pos -> camp.level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS));
         for (int vein = 0; vein < 60; vein++) {

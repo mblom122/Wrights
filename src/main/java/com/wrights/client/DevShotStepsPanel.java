@@ -132,7 +132,7 @@ final class DevShotStepsPanel {
         game.options.setCameraType(CameraType.FIRST_PERSON);
         game.options.fov().set(70);
         game.options.hideGui = false;
-        game.player.getInventory().selected = 0;
+        Players.select(game.player.getInventory(), 0);
         game.player.setYRot(180F);
         game.player.setXRot(10F);
         game.gui.getChat().clearMessages(true);

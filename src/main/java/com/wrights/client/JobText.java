@@ -23,6 +23,7 @@ import com.wrights.job.CreditMath;
 import com.wrights.job.JobCredits;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.BlueprintPayloads.JobLine;
+import com.wrights.platform.client.Draw;
 
 /** What the menu says and shows about a job. */
 final class JobText {
@@ -296,7 +297,7 @@ final class JobText {
         if (model == null) {
             draw.icon("house_" + (job.finished() ? "g" : "c"), x - room * 0.6F, floor - room, room * 1.2F, room, 1F);
         } else {
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             model.draw(draw.graphics, x, floor, radius, room, yaw);
         }
     }

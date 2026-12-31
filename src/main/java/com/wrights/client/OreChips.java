@@ -7,12 +7,12 @@ import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.network.OrePayloads;
 import com.wrights.ore.OreKind;
 import com.wrights.ore.OreLens;
+import com.wrights.platform.client.ToServer;
 
 /** The ores to look for, as a row of small buttons: All signals, each ore the player can tell apart, and a locked one for each lens they lack. */
 final class OreChips {
@@ -31,7 +31,7 @@ final class OreChips {
         }
 
         void pick() {
-            PacketDistributor.sendToServer(new OrePayloads.Pick(kind));
+            ToServer.send(new OrePayloads.Pick(kind));
         }
 
         void draw(HoloDraw draw, Area at, boolean hover) {

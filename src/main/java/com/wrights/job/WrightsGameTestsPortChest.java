@@ -34,7 +34,7 @@ public final class WrightsGameTestsPortChest {
 
     private static void chest(GameTestHelper helper, boolean full) {
         helper.setBlock(CHEST, Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(CHEST);
+        ChestBlockEntity chest = WrightsGameTestsHelp.blockEntity(helper, CHEST);
         chest.applyComponents(net.minecraft.core.component.DataComponentMap.builder().set(DataComponents.CUSTOM_NAME, Component.literal("Stone here")).build(),
                 net.minecraft.core.component.DataComponentPatch.EMPTY);
         for (int i = 0; full && i < chest.getContainerSize(); i++) {
@@ -51,7 +51,7 @@ public final class WrightsGameTestsPortChest {
         var level = helper.getLevel();
         BlockPos at = helper.absolutePos(PORT);
         helper.setBlock(PORT, ModBlocks.WRIGHTPORT.get());
-        WrightportBlockEntity port = helper.getBlockEntity(PORT);
+        WrightportBlockEntity port = WrightsGameTestsHelp.blockEntity(helper, PORT);
         is(helper, State.NONE, BoundChest.ofPort(level, at));
         chest(helper, false);
         port.setSupplyChest(helper.absolutePos(CHEST));

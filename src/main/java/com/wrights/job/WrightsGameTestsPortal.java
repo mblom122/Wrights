@@ -47,6 +47,7 @@ import com.wrights.logistics.HaulTrip;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.ore.SurveyFleet;
+import com.wrights.platform.Levels;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -430,7 +431,7 @@ public final class WrightsGameTestsPortal {
     static List<ItemEntity> drops(ServerLevel level, BlockPos in) {
         int x = in.getX() & ~15;
         int z = in.getZ() & ~15;
-        return level.getEntitiesOfClass(ItemEntity.class, new AABB(x - 8, level.getMinBuildHeight() - 60, z - 8, x + 24, level.getMaxBuildHeight(), z + 24));
+        return level.getEntitiesOfClass(ItemEntity.class, new AABB(x - 8, Levels.bottom(level) - 60, z - 8, x + 24, Levels.top(level), z + 24));
     }
 
     /** Every wright there is around a yard: in its ports, in a port that was dropped, or dropped itself. */

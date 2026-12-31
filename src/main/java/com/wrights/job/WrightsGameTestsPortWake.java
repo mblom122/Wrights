@@ -49,6 +49,8 @@ import com.wrights.ore.OreOrders;
 import com.wrights.ore.OreSurvey;
 import com.wrights.ore.SurveyBook;
 import com.wrights.ore.SurveyFleet;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 
@@ -81,7 +83,7 @@ public final class WrightsGameTestsPortWake {
         /** @param away how many chunks to the east */
         Second(Camp camp, int wrights, int away) {
             this.camp = camp;
-            chunk = new ChunkPos(camp.middle.x + away, camp.middle.z);
+            chunk = new ChunkPos(Chunks.x(camp.middle) + away, Chunks.z(camp.middle));
             at = chunk.getBlockAt(8, 100, 8);
             hold(true);
             camp.level.setBlockAndUpdate(at, ModBlocks.WRIGHTPORT.get().defaultBlockState());
@@ -192,7 +194,7 @@ public final class WrightsGameTestsPortWake {
     public static void anOrderDigsInTheWholeNetwork(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 510, 1);
         Second second = new Second(camp, 0);
-        ChunkPos beyond = new ChunkPos(second.chunk.x + 1, second.chunk.z);
+        ChunkPos beyond = new ChunkPos(Chunks.x(second.chunk) + 1, Chunks.z(second.chunk));
         for (int i = 0; i < VEIN; i++) {
             camp.level.setBlockAndUpdate(beyond.getBlockAt(4 + i % 6, 94 + i / 6, 8), Blocks.IRON_ORE.defaultBlockState());
         }
@@ -220,7 +222,7 @@ public final class WrightsGameTestsPortWake {
         Second second = new Second(camp, 0);
         ResearchLedger.get(camp.level.getServer()).finish(camp.id, ResearchNode.MINING);
         ResearchLedger.get(camp.level.getServer()).finish(camp.id, ResearchNode.HARVEST);
-        ChunkPos beyond = new ChunkPos(second.chunk.x + 1, second.chunk.z);
+        ChunkPos beyond = new ChunkPos(Chunks.x(second.chunk) + 1, Chunks.z(second.chunk));
         BlockPos bud = beyond.getBlockAt(8, 100, 8);
         camp.level.setBlockAndUpdate(bud, Blocks.BUDDING_AMETHYST.defaultBlockState());
         for (Direction side : Direction.values()) {
@@ -228,7 +230,7 @@ public final class WrightsGameTestsPortWake {
             camp.level.setBlockAndUpdate(bud.relative(side), side.getAxis() != Direction.Axis.Z ? Blocks.STONE.defaultBlockState()
                     : Blocks.AMETHYST_CLUSTER.defaultBlockState().setValue(AmethystClusterBlock.FACING, side));
         }
-        camp.player.teleportTo(camp.level, bud.getX() + 0.5, bud.getY() + 1, bud.getZ() + 5.5, 0, 0);
+        Players.teleport(camp.player, camp.level, bud.getX() + 0.5, bud.getY() + 1, bud.getZ() + 5.5, 0, 0);
         helper.startSequence()
                 .thenWaitUntil(() -> camp.check(WrightsGameTestsOrders.awake(camp) && second.awake() && camp.level.isPositionEntityTicking(bud), "Not awake"))
                 .thenExecute(() -> {
@@ -516,7 +518,7 @@ public final class WrightsGameTestsPortWake {
         // Both are set, as a test that failed in an earlier run may have left something else in the file.
         WrightsConfig.WAKE_PORTS_PLAYER.set(2);
         WrightsConfig.WAKE_PORTS_TOTAL.set(5);
-        ChunkPos forced = new ChunkPos(places.getFirst());
+        ChunkPos forced = Chunks.at(places.getFirst());
         int[] most = {0, 0};
         boolean[] asking = {true};
         java.util.Set<BlockPos> loaded = new java.util.HashSet<>();
@@ -531,7 +533,7 @@ public final class WrightsGameTestsPortWake {
         });
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(loaded.contains(places.getFirst()), "Nothing was woken"))
-                .thenExecute(() -> level.setChunkForced(forced.x, forced.z, true))
+                .thenExecute(() -> level.setChunkForced(Chunks.x(forced), Chunks.z(forced), true))
                 .thenWaitUntil(() -> helper.assertTrue(loaded.size() == places.size(), "Only " + loaded.size() + " had their turn"))
                 .thenExecute(() -> {
                     usualLimits();
@@ -553,7 +555,7 @@ public final class WrightsGameTestsPortWake {
                 })
                 .thenWaitUntil(() -> helper.assertTrue(places.stream().skip(1).noneMatch(place -> PortWake.here(level, place)) && PortWake.here(level, places.getFirst()), "The wrong chunks are loaded"))
                 .thenExecute(() -> {
-                    level.setChunkForced(forced.x, forced.z, false);
+                    level.setChunkForced(Chunks.x(forced), Chunks.z(forced), false);
                     players.forEach(player -> level.getServer().getPlayerList().remove(player));
                 })
                 .thenSucceed();
@@ -675,7 +677,7 @@ public final class WrightsGameTestsPortWake {
                 .thenWaitUntil(() -> {
                     // The test server hurries, and leaves chunks that are to go for later.
                     level.getChunkSource().tick(() -> true, false);
-                    helper.assertTrue(places.stream().allMatch(place -> "null".equals(level.getChunkSource().getChunkDebugData(new ChunkPos(place)))), "Still in memory: " + level.getChunkSource().getChunkDebugData(new ChunkPos(places.getFirst())));
+                    helper.assertTrue(places.stream().allMatch(place -> "null".equals(level.getChunkSource().getChunkDebugData(Chunks.at(place)))), "Still in memory: " + level.getChunkSource().getChunkDebugData(Chunks.at(places.getFirst())));
                 })
                 .thenExecute(() -> {
                     level.getChunkSource().chunkMap.flushWorker();
@@ -712,8 +714,8 @@ public final class WrightsGameTestsPortWake {
                         took[part + 1] = Math.max(took[part + 1], each);
                     }
                     // Chunks that were read, in full or in part, and those that are only a number in the list.
-                    long read = places.stream().flatMap(place -> ChunkPos.rangeClosed(new ChunkPos(place), 9)).filter(chunk -> level.getChunkSource().getChunkDebugData(chunk).contains("Ch: ")).count();
-                    long full = places.stream().flatMap(place -> ChunkPos.rangeClosed(new ChunkPos(place), 9)).filter(chunk -> level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null).count();
+                    long read = places.stream().flatMap(place -> ChunkPos.rangeClosed(Chunks.at(place), 9)).filter(chunk -> level.getChunkSource().getChunkDebugData(chunk).contains("Ch: ")).count();
+                    long full = places.stream().flatMap(place -> ChunkPos.rangeClosed(Chunks.at(place), 9)).filter(chunk -> level.getChunkSource().getChunkNow(Chunks.x(chunk), Chunks.z(chunk)) != null).count();
                     WrightsMod.LOGGER.info("PORTWAKE 8 chunks loaded from disk after {} ms and {} ticks, {} loaded, {} read, {} in the list, 8 asks take {} us, held {}, ticks took {} us together and {} at most, before {} and {}",
                             (System.nanoTime() - ticks[3]) / 1_000_000, ticks[0], full, read, level.getChunkSource().getLoadedChunksCount() - before[0], ticks[1] / Math.max(1, ticks[0]) / 1000, PortWake.held(null),
                             took[0] / 1000, took[1] / 1000, took[2] / 1000, took[3] / 1000);

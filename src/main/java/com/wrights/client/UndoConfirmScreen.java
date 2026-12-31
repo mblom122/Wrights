@@ -5,9 +5,10 @@ import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 public class UndoConfirmScreen extends WrightsScaledScreen {
     private final UUID id;
@@ -40,7 +41,7 @@ public class UndoConfirmScreen extends WrightsScaledScreen {
     }
 
     private void confirm() {
-        PacketDistributor.sendToServer(new BlueprintPayloads.JobControl(id, BlueprintPayloads.JobControl.UNDO_FORCE));
+        ToServer.send(new BlueprintPayloads.JobControl(id, BlueprintPayloads.JobControl.UNDO_FORCE));
         this.minecraft.setScreen(parent);
     }
 
@@ -72,7 +73,7 @@ public class UndoConfirmScreen extends WrightsScaledScreen {
             if (y > panelY + 30 + statusH - 12) {
                 break;
             }
-            graphics.drawString(this.font, line, panelX + 26, y, HoloStyle.TEXT, false);
+            Draw.text(graphics, this.font, line, panelX + 26, y, HoloStyle.TEXT, false);
             y += 10;
         }
     }

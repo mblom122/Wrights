@@ -474,9 +474,9 @@ public final class HangarOps {
 
     private static NonNullList<ItemStack> copyPlayerItems(ServerPlayer player) {
         Inventory inventory = player.getInventory();
-        NonNullList<ItemStack> copy = NonNullList.withSize(inventory.items.size(), ItemStack.EMPTY);
-        for (int i = 0; i < inventory.items.size(); i++) {
-            ItemStack stack = inventory.items.get(i);
+        NonNullList<ItemStack> copy = NonNullList.withSize(Players.items(inventory).size(), ItemStack.EMPTY);
+        for (int i = 0; i < Players.items(inventory).size(); i++) {
+            ItemStack stack = Players.items(inventory).get(i);
             copy.set(i, stack.isEmpty() ? ItemStack.EMPTY : stack.copy());
         }
         return copy;

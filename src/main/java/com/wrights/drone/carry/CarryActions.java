@@ -45,6 +45,7 @@ import com.wrights.item.ModItems;
 import com.wrights.job.BuildJob;
 import com.wrights.job.CellPlacement;
 import com.wrights.job.CrewRoster;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -297,7 +298,7 @@ public final class CarryActions {
         here.putInt("y", pos.getY());
         here.putInt("z", pos.getZ());
         try {
-            entity.loadWithComponents(here, level.registryAccess());
+            Levels.load(entity, here, level.registryAccess());
         } catch (RuntimeException broken) {
             WrightsMod.LOGGER.warn("The data of a carried block could not be read back at {}", pos, broken);
             return false;

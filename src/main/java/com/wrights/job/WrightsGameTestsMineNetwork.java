@@ -28,6 +28,7 @@ import com.wrights.ore.OreBoard;
 import com.wrights.ore.OreDig;
 import com.wrights.ore.OreSight;
 import com.wrights.ore.OreSurvey;
+import com.wrights.platform.Chunks;
 import com.wrights.schematic.SchematicLibrary;
 
 import static com.wrights.job.WrightsGameTestsOrders.IRON;
@@ -98,7 +99,7 @@ public final class WrightsGameTestsMineNetwork {
     public static void itDigsInTheLandOfAConnectedPort(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 700, 1);
         Second second = new Second(camp, 1);
-        ChunkPos beyond = new ChunkPos(second.chunk.x + 1, second.chunk.z);
+        ChunkPos beyond = new ChunkPos(Chunks.x(second.chunk) + 1, Chunks.z(second.chunk));
         vein(camp, beyond);
         var near = second.port().swarm().units().getFirst().id();
         helper.startSequence()
@@ -124,8 +125,8 @@ public final class WrightsGameTestsMineNetwork {
     public static void landOfTwoPortsIsDugOnce(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 710, 1);
         Second second = new Second(camp, 1, 3);
-        ChunkPos one = new ChunkPos(camp.middle.x + 1, camp.middle.z);
-        ChunkPos two = new ChunkPos(camp.middle.x + 2, camp.middle.z);
+        ChunkPos one = new ChunkPos(Chunks.x(camp.middle) + 1, Chunks.z(camp.middle));
+        ChunkPos two = new ChunkPos(Chunks.x(camp.middle) + 2, Chunks.z(camp.middle));
         vein(camp, one);
         vein(camp, two);
         // The first job may be done before the last one is there.
@@ -161,7 +162,7 @@ public final class WrightsGameTestsMineNetwork {
     public static void aPortThatWorksAloneIsLeftOut(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 720, 1);
         Second second = new Second(camp, 1);
-        ChunkPos beyond = new ChunkPos(second.chunk.x + 1, second.chunk.z);
+        ChunkPos beyond = new ChunkPos(Chunks.x(second.chunk) + 1, Chunks.z(second.chunk));
         vein(camp, beyond);
         second.port().setJoins(false);
         helper.startSequence()
@@ -179,7 +180,7 @@ public final class WrightsGameTestsMineNetwork {
                 })
                 .thenWaitUntil(() -> camp.check(!OreDig.busy(at(second)), "Still at it"))
                 .thenExecute(() -> {
-                    camp.check(planned(camp).size() == VEIN && planned(camp).stream().allMatch(pos -> new ChunkPos(pos).equals(beyond)), "It digs " + planned(camp));
+                    camp.check(planned(camp).size() == VEIN && planned(camp).stream().allMatch(pos -> Chunks.at(pos).equals(beyond)), "It digs " + planned(camp));
                     second.over();
                 })
                 .thenSucceed();
@@ -190,7 +191,7 @@ public final class WrightsGameTestsMineNetwork {
     public static void landThatIsNotLoadedIsLeftOut(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 730, 1);
         Second second = new Second(camp, 0);
-        ChunkPos beyond = new ChunkPos(second.chunk.x + 1, second.chunk.z);
+        ChunkPos beyond = new ChunkPos(Chunks.x(second.chunk) + 1, Chunks.z(second.chunk));
         vein(camp, beyond);
         helper.startSequence()
                 .thenWaitUntil(() -> ready(camp, second, beyond))

@@ -9,7 +9,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.loading.FMLEnvironment;
 
 import com.wrights.block.ModBlockEntities;
 import com.wrights.block.ModBlocks;
@@ -21,6 +20,7 @@ import com.wrights.item.ModItems;
 import com.wrights.entity.ModEntities;
 import com.wrights.menu.ModMenus;
 import com.wrights.network.BlueprintNetwork;
+import com.wrights.platform.Game;
 import com.wrights.recipe.ModRecipes;
 import com.wrights.sound.ModSounds;
 
@@ -55,7 +55,7 @@ public class WrightsMod {
         container.registerConfig(ModConfig.Type.SERVER, WrightsConfig.SPEC);
         modBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Loading.class, WrightsConfig::onRead);
         modBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Reloading.class, WrightsConfig::onRead);
-        if (FMLEnvironment.dist == Dist.CLIENT) {
+        if (Game.dist() == Dist.CLIENT) {
             container.registerConfig(ModConfig.Type.CLIENT, WrightsClientConfig.SPEC);
         }
         LOGGER.info("Wrights loaded");

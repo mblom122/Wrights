@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.item.WrightItem;
+import com.wrights.platform.client.Draw;
 
 /** A wright with the parts it really has, as the two port screens show it. */
 final class WrightPicture {
@@ -37,7 +38,7 @@ final class WrightPicture {
 
     private static void draw(HoloDraw draw, Loadout parts, float x, float y, float size, int hologram) {
         var graphics = draw.graphics;
-        graphics.flush();
+        Draw.flush(graphics);
         double seconds = Util.getMillis() / 1000.0;
         PoseStack pose = graphics.pose();
         pose.pushPose();
@@ -54,7 +55,7 @@ final class WrightPicture {
         } else {
             WrightModel.renderHologram(pose, graphics.bufferSource(), parts, state, hologram);
         }
-        graphics.flush();
+        Draw.flush(graphics);
         pose.popPose();
     }
 }

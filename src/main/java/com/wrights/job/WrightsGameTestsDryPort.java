@@ -39,6 +39,7 @@ import com.wrights.entity.DroneEntity;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -102,7 +103,7 @@ public final class WrightsGameTestsDryPort {
             // The world stays from one test run to the next, and a run that was cut short leaves everything behind.
             clear();
             player.moveTo(corner.getX() + 8, corner.getY(), corner.getZ() + 5);
-            player.getInventory().items.set(player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+            Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             level.setBlockAndUpdate(box(), Blocks.CHEST.defaultBlockState());
             chest().setItem(0, new ItemStack(work == Work.DIG ? Items.COBBLESTONE : Items.STONE, HAVE));
             for (int i = 0; work == Work.DIG && i < BLOCKS; i++) {

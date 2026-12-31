@@ -1,6 +1,7 @@
 package com.wrights.item;
 
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import java.util.List;
 
 import net.minecraft.ChatFormatting;
@@ -30,7 +31,7 @@ public class BlueprintItem extends Item {
     }
 
     public static int handSlot(Player player, InteractionHand hand) {
-        return hand == InteractionHand.OFF_HAND ? Inventory.SLOT_OFFHAND : player.getInventory().selected;
+        return hand == InteractionHand.OFF_HAND ? Inventory.SLOT_OFFHAND : Players.slot(player.getInventory());
     }
 
     @Override

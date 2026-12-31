@@ -44,6 +44,7 @@ import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.StorageNets;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -85,7 +86,7 @@ public final class WrightsGameTestsFullBag {
 
     /** Dirt in every slot that is empty, but for {@code free} of them. */
     private static void fill(ServerPlayer player, int free) {
-        for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
+        for (int slot = 0; slot < Players.items(player.getInventory()).size(); slot++) {
             if (player.getInventory().getItem(slot).isEmpty() && (free == 0 || slot != FREE)) {
                 player.getInventory().setItem(slot, new ItemStack(Items.DIRT, 64));
             }

@@ -1,11 +1,11 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.ToServer;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.learn.Lesson;
@@ -92,7 +92,7 @@ final class MainMenu {
     }
 
     static SettingsPage settings(@Nullable SettingsViews.Category category) {
-        SettingsViews views = new SettingsViews(PacketDistributor::sendToServer, () -> Minecraft.getInstance().player != null && Minecraft.getInstance().player.getAbilities().instabuild
+        SettingsViews views = new SettingsViews(ToServer::send, () -> Minecraft.getInstance().player != null && Minecraft.getInstance().player.getAbilities().instabuild
                 && !Minecraft.getInstance().player.isSpectator(),
                 screen -> Minecraft.getInstance().setScreen(screen.apply(Minecraft.getInstance().screen)));
         return new SettingsPage(views, net.minecraft.Util::getMillis, category == null ? SettingsViews.Category.LOOK : category);
@@ -166,10 +166,10 @@ final class MainMenu {
             case "build" -> new ToolPage(name, HoldMenuTree.lastBuild(), HoldMenuTree::build, MainMenu::open);
             case "place", "shape", "copy", "swap", "mirror", "carry" -> new ToolPage("build", name, HoldMenuTree::build, MainMenu::open);
             case "dig" -> new ToolPage(name, ToolViews.id(HoldMenuTree.lastDig()), HoldMenuTree::build, MainMenu::open);
-            case "blueprints" -> new BlueprintsPage(new PlanShelf(PacketDistributor::sendToServer), PlanActions::lock, new PlanActions());
+            case "blueprints" -> new BlueprintsPage(new PlanShelf(ToServer::send), PlanActions::lock, new PlanActions());
             case "wrights" -> CrewPage.live(CrewPage.View.WRIGHTS);
             case "stock" -> new StockPage();
-            case "link" -> new LinkPage(PacketDistributor::sendToServer, PlanActions::holds);
+            case "link" -> new LinkPage(ToServer::send, PlanActions::holds);
             case "jobs" -> JobsPage.live();
             case "storage" -> StorageTool.lockedKey() == null ? StoragePage.live(null) : null;
             case "ore_map" -> OreMapPage.locked() == null ? OreMapPage.live(null) : null;
@@ -180,8 +180,8 @@ final class MainMenu {
             case "harvest_tool" -> RoutineTabs.harvestTool();
             case "settings" -> settings(null);
             case "research" -> new ResearchPage(ResearchPage::found);
-            case "hangar" -> new HangarPage(HangarPage::live, PacketDistributor::sendToServer, PlanActions::carries);
-            case "learn" -> new LearnPage(PacketDistributor::sendToServer, MainMenu::lock, () -> Minecraft.getInstance().setScreen(null));
+            case "hangar" -> new HangarPage(HangarPage::live, ToServer::send, PlanActions::carries);
+            case "learn" -> new LearnPage(ToServer::send, MainMenu::lock, () -> Minecraft.getInstance().setScreen(null));
             default -> null;
         };
     }

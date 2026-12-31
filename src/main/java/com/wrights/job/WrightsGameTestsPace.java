@@ -32,6 +32,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.ModItems;
 import com.wrights.network.BlueprintPayloads.JobControl;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.WorkLevels;
@@ -75,7 +76,7 @@ public final class WrightsGameTestsPace {
             this.sy = sy;
             this.sz = sz;
             this.crew = crew;
-            var chunk = new ChunkPos(helper.absolutePos(BlockPos.ZERO));
+            var chunk = Chunks.at(helper.absolutePos(BlockPos.ZERO));
             BlockPos home = new BlockPos(chunk.getMinBlockX() + 4, helper.absolutePos(new BlockPos(0, 40 + 8 * floor, 0)).getY(), chunk.getMinBlockZ() + 2);
             this.min = home.offset(0, 0, 3);
             // An earlier test may have worked in this chunk.

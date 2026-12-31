@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.ToServer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,7 +11,6 @@ import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsConfig;
 import com.wrights.client.QuickEditLayout.Area;
@@ -41,7 +41,7 @@ final class JobsPage implements MenuPage {
     }
 
     static JobsPage live() {
-        return new JobsPage(new JobList(PacketDistributor::sendToServer, net.minecraft.Util::getMillis), PlanActions::carries);
+        return new JobsPage(new JobList(ToServer::send, net.minecraft.Util::getMillis), PlanActions::carries);
     }
 
     @Override

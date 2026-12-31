@@ -43,6 +43,7 @@ import net.minecraft.world.level.BlockGetter;
 
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightLedger;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Players;
 
 /**
@@ -123,7 +124,7 @@ public class WrightportBlock extends BaseEntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockPos pos = context.getClickedPos();
         Level level = context.getLevel();
-        if (pos.getY() >= level.getMaxBuildHeight() - 1 || !level.getBlockState(pos.above()).canBeReplaced(context)) {
+        if (pos.getY() >= Levels.top(level) - 1 || !level.getBlockState(pos.above()).canBeReplaced(context)) {
             return null;
         }
         return defaultBlockState();
@@ -134,7 +135,7 @@ public class WrightportBlock extends BaseEntityBlock {
         level.setBlock(pos.above(), state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
         if (level.getBlockEntity(pos) instanceof WrightportBlockEntity port) {
             if (placer instanceof Player player) {
-                port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+                port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
             }
             String carried = com.wrights.item.WrightportBlockItem.labelOf(stack);
             if (!carried.isBlank()) {

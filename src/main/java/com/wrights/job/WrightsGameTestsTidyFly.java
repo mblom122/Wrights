@@ -29,6 +29,8 @@ import com.wrights.drone.Wrightports;
 import com.wrights.entity.DroneEntity;
 import com.wrights.logistics.StorageNets;
 import com.wrights.network.TidyPayloads;
+import com.wrights.platform.Entities;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.tidy.InventoryTidy.Trouble;
 import com.wrights.tidy.TidyBook;
@@ -67,7 +69,7 @@ public final class WrightsGameTestsTidyFly {
             player = guest.player();
             WrightsGameTestsStorage.researched(helper, player);
             player.getInventory().clearContent();
-            player.getInventory().selected = 0;
+            Players.select(player.getInventory(), 0);
             chest = WrightsGameTestsStorage.barrel(helper, CHEST, stacks);
             GlobalPos at = GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(CHEST));
             BlueprintSessions.get(player).setSupply(at.pos(), at.dimension());
@@ -219,7 +221,7 @@ public final class WrightsGameTestsTidyFly {
         Vec3 chest = Vec3.atBottomCenterOf(helper.absolutePos(CHEST));
         Vec3 away = chest.add(0, 0, 5);
         trip.player.closeContainer();
-        trip.player.moveTo(away.x, away.y, away.z, 0F, 0F);
+        Entities.put(trip.player, away.x, away.y, away.z, 0F, 0F);
         trip.once(() -> trip.player.getInventory().countItem(Items.TORCH) == 16, () -> {
             DroneEntity drone = TidyFleet.flyers(trip.player.level().getServer(), trip.player.getUUID()).getFirst();
             Vec3 from = drone.position().subtract(trip.player.getEyePosition());
@@ -237,7 +239,7 @@ public final class WrightsGameTestsTidyFly {
         Trip trip = fetch(helper);
         Vec3 away = Vec3.atBottomCenterOf(helper.absolutePos(CHEST)).add(0, 0, 5);
         trip.player.closeContainer();
-        trip.player.moveTo(away.x, away.y, away.z, 180F, 0F);
+        Entities.put(trip.player, away.x, away.y, away.z, 180F, 0F);
         trip.once(() -> trip.player.getInventory().countItem(Items.TORCH) == 16, () -> {
             DroneEntity drone = TidyFleet.flyers(trip.player.level().getServer(), trip.player.getUUID()).getFirst();
             trip.check(trip.player.hasLineOfSight(drone), "It is behind the wall, at " + drone.position().subtract(trip.player.getEyePosition()) + " from the eyes");

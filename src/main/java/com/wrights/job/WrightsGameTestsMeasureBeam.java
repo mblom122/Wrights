@@ -29,6 +29,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.block.ModBlocks;
+import com.wrights.platform.Chunks;
 import com.wrights.power.BeamLinkBlock;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamMode;
@@ -72,8 +73,8 @@ public final class WrightsGameTestsMeasureBeam {
         }
 
         private void set(BlockPos at, BlockState state) {
-            ChunkPos chunk = new ChunkPos(at);
-            level.setChunkForced(chunk.x, chunk.z, true);
+            ChunkPos chunk = Chunks.at(at);
+            level.setChunkForced(Chunks.x(chunk), Chunks.z(chunk), true);
             level.setBlock(at, state, Block.UPDATE_CLIENTS);
             placed.add(at);
         }
@@ -200,8 +201,8 @@ public final class WrightsGameTestsMeasureBeam {
                 }
             }
             for (BlockPos at : placed) {
-                ChunkPos chunk = new ChunkPos(at);
-                level.setChunkForced(chunk.x, chunk.z, false);
+                ChunkPos chunk = Chunks.at(at);
+                level.setChunkForced(Chunks.x(chunk), Chunks.z(chunk), false);
             }
         }
     }

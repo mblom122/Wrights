@@ -15,7 +15,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsMod;
 import com.wrights.client.DevShotSteps.Step;
@@ -23,6 +22,7 @@ import com.wrights.client.DevShotWalk.Move;
 import com.wrights.logistics.ChestRole;
 import com.wrights.network.StoragePayloads;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
 
 /** The rules of a furnace and of chests as a player sets them, with what each thing says under the pointer, and the same blocks in Storage mode. */
@@ -74,7 +74,7 @@ final class DevShotStepsRules {
     private static void amount(int rule, String item, int count) {
         var tag = StorageTool.tagAt(at("furnace"));
         if (tag != null && tag.tags().size() >= rule) {
-            PacketDistributor.sendToServer(new StoragePayloads.SetAmount(GlobalPos.of(Minecraft.getInstance().level.dimension(), at("furnace")), tag.tags().get(rule - 1).id(), false,
+            ToServer.send(new StoragePayloads.SetAmount(GlobalPos.of(Minecraft.getInstance().level.dimension(), at("furnace")), tag.tags().get(rule - 1).id(), false,
                     ResourceLocation.withDefaultNamespace(item), count));
         }
     }
@@ -113,7 +113,7 @@ final class DevShotStepsRules {
                 move("and gone again", () -> amount(2, "raw_copper", 0)),
                 move("two rules more", () -> {
                     for (ChestRole role : new ChestRole[] {ChestRole.SUPPLY, ChestRole.REQUEST}) {
-                        PacketDistributor.sendToServer(StoragePayloads.SideEdit.add(at("furnace"), role, 1 << net.minecraft.core.Direction.EAST.get3DDataValue()));
+                        ToServer.send(StoragePayloads.SideEdit.add(at("furnace"), role, 1 << net.minecraft.core.Direction.EAST.get3DDataValue()));
                     }
                 }),
                 move("the end of the list", () -> DevShotWalk.roll(60, 60, -5)),
@@ -124,7 +124,7 @@ final class DevShotStepsRules {
                 }),
                 tap("Remove rule", "remove"),
                 move("the furnace starts afresh", () -> {
-                    PacketDistributor.sendToServer(new StoragePayloads.SetRole(at("furnace"), null));
+                    ToServer.send(new StoragePayloads.SetRole(at("furnace"), null));
                 }),
                 tap("Run machine", "role/machine"),
                 tap("it is fed raw iron", "bag/13"),
@@ -144,7 +144,7 @@ final class DevShotStepsRules {
     }
 
     private static void rule(String chest, StoragePayloads.RuleEdit ask) {
-        PacketDistributor.sendToServer(ask);
+        ToServer.send(ask);
         WrightsMod.LOGGER.info("QA rules: {} is asked for {}", chest, ask);
     }
 
@@ -202,7 +202,7 @@ final class DevShotStepsRules {
                 move("of three", () -> take("anything", 0, "stone", "coal", "sand")),
                 tap("the second is picked", "slot/1"),
                 move("the furnace runs", () -> {
-                    PacketDistributor.sendToServer(new StoragePayloads.SetRole(at("furnace"), ChestRole.MACHINE));
+                    ToServer.send(new StoragePayloads.SetRole(at("furnace"), ChestRole.MACHINE));
                     game.setScreen(TagPage.screen(at("furnace")));
                 }),
                 tap("on raw iron", "bag/13"),
@@ -274,9 +274,9 @@ final class DevShotStepsRules {
     private static List<Move> signs() {
         return List.of(
                 move("a furnace and a Dump Chest without items", () -> {
-                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.add(at("furnace"), ChestRole.REQUEST, 2));
-                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.add(at("furnace"), ChestRole.REQUEST, 16));
-                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.add(at("furnace"), ChestRole.DUMP, 1));
+                    ToServer.send(StoragePayloads.SideEdit.add(at("furnace"), ChestRole.REQUEST, 2));
+                    ToServer.send(StoragePayloads.SideEdit.add(at("furnace"), ChestRole.REQUEST, 16));
+                    ToServer.send(StoragePayloads.SideEdit.add(at("furnace"), ChestRole.DUMP, 1));
                     DevShotStepsChests.look(-0.5D, 0.5D, 10.0F);
                 }),
                 move("with raw iron, coal and everything", () -> {
@@ -320,29 +320,29 @@ final class DevShotStepsRules {
                     pick(ChestRole.STORAGE);
                 }),
                 move("the plain wheel", () -> {
-                    before[0] = game.player.getInventory().selected;
+                    before[0] = Players.slot(game.player.getInventory());
                     DevShotStepsControls.scroll(-1);
-                    WrightsMod.LOGGER.info("QA walk: {} the plain wheel on a block goes from place {} to {}, role {}", game.player.getInventory().selected != before[0]
-                            && StorageTool.pick().role() == ChestRole.STORAGE ? "ok" : "FAULT", before[0], game.player.getInventory().selected, StorageTool.pick().role());
+                    WrightsMod.LOGGER.info("QA walk: {} the plain wheel on a block goes from place {} to {}, role {}", Players.slot(game.player.getInventory()) != before[0]
+                            && StorageTool.pick().role() == ChestRole.STORAGE ? "ok" : "FAULT", before[0], Players.slot(game.player.getInventory()), StorageTool.pick().role());
                 }),
                 move("back to the controller", () -> DevShotStepsControls.scroll(1)),
                 move("Shift and the wheel", () -> {
                     DevShotStepsControls.shiftScroll(1);
-                    WrightsMod.LOGGER.info("QA walk: {} Shift and the wheel on a block: place {}, role {}", game.player.getInventory().selected == before[0]
-                            && StorageTool.pick().role() == ChestRole.DUMP ? "ok" : "FAULT", game.player.getInventory().selected, StorageTool.pick().role());
+                    WrightsMod.LOGGER.info("QA walk: {} Shift and the wheel on a block: place {}, role {}", Players.slot(game.player.getInventory()) == before[0]
+                            && StorageTool.pick().role() == ChestRole.DUMP ? "ok" : "FAULT", Players.slot(game.player.getInventory()), StorageTool.pick().role());
                 }),
                 move("a Dump Chest", () -> DevShotStepsChests.look(-1.5D, 2.3D, 30.0F)),
                 move("the sky", () -> DevShotStepsChests.look(0.5D, 2.3D, -70.0F)),
                 move("the plain wheel in the air", () -> {
                     DevShotStepsControls.scroll(-1);
-                    WrightsMod.LOGGER.info("QA walk: {} the plain wheel in the air goes to place {}, role {}", game.player.getInventory().selected != before[0]
-                            && StorageTool.pick().role() == ChestRole.DUMP ? "ok" : "FAULT", game.player.getInventory().selected, StorageTool.pick().role());
+                    WrightsMod.LOGGER.info("QA walk: {} the plain wheel in the air goes to place {}, role {}", Players.slot(game.player.getInventory()) != before[0]
+                            && StorageTool.pick().role() == ChestRole.DUMP ? "ok" : "FAULT", Players.slot(game.player.getInventory()), StorageTool.pick().role());
                 }),
                 move("back in the air", () -> DevShotStepsControls.scroll(1)),
                 move("Shift and the wheel in the air", () -> {
                     DevShotStepsControls.shiftScroll(-1);
-                    WrightsMod.LOGGER.info("QA walk: {} Shift and the wheel in the air: place {}, role {}", game.player.getInventory().selected == before[0]
-                            && StorageTool.pick().role() == ChestRole.STORAGE ? "ok" : "FAULT", game.player.getInventory().selected, StorageTool.pick().role());
+                    WrightsMod.LOGGER.info("QA walk: {} Shift and the wheel in the air: place {}, role {}", Players.slot(game.player.getInventory()) == before[0]
+                            && StorageTool.pick().role() == ChestRole.STORAGE ? "ok" : "FAULT", Players.slot(game.player.getInventory()), StorageTool.pick().role());
                 }));
     }
 }

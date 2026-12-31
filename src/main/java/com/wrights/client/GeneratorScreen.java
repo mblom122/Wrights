@@ -11,6 +11,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.menu.GeneratorMenu;
+import com.wrights.platform.client.Draw;
 import com.wrights.power.StatusRoom;
 
 /** What the windows of all machines that make power look like: their frame, their slots with a picture of what goes in, and the line of what they hold. */
@@ -61,18 +62,18 @@ abstract class GeneratorScreen<T extends GeneratorMenu> extends PixelContainerSc
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         HoloDraw draw = new HoloDraw(graphics);
         draw.framed(leftPos, topPos, imageWidth, imageHeight, 4, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
-        graphics.flush();
+        Draw.flush(graphics);
         for (Slot slot : menu.slots) {
             draw.framed(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18, 1, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM,
                     menu.own(slot) ? edge(slot) : HoloStyle.INNER_EDGE);
         }
-        graphics.flush();
+        Draw.flush(graphics);
         draw.text(title, leftPos + 9, topPos + 8, imageWidth - 18, 1F, HoloStyle.TEXT);
         if (!menu.chargeSlot().hasItem()) {
             bolt(draw, leftPos + menu.chargeSlot().x + 4, topPos + menu.chargeSlot().y + 2);
         }
         machine(draw);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     private static void bolt(HoloDraw draw, float x, float y) {
@@ -80,7 +81,7 @@ abstract class GeneratorScreen<T extends GeneratorMenu> extends PixelContainerSc
             int from = BOLT[row].indexOf('#');
             draw.rect(x + from, y + row, BOLT[row].lastIndexOf('#') + 1 - from, 1, BOLT_COLOR);
         }
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
     }
 
     /** A faint picture of what goes into a slot, while it is empty. */
@@ -91,12 +92,12 @@ abstract class GeneratorScreen<T extends GeneratorMenu> extends PixelContainerSc
         float x = leftPos + slot.x;
         float y = topPos + slot.y;
         draw.item(shows, x + 8, y + 8, 16);
-        draw.graphics.flush();
-        draw.graphics.pose().pushPose();
-        draw.graphics.pose().translate(0F, 0F, OVER_ITEMS);
+        Draw.flush(draw.graphics);
+        Draw.push(draw.graphics);
+        Draw.move(draw.graphics, 0F, 0F, OVER_ITEMS);
         draw.rect(x, y, 16, 16, 0xA80A0C14);
-        draw.graphics.flush();
-        draw.graphics.pose().popPose();
+        Draw.flush(draw.graphics);
+        Draw.pop(draw.graphics);
     }
 
     /** The status over the whole width, in no more lines than fit. */
@@ -124,11 +125,11 @@ abstract class GeneratorScreen<T extends GeneratorMenu> extends PixelContainerSc
         }
         super.renderSlot(graphics, slot);
         if (!plain && !useful) {
-            graphics.pose().pushPose();
+            Draw.push(graphics);
             // Over the item and its count, under a carried stack.
-            graphics.pose().translate(0F, 0F, 320F);
+            Draw.move(graphics, 0F, 0F, 320F);
             graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, 0xB00A0C14);
-            graphics.pose().popPose();
+            Draw.pop(graphics);
         }
     }
 

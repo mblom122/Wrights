@@ -11,6 +11,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
 
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.platform.client.Draw;
 
 /**
  * Everything on a page of the main menu, in the order it is drawn. The same list decides what a click hits,
@@ -241,12 +242,12 @@ final class MenuParts {
         for (Part part : over.parts) {
             clip = part.clip;
             Part here = add(part.id, part.area, (draw, at, hover) -> {
-                draw.graphics.flush();
-                draw.graphics.pose().pushPose();
-                draw.graphics.pose().translate(0F, 0F, up);
+                Draw.flush(draw.graphics);
+                Draw.push(draw.graphics);
+                Draw.move(draw.graphics, 0F, 0F, up);
                 part.painter.paint(draw, at, hover);
-                draw.graphics.flush();
-                draw.graphics.pose().popPose();
+                Draw.flush(draw.graphics);
+                Draw.pop(draw.graphics);
             });
             here.click = part.click;
             here.tip = part.tip;
@@ -560,11 +561,11 @@ final class MenuParts {
 
     /** Draws on top of item pictures. */
     static void overItems(HoloDraw draw, Runnable paint) {
-        draw.graphics.flush();
-        draw.graphics.pose().pushPose();
-        draw.graphics.pose().translate(0F, 0F, OVER_ITEMS);
+        Draw.flush(draw.graphics);
+        Draw.push(draw.graphics);
+        Draw.move(draw.graphics, 0F, 0F, OVER_ITEMS);
         paint.run();
-        draw.graphics.flush();
-        draw.graphics.pose().popPose();
+        Draw.flush(draw.graphics);
+        Draw.pop(draw.graphics);
     }
 }

@@ -35,6 +35,7 @@ import com.wrights.item.WrightItem;
 import com.wrights.learn.Lesson;
 import com.wrights.learn.Lessons;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
 
 /**
@@ -105,7 +106,7 @@ final class DevShotPlay {
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
             Players.level(player).setBlockAndUpdate(pos.below(2), Blocks.DIAMOND_ORE.defaultBlockState());
         }, () -> {
-        }, List.of(new Act("a scan finds ore without a module", () -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.ScanOres()),
+        }, List.of(new Act("a scan finds ore without a module", () -> ToServer.send(new com.wrights.network.BlueprintPayloads.ScanOres()),
                 () -> OreMap.count() > 0)));
         for (CameraType camera : new CameraType[] {CameraType.FIRST_PERSON, CameraType.THIRD_PERSON_BACK}) {
             steps.put("dock_" + (camera == CameraType.FIRST_PERSON ? "first" : "third"), new Step((player, pos) -> {

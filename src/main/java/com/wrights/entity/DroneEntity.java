@@ -34,6 +34,7 @@ import com.wrights.drone.Wormholes;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightTier;
 import com.wrights.job.BuildJob;
+import com.wrights.platform.Entities;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Stacks;
 import com.wrights.schematic.SchematicLibrary;
@@ -690,7 +691,7 @@ public class DroneEntity extends Entity {
     }
 
     private void placeAt(Vec3 at, float yaw) {
-        this.moveTo(at.x, at.y, at.z, yaw, 0.0F);
+        Entities.put(this, at.x, at.y, at.z, yaw, 0.0F);
         this.setOldPosAndRot();
     }
 
@@ -779,7 +780,7 @@ public class DroneEntity extends Entity {
         if (!Float.isFinite(yaw)) {
             yaw = fallbackYaw;
         }
-        this.moveTo(start.x, start.y, start.z, yaw, 0.0F);
+        Entities.put(this, start.x, start.y, start.z, yaw, 0.0F);
         this.setYRot(yaw);
         this.xo = start.x;
         this.yo = start.y;
@@ -829,7 +830,7 @@ public class DroneEntity extends Entity {
             return;
         }
         Vec3 above = WrightHomes.WornPack.of(player, nextDockHeight()).highSlot(slot, count);
-        this.moveTo(above.x, above.y, above.z, player.getYRot(), 0.0F);
+        Entities.put(this, above.x, above.y, above.z, player.getYRot(), 0.0F);
         this.setYRot(player.getYRot());
         this.returnLimit = returnBudget(WrightHomes.behindPlayer(player));
     }
@@ -917,7 +918,7 @@ public class DroneEntity extends Entity {
         boolean snap = !WrightsConfig.flyHome() || dist > HOME_SNAP_BLOCKS && this.way == null;
         if (snap) {
             Vec3 above = returnAbove(player, slot, count, dist > HOME_SNAP_BLOCKS);
-            this.moveTo(above.x, above.y, above.z, player.getYRot(), 0.0F);
+            Entities.put(this, above.x, above.y, above.z, player.getYRot(), 0.0F);
             this.setYRot(player.getYRot());
         }
         this.returnLimit = returnBudget(dock);
@@ -1254,7 +1255,7 @@ public class DroneEntity extends Entity {
         double dx = target.x - current.x;
         double dz = target.z - current.z;
         float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
-        this.moveTo(current.x, current.y, current.z, yaw, 0.0F);
+        Entities.put(this, current.x, current.y, current.z, yaw, 0.0F);
         this.setYRot(yaw);
     }
 
@@ -1614,7 +1615,7 @@ public class DroneEntity extends Entity {
         if (this.dockPhase == 1) {
             moveToward(door, PACK_FOLLOW_STEP);
             float yaw = (float) (Mth.atan2(hatch.z - door.z, hatch.x - door.x) * Mth.RAD_TO_DEG) - 90.0F;
-            this.moveTo(this.getX(), this.getY(), this.getZ(), yaw, 0.0F);
+            Entities.put(this, this.getX(), this.getY(), this.getZ(), yaw, 0.0F);
             setDockShrink(dockShrink() + 1.0F / PACK_IN_TICKS);
             if (dockShrink() >= 0.999F) {
                 this.dockPhase = 2;
@@ -1623,7 +1624,7 @@ public class DroneEntity extends Entity {
             }
             return;
         }
-        this.moveTo(hatch.x, hatch.y, hatch.z, this.getYRot(), 0.0F);
+        Entities.put(this, hatch.x, hatch.y, hatch.z, this.getYRot(), 0.0F);
         if (--this.dockSettleTicks <= 0) {
             finishReturn(level, player, arrivedAt);
         }

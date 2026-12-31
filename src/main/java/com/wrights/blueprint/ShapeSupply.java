@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 
 import com.wrights.item.ControllerItem;
 import com.wrights.logistics.ItemAccess;
+import com.wrights.platform.Players;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
@@ -188,18 +189,18 @@ public final class ShapeSupply {
         Inventory inv = player.getInventory();
         long total = 0L;
         switch (clamp(source)) {
-            case MAIN_HAND -> total += countSlot(inv, inv.selected, item);
+            case MAIN_HAND -> total += countSlot(inv, Players.slot(inv), item);
             case OFFHAND -> total += countSlot(inv, Inventory.SLOT_OFFHAND, item);
             case ACTION_BAR -> {
                 for (int slot = 0; slot < 9; slot++) {
-                    if (slot == inv.selected) {
+                    if (slot == Players.slot(inv)) {
                         continue; // Selected is Main hand only.
                     }
                     total += countSlot(inv, slot, item);
                 }
             }
             case INVENTORY -> {
-                for (int slot = 9; slot < inv.items.size(); slot++) {
+                for (int slot = 9; slot < Players.items(inv).size(); slot++) {
                     total += countSlot(inv, slot, item);
                 }
             }
@@ -226,10 +227,10 @@ public final class ShapeSupply {
         ItemAccess slots = ItemAccess.of(inv);
         for (int source : sources(order)) {
             Runnable refund = switch (source) {
-                case MAIN_HAND -> takeSlot(player, slots, inv.selected, item);
+                case MAIN_HAND -> takeSlot(player, slots, Players.slot(inv), item);
                 case OFFHAND -> takeSlot(player, slots, Inventory.SLOT_OFFHAND, item);
-                case ACTION_BAR -> takeRange(player, slots, 0, 9, inv.selected, item);
-                case INVENTORY -> takeRange(player, slots, 9, inv.items.size(), -1, item);
+                case ACTION_BAR -> takeRange(player, slots, 0, 9, Players.slot(inv), item);
+                case INVENTORY -> takeRange(player, slots, 9, Players.items(inv).size(), -1, item);
                 case BOUND_CHEST -> {
                     ItemAccess bound = chest == null && personal
                             ? ItemSource.access(player, ItemSource.chestOf(player)) : chest;

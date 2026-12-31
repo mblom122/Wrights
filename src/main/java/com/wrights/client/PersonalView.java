@@ -26,6 +26,7 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
+import com.wrights.platform.client.Draw;
 import com.wrights.research.Ages;
 import com.wrights.research.ResearchNode;
 
@@ -287,7 +288,7 @@ final class PersonalView extends PortPicks {
         RingLayout.Box player = ring.player();
         parts.add("ring", new Area(0, player.y(), HoldMenuLayout.WIDTH, FOOT_Y - player.y()), (draw, at, hover) -> {
             draw.ellipse(at.x() + at.w() / 2F, at.y() + at.h() * 0.56F, at.w() / 2F - 40, at.h() * 0.33F, 1, true, HoloDraw.alpha(HoloStyle.CYAN, 0.4F));
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
         });
         parts.add("player", new Area(player.x(), player.y(), player.w(), player.h()), (draw, at, hover) -> {
             float x = at.x() + at.w() / 2F;
@@ -337,7 +338,7 @@ final class PersonalView extends PortPicks {
             if (hover && !picked) {
                 draw.rim(x, y, at.w() * 0.36F, HoloStyle.TEXT);
             }
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             if (out) {
                 WrightPicture.ghost(draw, wright.parts(), x, y - 13, at.w() * 0.7F, 0x7022E0F2);
             } else {

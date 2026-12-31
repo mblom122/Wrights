@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Draw;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -48,7 +49,7 @@ final class Marquee {
         }
         int offset = offset(font.width(text), width, millis);
         graphics.enableScissor(x, y - 1, x + width, y + font.lineHeight + 1);
-        graphics.drawString(font, text, x - offset, y, color, false);
+        Draw.text(graphics, font, text, x - offset, y, color, false);
         graphics.disableScissor();
     }
 }

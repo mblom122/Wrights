@@ -9,9 +9,9 @@ import java.util.UUID;
 
 import org.jetbrains.annotations.Nullable;
 
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.ToServer;
 
 /** The pictures on the blueprint cards. They are asked for one at a time, and only for cards that show. */
 final class PlanPictures {
@@ -55,7 +55,7 @@ final class PlanPictures {
             if (!fresh(plan) && !SILENT.contains(plan.id())) {
                 asked = plan;
                 wait = GIVE_UP_TICKS;
-                PacketDistributor.sendToServer(new BlueprintPayloads.PreviewBlueprint(plan.id()));
+                ToServer.send(new BlueprintPayloads.PreviewBlueprint(plan.id()));
                 return;
             }
         }

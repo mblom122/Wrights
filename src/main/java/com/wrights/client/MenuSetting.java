@@ -13,6 +13,7 @@ import com.wrights.WrightsClientConfig;
 import com.wrights.blueprint.ShapeMaterials;
 import com.wrights.blueprint.ShapeSupply;
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.platform.client.Draw;
 
 /** One setting on a page of the main menu. It knows its height and lists its own parts. */
 interface MenuSetting {
@@ -399,7 +400,7 @@ interface MenuSetting {
             parts.add("look", new Area(x, y, w, 176), (draw, at, hover) -> {
                 draw.framed(at.x(), at.y(), at.w(), at.h(), 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
                 float mid = at.x() + at.w() / 2F;
-                draw.graphics.flush();
+                Draw.flush(draw.graphics);
                 draw.fade = WrightsClientConfig.ghostAlpha();
                 draw.hologram("house", mid, at.y() + 88, 1.1F, false, false, 0);
                 draw.fade = 1F;
@@ -432,7 +433,7 @@ interface MenuSetting {
                     draw.rect(cx[i] - 2.5F, cy[i] - 2.5F, 5, 5, edge);
                 }
             }
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
         }
     }
 }

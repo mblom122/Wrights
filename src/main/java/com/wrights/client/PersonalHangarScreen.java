@@ -12,7 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import org.lwjgl.glfw.GLFW;
 
@@ -30,6 +29,8 @@ import com.wrights.item.PortUpgrades;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.TidyPayloads;
+import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 import com.wrights.tidy.TidyRules;
 
 /** The screen of the Personal Wrightport. What is on it is listed by {@link PersonalView}; this tells it what there is, and does what is clicked. */
@@ -83,7 +84,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
 
     /** The port is in the player's hands as long as they look at it. */
     private void hold(boolean now) {
-        PacketDistributor.sendToServer(new BlueprintPayloads.PortHold(menu.kind(), menu.index(), now));
+        ToServer.send(new BlueprintPayloads.PortHold(menu.kind(), menu.index(), now));
     }
 
     // ------------------------------------------------------------------ what there is
@@ -140,7 +141,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
         @Override
         public void opened() {
             TidyState.forget();
-            PacketDistributor.sendToServer(new TidyPayloads.Ask(true));
+            ToServer.send(new TidyPayloads.Ask(true));
         }
 
         @Override
@@ -161,14 +162,14 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
         public void clear() {
             search.setValue("");
             // The list to pick from opens: what the player has the most of comes first in it.
-            items.opened(PacketDistributor::sendToServer);
+            items.opened(ToServer::send);
         }
 
         @Override
         public void place(int slot, TidyRules.Place place) {
             if (TidyState.rules() != null) {
                 TidyState.rules(TidyState.rules().with(slot, place));
-                PacketDistributor.sendToServer(new TidyPayloads.Set(slot, place));
+                ToServer.send(new TidyPayloads.Set(slot, place));
             }
         }
 
@@ -176,13 +177,13 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
         public void turn(TidyRules.Switch which, boolean on) {
             if (TidyState.rules() != null) {
                 TidyState.rules(TidyState.rules().with(which, on));
-                PacketDistributor.sendToServer(new TidyPayloads.Turn(which, on));
+                ToServer.send(new TidyPayloads.Turn(which, on));
             }
         }
 
         @Override
         public void now() {
-            PacketDistributor.sendToServer(new TidyPayloads.Now());
+            ToServer.send(new TidyPayloads.Now());
         }
 
         @Override
@@ -194,7 +195,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
 
     private TidyView.Look tidyLook() {
         Inventory inventory = minecraft.player.getInventory();
-        return new TidyView.Look(TidyState.rules(), inventory::getItem, inventory.selected, TidyState.done(), TidyState.storage(), TidyState.last(), TidyState.uses(), TidyState.going(), minecraft.player.level().dimension(),
+        return new TidyView.Look(TidyState.rules(), inventory::getItem, Players.slot(inventory), TidyState.done(), TidyState.storage(), TidyState.last(), TidyState.uses(), TidyState.going(), minecraft.player.level().dimension(),
                 this::offers, net.neoforged.fml.ModList.get().isLoaded("jei"));
     }
 
@@ -256,7 +257,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
     protected void containerTick() {
         super.containerTick();
         if (view.tidying() && ++tidyTicks % 40 == 0) {
-            PacketDistributor.sendToServer(new TidyPayloads.Ask(false));
+            ToServer.send(new TidyPayloads.Ask(false));
         }
     }
 
@@ -307,7 +308,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
     protected boolean own(double x, double y, int button) {
         int place = place(x, y);
         if (place >= 0 && button <= 1) {
-            PacketDistributor.sendToServer(new BlueprintPayloads.PortItemClick(menu.kind(), menu.index(), place, button, hasShiftDown()));
+            ToServer.send(new BlueprintPayloads.PortItemClick(menu.kind(), menu.index(), place, button, hasShiftDown()));
             return true;
         }
         return view.clicked(x, y, button, hasControlDown(), hasShiftDown(), Util.getMillis());
@@ -315,7 +316,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
 
     @Override
     public void add(int count, boolean order) {
-        PacketDistributor.sendToServer(new BlueprintPayloads.PortBatch(menu.kind(), menu.index(), order ? HangarOps.ADD_COUNT : HangarOps.ADD_STOCK, count, new int[0]));
+        ToServer.send(new BlueprintPayloads.PortBatch(menu.kind(), menu.index(), order ? HangarOps.ADD_COUNT : HangarOps.ADD_STOCK, count, new int[0]));
     }
 
     @Override

@@ -24,6 +24,7 @@ import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
 import com.wrights.item.WrightPartItem;
 import com.wrights.menu.AdvancedAssemblerMenu;
+import com.wrights.platform.client.Draw;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -313,7 +314,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         slots(draw);
         queue(draw, mouseX, mouseY, partialTick);
         buttons(draw, mouseX, mouseY);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     /** Why the linked network gives nothing. */
@@ -351,7 +352,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         draw.line(end, y, end + 5, y - 5, 1F, CYAN);
         draw.line(end + 5, y - 5, p.right() - 12, y - 5, 1F, CYAN);
         draw.rect(p.right() - 13, y - 6.5F, 3, 3, CYAN);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
     }
 
     /** All that can be built. */
@@ -368,7 +369,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         int most = Math.max(0, grid.rows().size() * at.stepY() - 1 - a.h());
         gridScroll = Math.clamp(gridScroll, 0, most);
         if (most > 0) {
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             clip(draw.graphics, a.x(), a.y(), a.w(), a.h());
         }
         for (int row = 0; row < grid.rows().size(); row++) {
@@ -388,7 +389,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             }
         }
         if (most > 0) {
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             draw.graphics.disableScissor();
             float bar = a.h() * (float) a.h() / (a.h() + most);
             draw.rect(a.right(), a.y() + (a.h() - bar) * gridScroll / most, 1.5F, bar, CYAN);
@@ -419,9 +420,9 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         } else {
             draw.item(recipes().get(cell.recipe()).makes().copyWithCount(1), x, y, Math.min(18, size));
         }
-        draw.graphics.flush();
-        draw.graphics.pose().pushPose();
-        draw.graphics.pose().translate(0F, 0F, 200F);
+        Draw.flush(draw.graphics);
+        Draw.push(draw.graphics);
+        Draw.move(draw.graphics, 0F, 0F, 200F);
         if (locked) {
             draw.rect(a.x() + 1, a.y() + 1, a.w() - 2, a.h() - 2, 0xC80A0C14);
             draw.lock(x - 3.5F, a.y() + a.h() / 2F - 3);
@@ -440,8 +441,8 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
                         draw.text(number, left + (i % 3 - 1) * scale, top + (i / 3 - 1) * scale, a.w(), scale, 0xFF10131E);
                     }
                 }
-                draw.graphics.flush();
-                draw.graphics.pose().translate(0F, 0F, 1F);
+                Draw.flush(draw.graphics);
+                Draw.move(draw.graphics, 0F, 0F, 1F);
                 draw.text(number, left, top, a.w(), scale, READY);
             }
             if (kept.number() > 0) {
@@ -450,8 +451,8 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
                 draw.rect(a.x() + 2, a.y() + 2, 2, 5, color);
             }
         }
-        draw.graphics.flush();
-        draw.graphics.pose().popPose();
+        Draw.flush(draw.graphics);
+        Draw.pop(draw.graphics);
     }
 
     /** The tile there, or null. */
@@ -575,7 +576,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         for (int i = 6; i > 0; i--) {
             draw.band(x, y + 6, room.w() / 12F * i, room.h() * 0.075F * i, 0F, 0F, HoloDraw.alpha(CYAN, 0.035F));
         }
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
     }
 
     private void build(HoloDraw draw, int mouseX, int mouseY) {
@@ -925,15 +926,15 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             draw.framed(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18, 1, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID,
                     AdvancedAssemblerMenu.done(slot.index) ? 0xFF3F8F5C : slot.index == AdvancedAssemblerMenu.wrightSlot(0) ? CYAN : ours ? HoloStyle.EDGE : HoloStyle.INNER_EDGE);
         }
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         for (Slot slot : menu.slots) {
             ItemStack wanted = slot.hasItem() || !slot.isActive() ? ItemStack.EMPTY : wanted(slot);
             if (!wanted.isEmpty()) {
                 draw.graphics.renderFakeItem(wanted, leftPos + slot.x, topPos + slot.y);
-                draw.graphics.pose().pushPose();
-                draw.graphics.pose().translate(0F, 0F, 200F);
+                Draw.push(draw.graphics);
+                Draw.move(draw.graphics, 0F, 0F, 200F);
                 draw.graphics.fill(leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, 0xB00A0C14);
-                draw.graphics.pose().popPose();
+                Draw.pop(draw.graphics);
             }
         }
     }
@@ -1036,7 +1037,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         }
         int all = tall(cards);
         scroll = Math.clamp(scroll, 0, Math.max(0, all - a.h()));
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         clip(draw.graphics, a.x(), a.y(), a.w(), a.h());
         int y = a.y() - scroll;
         for (Card card : cards) {
@@ -1045,7 +1046,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             }
             y += card.height() + AdvancedAssemblerLayout.CARD_GAP;
         }
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.graphics.disableScissor();
         if (all > a.h()) {
             float bar = a.h() * (float) a.h() / all;
@@ -1093,7 +1094,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             draw.line(c.x() + 2, c.y() + 2, c.right() - 2, c.bottom() - 2, 1.3F, color);
             draw.line(c.right() - 2, c.y() + 2, c.x() + 2, c.bottom() - 2, 1.3F, color);
         }
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
     }
 
     private static Component pieces(int count) {

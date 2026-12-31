@@ -12,7 +12,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.Util;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -23,6 +22,7 @@ import com.wrights.entity.DroneEntity;
 import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.job.BuildJob;
 import com.wrights.job.JobManager;
+import com.wrights.platform.Game;
 import com.wrights.platform.Ids;
 import com.wrights.schematic.Requirements;
 import com.wrights.schematic.Schematic;
@@ -728,14 +728,14 @@ public final class BlueprintNetwork {
     }
 
     private static void clientCrews(CrewPayloads.CrewSync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.CrewState.accept(payload));
     }
 
     private static void clientJobCrews(CrewPayloads.JobCrews payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.CrewState.accept(payload));
@@ -752,7 +752,7 @@ public final class BlueprintNetwork {
     }
 
     private static void clientLessons(LearnPayloads.LessonSync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.LearnState.accept(payload));
@@ -922,7 +922,7 @@ public final class BlueprintNetwork {
     }
 
     private static void clientModulesAnswer(UpgradePayloads.ModulesAnswer payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.ModuleHave.accept(payload.home(), payload.found()));
@@ -948,7 +948,7 @@ public final class BlueprintNetwork {
     }
 
     private static void clientWrightsAnswer(UpgradePayloads.WrightsAnswer payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightHave.accept(payload));
@@ -960,14 +960,14 @@ public final class BlueprintNetwork {
     }
 
     private static void clientAwayAnswer(UpgradePayloads.AwayAnswer payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.AwayWrights.accept(payload.home(), payload.list()));
     }
 
     private static void clientUpgradeAnswer(UpgradePayloads.Answer payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.UpgradeNeeds.accept(payload.unit(), payload.check()));
@@ -989,21 +989,21 @@ public final class BlueprintNetwork {
     }
 
     private static void clientPortGlow(BlueprintPayloads.PortGlow payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.glowPort(payload.dimension(), payload.pos(), payload.line(), payload.anchor()));
     }
 
     private static void clientPlacedPorts(BlueprintPayloads.PlacedPorts payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyPlacedPorts(payload.ports()));
     }
 
     private static void clientPlacedSwarm(BlueprintPayloads.PlacedSwarm payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyPlacedSwarm(payload.dimension(), payload.pos(), payload.missing(), payload.swarm()));
@@ -1046,210 +1046,210 @@ public final class BlueprintNetwork {
     }
 
     private static void clientLibrary(BlueprintPayloads.LibrarySync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyLibrary(payload));
     }
 
     private static void clientCapture(BlueprintPayloads.CaptureSync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyCapture(payload));
     }
 
     private static void clientMaterials(BlueprintPayloads.Materials payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.MaterialsScreen.show(payload));
     }
 
     private static void clientPreview(BlueprintPayloads.Preview payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyPreview(payload));
     }
 
     private static void clientCopyHeld(BlueprintPayloads.CopyHeld payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyCopyHeld(payload));
     }
 
     private static void clientFinished(BlueprintPayloads.CaptureFinished payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyFinished(payload));
     }
 
     private static void clientJobHologram(BlueprintPayloads.JobHologram payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyJobHologram(payload));
     }
 
     private static void clientResearch(BlueprintPayloads.ResearchSync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.research.Research.acceptClient(payload.mask(), payload.age()));
     }
 
     private static void clientEarlierCreative(BlueprintPayloads.EarlierCreative payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.util.EarlierMode.acceptClient(payload.creative()));
     }
 
     private static void clientCredits(BlueprintPayloads.CreditSync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.job.JobCredits.acceptClient(payload.amount(), payload.pool()));
     }
 
     private static void clientOreSight(OrePayloads.Sight payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.OreMap.sight(payload));
     }
 
     private static void clientHarvestZones(RoutinePayloads.HarvestZones payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.HarvestList.accept(payload));
     }
 
     private static void clientLogistics(LogisticsPayloads.View payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.LogisticsPage.hear(payload));
     }
 
     private static void clientOrders(RoutinePayloads.OrdersView payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.OreOrdersPage.hear(payload));
     }
 
     private static void clientOreMap(OrePayloads.MapView payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.OreMap.view(payload));
     }
 
     private static void clientOreMarks(BlueprintPayloads.OreMarks payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.OreMap.apply(payload));
     }
 
     private static void clientJobGhostDrop(BlueprintPayloads.JobGhostDrop payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.dropJobGhost(payload.jobId(), payload.x(), payload.y(), payload.z()));
     }
 
     private static void clientJobs(BlueprintPayloads.JobSync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyJobs(payload));
     }
 
     private static void clientWrightSpots(BlueprintPayloads.WrightSpots payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyWrightSpots(payload));
     }
 
     private static void clientStorageCounts(StoragePayloads.CountView payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.StorageTool.hearCounts(payload.counts()));
     }
 
     private static void clientStorageDigital(StoragePayloads.DigitalView payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.StorageTool.hearDigital(payload));
     }
 
     private static void clientStoragePage(StoragePayloads.PageView payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.StorageTool.hearPage(payload));
     }
 
     private static void clientStoragePlates(StoragePayloads.Plates payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.ChestPlateRenderer.hear(payload.plates()));
     }
 
     private static void clientOpenLabel(StoragePayloads.OpenLabel payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.ChestLabelOverlay.hear(payload));
     }
 
     private static void clientStorageWaits(StoragePayloads.Waits payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.StorageTool.hearWaits(payload.waits()));
     }
 
     private static void clientStorageTags(StoragePayloads.Tags payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.StorageTool.hear(payload.tags()));
     }
 
     private static void clientPortStore(PortStorePayloads.Sync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.hearPortStore(payload));
     }
 
     private static void clientPortHint(PortHintSync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.hearPortHint(payload));
     }
 
     private static void clientPortChest(PortChestSync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.hearPortChest(payload));
     }
 
     private static void clientPortEnergy(PortEnergySync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> {
@@ -1260,28 +1260,28 @@ public final class BlueprintNetwork {
     }
 
     private static void clientSupply(BlueprintPayloads.SupplySync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applySupply(payload));
     }
 
     private static void clientDigital(BlueprintPayloads.DigitalSync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyDigital(payload));
     }
 
     private static void clientDigitalInfo(BlueprintPayloads.DigitalInfoSync payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyDigitalInfo(payload));
     }
 
     private static void clientNotice(BlueprintPayloads.Notice payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> {
@@ -1294,21 +1294,21 @@ public final class BlueprintNetwork {
     }
 
     private static void clientDigitalUse(BlueprintPayloads.DigitalUse payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.showDigitalUse(payload.lines()));
     }
 
     private static void clientJobDone(BlueprintPayloads.JobDone payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.showJobDone(payload.header(), payload.name(), payload.detail(), payload.seconds()));
     }
 
     private static void clientDockToast(BlueprintPayloads.DockToast payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.showDockToast(payload));
@@ -1328,7 +1328,7 @@ public final class BlueprintNetwork {
     }
 
     private static void clientUndoPrompt(BlueprintPayloads.UndoPrompt payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.openUndoPrompt(payload));
@@ -1375,7 +1375,7 @@ public final class BlueprintNetwork {
     }
 
     private static void clientClipboardOffer(BlueprintPayloads.ClipboardOffer payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> {
@@ -1388,7 +1388,7 @@ public final class BlueprintNetwork {
     }
 
     private static void clientClipboardView(BlueprintPayloads.ClipboardView payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> {
@@ -1415,14 +1415,14 @@ public final class BlueprintNetwork {
     }
 
     private static void clientFolderItems(BlueprintPayloads.FolderItemList payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.BlueprintSlipScreens.applyFolders(payload.lines()));
     }
 
     private static void clientBlueprintItems(BlueprintPayloads.BlueprintItemList payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (Game.dist() != Dist.CLIENT) {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.BlueprintSlipScreens.applyItems(payload.lines()));

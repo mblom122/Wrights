@@ -5,13 +5,13 @@ import java.util.List;
 
 import javax.annotation.Nullable;
 
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.drone.CraftDeliveries.Hangar;
 import com.wrights.drone.ModuleSlot;
 import com.wrights.drone.WrightModules;
 import com.wrights.item.WrightItem;
 import com.wrights.network.UpgradePayloads;
+import com.wrights.platform.client.ToServer;
 
 /** The wrights the player can put into the port a screen shows, as the server last counted them. */
 public final class WrightHave {
@@ -24,7 +24,7 @@ public final class WrightHave {
 
     /** Asks the server to count again. For when the list opens, and about once a second while it is open. */
     static void ask(Hangar home) {
-        PacketDistributor.sendToServer(new UpgradePayloads.WrightsAsk(home));
+        ToServer.send(new UpgradePayloads.WrightsAsk(home));
     }
 
     public static void accept(UpgradePayloads.WrightsAnswer answer) {

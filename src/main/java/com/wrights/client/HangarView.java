@@ -25,6 +25,7 @@ import com.wrights.drone.WrightTier;
 import com.wrights.item.PortUpgrades;
 import com.wrights.logistics.PortStorage.Look;
 import com.wrights.logistics.PortStorage.Place;
+import com.wrights.platform.client.Draw;
 import com.wrights.research.Ages;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -490,7 +491,7 @@ final class HangarView extends PortPicks {
             for (int i = 1; i <= 8; i++) {
                 draw.band(x, y + 8, 9 * i, 5.5F * i, 0, 0, HoloDraw.alpha(HoloStyle.CYAN, out ? 0.02F : 0.045F));
             }
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             if (out) {
                 WrightPicture.ghost(draw, shown, x, y, 110, 0x7022E0F2);
             } else {
@@ -526,11 +527,11 @@ final class HangarView extends PortPicks {
         Component number = number(slot, wright.parts(), view.now());
         Component next = next(slot, view);
         parts.add("card", card(slot), (draw, at, hover) -> {
-            draw.graphics.flush();
-            draw.graphics.pose().pushPose();
-            draw.graphics.pose().translate(0F, 0F, WrightPicture.OVER);
+            Draw.flush(draw.graphics);
+            Draw.push(draw.graphics);
+            Draw.move(draw.graphics, 0F, 0F, WrightPicture.OVER);
             draw.framed(at.x(), at.y(), at.w(), at.h(), 3, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             draw.text(part(slot), at.x() + 8, at.y() + 7, at.w() - 16, 1.25F, HoloStyle.TEXT);
             int y = at.y() + 21;
             for (var line : draw.font.split(text("about_" + slot.name().toLowerCase(java.util.Locale.ROOT)), at.w() - 16)) {
@@ -539,8 +540,8 @@ final class HangarView extends PortPicks {
             }
             draw.text(text("card_now", number), at.x() + 8, at.y() + 48, at.w() - 16, 1F, HoloStyle.LIGHT_CYAN);
             draw.text(next, at.x() + 8, at.y() + 59, at.w() - 16, 1F, MenuParts.GOOD);
-            draw.graphics.flush();
-            draw.graphics.pose().popPose();
+            Draw.flush(draw.graphics);
+            Draw.pop(draw.graphics);
         }).onTop().click(() -> card = null);
     }
 
@@ -549,7 +550,7 @@ final class HangarView extends PortPicks {
     static void markBox(HoloDraw draw, Area at, boolean on) {
         MenuParts.overItems(draw, () -> {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 1, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, on ? HoloStyle.CYAN : HoloStyle.EDGE);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             if (on) {
                 draw.tick(at.x() + 1, at.y() + 2, HoloStyle.LIGHT_CYAN);
             }

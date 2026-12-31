@@ -9,6 +9,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 
 import com.wrights.drone.WrightHomes;
+import com.wrights.platform.Chunks;
 import com.wrights.research.ResearchNode;
 
 /** Which chunks round a port wrights survey, and how one flies over a chunk. */
@@ -39,7 +40,7 @@ public final class SurveyArea {
 
     /** The nearest to that chunk first, and always the same order. */
     static Comparator<ChunkPos> nearest(ChunkPos home) {
-        return Comparator.<ChunkPos>comparingInt(home::distanceSquared).thenComparingInt(chunk -> chunk.z).thenComparingInt(chunk -> chunk.x);
+        return Comparator.<ChunkPos>comparingInt(home::distanceSquared).thenComparingInt(chunk -> Chunks.z(chunk)).thenComparingInt(chunk -> Chunks.x(chunk));
     }
 
     /** The square of chunks round that one, the nearest first. */
@@ -48,7 +49,7 @@ public final class SurveyArea {
         int reach = Math.min(radius, WrightHomes.PORT_CHUNKS);
         for (int z = -reach; z <= reach; z++) {
             for (int x = -reach; x <= reach; x++) {
-                chunks.add(new ChunkPos(home.x + x, home.z + z));
+                chunks.add(new ChunkPos(Chunks.x(home) + x, Chunks.z(home) + z));
             }
         }
         chunks.sort(nearest(home));

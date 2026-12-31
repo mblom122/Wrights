@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.blueprint.ShapeSupply;
+import com.wrights.platform.client.Draw;
 
 /** Shared material-source order for Shape, place, and Options. */
 public class ShapePriorityScreen extends WrightsScaledScreen {
@@ -59,7 +60,7 @@ public class ShapePriorityScreen extends WrightsScaledScreen {
         int y = panelY + 30;
         int inner = panelW - 32;
         for (var line : this.font.split(Component.translatable("menu.wrights.supply_priority_hint"), inner)) {
-            graphics.drawString(this.font, line, panelX + 16, y, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, line, panelX + 16, y, HoloStyle.MUTED, false);
             y += 10;
         }
         y += 6;
@@ -72,7 +73,7 @@ public class ShapePriorityScreen extends WrightsScaledScreen {
             int source = order.get(i);
             boolean hover = mouseX >= panelX + 16 && mouseX < panelX + 16 + inner && mouseY >= y && mouseY < y + 18;
             WrightsUi.choice(graphics, panelX + 16, y, inner, 18, false, hover);
-            graphics.drawString(this.font,
+            Draw.text(graphics, this.font,
                     (i + 1) + ". " + Component.translatable(ShapeSupply.labelKey(source)).getString(),
                     panelX + 22, y + 5, HoloStyle.TEXT, false);
             int btn = 16;
@@ -84,7 +85,7 @@ public class ShapePriorityScreen extends WrightsScaledScreen {
         }
         List<Integer> missing = ShapeSupply.missing(order);
         if (!missing.isEmpty() && y + 12 < listBottom) {
-            graphics.drawString(this.font, Component.translatable("menu.wrights.shape_priority_add"), panelX + 16, y, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, Component.translatable("menu.wrights.shape_priority_add"), panelX + 16, y, HoloStyle.MUTED, false);
             y += 12;
             for (int source : missing) {
                 if (y + 16 > listBottom) {
@@ -92,7 +93,7 @@ public class ShapePriorityScreen extends WrightsScaledScreen {
                 }
                 boolean hover = mouseX >= panelX + 16 && mouseX < panelX + 16 + inner && mouseY >= y && mouseY < y + 16;
                 WrightsUi.choice(graphics, panelX + 16, y, inner, 16, false, hover);
-                graphics.drawString(this.font,
+                Draw.text(graphics, this.font,
                         "+ " + Component.translatable(ShapeSupply.labelKey(source)).getString(),
                         panelX + 22, y + 4, HoloStyle.CYAN, false);
                 hits.add(new Hit(panelX + 16, y, inner, 16, "add", source));

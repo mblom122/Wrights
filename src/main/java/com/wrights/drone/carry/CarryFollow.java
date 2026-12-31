@@ -31,6 +31,7 @@ import com.wrights.entity.DroneEntity;
 import com.wrights.entity.ModEntities;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.network.CarryPayloads;
+import com.wrights.platform.Entities;
 import com.wrights.platform.Players;
 import com.wrights.sound.ModSounds;
 import com.wrights.sound.WrightSounds;
@@ -194,7 +195,7 @@ public final class CarryFollow {
         DroneEntity drone = new DroneEntity(ModEntities.DRONE.get(), level);
         drone.setParts(unit.parts());
         drone.carry(player.getUUID(), unit.id(), CarryLook.of(entry, level.registryAccess()));
-        drone.moveTo(at.x, at.y, at.z, player.getYRot(), 0.0F);
+        Entities.put(drone, at.x, at.y, at.z, player.getYRot(), 0.0F);
         shown.drone = drone;
         level.addFreshEntity(drone);
         // The hangar shows it as out.
@@ -261,7 +262,7 @@ public final class CarryFollow {
             to = reach(player, round(from.subtract(player.position()), place.subtract(player.position())));
         }
         float yaw = Mth.rotLerp(0.2F, drone.getYRot(), player.getYRot());
-        drone.moveTo(to.x, to.y, to.z, yaw, 0.0F);
+        Entities.put(drone, to.x, to.y, to.z, yaw, 0.0F);
     }
 
     /** One tick on the way between two places around the player: round the player, never across the view or through the head. */
@@ -283,7 +284,7 @@ public final class CarryFollow {
         tick(player);
         DroneEntity drone = wright(player.getUUID());
         if (drone != null) {
-            drone.moveTo(from.getX() + 0.5D, from.getY() + 1.5D, from.getZ() + 0.5D, player.getYRot(), 0.0F);
+            Entities.put(drone, from.getX() + 0.5D, from.getY() + 1.5D, from.getZ() + 0.5D, player.getYRot(), 0.0F);
             WrightSounds.at(drone, ModSounds.WRIGHT_DEPLOY.get(), 0.6F, 1.0F);
         }
     }
@@ -294,7 +295,7 @@ public final class CarryFollow {
         Shown shown = SHOWN.remove(player.getUUID());
         if (shown != null && shown.drone != null && !shown.drone.isRemoved()) {
             DroneEntity drone = shown.drone;
-            drone.moveTo(to.getX() + 0.5D, to.getY() + 1.5D, to.getZ() + 0.5D, drone.getYRot(), 0.0F);
+            Entities.put(drone, to.getX() + 0.5D, to.getY() + 1.5D, to.getZ() + 0.5D, drone.getYRot(), 0.0F);
             drone.letGo();
             drone.flyHome(player, 0, 1, null);
         }

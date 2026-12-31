@@ -28,6 +28,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.platform.Chunks;
 
 /**
  * Loads the one chunk with a wrightport or a chest that something waits for, for a short time. The chunk does not tick: things in
@@ -65,7 +66,7 @@ public final class PortWake {
 
     private record Place(ResourceKey<Level> dimension, long chunk) {
         static Place of(ServerLevel level, BlockPos pos) {
-            return new Place(level.dimension(), ChunkPos.asLong(pos));
+            return new Place(level.dimension(), Chunks.key(pos));
         }
     }
 
@@ -222,7 +223,7 @@ public final class PortWake {
         ServerLevel level = ask == null || ask.ticket == 0 ? null : server.getLevel(place.dimension);
         if (level != null) {
             // Its own number, so no other ticket goes with it.
-            level.getChunkSource().removeRegionTicket(TICKET, new ChunkPos(place.chunk), 0, ask.ticket);
+            level.getChunkSource().removeRegionTicket(TICKET, Chunks.of(place.chunk), 0, ask.ticket);
             ask.ticket = 0;
             int now = server.getTickCount();
             LEFT.values().removeIf(left -> Math.abs(now - left) > LEFT_TICKS);
@@ -248,7 +249,7 @@ public final class PortWake {
             Place place = entry.getKey();
             Ask ask = entry.getValue();
             ServerLevel level = server.getLevel(place.dimension);
-            boolean there = level != null && here(level, new ChunkPos(place.chunk).getWorldPosition());
+            boolean there = level != null && here(level, Chunks.of(place.chunk).getWorldPosition());
             boolean failed = ask.ticket != 0 && !there && ticks(ask.granted, ask.grantedNanos, now) > LOAD_TICKS;
             if (level == null || failed || now - ask.asked > (ask.ticket != 0 && there ? KEEP_TICKS : FORGET_TICKS) || !may(server, ask.owner)) {
                 ASKS.remove(place);
@@ -288,7 +289,7 @@ public final class PortWake {
             ask.ticket = ++numbers;
             ask.granted = now;
             ask.grantedNanos = System.nanoTime();
-            level.getChunkSource().addRegionTicket(TICKET, new ChunkPos(entry.getKey().chunk), 0, ask.ticket);
+            level.getChunkSource().addRegionTicket(TICKET, Chunks.of(entry.getKey().chunk), 0, ask.ticket);
             all++;
             each.merge(ask.owner, 1, Integer::sum);
         }

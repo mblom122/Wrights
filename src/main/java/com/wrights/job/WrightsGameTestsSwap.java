@@ -58,7 +58,9 @@ import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.WrightportMenu;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.recipe.AssemblerRecipe;
 
 import static com.wrights.job.WrightsGameTestsAssembler.*;
@@ -111,7 +113,7 @@ public final class WrightsGameTestsSwap {
     }
 
     private static List<ItemStack> bag(ServerPlayer player) {
-        return player.getInventory().items.stream().filter(stack -> !stack.is(ModItems.PERSONAL_WRIGHTPORT.get())).map(ItemStack::copy).toList();
+        return Players.items(player.getInventory()).stream().filter(stack -> !stack.is(ModItems.PERSONAL_WRIGHTPORT.get())).map(ItemStack::copy).toList();
     }
 
     private static boolean same(List<ItemStack> a, List<ItemStack> b) {
@@ -119,9 +121,9 @@ public final class WrightsGameTestsSwap {
     }
 
     private static void clearBag(ServerPlayer player) {
-        for (int i = 0; i < player.getInventory().items.size(); i++) {
+        for (int i = 0; i < Players.items(player.getInventory()).size(); i++) {
             if (i != 8) {
-                player.getInventory().items.set(i, ItemStack.EMPTY);
+                Players.items(player.getInventory()).set(i, ItemStack.EMPTY);
             }
         }
     }
@@ -194,7 +196,7 @@ public final class WrightsGameTestsSwap {
                 way.edit.accept(HangarOps.ASSIGN, 3);
                 helper.assertTrue(way.swarm.get().assignCount() == 3, way.name + ": assign");
                 way.edit.accept(HangarOps.TAKE, 1);
-                helper.assertTrue(names(way).equals("A C D") && player.getInventory().items.stream()
+                helper.assertTrue(names(way).equals("A C D") && Players.items(player.getInventory()).stream()
                         .anyMatch(stack -> stack.getItem() instanceof WrightItem && WrightItem.parts(stack).equals(MIXED)), way.name + ": take");
                 way.batch.run(HangarOps.ADD_STOCK, 1);
                 helper.assertTrue(names(way).equals("A C D B"), way.name + ": add from the bag gave " + names(way));
@@ -221,9 +223,9 @@ public final class WrightsGameTestsSwap {
     public static void aFullInventoryKeepsTheWrightInItsBay(GameTestHelper helper) {
         online(helper, player -> {
             for (Way way : ways(helper, player)) {
-                for (int i = 0; i < player.getInventory().items.size(); i++) {
+                for (int i = 0; i < Players.items(player.getInventory()).size(); i++) {
                     if (i != 8) {
-                        player.getInventory().items.set(i, new ItemStack(Items.DIRT, 64));
+                        Players.items(player.getInventory()).set(i, new ItemStack(Items.DIRT, 64));
                     }
                 }
                 way.set.accept(Swarm.EMPTY.addUnit(MIXED, "A").addUnit(Loadout.SCOUT, "B"));
@@ -299,7 +301,7 @@ public final class WrightsGameTestsSwap {
             helper.assertTrue(old.units().size() == 3 && old.units().getFirst().parts().equals(MIXED)
                     && old.units().get(1).parts().equals(new Loadout(1, 0, 1, 4, 2)), "Read as " + old);
             port.setSwarm(old);
-            port.loadWithComponents(port.saveWithoutMetadata(registries), registries);
+            Levels.load(port, port.saveWithoutMetadata(registries), registries);
             helper.assertTrue(port.swarm().equals(old), "Changed by a reload: " + port.swarm());
             ItemStack retired = new ItemStack(ModItems.WRIGHT.get());
             retired.set(ModDataComponents.RETIRED_WRIGHT_TIER.get(), 3);
@@ -437,7 +439,7 @@ public final class WrightsGameTestsSwap {
     }
 
     private static ItemStack only(ServerPlayer player) {
-        var found = player.getInventory().items.stream().filter(stack -> stack.getItem() instanceof WrightItem).toList();
+        var found = Players.items(player.getInventory()).stream().filter(stack -> stack.getItem() instanceof WrightItem).toList();
         return found.size() == 1 ? found.getFirst() : ItemStack.EMPTY;
     }
 
@@ -469,7 +471,7 @@ public final class WrightsGameTestsSwap {
                 way.edit.accept(HangarOps.SEND, 0);
                 helper.assertTrue(way.swarm.get().units().isEmpty() && assembler.orders().size() == 1, way.name + " did not send it");
                 run(assembler, 40);
-                assembler.loadWithComponents(assembler.saveWithoutMetadata(registries), registries);
+                Levels.load(assembler, assembler.saveWithoutMetadata(registries), registries);
                 run(assembler, 2 * AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks());
                 kept(helper, way.swarm.get(), 0, new Loadout(2, 2, 2, 2), "Berta", "home in " + way.name);
                 helper.assertTrue(way.swarm.get().units().getFirst().id().equals(id), "It has another id in " + way.name);
@@ -525,7 +527,7 @@ public final class WrightsGameTestsSwap {
             var level = helper.getLevel();
             BlockPos pos = helper.absolutePos(new BlockPos(3, 1, 3));
             var port = (WrightportBlockEntity) level.getBlockEntity(pos);
-            port.loadWithComponents(port.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
+            Levels.load(port, port.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
             kept(helper, port.swarm(), 0, MIXED, "Berta", "after a reload");
             var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), level.registryAccess(), net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE);
             Swarm.STREAM_CODEC.encode(buf, port.swarm());

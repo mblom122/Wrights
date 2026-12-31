@@ -15,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 
 import com.wrights.WrightsConfig;
 import com.wrights.drone.PortWake;
+import com.wrights.platform.Chunks;
 
 /**
  * A storage net as a job sees it: what a build may take, and where what a wright digs up is put.
@@ -121,7 +122,7 @@ public final class NetStock {
 
     /** The chunk of a storage chest can be woken by itself. Not for a double chest that lies in two chunks. */
     static boolean wakes(ChestTag chest) {
-        return chest.role() == ChestRole.STORAGE && (chest.other() == null || new net.minecraft.world.level.ChunkPos(chest.other()).equals(new net.minecraft.world.level.ChunkPos(chest.pos().pos())));
+        return chest.role() == ChestRole.STORAGE && (chest.other() == null || Chunks.at(chest.other()).equals(Chunks.at(chest.pos().pos())));
     }
 
     /**

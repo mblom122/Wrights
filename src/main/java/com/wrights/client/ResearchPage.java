@@ -16,6 +16,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.block.ModBlocks;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.client.ResearchMapRules.Look;
+import com.wrights.platform.client.Draw;
 import com.wrights.research.Ages;
 import com.wrights.research.LabTeam;
 import com.wrights.research.Research;
@@ -132,7 +133,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
                 art = new ResearchArt();
                 lab = new ItemStack(ModBlocks.RESEARCH_LAB.get());
             }
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             map.under(overMap(map.whole(), selected != null));
             map.draw(draw, this, rules, lab, selected, hover ? over : null, hover ? slice : null, List.of(), time);
         }).drag((x, y, start) -> {
@@ -206,7 +207,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
         parts.add("slice/" + branch, at, (draw, area, hover) -> over(draw, () -> {
             boolean on = branch == map.slice();
             draw.framed(area.x(), area.y(), area.w(), area.h(), 3, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID, hover || on ? HoloStyle.TEXT : color);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             if (!whole) {
                 BranchTab.draw(draw, art, branch, area, 12, 0.85F, color);
                 return;
@@ -238,7 +239,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
         int w = CARD.w() - 16;
         parts.add("card", CARD, (draw, at, hover) -> over(draw, () -> {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 4, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             draw.platform(x + 17, at.y() + 32, 17, false, unknown || look == Look.LATER);
             if (unknown) {
                 draw.centered(Component.literal("?"), x + 17, at.y() + 25, 20, 1.5F, HoloStyle.MUTED);
@@ -269,12 +270,12 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
 
     /** Over the names on the map, which are over its pictures. */
     private static void over(HoloDraw draw, Runnable paint) {
-        draw.graphics.flush();
-        draw.graphics.pose().pushPose();
-        draw.graphics.pose().translate(0F, 0F, OVER_MAP);
+        Draw.flush(draw.graphics);
+        Draw.push(draw.graphics);
+        Draw.move(draw.graphics, 0F, 0F, OVER_MAP);
         paint.run();
-        draw.graphics.flush();
-        draw.graphics.pose().popPose();
+        Draw.flush(draw.graphics);
+        Draw.pop(draw.graphics);
     }
 
     private static MutableComponent text(String key, Object... values) {

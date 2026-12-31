@@ -21,6 +21,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import com.wrights.WrightsMod;
 import com.wrights.drone.carry.CarryTrail.Area;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
 
 /** Tells the carry list which chunks are loaded and which are really on the disk. */
@@ -53,7 +54,7 @@ public final class CarrySaves {
             Set<Long> numbers = CarryStamps.of(event.getChunk());
             if (!numbers.isEmpty()) {
                 var pos = event.getChunk().getPos();
-                WRITTEN.add(new Written(level, new Area(Ids.of(level.dimension()).toString(), pos.x, pos.z), numbers));
+                WRITTEN.add(new Written(level, new Area(Ids.of(level.dimension()).toString(), Chunks.x(pos), Chunks.z(pos)), numbers));
             }
         }
     }

@@ -7,6 +7,7 @@ import org.lwjgl.glfw.GLFW;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.platform.client.Draw;
 
 /** A local demonstration. Never opens a real container, sends a job or changes a lesson. */
 final class GuidePage implements MenuPage {
@@ -193,7 +194,7 @@ final class GuidePage implements MenuPage {
         parts.panel(new Area(24, 38, 301, 117), HoloStyle.INNER_EDGE);
         parts.clip(GuideOrbit.VIEW);
         parts.add("scene", GuideOrbit.VIEW, (d, a, hover) -> {
-            d.graphics.flush();
+            Draw.flush(d.graphics);
             if (cue != null) cue.draw(d, run.time(), this::model);
             else new GuideWorkshop(scene, orbit, run, d.graphics.pose(), models).render(stepAt(current));
         }).drag((x,y,start) -> { if (cue == null) orbit.drag(x,y,start); });

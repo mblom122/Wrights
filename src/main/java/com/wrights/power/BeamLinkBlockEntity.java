@@ -33,6 +33,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import com.wrights.block.ModBlockEntities;
 import com.wrights.energy.PortEnergy;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Nbt;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -298,7 +299,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
         Arrays.sort(all);
         if (!Arrays.equals(all, from)) {
             from = all;
-            BeamNet.saveLater((ServerLevel) level, ChunkPos.asLong(worldPosition));
+            BeamNet.saveLater((ServerLevel) level, Chunks.key(worldPosition));
         }
     }
 
@@ -648,7 +649,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
             if (!simulate) {
                 carry += amount;
                 hostGives |= side == facing().getOpposite();
-                BeamNet.saveLater((ServerLevel) level, ChunkPos.asLong(worldPosition));
+                BeamNet.saveLater((ServerLevel) level, Chunks.key(worldPosition));
                 around.wake();
             }
             return amount;

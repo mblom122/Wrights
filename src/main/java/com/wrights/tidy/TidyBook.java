@@ -1,6 +1,7 @@
 package com.wrights.tidy;
 
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -36,7 +37,7 @@ public final class TidyBook extends SavedData {
     public TidyRules open(ServerPlayer player) {
         TidyRules known = rules.get(player.getUUID());
         if (known == null) {
-            known = TidyRules.first(player.getInventory().items);
+            known = TidyRules.first(Players.items(player.getInventory()));
             put(player.getUUID(), known);
         }
         return known;

@@ -12,10 +12,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 public class MaterialsScreen extends WrightsScaledScreen {
     private static final int ROW = 20;
@@ -92,7 +93,7 @@ public class MaterialsScreen extends WrightsScaledScreen {
         }
         net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
         minecraft.setScreen(new MaterialsScreen(id, parent));
-        PacketDistributor.sendToServer(new BlueprintPayloads.MaterialsRequest(
+        ToServer.send(new BlueprintPayloads.MaterialsRequest(
                 id, clipX, clipY, clipZ, placeFluids, placeNbt, placeSettings, placeAll,
                 anchor != null, anchor, pivotX, pivotY, pivotZ,
                 com.wrights.blueprint.ShapeSupply.encode(WrightsClientConfig.shapeSupplyOrder())));
@@ -192,15 +193,15 @@ public class MaterialsScreen extends WrightsScaledScreen {
         Component hint = Component.translatable(hintKey);
         int hintY = panelY + WrightsUi.PLATE_H + 4;
         for (var line : this.font.split(hint, panelW - 28)) {
-            graphics.drawString(this.font, line, panelX + 14, hintY, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, line, panelX + 14, hintY, HoloStyle.MUTED, false);
             hintY += 10;
         }
         if (!loaded) {
-            graphics.drawString(this.font, Component.translatable("menu.wrights.materials_loading"), panelX + 18, listY + 6, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, Component.translatable("menu.wrights.materials_loading"), panelX + 18, listY + 6, HoloStyle.MUTED, false);
             return;
         }
         if (lines.isEmpty()) {
-            graphics.drawString(this.font, Component.translatable("menu.wrights.materials_empty"), panelX + 18, listY + 6, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, Component.translatable("menu.wrights.materials_empty"), panelX + 18, listY + 6, HoloStyle.MUTED, false);
             return;
         }
         int right = panelX + panelW - 18;
@@ -295,11 +296,11 @@ public class MaterialsScreen extends WrightsScaledScreen {
     private void drawColumn(GuiGraphics graphics, Component label, int x, int y, int width, boolean count) {
         String text = label.getString();
         int drawX = count ? x + width - this.font.width(text) : x;
-        graphics.drawString(this.font, text, drawX, y, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, text, drawX, y, HoloStyle.MUTED, false);
     }
 
     private void drawCount(GuiGraphics graphics, String text, int x, int y, int width, int color) {
-        graphics.drawString(this.font, text, x + width - this.font.width(text), y, color, false);
+        Draw.text(graphics, this.font, text, x + width - this.font.width(text), y, color, false);
     }
 
     @Override

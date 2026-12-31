@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.Blocks;
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsMod;
 import com.wrights.client.DevShotSteps.Step;
+import com.wrights.platform.Players;
 
 /**
  * The Shift menu, the wheel of tools used last, Storage and the page the menu was closed on, played with the clicks,
@@ -107,10 +108,10 @@ final class DevShotStepsControls {
         }, () -> marked("storage/dump") && before == WrightsClientConfig.shapeMaterials().hashCode()));
         moves.add(closed());
         moves.add(new Move("shift and scroll in one tick", () -> {
-            before = game.player.getInventory().selected;
+            before = Players.slot(game.player.getInventory());
             shift(true);
             scroll(-1);
-        }, () -> WrightsInput.HOLD_MENU.isOpen() && game.player.getInventory().selected == before));
+        }, () -> WrightsInput.HOLD_MENU.isOpen() && Players.slot(game.player.getInventory()) == before));
         moves.add(closed());
         moves.add(new Move("shift and left-click in one tick", () -> {
             shift(true);
@@ -135,13 +136,13 @@ final class DevShotStepsControls {
         moves.add(new Move("storage, looking in the air", () -> {
             HoldMenuTree.choose("storage/dump");
             game.player.setXRot(-80);
-            before = game.player.getInventory().selected;
+            before = Players.slot(game.player.getInventory());
         }, StorageTool::active));
         for (int i = 1; i <= 3; i++) {
             int role = i;
-            moves.add(new Move("shift and scroll in the air " + i, () -> shiftScroll(-1), () -> StorageTool.picked() == role && game.player.getInventory().selected == before));
+            moves.add(new Move("shift and scroll in the air " + i, () -> shiftScroll(-1), () -> StorageTool.picked() == role && Players.slot(game.player.getInventory()) == before));
         }
-        moves.add(new Move("the plain wheel goes along the hotbar", () -> scroll(-1), () -> game.player.getInventory().selected != before && !StorageTool.active()));
+        moves.add(new Move("the plain wheel goes along the hotbar", () -> scroll(-1), () -> Players.slot(game.player.getInventory()) != before && !StorageTool.active()));
         moves.add(new Move("and back", () -> key(GLFW.GLFW_KEY_1 + before), () -> StorageTool.active() && StorageTool.picked() == 3));
         moves.add(new Move("over a block", () -> {
             game.player.setXRot(4);

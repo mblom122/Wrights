@@ -17,7 +17,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.ModConfigSpec.ConfigValue;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
@@ -39,6 +38,7 @@ import com.wrights.energy.PortEnergy;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 import com.wrights.util.ExchangeFamilies;
 
 /** The tools of the Build and Dig pages, with every setting they have. */
@@ -249,7 +249,7 @@ final class ToolViews {
 
     private static void toServer(net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
         if (player() != null) {
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(payload);
+            ToServer.send(payload);
         }
     }
 
@@ -787,7 +787,7 @@ final class ToolViews {
                         HoloStyle.LIGHT_CYAN, Component.translatable("menu.wrights.mine_tunnel_hint"), null));
                 more.add(Category.DIG, List.of(flag("ore_tunnel", "menu.wrights.mine_tunnel", WrightsClientConfig::oreTunnel, WrightsClientConfig::setOreTunnel)), WrightsClientConfig.ORE_TUNNEL);
                 simple.add(new Buttons(new Press("ores_stop", "menu.wrights.mine_ores_stop_all", "menu.wrights.mine_ores_stop_all_hint", null, () -> {
-                    PacketDistributor.sendToServer(new BlueprintPayloads.MineOresStop());
+                    ToServer.send(new BlueprintPayloads.MineOresStop());
                     close();
                 })));
             }

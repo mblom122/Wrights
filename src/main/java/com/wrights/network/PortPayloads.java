@@ -9,11 +9,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 import com.wrights.WrightsMod;
 import com.wrights.drone.PlacedPortManage;
+import com.wrights.platform.Game;
 
 /** What the map of the player's placed ports and the server tell each other. */
 public final class PortPayloads {
@@ -41,7 +41,7 @@ public final class PortPayloads {
             context.enqueueWork(() -> com.wrights.drone.PersonalHangars.openFromMenu(player, payload.kind(), payload.index()));
         });
         registrar.playToClient(PortMap.TYPE, PortMap.STREAM_CODEC, (payload, context) -> {
-            if (FMLEnvironment.dist == Dist.CLIENT) {
+            if (Game.dist() == Dist.CLIENT) {
                 context.enqueueWork(() -> com.wrights.client.PortSpots.hear(payload.ports()));
             }
         });

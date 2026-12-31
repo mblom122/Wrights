@@ -32,6 +32,7 @@ import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.HaulTrip;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
+import com.wrights.platform.Chunks;
 import com.wrights.schematic.SchematicLibrary;
 
 /** Wrights flying items between tagged chests. Uses live Minecraft registries. */
@@ -307,11 +308,11 @@ public final class WrightsGameTestsHaul {
         var ledger = StorageLedger.get(level.getServer());
         var far = at(level, port.getBlockPos().offset(4096, 0, 4096));
         ledger.put(new ChestTag(far, null, owner.getUUID(), at(level, port.getBlockPos()), ChestRole.STORAGE, ChestFilter.any(), 0, "", false));
-        var land = new net.minecraft.world.level.ChunkPos(far.pos());
+        var land = Chunks.at(far.pos());
         helper.onEachTick(() -> {
             helper.assertTrue(trips(level, port).isEmpty(), "A wright was sent toward a chunk that is not loaded");
             // Only that chunk: other tests load land of their own at the same time.
-            helper.assertTrue(!level.getChunkSource().hasChunk(land.x, land.z), "Planning loaded the chunk");
+            helper.assertTrue(!level.getChunkSource().hasChunk(Chunks.x(land), Chunks.z(land)), "Planning loaded the chunk");
         });
         helper.runAfterDelay(120, () -> {
             helper.assertTrue(dump.countItem(Items.COBBLESTONE) == 4, "Items left the dump chest");

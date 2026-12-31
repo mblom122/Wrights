@@ -13,7 +13,6 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -53,6 +52,7 @@ import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.TidyPayloads;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.tidy.TidyBook;
 import com.wrights.tidy.TidyRules;
@@ -159,7 +159,7 @@ public final class WrightsGameTestsTidyStorm {
             var guest = WrightsGameTestsSpectator.Guest.join(helper, GameType.SURVIVAL);
             guest.player().setInvulnerable(true);
             guest.player().getInventory().clearContent();
-            guest.player().getInventory().selected = 0;
+            Players.select(guest.player().getInventory(), 0);
             WrightsGameTestsStorage.researched(helper, guest.player());
             return guest;
         }
@@ -237,14 +237,14 @@ public final class WrightsGameTestsTidyStorm {
 
         void check(boolean right, String message) {
             if (!right) {
-                throw new GameTestAssertException(moment + ", age " + age + ": " + message);
+                throw WrightsGameTestsHelp.wrong(moment + ", age " + age + ": " + message);
             }
         }
 
         void whole(String when) {
             for (String kind : kinds.keySet()) {
                 int now = count(kind);
-                check(now == all.get(kind), when + " there are " + now + " " + kind + ", not " + all.get(kind) + "; step " + WrightsGameTestsTidyRush.step(player) + ", bag " + player.getInventory().items
+                check(now == all.get(kind), when + " there are " + now + " " + kind + ", not " + all.get(kind) + "; step " + WrightsGameTestsTidyRush.step(player) + ", bag " + Players.items(player.getInventory())
                         + ", with wrights and pile " + WrightsGameTestsTidyRush.with(player, kinds.get(kind)));
             }
         }
@@ -292,7 +292,7 @@ public final class WrightsGameTestsTidyStorm {
 
         void home(ServerPlayer who) {
             Vec3 at = helper.absoluteVec(new Vec3(1.5, 3, 1.5));
-            who.teleportTo(level, at.x, at.y, at.z, 0, 0);
+            Players.teleport(who, level, at.x, at.y, at.z, 0, 0);
         }
 
         /** The wright where it is seen. One in a place that sleeps goes away when that wakes. */
@@ -414,7 +414,7 @@ public final class WrightsGameTestsTidyStorm {
     @GameTest(template = "test_empty", batch = ALONE, timeoutTicks = LONG)
     public static void nothingHappens(GameTestHelper helper) {
         each(helper, storm -> storm.finallyCheck(() -> storm.check(Storm.of(storm.player.getInventory().getItem(KEPT), storm.kinds.get("torch")) == 16 && storm.player.getInventory().getItem(21).isEmpty(),
-                "Not tidy: " + storm.player.getInventory().items)));
+                "Not tidy: " + Players.items(storm.player.getInventory()))));
     }
 
     @GameTest(template = "test_empty", batch = ALONE, timeoutTicks = LONG)
@@ -486,7 +486,7 @@ public final class WrightsGameTestsTidyStorm {
     }
 
     private static void far(Storm storm) {
-        storm.player.teleportTo(storm.level, storm.chestAt.getX() + 3000, storm.chestAt.getY() + 5, storm.chestAt.getZ(), 0, 0);
+        Players.teleport(storm.player, storm.level, storm.chestAt.getX() + 3000, storm.chestAt.getY() + 5, storm.chestAt.getZ(), 0, 0);
     }
 
     @GameTest(template = "test_empty", batch = ALONE, timeoutTicks = LONG)

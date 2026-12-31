@@ -41,6 +41,7 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
 import com.wrights.entity.DroneEntity;
+import com.wrights.platform.Chunks;
 import com.wrights.schematic.SchematicLibrary;
 
 /**
@@ -153,10 +154,10 @@ public final class WrightsGameTestsMeasure {
         }
 
         private void chunks(boolean on) {
-            var middle = new ChunkPos(SITE);
+            var middle = Chunks.at(SITE);
             for (int x = -CHUNKS; x <= CHUNKS; x++) {
                 for (int z = -CHUNKS; z <= CHUNKS; z++) {
-                    level.setChunkForced(middle.x + x, middle.z + z, on);
+                    level.setChunkForced(Chunks.x(middle) + x, Chunks.z(middle) + z, on);
                 }
             }
         }

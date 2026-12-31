@@ -22,6 +22,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
+import com.wrights.platform.Levels;
 import com.wrights.power.SolarMath;
 import com.wrights.power.SolarMath.Sun;
 import com.wrights.power.SolarPanelBlock;
@@ -58,13 +59,13 @@ public final class WrightsGameTestsSolar {
 
     private static SolarPanelBlockEntity panel(GameTestHelper helper, BlockPos at, SolarTier tier) {
         helper.setBlock(at, ModBlocks.solarPanel(tier).get());
-        return helper.getBlockEntity(at);
+        return WrightsGameTestsHelp.blockEntity(helper, at);
     }
 
     /** A machine that takes power and uses none while it has nothing to work on. */
     private static ResearchLabBlockEntity lab(GameTestHelper helper, BlockPos at) {
         helper.setBlock(at, ModBlocks.RESEARCH_LAB.get());
-        return helper.getBlockEntity(at);
+        return WrightsGameTestsHelp.blockEntity(helper, at);
     }
 
     private static void cable(GameTestHelper helper, BlockPos at) {
@@ -260,7 +261,7 @@ public final class WrightsGameTestsSolar {
         var registries = helper.getLevel().registryAccess();
         var back = new SolarPanelBlockEntity(panel.getBlockPos(), panel.getBlockState());
         back.setLevel(helper.getLevel());
-        back.loadWithComponents(panel.saveWithoutMetadata(registries), registries);
+        Levels.load(back, panel.saveWithoutMetadata(registries), registries);
         helper.assertTrue(stored(back) == 1_234 && back.tier() == SolarTier.VECTOR, "Loaded " + stored(back));
         for (SolarTier tier : SolarTier.values()) {
             var state = ModBlocks.solarPanel(tier).get().defaultBlockState();

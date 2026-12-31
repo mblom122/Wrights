@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.platform.client.Draw;
 
 /** A message that shows for a few seconds. It is listed last, so it lies on top of the page, and it takes no clicks. */
 final class MessageBox {
@@ -28,7 +29,7 @@ final class MessageBox {
         parts.clip(null);
         return parts.add(ID, area, (draw, at, hover) -> MenuParts.overItems(draw, () -> {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, color);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             int wide = (int) ((at.w() - 8) / SCALE);
             List<FormattedText> lines = new ArrayList<>(draw.font.getSplitter().splitLines(message, wide, net.minecraft.network.chat.Style.EMPTY));
             int room = lines(at);

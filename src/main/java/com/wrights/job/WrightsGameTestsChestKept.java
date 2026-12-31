@@ -46,7 +46,9 @@ import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.ItemAccess;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.menu.RoleChestMenu;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.platform.Stacks;
 
 /**
@@ -335,7 +337,7 @@ public final class WrightsGameTestsChestKept {
         owner.getInventory().clearContent();
         helper.assertTrue(owner.getInventory().add(filled.copy()) && owner.getInventory().add(filled.copy()), "The player could not take two");
         int slots = 0;
-        for (ItemStack stack : owner.getInventory().items) {
+        for (ItemStack stack : Players.items(owner.getInventory())) {
             helper.assertTrue(stack.getCount() <= 1, "Filled chests stacked to " + stack.getCount());
             slots += stack.isEmpty() ? 0 : 1;
         }
@@ -464,7 +466,7 @@ public final class WrightsGameTestsChestKept {
         // Slot 5 holds 700 of an item no mod here has, with data of its own.
         CompoundTag written = withUnknown(chest, registries, 5, 700);
         CompoundTag kept = slot(written, 5).copy();
-        chest.loadWithComponents(written, registries);
+        Levels.load(chest, written, registries);
         // As the chest saves it, with its slots in order.
         CompoundTag first = chest.saveWithoutMetadata(registries);
         helper.assertTrue(chest.unreadable() == 1L << 5 && chest.inside().getItem(5).isEmpty() && !chest.open(5) && chest.open(4) && chest.holdsAnything(),
@@ -475,7 +477,7 @@ public final class WrightsGameTestsChestKept {
             CompoundTag saved = chest.saveWithoutMetadata(registries);
             helper.assertTrue(kept.equals(slot(saved, 5)), "Round " + round + " saved " + slot(saved, 5) + " for " + kept);
             helper.assertTrue(saved.equals(first), "Round " + round + " saved another chest: " + saved);
-            chest.loadWithComponents(saved, registries);
+            Levels.load(chest, saved, registries);
             helper.assertTrue(chest.unreadable() == 1L << 5 && chest.inside().getItem(0).getCount() == 777 && chest.inside().getItem(9).getCount() == 5, "Round " + round + " loaded another chest");
         }
 
@@ -539,7 +541,7 @@ public final class WrightsGameTestsChestKept {
         strange.putInt("count", 40);
         items.add(strange);
         before.put("Items", items);
-        old.loadWithComponents(before, registries);
+        Levels.load(old, before, registries);
         CompoundTag after = old.saveWithoutMetadata(registries);
         helper.assertTrue(old.unreadable() == 1L << 2 && slot(after, 2) != null && Nbt.getInt(slot(after, 2), RoleChestBlockEntity.COUNT) == 40
                 && Nbt.getString(Nbt.getCompound(slot(after, 2), RoleChestBlockEntity.ITEM), "id").equals("gone_mod:strange_gear"), "The old chest saved " + after);

@@ -20,7 +20,7 @@ public final class WrightsGameTestsEnergySave {
     @GameTest(template = "test_empty")
     public static void generatorChangesSurviveAnImmediateSave(GameTestHelper helper) {
         helper.setBlock(AT, ModBlocks.COAL_GENERATOR.get());
-        CoalGeneratorBlockEntity generator = helper.getBlockEntity(AT);
+        CoalGeneratorBlockEntity generator = WrightsGameTestsHelp.blockEntity(helper, AT);
         var power = generator.buffer();
         var chunk = helper.getLevel().getChunkAt(generator.getBlockPos());
         try {
@@ -40,7 +40,7 @@ public final class WrightsGameTestsEnergySave {
     @GameTest(template = "test_empty")
     public static void labChangesSurviveAnImmediateSave(GameTestHelper helper) {
         helper.setBlock(AT, ModBlocks.RESEARCH_LAB.get());
-        ResearchLabBlockEntity lab = helper.getBlockEntity(AT);
+        ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, AT);
         var power = lab.power();
         var chunk = helper.getLevel().getChunkAt(lab.getBlockPos());
         try {

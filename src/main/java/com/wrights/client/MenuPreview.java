@@ -4,6 +4,7 @@ import net.minecraft.Util;
 import net.minecraft.network.chat.Component;
 
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.platform.client.Draw;
 
 /** The hologram of what a tool makes. It turns slowly, and by dragging it. */
 final class MenuPreview {
@@ -41,7 +42,7 @@ final class MenuPreview {
         if (model == null) {
             draw.hologram(view.icon(), x, floor, r / 34F, true, false, 0);
         } else {
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             model.draw(draw.graphics, x, floor, r * 0.92F, floor - at.y() - 16, yaw);
         }
         if (view.size() != null) {

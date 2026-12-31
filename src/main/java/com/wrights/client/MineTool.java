@@ -12,7 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
@@ -23,7 +22,9 @@ import com.wrights.crew.CrewChoice;
 import com.wrights.crew.JobType;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
@@ -254,8 +255,8 @@ public final class MineTool {
             }
         }
         return new int[] {
-                at.getX() - reach, Math.max(level.getMinBuildHeight(), at.getY() - reach), at.getZ() - reach,
-                at.getX() + reach, Math.min(level.getMaxBuildHeight() - 1, at.getY() + reach), at.getZ() + reach
+                at.getX() - reach, Math.max(Levels.bottom(level), at.getY() - reach), at.getZ() - reach,
+                at.getX() + reach, Math.min(Levels.top(level) - 1, at.getY() + reach), at.getZ() + reach
         };
     }
 
@@ -347,7 +348,7 @@ public final class MineTool {
             return;
         }
         switch (style()) {
-            case SCAN -> PacketDistributor.sendToServer(new BlueprintPayloads.ScanOres());
+            case SCAN -> ToServer.send(new BlueprintPayloads.ScanOres());
             case MINE_ORES -> clickMineOres(player);
             case LOOK -> look();
             case TUNNEL -> toggleTunnel(player);
@@ -486,7 +487,7 @@ public final class MineTool {
             return;
         }
         CrewAsk.answer(JobType.TUNNEL, tunnelCrew);
-        PacketDistributor.sendToServer(area(box, TUNNEL));
+        ToServer.send(area(box, TUNNEL));
         remember(minecraft.level, box, now);
         // A short pause lets you walk a couple of blocks, so each job is a stretch rather than a single slice.
         digCooldown = 8;

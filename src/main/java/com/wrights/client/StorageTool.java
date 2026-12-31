@@ -13,13 +13,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsConfig;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.FilterSummary;
 import com.wrights.network.StoragePayloads;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 import com.wrights.sound.ModSounds;
 
 /**
@@ -107,7 +107,7 @@ public final class StorageTool {
     /** Asks the server for {@link #counts}, when the player can have chests at all. */
     static void askCounts() {
         if (Minecraft.getInstance() != null && Minecraft.getInstance().getConnection() != null && usable()) {
-            PacketDistributor.sendToServer(new StoragePayloads.CountAsk());
+            ToServer.send(new StoragePayloads.CountAsk());
         }
     }
 
@@ -356,7 +356,7 @@ public final class StorageTool {
         }
         warnedAt = null;
         asked(aim.pos(), aim.face());
-        PacketDistributor.sendToServer(step.what() == com.wrights.logistics.SideClicks.Do.REMOVE ? StoragePayloads.SideEdit.remove(aim.pos(), step.tag())
+        ToServer.send(step.what() == com.wrights.logistics.SideClicks.Do.REMOVE ? StoragePayloads.SideEdit.remove(aim.pos(), step.tag())
                 : StoragePayloads.SideEdit.less(aim.pos(), step.tag(), step.sides()));
         return true;
     }
@@ -390,7 +390,7 @@ public final class StorageTool {
             case TAG, CHANGE -> ask(pos, StorageClicks.sets(pick, spot.aim()));
             case SIDE_NEW, SIDE_MORE -> {
                 asked(pos, spot.side().face());
-                PacketDistributor.sendToServer(StoragePayloads.SideEdit.click(pos, pick.role(), spot.side().face()));
+                ToServer.send(StoragePayloads.SideEdit.click(pos, pick.role(), spot.side().face()));
             }
             case SETTINGS -> {
                 UiSounds.play(ModSounds.UI_CLICK);
@@ -476,7 +476,7 @@ public final class StorageTool {
     /** Asks the server for a role, or with null to take the tag away. The server answers in the action bar. */
     private static void ask(BlockPos pos, @Nullable ChestRole role) {
         asked(pos, null);
-        PacketDistributor.sendToServer(new StoragePayloads.SetRole(pos, role));
+        ToServer.send(new StoragePayloads.SetRole(pos, role));
     }
 
     /** @param face the side it was asked for, or null for the whole block. A click on another side is another click */

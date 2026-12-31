@@ -6,6 +6,7 @@ import com.wrights.WrightsMod;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
@@ -157,8 +158,8 @@ public final class WrightsInput {
             return;
         }
         if (!paceSent && minecraft.getConnection() != null) {
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.SetPace(com.wrights.WrightsClientConfig.INSTANT_JOBS.get()));
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.SetPortOrder(com.wrights.WrightsClientConfig.PORT_PLAYER_FIRST.get()));
+            ToServer.send(new com.wrights.network.BlueprintPayloads.SetPace(com.wrights.WrightsClientConfig.INSTANT_JOBS.get()));
+            ToServer.send(new com.wrights.network.BlueprintPayloads.SetPortOrder(com.wrights.WrightsClientConfig.PORT_PLAYER_FIRST.get()));
             paceSent = true;
         }
         LearnState.tick();
@@ -227,7 +228,7 @@ public final class WrightsInput {
             }
             if (minecraft.screen == null) {
                 minecraft.setScreen(MainMenu.key());
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                ToServer.send(
                         new com.wrights.network.BlueprintPayloads.LibraryRequest(WrightsClientState.libraryGlobal));
                 // One press can leave an extra click queued (focus/restart). Drain so
                 // the same tick does not open then immediately close.
@@ -266,7 +267,7 @@ public final class WrightsInput {
         } else if (spots.isEmpty()) {
             Players.tell(player, Component.translatable("message.wrights.personal_port_none"), true);
         } else {
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+            ToServer.send(
                     new com.wrights.network.PortPayloads.OpenCarried(spots.get(0).kind(), spots.get(0).index()));
         }
     }
@@ -275,7 +276,7 @@ public final class WrightsInput {
         ATTACK_PRESS.tick(minecraft.options.keyAttack.isDown());
         BACK_PRESS.tick(minecraft.options.keyAttack.isDown());
         USE_PRESS.tick(minecraft.options.keyUse.isDown());
-        int slot = minecraft.player.getInventory().selected;
+        int slot = Players.slot(minecraft.player.getInventory());
         if (held) {
             HoldMenuTree.remember();
         }
@@ -380,7 +381,7 @@ public final class WrightsInput {
         for (int i = Math.max(picks, own); i > 0; i--) {
             if (!HOLD_MENU.isOpen()) {
                 // A fast press and a slow one mean the same. Also over a chest: this press is not the chest's.
-                holdSlot = minecraft.player.getInventory().selected;
+                holdSlot = Players.slot(minecraft.player.getInventory());
                 openHoldMenu(minecraft, false);
             }
             stepRecent(1);
@@ -633,7 +634,7 @@ public final class WrightsInput {
         mineWatch = pos;
         mineState = state;
         mineSent = true;
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new BlueprintPayloads.MirrorMine(
+        ToServer.send(new BlueprintPayloads.MirrorMine(
                 pos,
                 net.minecraft.world.level.block.Block.getId(state),
                 com.wrights.WrightsClientConfig.mirrorAnchor(),
@@ -729,13 +730,13 @@ public final class WrightsInput {
                 event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
                 if (!beamClicked) {
                     beamClicked = true;
-                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(new BlueprintPayloads.BindDigital(event.getPos(), false));
+                    ToServer.send(new BlueprintPayloads.BindDigital(event.getPos(), false));
                 }
                 return;
             }
             com.wrights.storage.DigitalLink.Kind kind = com.wrights.storage.DigitalNetworks.bindKindAt(event.getLevel(), event.getPos());
             if (kind == com.wrights.storage.DigitalLink.Kind.RS) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                ToServer.send(
                         new BlueprintPayloads.BindDigital(event.getPos(), false));
             } else if (kind != com.wrights.storage.DigitalLink.Kind.AE2
                     && SelectionRenderer.isSupplyContainer(event.getLevel(), event.getPos())) {
@@ -803,7 +804,7 @@ public final class WrightsInput {
     public static void onBlockTaken(PlayerInteractEvent.RightClickBlock event) {
         if (event.getLevel().isClientSide() && event.isCanceled() && com.wrights.item.ControllerItem.isHeld(event.getEntity())
                 && com.wrights.item.ControllerItem.opens(event.getLevel(), event.getPos())) {
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.ControllerClicks.Taken(event.getPos()));
+            ToServer.send(new com.wrights.network.ControllerClicks.Taken(event.getPos()));
         }
     }
 
@@ -936,7 +937,7 @@ public final class WrightsInput {
             Players.tell(minecraft.player, Component.translatable("message.wrights.feature_off"), true);
         } else if (!BuildModes.refuse(com.wrights.research.ResearchNode.BLUEPRINTS)) {
             // The server answers with the editor open.
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.BeginEdit(WrightsClientState.buildId));
+            ToServer.send(new com.wrights.network.BlueprintPayloads.BeginEdit(WrightsClientState.buildId));
         }
     }
 
@@ -1018,7 +1019,7 @@ public final class WrightsInput {
     private static void openToolMenu() {
         String page = ToolClicks.page(HoldMenuTree.inUse(), WrightsClientState.buildId != null);
         Minecraft.getInstance().setScreen(page == null ? MainMenu.key() : MainMenu.at(page));
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+        ToServer.send(
                 new BlueprintPayloads.LibraryRequest(WrightsClientState.libraryGlobal));
     }
 
@@ -1139,7 +1140,7 @@ public final class WrightsInput {
             String dimension = minecraft.level == null ? "" : Ids.of(minecraft.level.dimension()).toString();
             boolean armed = com.wrights.WrightsClientConfig.mirrorArmed(dimension);
             Vec3 at = hit == null ? Vec3.atCenterOf(pos).relative(face, 0.5D) : hit.getLocation();
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new BlueprintPayloads.MirrorPlace(
+            ToServer.send(new BlueprintPayloads.MirrorPlace(
                     pos,
                     face.get3DDataValue(),
                     at.x,
@@ -1202,7 +1203,7 @@ public final class WrightsInput {
             Players.tell(player, Component.translatable("message.wrights.no_undo_job"), true);
             return;
         }
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+        ToServer.send(
                 new BlueprintPayloads.JobControl(job.id(), BlueprintPayloads.JobControl.UNDO));
     }
 
@@ -1297,7 +1298,7 @@ public final class WrightsInput {
                 var op = event.getScrollDeltaY() > 0.0D
                         ? com.wrights.blueprint.BlueprintTransforms.Op.ROTATE
                         : com.wrights.blueprint.BlueprintTransforms.Op.ROTATE_CCW;
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                ToServer.send(
                         new BlueprintPayloads.TransformBlueprint(WrightsClientState.buildId, op.ordinal()));
                 event.setCanceled(true);
                 return;

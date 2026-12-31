@@ -11,6 +11,7 @@ import java.util.UUID;
 import com.wrights.WrightsMod;
 import com.wrights.job.WrightsGameTestsDryPort.Work;
 import com.wrights.job.WrightsGameTestsDryPort.Yard;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Nbt;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -192,7 +193,7 @@ public final class WrightsGameTestsJobSaves {
     }
 
     private static CompoundTag chunk(ServerLevel level, BlockPos pos) {
-        return level.getChunkSource().chunkMap.read(new ChunkPos(pos)).join().orElseThrow();
+        return level.getChunkSource().chunkMap.read(Chunks.at(pos)).join().orElseThrow();
     }
 
     private static BlockState onDisk(ServerLevel level, BlockPos pos) {

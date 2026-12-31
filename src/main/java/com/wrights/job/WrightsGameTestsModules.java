@@ -34,7 +34,9 @@ import com.wrights.drone.Wrightports;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.WrightportMenu;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -120,7 +122,7 @@ public final class WrightsGameTestsModules {
     }
 
     private static void fill(ServerPlayer player) {
-        for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
+        for (int slot = 0; slot < Players.items(player.getInventory()).size(); slot++) {
             player.getInventory().setItem(slot, new ItemStack(Items.DIRT, 64));
         }
     }
@@ -212,7 +214,7 @@ public final class WrightsGameTestsModules {
     private static void once(GameTestHelper helper, ServerPlayer player, Swarm swarm, String when) {
         var pos = helper.absolutePos(new net.minecraft.core.BlockPos(3, 1, 3));
         List<ItemStack> wrights = new java.util.ArrayList<>(swarm.units().stream().map(WrightItem::stack).toList());
-        List<ItemStack> loose = new java.util.ArrayList<>(player.getInventory().items);
+        List<ItemStack> loose = new java.util.ArrayList<>(Players.items(player.getInventory()));
         helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(6)).forEach(item -> loose.add(item.getItem()));
         for (ItemStack stack : loose) {
             if (stack.is(ModItems.WRIGHT.get())) {
@@ -236,7 +238,7 @@ public final class WrightsGameTestsModules {
         var level = helper.getLevel();
         var at = helper.absolutePos(new net.minecraft.core.BlockPos(0, 1, 0)).offset(4_000, 0, 0);
         var pos = new net.minecraft.core.BlockPos((at.getX() & ~15) + 8, at.getY(), (at.getZ() & ~15) + 8);
-        var chunk = new net.minecraft.world.level.ChunkPos(pos);
+        var chunk = Chunks.at(pos);
         level.getChunk(pos);
         level.setBlockAndUpdate(pos.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(pos, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
@@ -245,11 +247,11 @@ public final class WrightsGameTestsModules {
                 .flatMap(item -> Swarm.from(item.getItem()).units().stream()).filter(unit -> WrightModules.of(unit).equals(WrightModules.of(fitted(1)))).count();
         level.destroyBlock(pos, true);
         helper.assertTrue(seen.getAsInt() == 0, "The chunk is awake, so this shows nothing");
-        level.setChunkForced(chunk.x, chunk.z, true);
+        level.setChunkForced(Chunks.x(chunk), Chunks.z(chunk), true);
         helper.succeedWhen(() -> {
             helper.assertTrue(seen.getAsInt() == 1, "Seen: " + seen.getAsInt());
             level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(6)).forEach(net.minecraft.world.entity.Entity::discard);
-            level.setChunkForced(chunk.x, chunk.z, false);
+            level.setChunkForced(Chunks.x(chunk), Chunks.z(chunk), false);
         });
     }
 

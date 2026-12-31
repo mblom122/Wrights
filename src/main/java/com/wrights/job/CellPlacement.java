@@ -28,6 +28,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.drone.WrightTier;
 import com.wrights.entity.DroneEntity;
+import com.wrights.platform.Levels;
 import com.wrights.research.WorkLevels;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
@@ -700,7 +701,7 @@ public final class CellPlacement {
             }
         }
         try {
-            be.loadWithComponents(data, level.registryAccess());
+            Levels.load(be, data, level.registryAccess());
             be.setChanged();
         } catch (RuntimeException ignored) {
             // Bad or version-mismatched settings NBT must not break the place.

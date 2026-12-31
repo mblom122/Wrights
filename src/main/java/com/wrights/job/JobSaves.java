@@ -16,6 +16,7 @@ import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Nbt;
 
 import net.minecraft.core.BlockPos;
@@ -102,7 +103,7 @@ public final class JobSaves {
         LongOpenHashSet chunks = CHANGED.computeIfAbsent(server, each -> new LongOpenHashSet());
         int x = pos.getX() >> 4;
         int z = pos.getZ() >> 4;
-        chunks.add(ChunkPos.asLong(x, z));
+        chunks.add(Chunks.key(x, z));
         // At the edge the block beside it may have changed too: the other half of a chest, a fence, a door.
         int inX = pos.getX() & 15;
         int inZ = pos.getZ() & 15;
@@ -116,7 +117,7 @@ public final class JobSaves {
 
     private static void beside(ServerLevel level, LongOpenHashSet chunks, int x, int z) {
         if (level.hasChunk(x, z)) {
-            chunks.add(ChunkPos.asLong(x, z));
+            chunks.add(Chunks.key(x, z));
         }
     }
 
@@ -128,7 +129,7 @@ public final class JobSaves {
     @SubscribeEvent
     public static void onChunkSave(ChunkDataEvent.Save event) {
         if (event.getLevel() instanceof ServerLevel level && level.getServer().isSameThread()) {
-            long chunk = event.getChunk().getPos().toLong();
+            long chunk = Chunks.key(event.getChunk().getPos());
             for (Map<ServerLevel, LongOpenHashSet> each : List.of(CHANGED, NEEDED)) {
                 LongOpenHashSet chunks = each.get(level);
                 if (chunks != null) {

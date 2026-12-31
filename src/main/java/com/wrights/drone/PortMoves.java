@@ -13,6 +13,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Players;
 
 /** Wrights that move from one placed port to another of the same network. */
@@ -68,7 +69,7 @@ public final class PortMoves {
      * loaded, and not in a chunk that was only woken for a moment.
      */
     public static boolean runs(ServerLevel level, BlockPos pos) {
-        return level.getChunkSource().chunkMap.getDistanceManager().inEntityTickingRange(net.minecraft.world.level.ChunkPos.asLong(pos));
+        return level.getChunkSource().chunkMap.getDistanceManager().inEntityTickingRange(Chunks.key(pos));
     }
 
     /** Whether a wright can leave from there for a job: its chunk is loaded, and not only because it was woken for a moment. At the edge of what is loaded it flies instead of taking the portal. */

@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.blueprint.LayerAxis;
+import com.wrights.platform.client.Draw;
 import com.wrights.util.BlockFilters;
 
 public final class StructureGrid {
@@ -202,10 +203,10 @@ public final class StructureGrid {
             left = "W";
             right = "E";
         }
-        graphics.drawCenteredString(font, top, north, originY - 12, HoloStyle.TEXT);
-        graphics.drawCenteredString(font, bottom, north, originY + height + 3, HoloStyle.TEXT);
-        graphics.drawString(font, left, originX - 10, middle, HoloStyle.TEXT, false);
-        graphics.drawString(font, right, originX + width + 4, middle, HoloStyle.TEXT, false);
+        Draw.centered(graphics, font, top, north, originY - 12, HoloStyle.TEXT);
+        Draw.centered(graphics, font, bottom, north, originY + height + 3, HoloStyle.TEXT);
+        Draw.text(graphics, font, left, originX - 10, middle, HoloStyle.TEXT, false);
+        Draw.text(graphics, font, right, originX + width + 4, middle, HoloStyle.TEXT, false);
     }
 
     private int localV(int worldV) {

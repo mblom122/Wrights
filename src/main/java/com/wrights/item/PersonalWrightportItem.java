@@ -24,6 +24,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.drone.Wrightports;
 import com.wrights.energy.PortEnergy;
+import com.wrights.platform.Players;
 import com.wrights.util.Messages;
 
 import top.theillusivec4.curios.api.SlotContext;
@@ -56,7 +57,7 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
         if (player instanceof ServerPlayer server) {
             WrightportPlaces.Spot spot = hand == InteractionHand.OFF_HAND
                     ? new WrightportPlaces.Spot(WrightportPlaces.OFF, 0)
-                    : new WrightportPlaces.Spot(WrightportPlaces.MAIN, player.getInventory().selected);
+                    : new WrightportPlaces.Spot(WrightportPlaces.MAIN, Players.slot(player.getInventory()));
             PersonalHangars.open(server, spot);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());

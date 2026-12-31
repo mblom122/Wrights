@@ -43,6 +43,7 @@ import com.wrights.logistics.StackUpgrades;
 import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.menu.RoleChestMenu;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
@@ -252,7 +253,7 @@ public final class WrightsGameTestsStackUpgrade {
             throw new IllegalStateException(e);
         }
         var copy = place(helper, owner, AT.east(2), ChestRole.STORAGE, 0);
-        copy.loadWithComponents(read, level.registryAccess());
+        Levels.load(copy, read, level.registryAccess());
         helper.assertTrue(before.toString().equals(held(copy.inside()).toString()), "Saved " + before + " and loaded " + held(copy.inside()));
         helper.assertTrue(copy.upgrade().is(ModItems.stackUpgrade(4)) && copy.stacks() == 16, "The upgrade came back as " + copy.upgrade());
         helper.assertTrue(ItemStack.isSameItemSameComponents(copy.inside().getItem(53), named), "The name of the diamonds is gone");
@@ -266,11 +267,11 @@ public final class WrightsGameTestsStackUpgrade {
         ContainerHelper.saveAllItems(oldTag, old, level.registryAccess());
         Nbt.putUUID(oldTag, "placer", owner.getUUID());
         var loaded = place(helper, owner, AT.east(4), ChestRole.STORAGE, 0);
-        loaded.loadWithComponents(oldTag, level.registryAccess());
+        Levels.load(loaded, oldTag, level.registryAccess());
         helper.assertTrue(old.toString().equals(held(loaded.inside()).toString()) && loaded.upgrade().isEmpty() && loaded.stacks() == 1, "An old chest loaded as " + held(loaded.inside()));
         // And once saved in the new way it still is what it was.
         var again = place(helper, owner, AT.south(2), ChestRole.STORAGE, 0);
-        again.loadWithComponents(loaded.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
+        Levels.load(again, loaded.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
         helper.assertTrue(old.toString().equals(held(again.inside()).toString()), "An old chest saved anew loaded as " + held(again.inside()));
         for (var one : List.of(chest, copy, loaded, again)) {
             one.inside().clearContent();

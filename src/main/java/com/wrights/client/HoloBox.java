@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Draw;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -31,10 +32,10 @@ class HoloBox extends EditBox {
         HoloDraw draw = new HoloDraw(graphics);
         draw.framed(getX(), getY(), this.width, this.height, 3, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID,
                 isFocused() ? HoloStyle.CYAN : isHovered() ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
-        graphics.flush();
-        graphics.pose().pushPose();
-        graphics.pose().translate(PAD, (this.height - 8) / 2, 0F);
+        Draw.flush(graphics);
+        Draw.push(graphics);
+        Draw.move(graphics, PAD, (this.height - 8) / 2, 0F);
         super.renderWidget(graphics, mouseX, mouseY, partialTick);
-        graphics.pose().popPose();
+        Draw.pop(graphics);
     }
 }

@@ -13,12 +13,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 import com.wrights.WrightsMod;
 import com.wrights.logistics.OwnStorage;
 import com.wrights.logistics.PortStorage;
+import com.wrights.platform.Game;
 import com.wrights.tidy.InventoryTidy.Result;
 import com.wrights.tidy.InventoryTidy.Stay;
 import com.wrights.tidy.InventoryTidy.Trouble;
@@ -54,7 +54,7 @@ public final class TidyPayloads {
             context.enqueueWork(() -> TidyPort.looking(player, payload.now()));
         });
         registrar.playToClient(State.TYPE, State.STREAM_CODEC, (payload, context) -> {
-            if (FMLEnvironment.dist == Dist.CLIENT) {
+            if (Game.dist() == Dist.CLIENT) {
                 context.enqueueWork(() -> com.wrights.client.TidyState.hear(payload));
             }
         });

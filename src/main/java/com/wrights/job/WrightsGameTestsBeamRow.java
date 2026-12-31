@@ -29,6 +29,7 @@ import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.block.WrightportBlock;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.job.WrightsGameTestsBeamNet.Column;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamLinking;
@@ -328,12 +329,12 @@ public final class WrightsGameTestsBeamRow {
             BlockPos away = send.getBlockPos().offset(20_000, 0, 20_000);
             helper.assertTrue(!helper.getLevel().isLoaded(away), "The place far away is loaded");
             saved.putLongArray("From", new long[] {away.asLong()});
-            middle.loadWithComponents(saved, registries);
+            Levels.load(middle, saved, registries);
             BeamNets.pass(middle);
             helper.assertTrue(port.energyStorage().stored() == half + 10_000 && held(lab) == 0, "With the link before it away the port went to " + port.energyStorage().stored());
             // With none before it, it is the start of a row.
             saved.remove("From");
-            middle.loadWithComponents(saved, registries);
+            Levels.load(middle, saved, registries);
             BeamNets.pass(middle);
             helper.assertTrue(port.energyStorage().stored() == half && held(lab) == 10_000 && held(source) + send.carry() == MADE - 10_000, "At the start of a row the port holds " + port.energyStorage().stored());
         } finally {

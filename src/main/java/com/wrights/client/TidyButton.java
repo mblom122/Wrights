@@ -18,6 +18,7 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsMod;
 import com.wrights.drone.WrightportPlaces;
+import com.wrights.platform.client.Draw;
 
 /** The small button in the player's own inventory that opens the Tidy page of their Personal Wrightport. It shows while they wear or carry one. */
 final class TidyButton extends AbstractButton {
@@ -80,12 +81,12 @@ final class TidyButton extends AbstractButton {
         }
         boolean over = isHoveredOrFocused();
         graphics.fill(getX(), getY(), getX() + SIZE, getY() + SIZE, HoloStyle.PANEL_SOLID);
-        graphics.renderOutline(getX(), getY(), SIZE, SIZE, over ? HoloStyle.TEXT : HoloStyle.CYAN);
-        graphics.pose().pushPose();
-        graphics.pose().translate(getX() + 2F, getY() + 2F, 0F);
-        graphics.pose().scale(0.75F, 0.75F, 1F);
+        Draw.outline(graphics, getX(), getY(), SIZE, SIZE, over ? HoloStyle.TEXT : HoloStyle.CYAN);
+        Draw.push(graphics);
+        Draw.move(graphics, getX() + 2F, getY() + 2F, 0F);
+        Draw.scale(graphics, 0.75F, 0.75F, 1F);
         graphics.renderFakeItem(port, 0, 0);
-        graphics.pose().popPose();
+        Draw.pop(graphics);
     }
 
     @Override

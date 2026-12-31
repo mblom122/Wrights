@@ -29,6 +29,8 @@ import com.wrights.dig.DigMode;
 import com.wrights.job.WrightsGameTestsSurvey.Camp;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.ore.OreOrder.State;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
@@ -85,7 +87,7 @@ public final class WrightsGameTestsFullStorage {
 
         void bag(ItemStack stack) {
             for (int slot = 1; slot < 36; slot++) {
-                camp.player.getInventory().items.set(slot, stack.copy());
+                Players.items(camp.player.getInventory()).set(slot, stack.copy());
             }
         }
 
@@ -265,7 +267,7 @@ public final class WrightsGameTestsFullStorage {
         boolean[] off = {false};
         // It goes off between the look for room and the storing of the fourth block, which still stands then.
         Consumer<BlockDropsEvent> cuts = event -> {
-            if (!off[0] && new ChunkPos(event.getPos()).equals(site.camp.middle) && event.getState().is(Blocks.IRON_ORE) && site.dug() == 3) {
+            if (!off[0] && Chunks.at(event.getPos()).equals(site.camp.middle) && event.getState().is(Blocks.IRON_ORE) && site.dug() == 3) {
                 off[0] = true;
                 site.camp.level.setBlockAndUpdate(site.heart, Blocks.AIR.defaultBlockState());
             }

@@ -17,6 +17,7 @@ import com.wrights.client.ResearchMapLayout.Bounds;
 import com.wrights.drone.PortNetworks;
 import com.wrights.drone.WrightHomes;
 import com.wrights.network.PortPayloads.Spot;
+import com.wrights.platform.client.Draw;
 
 /**
  * The placed ports of one dimension from above: the chunks each of them covers, which are connected, and the player.
@@ -271,7 +272,7 @@ final class PortMap {
             draw.box(x - 3, y - 3, 6, 6, 3, 0xFFFFFFFF, 0xFFFFFFFF);
         }
         names(draw, chosen, over);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
     }
 
     private void frame(HoloDraw draw, Spot port, float wide, int color) {

@@ -34,6 +34,7 @@ import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageNets.Outcome;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Players;
 
 /**
  * Two players side by side, each with a port, chests and wrights of their own. Neither's wrights take from, fill or
@@ -82,7 +83,7 @@ public final class WrightsGameTestsTwoPlayers {
         var herPort = crewed(WrightsGameTestsStorage.port(helper, she), energy);
         level.setBlockAndUpdate(helper.absolutePos(HIS_PORT), ModBlocks.WRIGHTPORT.get().defaultBlockState());
         var hisPort = (WrightportBlockEntity) level.getBlockEntity(helper.absolutePos(HIS_PORT));
-        hisPort.assignOwner(he.getUUID(), he.getGameProfile().getName());
+        hisPort.assignOwner(he.getUUID(), Players.name(he.getGameProfile()));
         crewed(hisPort, energy);
         // Hers: a Dump chest with stone, raw iron and coal, and a Storage chest that takes anything.
         var herDump = tagged(helper, she, HER_DUMP, ChestRole.DUMP, null, herPort, new ItemStack(Items.COBBLESTONE, 20), new ItemStack(Items.RAW_IRON, 9), new ItemStack(Items.COAL, 8));

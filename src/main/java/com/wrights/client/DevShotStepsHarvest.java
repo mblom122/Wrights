@@ -168,7 +168,7 @@ final class DevShotStepsHarvest {
         level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
         level.setBlockAndUpdate(home.west(), Blocks.CHEST.defaultBlockState());
         if (level.getBlockEntity(home) instanceof WrightportBlockEntity port) {
-            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
             port.setSupplyChest(home.west());
             port.refundEnergy(100_000);
             port.setSwarm(Swarm.EMPTY.addUnit(new Loadout(3, 3, 3, 3), "Amber").addUnit(new Loadout(3, 3, 3, 3), "Violet"));

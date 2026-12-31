@@ -11,13 +11,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.drone.carry.CarryActions;
 import com.wrights.drone.carry.CarryLook;
 import com.wrights.drone.carry.CarryRules;
 import com.wrights.network.CarryPayloads;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 
 /** Carry on the controller: right-click lifts the aimed block, or sets the carried one down. Which of the two follows from what the wright has. */
 public final class CarryTool {
@@ -124,9 +124,9 @@ public final class CarryTool {
         } else if (now.refusal() != null) {
             Players.tell(player, now.refusal(), true);
         } else if (carrying()) {
-            PacketDistributor.sendToServer(new CarryPayloads.Drop(now.click(), now.face(), turns));
+            ToServer.send(new CarryPayloads.Drop(now.click(), now.face(), turns));
         } else {
-            PacketDistributor.sendToServer(new CarryPayloads.PickUp(now.click()));
+            ToServer.send(new CarryPayloads.PickUp(now.click()));
         }
     }
 }

@@ -35,7 +35,9 @@ import com.wrights.drone.Swarm;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Entities;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
@@ -72,7 +74,7 @@ public final class WrightsGameTestsHarvest {
             level.getChunkAt(bud);
             player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Harvester"));
             player.moveTo(bud.getX() + 0.5, bud.getY(), bud.getZ() + 4.5);
-            player.getInventory().items.set(player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+            Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             var ledger = ResearchLedger.get(level.getServer());
             for (ResearchNode node : List.of(ResearchNode.MINING, ResearchNode.KEEP_BLOCKS, ResearchNode.HARVEST)) {
                 ledger.finish(player.getUUID(), node);
@@ -165,9 +167,9 @@ public final class WrightsGameTestsHarvest {
             for (int i = 0; i < chest.getContainerSize(); i++) {
                 chest.setItem(i, full ? new ItemStack(Items.DIRT, 64) : ItemStack.EMPTY);
             }
-            var items = player.getInventory().items;
+            var items = Players.items(player.getInventory());
             for (int i = 0; i < items.size(); i++) {
-                if (i != player.getInventory().selected) {
+                if (i != Players.slot(player.getInventory())) {
                     items.set(i, full ? new ItemStack(Items.DIRT, 64) : ItemStack.EMPTY);
                 }
             }
@@ -240,7 +242,7 @@ public final class WrightsGameTestsHarvest {
         HarvestJobs.store(site.level, site.player, job, null, List.of(new ItemStack(Items.AMETHYST_SHARD, 4)));
         site.check(site.shards() == 0 && site.nothingOnTheGround(), "It found room where there is none");
         var access = site.level.registryAccess();
-        BuildJob loaded = BuildJob.load(job.save(access), BuiltInRegistries.BLOCK.asLookup(), access);
+        BuildJob loaded = BuildJob.load(job.save(access), Ids.lookup(BuiltInRegistries.BLOCK), access);
         site.check(loaded.harvestHeld().size() == 1 && loaded.harvestHeld().getFirst().getCount() == 4, "The shards were not saved");
         site.steps(when(() -> job.waitKind() == BuildJob.WAIT_FULL), then(() -> site.fill(false)),
                 when(() -> job.harvestHeld().isEmpty()), then(() -> site.check(site.shards() == 4, site.shards() + " shards")),
@@ -263,7 +265,7 @@ public final class WrightsGameTestsHarvest {
         site.steps(when(() -> before.resting() && before.harvested() == 1), then(() -> {
             var access = site.level.registryAccess();
             before.setHarvestCrew(1);
-            after[0] = BuildJob.load(before.save(access), BuiltInRegistries.BLOCK.asLookup(), access);
+            after[0] = BuildJob.load(before.save(access), Ids.lookup(BuiltInRegistries.BLOCK), access);
             site.check(after[0].resting() && after[0].harvested() == 1 && after[0].harvestCrew() == 1 && after[0].digMode() == DigMode.KEEP, "It is not the same");
             site.library.removeJob(before);
             site.library.putSchematic(new Schematic(before.schematicId(), MineLaunch.TITLE_HARVEST, 5, 5, 5, List.of(), before.min(), before.min().offset(4, 4, 4),
@@ -273,7 +275,7 @@ public final class WrightsGameTestsHarvest {
         }), when(() -> after[0].hasCrew()), then(() -> {
             // In the middle of the work too.
             var access = site.level.registryAccess();
-            BuildJob working = BuildJob.load(after[0].save(access), BuiltInRegistries.BLOCK.asLookup(), access);
+            BuildJob working = BuildJob.load(after[0].save(access), Ids.lookup(BuiltInRegistries.BLOCK), access);
             site.check(working.harvests() && !working.resting() && working.total() == 1 && working.crewUnits().size() == 1, "The work was lost");
         }), when(() -> after[0].resting() && after[0].harvested() == 2), then(() -> site.check(site.shards() == 8, site.shards() + " shards")));
     }
@@ -373,7 +375,7 @@ public final class WrightsGameTestsHarvest {
         site.check(site.jobs().size() == 2, "One far away did not become a job of its own");
         site.jobs().stream().filter(each -> each != job).forEach(each -> JobManager.stop(site.player, each));
         var access = site.level.registryAccess();
-        site.check(BuildJob.load(job.save(access), BuiltInRegistries.BLOCK.asLookup(), access).harvestAreas().size() == 2, "The blocks were not saved");
+        site.check(BuildJob.load(job.save(access), Ids.lookup(BuiltInRegistries.BLOCK), access).harvestAreas().size() == 2, "The blocks were not saved");
         var up = Blocks.AMETHYST_CLUSTER.defaultBlockState();
         site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
         site.level.setBlockAndUpdate(second.above(), up);
@@ -575,12 +577,12 @@ public final class WrightsGameTestsHarvest {
         site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
         var access = site.level.registryAccess();
         var saved = job.save(access);
-        BuildJob loaded = BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), access);
+        BuildJob loaded = BuildJob.load(saved, Ids.lookup(BuiltInRegistries.BLOCK), access);
         site.check(loaded.harvestName().equals("Geode") && loaded.harvestCorners() && loaded.paused() && loaded.harvestAreas().size() == 1, "It was not saved");
         // One from before harvests had names.
         saved.remove("harvestName");
         saved.remove("harvestCorners");
-        BuildJob old = BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), access);
+        BuildJob old = BuildJob.load(saved, Ids.lookup(BuiltInRegistries.BLOCK), access);
         HarvestJobs.nameOld(List.of(old));
         site.check(old.harvestName().equals("Harvest 1") && old.harvests() && !old.finished(), "An old one is called " + old.harvestName());
         long from = site.level.getGameTime();
@@ -597,8 +599,8 @@ public final class WrightsGameTestsHarvest {
         Site site = new Site(helper);
         BuildJob job = site.start();
         ServerPlayer other = FakePlayerFactory.get(site.level, new GameProfile(UUID.randomUUID(), "Neighbour"));
-        other.moveTo(site.player.position());
-        other.getInventory().items.set(other.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+        Entities.put(other, site.player.position());
+        Players.items(other.getInventory()).set(Players.slot(other.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
         for (ResearchNode node : List.of(ResearchNode.MINING, ResearchNode.KEEP_BLOCKS, ResearchNode.HARVEST)) {
             ResearchLedger.get(site.level.getServer()).finish(other.getUUID(), node);
         }
@@ -615,9 +617,9 @@ public final class WrightsGameTestsHarvest {
                 HarvestJobs.control(player, List.of(job.id()), action);
             }
             site.check(job.harvestName().equals("Harvest 1") && java.util.Arrays.equals(area, job.harvestAreas().getFirst()) && job.harvestCrew() == 0 && !job.paused() && !job.finished()
-                    && site.jobs().contains(job), player.getGameProfile().getName() + " changed it");
+                    && site.jobs().contains(job), Players.name(player.getGameProfile()) + " changed it");
         }
-        site.player.getInventory().items.set(site.player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+        Players.items(site.player.getInventory()).set(Players.slot(site.player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
         JobManager.stop(site.player, job);
         helper.succeed();
     }

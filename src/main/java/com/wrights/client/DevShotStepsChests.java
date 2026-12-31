@@ -36,8 +36,10 @@ import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -146,7 +148,7 @@ final class DevShotStepsChests {
         var bare = StorageNets.tag(player, level, empty, ChestRole.MACHINE, null);
         player.getInventory().add(new ItemStack(Items.RAW_COPPER, 6));
         player.getInventory().add(new ItemStack(Items.OAK_PLANKS, 6));
-        player.teleportTo(level, base.getX() - 1.5D, base.getY(), base.getZ() + 1.3D, 0.0F, 12.0F);
+        Players.teleport(player, level, base.getX() - 1.5D, base.getY(), base.getZ() + 1.3D, 0.0F, 12.0F);
         WrightsMod.LOGGER.info("QA machines: scene, the blast furnace tagged {}", bare.ok() ? "ok" : bare.outcome());
     }
 
@@ -204,7 +206,7 @@ final class DevShotStepsChests {
             case 9 -> StorageTool.use(StorageTool.aimed(minecraft));
             case 10 -> look(-1.5D, 7.3D, 22.0F);
             case 11 -> StorageTool.settings(CHESTS.get("metals"));
-            case 12 -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.StoragePayloads.SetFilter(
+            case 12 -> ToServer.send(new com.wrights.network.StoragePayloads.SetFilter(
                     CHESTS.get("metals"), ChestFilter.Mode.PICK, List.of(ResourceLocation.parse("minecraft:iron_ingot")), List.of()));
             case 13 -> {
                 minecraft.setScreen(null);
@@ -237,7 +239,7 @@ final class DevShotStepsChests {
         chest(player, "sand", 2, 3, ChestRole.STORAGE, ChestFilter.pick(List.of(ResourceLocation.parse("minecraft:sand")), List.of()), sand);
         player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, player.getMainHandItem().copy());
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        player.teleportTo(level, base.getX() + 0.5D, base.getY(), base.getZ() + 4.5D, 0.0F, 30.0F);
+        Players.teleport(player, level, base.getX() + 0.5D, base.getY(), base.getZ() + 4.5D, 0.0F, 30.0F);
         WrightsMod.LOGGER.info("QA chests: page scene, the chest that takes anything lost its tag: {}", gone.ok());
     }
 
@@ -398,7 +400,7 @@ final class DevShotStepsChests {
                 .forEach(net.minecraft.world.entity.Entity::discard);
         BlockPos home = base.offset(-3, 0, 3);
         level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
-        ((WrightportBlockEntity) level.getBlockEntity(home)).assignOwner(player.getUUID(), player.getGameProfile().getName());
+        ((WrightportBlockEntity) level.getBlockEntity(home)).assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         ChestRole[] roles = ChestRole.CHESTS.toArray(ChestRole[]::new);
         for (int i = 0; i < roles.length; i++) {
             BlockPos at = base.offset(i - 1, 0, 3);
@@ -411,7 +413,7 @@ final class DevShotStepsChests {
         }
         level.setBlockAndUpdate(base.offset(3, 0, 3), Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, net.minecraft.core.Direction.NORTH));
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
-        player.teleportTo(level, base.getX() + 0.5D, base.getY(), base.getZ() - 1.0D, 0.0F, 14.0F);
+        Players.teleport(player, level, base.getX() + 0.5D, base.getY(), base.getZ() - 1.0D, 0.0F, 14.0F);
     }
 
     /** The four chests by day and by night, from the front, close and from the side; then the locked row of roles and the quick settings. */
@@ -463,7 +465,7 @@ final class DevShotStepsChests {
                 .forEach(net.minecraft.world.entity.Entity::discard);
         BlockPos home = base.offset(-7, 0, 5);
         level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
-        ((WrightportBlockEntity) level.getBlockEntity(home)).assignOwner(player.getUUID(), player.getGameProfile().getName());
+        ((WrightportBlockEntity) level.getBlockEntity(home)).assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         var north = net.minecraft.core.Direction.NORTH;
         var chest = Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, north);
 
@@ -494,7 +496,7 @@ final class DevShotStepsChests {
         level.setBlockAndUpdate(plain, chest);
         fill(level, plain, new ItemStack(Items.DIRT, 9));
         CHESTS.put("untagged", plain);
-        player.teleportTo(level, base.getX() + 0.5D, base.getY(), base.getZ() - 2.0D, 0.0F, 8.0F);
+        Players.teleport(player, level, base.getX() + 0.5D, base.getY(), base.getZ() - 2.0D, 0.0F, 8.0F);
         WrightsMod.LOGGER.info("QA labels: scene at {}, {}, {}", base.getX(), base.getY(), base.getZ());
     }
 
@@ -531,7 +533,7 @@ final class DevShotStepsChests {
         }
         BlockPos home = base.offset(-7, 0, 5);
         level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
-        ((WrightportBlockEntity) level.getBlockEntity(home)).assignOwner(player.getUUID(), player.getGameProfile().getName());
+        ((WrightportBlockEntity) level.getBlockEntity(home)).assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         var north = net.minecraft.core.Direction.NORTH;
 
         BlockPos metals = base.offset(-2, 0, 3);
@@ -568,7 +570,7 @@ final class DevShotStepsChests {
         named(player, "dump", dump, ChestRole.DUMP, "Drop here", ChestLabel.DEFAULT);
 
         // Empty hands, so that a click on the chest opens it. The controller and a few items come after the sorting.
-        player.teleportTo(level, base.getX() + 1.5D, base.getY(), base.getZ() + 1.2D, 0.0F, 22.0F);
+        Players.teleport(player, level, base.getX() + 1.5D, base.getY(), base.getZ() + 1.2D, 0.0F, 22.0F);
         WrightsMod.LOGGER.info("QA rules: scene at {}, {}, {}", base.getX(), base.getY(), base.getZ());
     }
 
@@ -743,7 +745,7 @@ final class DevShotStepsChests {
         entry.putInt(com.wrights.block.RoleChestBlockEntity.COUNT, 300);
         entry.put(com.wrights.block.RoleChestBlockEntity.ITEM, item);
         Nbt.getList(saved, com.wrights.block.RoleChestBlockEntity.STORED, net.minecraft.nbt.Tag.TAG_COMPOUND).add(entry);
-        own.loadWithComponents(saved, level.registryAccess());
+        Levels.load(own, saved, level.registryAccess());
         WrightsMod.LOGGER.info("QA unreadable: the chest's unreadable slots are {}", Long.toBinaryString(own.unreadable()));
     }
 
@@ -1084,7 +1086,7 @@ final class DevShotStepsChests {
             case 20 -> tapPart("up/minecraft:coal");
             case 21 -> tapPart("flip/minecraft:coal");
             // Iron after all ingots: a rule that is never reached.
-            case 22 -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+            case 22 -> ToServer.send(
                     com.wrights.network.StoragePayloads.RuleEdit.add(metals, ChestFilter.Rule.take(ResourceLocation.parse("minecraft:iron_ingot"))));
             case 23 -> tapPart("rule/minecraft:iron_ingot");
             case 24 -> tapPart("drop/minecraft:coal");
@@ -1281,12 +1283,12 @@ final class DevShotStepsChests {
 
     /** Stands the player on the floor at a place counted from the scene's corner, turned and tilted as given. */
     private static void stand(double x, double z, float yaw, float pitch) {
-        DevShots.server((player, pos) -> player.teleportTo(Players.level(player), base.getX() + x, base.getY(), base.getZ() + z, yaw, pitch));
+        DevShots.server((player, pos) -> Players.teleport(player, Players.level(player), base.getX() + x, base.getY(), base.getZ() + z, yaw, pitch));
     }
 
     /** Stands the player on the floor at a place counted from the scene's corner, facing south. */
     static void look(double x, double z, float pitch) {
-        DevShots.server((player, pos) -> player.teleportTo(Players.level(player), base.getX() + x, base.getY(), base.getZ() + z, 0.0F, pitch));
+        DevShots.server((player, pos) -> Players.teleport(player, Players.level(player), base.getX() + x, base.getY(), base.getZ() + z, 0.0F, pitch));
     }
 
     private static void scene(ServerPlayer player, BlockPos pos) {
@@ -1315,7 +1317,7 @@ final class DevShotStepsChests {
         BlockPos home = base.offset(0, 0, 6);
         level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
         WrightportBlockEntity port = (WrightportBlockEntity) level.getBlockEntity(home);
-        port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+        port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         Swarm swarm = Swarm.EMPTY;
         swarm = swarm.addUnit(Loadout.SCOUT, "Ada").addUnit(Loadout.SCOUT, "Bo");
         Loadout ranger = new Loadout(WrightTier.RANGER, WrightTier.RANGER, WrightTier.RANGER, WrightTier.RANGER);
@@ -1340,7 +1342,7 @@ final class DevShotStepsChests {
             player.getInventory().add(new ItemStack(Items.COAL, 8));
             player.getInventory().add(new ItemStack(Items.COBBLESTONE, 8));
             // Near the dump chest first, looking a little up at the wrights that come for its items.
-            player.teleportTo(level, base.getX() - 3.5D, base.getY(), base.getZ() + 1.0D, 0.0F, -12.0F);
+            Players.teleport(player, level, base.getX() - 3.5D, base.getY(), base.getZ() + 1.0D, 0.0F, -12.0F);
             WrightsMod.LOGGER.info("QA chests: tagging scene at {}, {}, {}", base.getX(), base.getY(), base.getZ());
             return;
         }
@@ -1349,7 +1351,7 @@ final class DevShotStepsChests {
         for (BlockPos at : BlockPos.betweenClosed(stand.offset(-1, -1, -1), stand.offset(1, -1, 1))) {
             level.setBlockAndUpdate(at, Blocks.GLASS.defaultBlockState());
         }
-        player.teleportTo(level, stand.getX() + 0.5D, stand.getY(), stand.getZ() + 0.5D, 0.0F, 38.0F);
+        Players.teleport(player, level, stand.getX() + 0.5D, stand.getY(), stand.getZ() + 0.5D, 0.0F, 38.0F);
         WrightsMod.LOGGER.info("QA chests: scene at {}, {}, {}", base.getX(), base.getY(), base.getZ());
     }
 
@@ -1407,7 +1409,7 @@ final class DevShotStepsChests {
         }
         int energy = level.getBlockEntity(home.pos()) instanceof WrightportBlockEntity port ? port.energyStored() : -1;
         int held = 0;
-        for (ItemStack stack : player.getInventory().items) {
+        for (ItemStack stack : Players.items(player.getInventory())) {
             held += stack.getCount();
         }
         WrightsMod.LOGGER.info("QA chests: shot {} hauls {} carrying {} flyers {} jobs {} built {} energy {} player holds {} |{}",

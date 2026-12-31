@@ -31,6 +31,7 @@ import com.wrights.drone.PartSlot;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.AdvancedAssemblerMenu;
+import com.wrights.platform.Levels;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchLedger;
@@ -367,7 +368,7 @@ public final class WrightsGameTestsKeepStock {
             ItemStack would = from.extractItem(slot, 64, true);
             ItemStack got = from.extractItem(slot, 64, false);
             if (!ItemStack.matches(would, got)) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("Said " + would + " and gave " + got);
+                throw WrightsGameTestsHelp.wrong("Said " + would + " and gave " + got);
             }
             if (!got.isEmpty()) {
                 out.merge(got.getItem(), got.getCount(), Integer::sum);
@@ -450,7 +451,7 @@ public final class WrightsGameTestsKeepStock {
             tag.remove("Goals");
             tag.remove("Job");
             var old = assembler(helper, player);
-            old.loadWithComponents(tag, level.registryAccess());
+            Levels.load(old, tag, level.registryAccess());
             helper.assertTrue(old.kept(recipe(old, plating())).number() == 0, "An old world has a number");
             jobs(helper, old, 1);
             left(helper, old, Map.of(plating(), 6));

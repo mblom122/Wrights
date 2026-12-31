@@ -5,7 +5,6 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
@@ -13,6 +12,7 @@ import com.wrights.dig.DigMode;
 import com.wrights.energy.PortEnergy;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 
 /**
  * Shift+right-click in Mining: quick settings for the mode you are in. Pick a Dig or Ores mode, set its
@@ -72,7 +72,7 @@ public class MineTweakScreen extends QuickEditScreen {
                         new Option("hud.wrights.mine_ores_only_choice", !tunnel, () -> WrightsClientConfig.setOreTunnel(false)),
                         new Option("hud.wrights.mine_ores_tunnel_choice", tunnel, () -> WrightsClientConfig.setOreTunnel(true)));
                 buttons(new Action("menu.wrights.mine_ores_stop_all", true, "menu.wrights.mine_ores_stop_all_hint", () -> {
-                    PacketDistributor.sendToServer(new BlueprintPayloads.MineOresStop());
+                    ToServer.send(new BlueprintPayloads.MineOresStop());
                     this.minecraft.setScreen(null);
                 }));
             }

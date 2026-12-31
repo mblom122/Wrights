@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.item.WrightModuleItem;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.util.Messages;
 
@@ -31,7 +32,7 @@ public final class ModuleHand {
         // A copy, as the module may leave the hand.
         Component name = held.getHoverName().copy();
         return on(player, wright -> !wright.has(slot), true, "message.wrights.module_no_free", (home, unit) ->
-                WrightActions.putModule(player, home, unit.id(), slot, hand == InteractionHand.MAIN_HAND ? player.getInventory().selected : Inventory.SLOT_OFFHAND),
+                WrightActions.putModule(player, home, unit.id(), slot, hand == InteractionHand.MAIN_HAND ? Players.slot(player.getInventory()) : Inventory.SLOT_OFFHAND),
                 "message.wrights.module_fitted", name);
     }
 
@@ -56,7 +57,7 @@ public final class ModuleHand {
         ItemStack wright = held.copyWithCount(1);
         WrightModules.NONE.write(wright);
         // Counted as if none of it could join a stack.
-        long free = inventory.items.stream().filter(ItemStack::isEmpty).count();
+        long free = Players.items(inventory).stream().filter(ItemStack::isEmpty).count();
         if (free < out.size() + (held.getCount() > 1 ? 1 : 0)) {
             Messages.actionBar(player, WARN, "message.wrights.inv_no_space");
             return false;

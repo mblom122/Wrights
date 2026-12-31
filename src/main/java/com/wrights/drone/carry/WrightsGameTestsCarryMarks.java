@@ -12,7 +12,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -47,11 +46,13 @@ import com.wrights.drone.carry.CarryEntry.Phase;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.ModItems;
 import com.wrights.job.WrightsGameTestsCarry;
+import com.wrights.job.WrightsGameTestsHelp;
 import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
+import com.wrights.platform.Entities;
 import com.wrights.platform.Nbt;
 
 /** The storage tag of a carried chest: it goes along, and a stop at any moment neither loses it nor leaves a copy. */
@@ -84,7 +85,7 @@ public final class WrightsGameTestsCarryMarks {
     private static ServerPlayer start(GameTestHelper helper) {
         ServerPlayer player = WrightsGameTestsCarry.carrier(helper, ENERGY);
         helper.setBlock(PORT, ModBlocks.WRIGHTPORT.get());
-        ((WrightportBlockEntity) helper.getBlockEntity(PORT)).assignOwner(player.getUUID(), "Carry");
+        ((WrightportBlockEntity) WrightsGameTestsHelp.blockEntity(helper, PORT)).assignOwner(player.getUUID(), "Carry");
         chest(helper, AT);
         mark(helper, player, AT);
         return player;
@@ -92,7 +93,7 @@ public final class WrightsGameTestsCarryMarks {
 
     private static void chest(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, Blocks.CHEST);
-        ((Container) helper.getBlockEntity(pos)).setItem(3, new ItemStack(Items.DIAMOND, 7));
+        ((Container) WrightsGameTestsHelp.blockEntity(helper, pos)).setItem(3, new ItemStack(Items.DIAMOND, 7));
     }
 
     private static void mark(GameTestHelper helper, ServerPlayer owner, BlockPos pos) {
@@ -111,7 +112,7 @@ public final class WrightsGameTestsCarryMarks {
 
     private static CarryEntry entry(CarryLedger ledger, ServerPlayer player) {
         return ledger.entries().stream().filter(entry -> entry.owner().equals(player.getUUID())).findFirst()
-                .orElseThrow(() -> new GameTestAssertException("the list does not have it"));
+                .orElseThrow(() -> WrightsGameTestsHelp.wrong("the list does not have it"));
     }
 
     private static CarryLedger ledger(GameTestHelper helper) {
@@ -142,7 +143,7 @@ public final class WrightsGameTestsCarryMarks {
         helper.assertTrue(drop(helper, player, FLOOR).note() == null, "nothing to say");
         whole(helper, tag(helper, TO), player.getUUID(), at(helper, PORT));
         none(helper, AT);
-        helper.assertTrue(((Container) helper.getBlockEntity(TO)).getItem(3).getCount() == 7, "and its contents");
+        helper.assertTrue(((Container) WrightsGameTestsHelp.blockEntity(helper, TO)).getItem(3).getCount() == 7, "and its contents");
         // And back to where it stood, over the block below.
         helper.setBlock(AT.below(), Blocks.STONE);
         up(helper, player, TO);
@@ -167,7 +168,7 @@ public final class WrightsGameTestsCarryMarks {
         nether.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
         nether.setBlockAndUpdate(floor.above(), Blocks.AIR.defaultBlockState());
         var there = new FakePlayer(nether, new GameProfile(player.getUUID(), "Carry"));
-        there.moveTo(floor.above(2).getCenter());
+        Entities.put(there, floor.above(2).getCenter());
         there.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
         Result result = CarryActions.drop(there, floor, Direction.UP, 0);
         WrightsGameTestsCarry.done(helper, result);
@@ -194,7 +195,7 @@ public final class WrightsGameTestsCarryMarks {
         none(helper, AT);
         drop(helper, player, FLOOR);
         whole(helper, tag(helper, TO), player.getUUID(), at(helper, PORT));
-        helper.assertTrue(((Container) helper.getBlockEntity(TO)).getItem(3).getCount() == 7, "and its contents");
+        helper.assertTrue(((Container) WrightsGameTestsHelp.blockEntity(helper, TO)).getItem(3).getCount() == 7, "and its contents");
         helper.succeed();
     }
 
@@ -206,7 +207,7 @@ public final class WrightsGameTestsCarryMarks {
         // Either half: the one the tag is kept on, and the other.
         for (boolean first : new boolean[] {true, false}) {
             helper.setBlock(PORT, ModBlocks.WRIGHTPORT.get());
-            ((WrightportBlockEntity) helper.getBlockEntity(PORT)).assignOwner(player.getUUID(), "Carry");
+            ((WrightportBlockEntity) WrightsGameTestsHelp.blockEntity(helper, PORT)).assignOwner(player.getUUID(), "Carry");
             helper.setBlock(TO, Blocks.AIR);
             helper.setBlock(AT, chest.setValue(ChestBlock.TYPE, ChestType.LEFT));
             helper.setBlock(other, chest.setValue(ChestBlock.TYPE, ChestType.RIGHT));
@@ -235,12 +236,12 @@ public final class WrightsGameTestsCarryMarks {
     public static void ownChestsKeepRoleSettingsAndContents(GameTestHelper helper) {
         ServerPlayer player = WrightsGameTestsCarry.carrier(helper, ENERGY);
         helper.setBlock(PORT, ModBlocks.WRIGHTPORT.get());
-        ((WrightportBlockEntity) helper.getBlockEntity(PORT)).assignOwner(player.getUUID(), "Carry");
+        ((WrightportBlockEntity) WrightsGameTestsHelp.blockEntity(helper, PORT)).assignOwner(player.getUUID(), "Carry");
         for (ChestRole role : ChestRole.CHESTS) {
             var block = ModBlocks.roleChest(role).get();
             helper.setBlock(TO, Blocks.AIR);
             helper.setBlock(AT, block.defaultBlockState().setValue(com.wrights.block.RoleChestBlock.FACING, Direction.EAST));
-            var from = (com.wrights.block.RoleChestBlockEntity) helper.getBlockEntity(AT);
+            var from = (com.wrights.block.RoleChestBlockEntity) WrightsGameTestsHelp.blockEntity(helper, AT);
             for (int slot = 0; slot < from.inside().getContainerSize(); slot++) {
                 // With a Stack Upgrade IV in the chest: up to 972 in a slot, far more than a stack.
                 from.inside().setItem(slot, new ItemStack(Items.DIAMOND, (slot + 1) * 18));
@@ -256,7 +257,7 @@ public final class WrightsGameTestsCarryMarks {
             helper.assertBlockPresent(block, TO);
             ChestTag tag = tag(helper, TO);
             helper.assertTrue(new ChestTag(at(helper, TO), null, player.getUUID(), at(helper, PORT), role, filter, 4, "Box", false).equals(tag), role + ": the tag is " + tag);
-            var moved = (com.wrights.block.RoleChestBlockEntity) helper.getBlockEntity(TO);
+            var moved = (com.wrights.block.RoleChestBlockEntity) WrightsGameTestsHelp.blockEntity(helper, TO);
             Container to = moved.inside();
             for (int slot = 0; slot < to.getContainerSize(); slot++) {
                 helper.assertTrue(to.getItem(slot).is(Items.DIAMOND) && to.getItem(slot).getCount() == (slot + 1) * 18, role + " slot " + slot + ": " + to.getItem(slot));
@@ -313,7 +314,7 @@ public final class WrightsGameTestsCarryMarks {
         Result result = drop(helper, player, FLOOR);
         helper.assertTrue(result.note() != null && result.note().getContents() instanceof TranslatableContents text
                 && text.getKey().equals("message.wrights.carry_tag_lost"), "said: " + result.note());
-        helper.assertTrue(((Container) helper.getBlockEntity(TO)).getItem(3).getCount() == 7, "the chest stands with its contents");
+        helper.assertTrue(((Container) WrightsGameTestsHelp.blockEntity(helper, TO)).getItem(3).getCount() == 7, "the chest stands with its contents");
         none(helper, TO);
         helper.assertTrue(entry(ledger(helper), player).mark() == null, "and is not tried again after a stop");
         helper.succeed();

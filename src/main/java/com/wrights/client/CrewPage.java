@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.ToServer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -31,6 +32,7 @@ import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.BlueprintPayloads.JobLine;
 import com.wrights.network.CrewPayloads;
 import com.wrights.platform.Ids;
+import com.wrights.platform.client.Draw;
 
 /** Every wright and what it does now, who does which kind of job, and both in one table. */
 final class CrewPage implements MenuPage {
@@ -96,7 +98,7 @@ final class CrewPage implements MenuPage {
     }
 
     static CrewPage live(View view) {
-        return new CrewPage(net.neoforged.neoforge.network.PacketDistributor::sendToServer, PlanActions::carries).on(view, kind);
+        return new CrewPage(ToServer::send, PlanActions::carries).on(view, kind);
     }
 
     @Override
@@ -397,7 +399,7 @@ final class CrewPage implements MenuPage {
         JobLine job = wright.job();
         parts.add("model", new Area(270, 57, 62, 58), (draw, at, hover) -> {
             draw.platform(301, 102, 26, false, false);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             AgePage.wright(draw.graphics, Math.max(1, wright.tier()), 301, 87, 44, LightTexture.FULL_BRIGHT);
         });
         parts.name(new Area(336, 60, 114, 10), wright.name(), 1F, HoloStyle.TEXT).tip(wright.name());

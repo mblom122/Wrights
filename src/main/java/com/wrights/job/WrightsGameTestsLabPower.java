@@ -37,6 +37,7 @@ import com.wrights.block.WrightportBlock;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.ModItems;
 import com.wrights.menu.ResearchLabMenu;
+import com.wrights.platform.Levels;
 import com.wrights.power.BeamLinkBlock;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamMode;
@@ -72,7 +73,7 @@ public final class WrightsGameTestsLabPower {
     private static ResearchLabBlockEntity lab(GameTestHelper helper, BlockPos at, Block block, UUID owner) {
         helper.setBlock(at, Blocks.AIR);
         helper.setBlock(at, block);
-        ResearchLabBlockEntity lab = helper.getBlockEntity(at);
+        ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, at);
         lab.assignOwner(owner, "Researcher");
         return lab;
     }
@@ -272,7 +273,7 @@ public final class WrightsGameTestsLabPower {
             var registries = helper.getLevel().registryAccess();
             CompoundTag tag = lab.saveWithoutMetadata(registries);
             var back = new ResearchLabBlockEntity(lab.getBlockPos(), lab.getBlockState());
-            back.loadWithComponents(tag, registries);
+            Levels.load(back, tag, registries);
             helper.getLevel().setBlockEntity(back);
             helper.assertTrue(back.power().getEnergyStored() == 400 && back.sampleCount() == 2, "It came back with " + back.power().getEnergyStored() + " FE");
             tick(back, 200);
@@ -296,7 +297,7 @@ public final class WrightsGameTestsLabPower {
         CompoundTag tag = lab.saveWithoutMetadata(registries);
         helper.assertTrue(tag.contains("Energy"), "The charge is not saved");
         tag.remove("Energy");
-        lab.loadWithComponents(tag, registries);
+        Levels.load(lab, tag, registries);
         tick(lab, 50);
         helper.assertTrue(lab.power().getEnergyStored() == 0 && lab.sampleCount() == 5 && shown(lab).dark(), "The old lab: " + shown(lab));
         lab.power().set(20 * (sample() - 100));
@@ -415,7 +416,7 @@ public final class WrightsGameTestsLabPower {
 
     private static CoalGeneratorBlockEntity generator(GameTestHelper helper, BlockPos at, int energy) {
         helper.setBlock(at, ModBlocks.COAL_GENERATOR.get());
-        CoalGeneratorBlockEntity generator = helper.getBlockEntity(at);
+        CoalGeneratorBlockEntity generator = WrightsGameTestsHelp.blockEntity(helper, at);
         generator.buffer().add(energy);
         return generator;
     }
@@ -477,7 +478,7 @@ public final class WrightsGameTestsLabPower {
 
     private static BeamLinkBlockEntity link(GameTestHelper helper, BlockPos at, BeamMode mode, ServerPlayer owner) {
         helper.setBlock(at, ModBlocks.BEAM_LINK.get().defaultBlockState().setValue(BeamLinkBlock.FACING, Direction.NORTH).setValue(BeamLinkBlock.MODE, mode));
-        BeamLinkBlockEntity link = helper.getBlockEntity(at);
+        BeamLinkBlockEntity link = WrightsGameTestsHelp.blockEntity(helper, at);
         link.claim(owner);
         return link;
     }

@@ -9,12 +9,12 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 import com.wrights.WrightsMod;
 import com.wrights.logistics.OwnedCounts;
 import com.wrights.logistics.StorageBoard;
+import com.wrights.platform.Game;
 
 /** How many of each item the player has stored, asked when a list to pick an item from opens. */
 public final class OwnedPayloads {
@@ -67,7 +67,7 @@ public final class OwnedPayloads {
     static void register(PayloadRegistrar registrar) {
         registrar.playToServer(Ask.TYPE, Ask.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> OwnedCounts.ask((ServerPlayer) context.player())));
         registrar.playToClient(Stored.TYPE, Stored.STREAM_CODEC, (payload, context) -> {
-            if (FMLEnvironment.dist == Dist.CLIENT) {
+            if (Game.dist() == Dist.CLIENT) {
                 context.enqueueWork(() -> com.wrights.client.PickOrder.hear(payload));
             }
         });

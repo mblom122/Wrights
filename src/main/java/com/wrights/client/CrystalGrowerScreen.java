@@ -21,6 +21,7 @@ import com.wrights.block.GrowerPrice;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.item.ModItems;
 import com.wrights.menu.CrystalGrowerMenu;
+import com.wrights.platform.client.Draw;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchCrafting;
 
@@ -54,7 +55,7 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         HoloDraw draw = new HoloDraw(graphics);
         draw.framed(leftPos, topPos, imageWidth, imageHeight, 4, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
-        graphics.flush();
+        Draw.flush(graphics);
         for (Slot slot : menu.slots) {
             if (!slot.isActive()) {
                 continue;
@@ -62,10 +63,10 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
             draw.framed(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18, 1, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM,
                     menu.isCrystalSlot(slot) ? HoloStyle.CYAN : HoloStyle.INNER_EDGE);
         }
-        graphics.flush();
+        Draw.flush(graphics);
         draw.text(title, leftPos + 9, topPos + 8, imageWidth - 18, 1F, HoloStyle.TEXT);
         crystal(draw);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     /** What a crystal is made of stands out in the player's inventory; everything else there is faded. */
@@ -78,11 +79,11 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
         }
         super.renderSlot(graphics, slot);
         if (!own && !uses) {
-            graphics.pose().pushPose();
+            Draw.push(graphics);
             // Over the item and its count, under a carried stack.
-            graphics.pose().translate(0F, 0F, 320F);
+            Draw.move(graphics, 0F, 0F, 320F);
             graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, 0xB00A0C14);
-            graphics.pose().popPose();
+            Draw.pop(graphics);
         }
     }
 
@@ -113,17 +114,17 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
             float x = leftPos + slot.x;
             float y = topPos + slot.y;
             draw.item(result ? new ItemStack(ModItems.RESONANCE_CRYSTAL.get()) : new ItemStack(CrystalGrowth.INGREDIENTS.get(i).item().get()), x + 8, y + 8, 16);
-            draw.graphics.flush();
-            draw.graphics.pose().pushPose();
-            draw.graphics.pose().translate(0F, 0F, OVER_ITEMS);
+            Draw.flush(draw.graphics);
+            Draw.push(draw.graphics);
+            Draw.move(draw.graphics, 0F, 0F, OVER_ITEMS);
             draw.rect(x, y, 16, 16, 0xA80A0C14);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             if (!result) {
                 Component need = Component.literal(String.valueOf(CrystalGrowth.INGREDIENTS.get(i).count()));
                 draw.text(need, x + 17 - draw.font.width(need), y + 9, 16, 1F, HoloStyle.TEXT);
             }
-            draw.graphics.flush();
-            draw.graphics.pose().popPose();
+            Draw.flush(draw.graphics);
+            Draw.pop(draw.graphics);
         }
         CrystalGrowth.State state = menu.crystalState();
         boolean growing = state == CrystalGrowth.State.GROWING;
@@ -133,7 +134,7 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
         float y = at.y();
         draw.centered(Component.literal(WrightsHud.clock(menu.crystalSeconds())), from + room / 2, y, room, 1F, growing ? HoloStyle.TEXT : HoloStyle.MUTED);
         draw.bar(from, y + 10, room, 6, 10, menu.crystalProgress(), growing ? HoloStyle.CYAN : WARNING);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         float lineY = y + 21F;
         for (var line : draw.font.getSplitter().splitLines(says(state), (int) ((imageWidth - 18) / 0.8F), Style.EMPTY)) {
             draw.text(Component.literal(line.getString()), leftPos + 9, lineY, imageWidth - 18, 0.8F, growing ? HoloStyle.LIGHT_CYAN : WARNING);

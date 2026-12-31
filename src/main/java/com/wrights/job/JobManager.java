@@ -48,6 +48,7 @@ import com.wrights.entity.DroneEntity;
 import com.wrights.item.ControllerData;
 import com.wrights.item.ControllerItem;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.research.WorkLevels;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
@@ -410,7 +411,7 @@ public final class JobManager {
         }
         level.getChunk(chest.getX() >> 4, chest.getZ() >> 4);
         BlockPos spot = standNearSupply(level, chest);
-        player.teleportTo(level, spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, player.getYRot(), player.getXRot());
+        Players.teleport(player, level, spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, player.getYRot(), player.getXRot());
         Messages.actionBar(player, "message.wrights.visited", spot.getX(), spot.getY(), spot.getZ());
     }
 
@@ -620,7 +621,7 @@ public final class JobManager {
             Messages.actionBar(player, "message.wrights.visit_blocked");
             return;
         }
-        player.teleportTo(level, spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, player.getYRot(), player.getXRot());
+        Players.teleport(player, level, spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, player.getYRot(), player.getXRot());
         Messages.actionBar(player, "message.wrights.visited", spot.getX(), spot.getY(), spot.getZ());
     }
 

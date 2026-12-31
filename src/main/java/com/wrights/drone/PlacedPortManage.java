@@ -11,6 +11,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Players;
 import com.wrights.util.Messages;
 
@@ -66,7 +67,7 @@ public final class PlacedPortManage {
      */
     @javax.annotation.Nullable
     public static WrightportBlockEntity inSight(ServerPlayer player, BlockPos pos) {
-        return player.getChunkTrackingView().contains(new net.minecraft.world.level.ChunkPos(pos)) ? PortMoves.port(Players.level(player), player.getUUID(), pos) : null;
+        return player.getChunkTrackingView().contains(Chunks.at(pos)) ? PortMoves.port(Players.level(player), player.getUUID(), pos) : null;
     }
 
     /** Opens the screen of that port of the player's from afar, or says why not. */
@@ -76,7 +77,7 @@ public final class PlacedPortManage {
         }
         WrightportBlockEntity port = inSight(player, pos);
         if (port == null) {
-            Messages.actionBar(player, player.getChunkTrackingView().contains(new net.minecraft.world.level.ChunkPos(pos)) ? "message.wrights.placed_missing" : "menu.wrights.port_map_open_far");
+            Messages.actionBar(player, player.getChunkTrackingView().contains(Chunks.at(pos)) ? "message.wrights.placed_missing" : "menu.wrights.port_map_open_far");
             sync(player);
             return;
         }
@@ -118,7 +119,7 @@ public final class PlacedPortManage {
             return;
         }
         if (port.owner() == null) {
-            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         }
         if (action == HangarOps.SEND) {
             AssemblyTransfers.sendBay(player, CraftDeliveries.Hangar.placed(port.owner(), port.getLevel().dimension(), pos), unit);
@@ -146,7 +147,7 @@ public final class PlacedPortManage {
             return;
         }
         if (port.owner() == null) {
-            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         }
         Swarm swarm = port.swarm();
         int[] home = HangarOps.isAdd(action) ? units : HangarOps.homeUnits(player, swarm, units);
@@ -176,7 +177,7 @@ public final class PlacedPortManage {
             return;
         }
         if (port.owner() == null) {
-            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         }
         Swarm next = HangarOps.rename(player, port.swarm(), unit, name);
         if (next == port.swarm()) {
@@ -211,7 +212,7 @@ public final class PlacedPortManage {
             return;
         }
         if (port.owner() == null) {
-            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         }
         port.setLabel(name);
         sync(player);
@@ -239,7 +240,7 @@ public final class PlacedPortManage {
             Messages.actionBar(player, "message.wrights.visit_blocked");
             return;
         }
-        player.teleportTo(level, spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, player.getYRot(), player.getXRot());
+        Players.teleport(player, level, spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, player.getYRot(), player.getXRot());
         Messages.actionBar(player, "message.wrights.visited", spot.getX(), spot.getY(), spot.getZ());
     }
 

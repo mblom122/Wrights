@@ -22,13 +22,14 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsMod;
 import com.wrights.item.WrightportBlockItem;
 import com.wrights.network.PortPayloads;
 import com.wrights.network.PortPayloads.Spot;
 import com.wrights.platform.Ids;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 /** While the player holds a Wrightport: where it would stand, how far it would reach and which ports it would connect to. */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID, value = Dist.CLIENT)
@@ -101,7 +102,7 @@ public final class PortPlacing {
         }
         if (--wait <= 0) {
             wait = ASK_TICKS;
-            PacketDistributor.sendToServer(new PortPayloads.MapAsk());
+            ToServer.send(new PortPayloads.MapAsk());
         }
         BlockPos pos = spot(game, hand);
         if (pos == null) {
@@ -163,6 +164,6 @@ public final class PortPlacing {
         int x = (graphics.guiWidth() - wide) / 2;
         int y = graphics.guiHeight() / 2 + 14;
         graphics.fill(x - 5, y - 3, x + wide + 5, y + 11, 0xC0101822);
-        graphics.drawString(game.font, text, x, y, plan.connects().isEmpty() ? HoloStyle.MUTED : HoloStyle.LIGHT_CYAN, false);
+        Draw.text(graphics, game.font, text, x, y, plan.connects().isEmpty() ? HoloStyle.MUTED : HoloStyle.LIGHT_CYAN, false);
     }
 }

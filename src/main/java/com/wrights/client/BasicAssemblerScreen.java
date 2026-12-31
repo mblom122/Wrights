@@ -20,6 +20,7 @@ import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.BasicAssemblerMenu;
+import com.wrights.platform.client.Draw;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchCrafting;
@@ -117,7 +118,7 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
         }
         if (menu.makePage()) {
             makePage(graphics, draw, mouseX, mouseY);
-            graphics.flush();
+            Draw.flush(graphics);
             return;
         }
         label(draw, "wright", BasicAssemblerMenu.WRIGHT_X, BasicAssemblerMenu.TOP_Y - 9);
@@ -132,7 +133,7 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
 
         draw.lock(leftPos + 14, topPos + 127);
         draw.text(text("later"), leftPos + 25, topPos + 128, imageWidth - 40, 0.75F, HoloStyle.MUTED);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     private void label(HoloDraw draw, String key, int x, int y) {
@@ -146,10 +147,10 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
 
     private void ghost(GuiGraphics graphics, ItemStack stack, int x, int y) {
         graphics.renderFakeItem(stack, x, y);
-        graphics.pose().pushPose();
-        graphics.pose().translate(0F, 0F, 200F);
+        Draw.push(graphics);
+        Draw.move(graphics, 0F, 0F, 200F);
         graphics.fill(x, y, x + 16, y + 16, 0xB00A0C14);
-        graphics.pose().popPose();
+        Draw.pop(graphics);
     }
 
     /** Under each part slot, how many it has of how many it takes; in an empty one, the part it wants. */
@@ -207,7 +208,7 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
         if (working) {
             draw.rect(x + 3, y + 3, (BUTTON_W - 6) * menu.progress(), BUTTON_H - 6, HoloStyle.ON_FILL);
             draw.rect(x + 3, y + BUTTON_H - 5, (BUTTON_W - 6) * menu.progress(), 2, HoloStyle.CYAN);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
         }
         draw.centered(text(working ? "stop" : "start"), x + BUTTON_W / 2F, y + 5, BUTTON_W - 10, 1F, usable ? HoloStyle.TEXT : HoloStyle.MUTED);
     }
@@ -242,7 +243,7 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
         scroll = Math.clamp(scroll, 0, Math.max(0, shelf.height() - SHELF_H));
         boolean rolls = shelf.height() > SHELF_H;
         if (rolls) {
-            graphics.flush();
+            Draw.flush(graphics);
             clip(graphics, leftPos + SHELF_X, topPos + SHELF_Y, SHELF_W + 2, SHELF_H);
         }
         float left = leftPos + SHELF_X;
@@ -256,7 +257,7 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
             recipeTile(draw, recipe.makes(), left + cell.x(), top + cell.y(), recipe == chosen, cell.equals(over), missing(recipe) != null, menu.finished(cell.recipe()));
         }
         if (rolls) {
-            graphics.flush();
+            Draw.flush(graphics);
             graphics.disableScissor();
         }
         if (chosen == null) {
@@ -266,11 +267,11 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
         draw.halo(middle, topPos + PICTURE_Y, PICTURE * 0.8F, HoloStyle.CYAN, overPicture(mouseX, mouseY) && finished() > 0 ? 0.9F : 0.5F);
         draw.item(chosen.makes(), middle, topPos + PICTURE_Y, PICTURE);
         if (finished() > 0) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(0F, 0F, 200F);
+            Draw.push(graphics);
+            Draw.move(graphics, 0F, 0F, 200F);
             draw.text(Component.literal(String.valueOf(finished())), middle + 8, topPos + PICTURE_Y + 5, 24, 1F, HoloStyle.TEXT);
-            graphics.flush();
-            graphics.pose().popPose();
+            Draw.flush(graphics);
+            Draw.pop(graphics);
         }
         int count = chosen.makes().getCount();
         Component name = chosen.makes().getHoverName().plainCopy();

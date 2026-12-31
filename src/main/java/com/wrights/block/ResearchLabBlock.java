@@ -1,5 +1,6 @@
 package com.wrights.block;
 
+import com.wrights.platform.Players;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -153,7 +154,7 @@ public class ResearchLabBlock extends BaseEntityBlock {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (placer instanceof Player player && level.getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
-            lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            lab.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         }
     }
 
@@ -162,7 +163,7 @@ public class ResearchLabBlock extends BaseEntityBlock {
         if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
             if (lab.owner() == null) {
                 // Placed by a machine or a command: it works for the first player to open it.
-                lab.assignOwner(server.getUUID(), server.getGameProfile().getName());
+                lab.assignOwner(server.getUUID(), Players.name(server.getGameProfile()));
             }
             var opened = server.openMenu(lab);
             // Not for a machine that clicks: it opens no screen.

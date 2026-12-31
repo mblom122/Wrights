@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import com.wrights.logistics.OwnStorage;
 import com.wrights.logistics.OwnStorage.Stop;
 import com.wrights.logistics.SafeGive;
+import com.wrights.platform.Players;
 import com.wrights.tidy.InventoryTidy.Trouble;
 import com.wrights.tidy.TidyTrip.Load;
 import com.wrights.tidy.TidyTrip.Step;
@@ -49,11 +50,11 @@ final class TidyWork {
         List<Load> takes = List.copyOf(trip.takes);
         trip.takes.clear();
         for (Load load : takes) {
-            ItemStack there = bag.items.get(load.slot());
+            ItemStack there = Players.items(bag).get(load.slot());
             int count = !ItemStack.isSameItemSameComponents(there, load.stack()) ? 0
                     : Math.min(load.stack().getCount(), InventoryTidy.leaves(bag, rules, load.slot(), load.picked()));
             if (count > 0) {
-                trip.away.add(load.with(InventoryTidy.take(bag.items, load.slot(), count)));
+                trip.away.add(load.with(InventoryTidy.take(Players.items(bag), load.slot(), count)));
             }
         }
         changed();
@@ -84,7 +85,7 @@ final class TidyWork {
             int slot = i < 0 ? load.slot() : i;
             int count = Math.min(rest.getCount(), InventoryTidy.lacks(bag, rules, slot, rest, i < 0 && load.picked()));
             if (count > 0) {
-                InventoryTidy.add(bag.items, slot, rest.split(count));
+                InventoryTidy.add(Players.items(bag), slot, rest.split(count));
             }
         }
         return rest;
@@ -96,10 +97,10 @@ final class TidyWork {
         loads.clear();
         for (Load load : all) {
             ItemStack rest = load.stack();
-            ItemStack there = bag.items.get(load.slot());
+            ItemStack there = Players.items(bag).get(load.slot());
             int room = there.isEmpty() ? rest.getMaxStackSize() : ItemStack.isSameItemSameComponents(there, rest) ? Math.max(0, there.getMaxStackSize() - there.getCount()) : 0;
             if (room > 0) {
-                InventoryTidy.add(bag.items, load.slot(), rest.split(Math.min(room, rest.getCount())));
+                InventoryTidy.add(Players.items(bag), load.slot(), rest.split(Math.min(room, rest.getCount())));
             }
             ItemStack left = SafeGive.give(player, rest);
             if (!left.isEmpty()) {

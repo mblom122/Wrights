@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Draw;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -100,8 +101,8 @@ public abstract class PixelContainerScreen<T extends AbstractContainerMenu> exte
         draw.framed(x, y, size, size, 2, chosen ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID, chosen ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID,
                 chosen ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
         draw.item(makes, x + size / 2F, y + size / 2F, size - 3);
-        draw.graphics.pose().pushPose();
-        draw.graphics.pose().translate(0F, 0F, 200F);
+        Draw.push(draw.graphics);
+        Draw.move(draw.graphics, 0F, 0F, 200F);
         if (locked) {
             draw.rect(x + 1, y + 1, size - 2, size - 2, 0xC80A0C14);
             draw.lock(x + 4.5F, y + 5);
@@ -109,8 +110,8 @@ public abstract class PixelContainerScreen<T extends AbstractContainerMenu> exte
             Component count = Component.literal(String.valueOf(number));
             draw.text(count, x + size - 1 - Math.min(size - 2, draw.font.width(count) * 0.6F), y + size - 7, size - 2, 0.6F, color);
         }
-        draw.graphics.flush();
-        draw.graphics.pose().popPose();
+        Draw.flush(draw.graphics);
+        Draw.pop(draw.graphics);
     }
 
     protected void click() {

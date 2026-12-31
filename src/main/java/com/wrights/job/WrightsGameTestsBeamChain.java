@@ -36,6 +36,8 @@ import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.item.ModItems;
 import com.wrights.job.WrightsGameTestsBeamNet.Column;
 import com.wrights.network.BeamPayloads;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Levels;
 import com.wrights.power.BeamLinkBlock;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamLinking;
@@ -232,7 +234,7 @@ public final class WrightsGameTestsBeamChain {
                         "The first says " + first.rate() + " with " + first.rateOn() + " sent on, and the third " + rig.link(3).rate());
                 var registries = helper.getLevel().registryAccess();
                 var shown = new BeamLinkBlockEntity(first.getBlockPos(), first.getBlockState());
-                shown.loadWithComponents(first.getUpdateTag(registries), registries);
+                Levels.load(shown, first.getUpdateTag(registries), registries);
                 helper.assertTrue(shown.targets().equals(first.targets()) && shown.live(rig.at(3)) && !shown.live(rig.at(2)), "The client is not told of its beams");
             });
             column.clear();
@@ -444,12 +446,12 @@ public final class WrightsGameTestsBeamChain {
         var owner = stronger(player(helper, ResearchNode.BEAM_LINKS));
         ServerLevel level = helper.getLevel();
         ChunkPos near = new ChunkPos(-300, -340);
-        ChunkPos far = new ChunkPos(near.x + 3, near.z);
+        ChunkPos far = new ChunkPos(Chunks.x(near) + 3, Chunks.z(near));
         BlockPos generatorAt = new BlockPos(near.getMaxBlockX(), 100, near.getMinBlockZ() + 8);
         // Machine 1 and 3 beside the generator, machine 2 in the far chunk.
         BlockPos[] spots = {generatorAt.west(3), new BlockPos(far.getMinBlockX(), 100, near.getMinBlockZ() + 8), generatorAt.west(6)};
-        level.setChunkForced(near.x, near.z, true);
-        level.setChunkForced(far.x, far.z, true);
+        level.setChunkForced(Chunks.x(near), Chunks.z(near), true);
+        level.setChunkForced(Chunks.x(far), Chunks.z(far), true);
         level.setBlockAndUpdate(generatorAt, ModBlocks.COAL_GENERATOR.get().defaultBlockState());
         var source = (CoalGeneratorBlockEntity) level.getBlockEntity(generatorAt);
         BlockState up = ModBlocks.BEAM_LINK.get().defaultBlockState().setValue(BeamLinkBlock.FACING, Direction.UP);
@@ -467,15 +469,15 @@ public final class WrightsGameTestsBeamChain {
         first.connect(spots[1].above());
         ((BeamLinkBlockEntity) level.getBlockEntity(spots[1].above())).connect(spots[2].above());
         Runnable clear = () -> {
-            level.setChunkForced(far.x, far.z, true);
+            level.setChunkForced(Chunks.x(far), Chunks.z(far), true);
             for (BlockPos at : List.of(generatorAt, spots[0], spots[1], spots[2])) {
                 level.setBlock(at.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
-            level.setChunkForced(near.x, near.z, false);
-            level.setChunkForced(far.x, far.z, false);
+            level.setChunkForced(Chunks.x(near), Chunks.z(near), false);
+            level.setChunkForced(Chunks.x(far), Chunks.z(far), false);
         };
-        level.setChunkForced(far.x, far.z, false);
+        level.setChunkForced(Chunks.x(far), Chunks.z(far), false);
         // 0: the far chunk is on its way out. 1: it is gone, and the ring is joined. 2: it is on its way back. 3: it is back.
         int[] stage = new int[1];
         int[] since = new int[1];
@@ -495,12 +497,12 @@ public final class WrightsGameTestsBeamChain {
                     case 1 -> {
                         if (since[0] == 5) {
                             helper.assertTrue(BeamNets.size(send) == 3, "With the third there are " + BeamNets.size(send));
-                            level.setChunkForced(far.x, far.z, true);
+                            level.setChunkForced(Chunks.x(far), Chunks.z(far), true);
                             stage[0] = 2;
                         }
                     }
                     case 2 -> {
-                        if (level.isLoaded(spots[1]) && level.shouldTickBlocksAt(ChunkPos.asLong(spots[1])) && BeamNets.size(send) == 4) {
+                        if (level.isLoaded(spots[1]) && level.shouldTickBlocksAt(Chunks.key(spots[1])) && BeamNets.size(send) == 4) {
                             ResearchLabBlockEntity[] machines = new ResearchLabBlockEntity[3];
                             for (int i = 0; i < 3; i++) {
                                 machines[i] = (ResearchLabBlockEntity) level.getBlockEntity(spots[i]);

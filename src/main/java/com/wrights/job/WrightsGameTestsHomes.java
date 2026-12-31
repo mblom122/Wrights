@@ -38,6 +38,8 @@ import com.wrights.item.WrightItem;
 import com.wrights.job.WrightsGameTestsDryPort.Check;
 import com.wrights.job.WrightsGameTestsDryPort.Work;
 import com.wrights.job.WrightsGameTestsDryPort.Yard;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -331,7 +333,7 @@ public final class WrightsGameTestsHomes {
         BlockPos one = helper.absolutePos(new BlockPos(1, 1, 1));
         // Another test may stand there: this is well above it, and its land stays awake afterwards.
         BlockPos two = one.offset(32, 40, 0);
-        boolean awake = level.getForcedChunks().contains(net.minecraft.world.level.ChunkPos.asLong(two));
+        boolean awake = level.getForcedChunks().contains(Chunks.key(two));
         level.setChunkForced(two.getX() >> 4, two.getZ() >> 4, true);
         level.getChunk(two);
         List<WrightportBlockEntity> ports = new ArrayList<>();
@@ -353,12 +355,12 @@ public final class WrightsGameTestsHomes {
 
     private static Swarm saved(ServerLevel level, BlockPos port) {
         HolderLookup.Provider registries = level.registryAccess();
-        CompoundTag chunk = level.getChunkSource().chunkMap.read(new ChunkPos(port)).join().orElseGet(CompoundTag::new);
+        CompoundTag chunk = level.getChunkSource().chunkMap.read(Chunks.at(port)).join().orElseGet(CompoundTag::new);
         for (Tag each : Nbt.getList(chunk, "block_entities", Tag.TAG_COMPOUND)) {
             CompoundTag tag = (CompoundTag) each;
             if (Nbt.getInt(tag, "x") == port.getX() && Nbt.getInt(tag, "y") == port.getY() && Nbt.getInt(tag, "z") == port.getZ()) {
                 var read = new WrightportBlockEntity(port, ModBlocks.WRIGHTPORT.get().defaultBlockState());
-                read.loadWithComponents(tag, registries);
+                Levels.load(read, tag, registries);
                 return read.swarm();
             }
         }

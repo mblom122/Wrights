@@ -16,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.platform.client.Draw;
 import com.wrights.sound.ModSounds;
 
 /**
@@ -273,16 +274,16 @@ public final class MenuFrame extends Screen implements JeiPreview {
         double y = layout.toCanvasY(mouseY);
         parts.mouse(x, y);
         list();
-        graphics.pose().pushPose();
-        graphics.pose().translate(layout.left(), layout.top(), 0F);
-        graphics.pose().scale(layout.scale(), layout.scale(), 1F);
+        Draw.push(graphics);
+        Draw.move(graphics, layout.left(), layout.top(), 0F);
+        Draw.scale(graphics, layout.scale(), layout.scale(), 1F);
         HoloDraw draw = new HoloDraw(graphics);
         window(draw);
         MenuParts.Part over = dragging == null ? parts.at(x, y) : null;
         Area clip = null;
         for (MenuParts.Part part : parts.all()) {
             if (part.clip() != clip) {
-                graphics.flush();
+                Draw.flush(graphics);
                 if (clip != null) {
                     graphics.disableScissor();
                 }
@@ -293,7 +294,7 @@ public final class MenuFrame extends Screen implements JeiPreview {
             }
             part.painter().paint(draw, part.area(), part == over);
         }
-        graphics.flush();
+        Draw.flush(graphics);
         if (clip != null) {
             graphics.disableScissor();
         }
@@ -302,14 +303,14 @@ public final class MenuFrame extends Screen implements JeiPreview {
                 box.render(graphics, (int) x, (int) y, partialTick);
             }
         }
-        graphics.flush();
-        graphics.pose().popPose();
+        Draw.flush(graphics);
+        Draw.pop(graphics);
         Component tip = dragging == null ? parts.tipAt(x, y) : null;
         if (tip != null && !tip.getString().isEmpty()) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(0F, 0F, OVER);
+            Draw.push(graphics);
+            Draw.move(graphics, 0F, 0F, OVER);
             graphics.renderTooltip(this.font, this.font.split(tip, 200), mouseX, mouseY);
-            graphics.pose().popPose();
+            Draw.pop(graphics);
         }
     }
 

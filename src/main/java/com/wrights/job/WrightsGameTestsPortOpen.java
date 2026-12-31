@@ -37,6 +37,8 @@ import com.wrights.item.PortItems;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.menu.WrightportMenu;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Players;
 
 /** The screen of a port that is opened from the menu, by a player who does not stand by it. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -63,7 +65,7 @@ public final class WrightsGameTestsPortOpen {
 
         @Override
         public ChunkTrackingView getChunkTrackingView() {
-            return ChunkTrackingView.of(new ChunkPos(blockPosition()), SIGHT);
+            return ChunkTrackingView.of(Chunks.at(blockPosition()), SIGHT);
         }
 
         @Override
@@ -281,11 +283,11 @@ public final class WrightsGameTestsPortOpen {
     public static void theKeyOpensThePortInTheHandBeforeTheOneInTheBag(GameTestHelper helper) {
         var owner = new Visitor(helper, "Owner", helper.absolutePos(new BlockPos(1, 1, 1)));
         helper.assertTrue(WrightportPlaces.list(owner).isEmpty(), "There is a port already");
-        PersonalHangars.openFromMenu(owner, WrightportPlaces.MAIN, owner.getInventory().selected);
+        PersonalHangars.openFromMenu(owner, WrightportPlaces.MAIN, Players.slot(owner.getInventory()));
         helper.assertTrue(!owner.open(), "It opened with no port");
         owner.getInventory().setItem(30, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
         helper.assertTrue(WrightportPlaces.list(owner).get(0).equals(new WrightportPlaces.Spot(WrightportPlaces.BAG, 30)), "Not the one in the bag");
-        owner.getInventory().setItem(owner.getInventory().selected, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
+        owner.getInventory().setItem(Players.slot(owner.getInventory()), new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
         var first = WrightportPlaces.list(owner).get(0);
         helper.assertTrue(first.kind() == WrightportPlaces.MAIN, "Not the one in the hand");
         owner.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);

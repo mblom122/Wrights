@@ -54,6 +54,7 @@ import com.wrights.energy.PortEnergy;
 import com.wrights.item.ModItems;
 import com.wrights.item.PortItems;
 import com.wrights.item.PortUpgrades;
+import com.wrights.platform.Entities;
 import com.wrights.platform.Nbt;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -69,7 +70,7 @@ public final class WrightsGameTestsCarry {
     private static ServerPlayer player(GameTestHelper helper, GameType mode) {
         var player = new FakePlayer(helper.getLevel(), new GameProfile(UUID.randomUUID(), "Carry"));
         player.setGameMode(mode);
-        player.moveTo(helper.absoluteVec(AT.getCenter().add(0, 1.5, 0)));
+        Entities.put(player, helper.absoluteVec(AT.getCenter().add(0, 1.5, 0)));
         return player;
     }
 
@@ -122,7 +123,7 @@ public final class WrightsGameTestsCarry {
         ServerPlayer owner = player(helper, GameType.SURVIVAL);
         ServerPlayer other = player(helper, GameType.SURVIVAL);
         helper.setBlock(AT, ModBlocks.WRIGHTPORT.get());
-        if (!(helper.getBlockEntity(AT) instanceof WrightportBlockEntity port)) {
+        if (!(WrightsGameTestsHelp.blockEntity(helper, AT) instanceof WrightportBlockEntity port)) {
             helper.fail("no port");
             return;
         }
@@ -235,9 +236,9 @@ public final class WrightsGameTestsCarry {
     public static void carryKeepsTheMobOfASpawner(GameTestHelper helper) {
         ServerPlayer player = carrier(helper, PRICE);
         helper.setBlock(AT, Blocks.SPAWNER);
-        ((SpawnerBlockEntity) helper.getBlockEntity(AT)).setEntityId(EntityType.BLAZE, helper.getLevel().random);
+        ((SpawnerBlockEntity) WrightsGameTestsHelp.blockEntity(helper, AT)).setEntityId(EntityType.BLAZE, helper.getLevel().random);
         move(helper, player);
-        var data = helper.getBlockEntity(TO).saveWithFullMetadata(helper.getLevel().registryAccess());
+        var data = WrightsGameTestsHelp.blockEntity(helper, TO).saveWithFullMetadata(helper.getLevel().registryAccess());
         helper.assertTrue(data.toString().contains("minecraft:blaze"), "still a blaze: " + data);
         BlockPos to = helper.absolutePos(TO);
         helper.assertTrue(Nbt.getInt(data, "x") == to.getX() && Nbt.getInt(data, "y") == to.getY() && Nbt.getInt(data, "z") == to.getZ(), "its own place");
@@ -250,13 +251,13 @@ public final class WrightsGameTestsCarry {
             ServerPlayer player = carrier(helper, PRICE);
             helper.setBlock(TO, Blocks.AIR);
             helper.setBlock(AT, block);
-            Container from = (Container) helper.getBlockEntity(AT);
+            Container from = (Container) WrightsGameTestsHelp.blockEntity(helper, AT);
             for (int slot = 0; slot < 27; slot++) {
                 from.setItem(slot, new ItemStack(Items.DIAMOND, slot + 1));
             }
             move(helper, player);
             helper.assertTrue(from.isEmpty() || ((BlockEntity) from).isRemoved(), "the old one is gone");
-            Container to = (Container) helper.getBlockEntity(TO);
+            Container to = (Container) WrightsGameTestsHelp.blockEntity(helper, TO);
             for (int slot = 0; slot < 27; slot++) {
                 ItemStack stack = to.getItem(slot);
                 helper.assertTrue(stack.is(Items.DIAMOND) && stack.getCount() == slot + 1, block + " slot " + slot + ": " + stack);
@@ -270,7 +271,7 @@ public final class WrightsGameTestsCarry {
     public static void carryKeepsAFurnaceGoing(GameTestHelper helper) {
         ServerPlayer player = carrier(helper, PRICE);
         helper.setBlock(AT, Blocks.FURNACE);
-        FurnaceBlockEntity furnace = (FurnaceBlockEntity) helper.getBlockEntity(AT);
+        FurnaceBlockEntity furnace = (FurnaceBlockEntity) WrightsGameTestsHelp.blockEntity(helper, AT);
         furnace.setItem(0, new ItemStack(Items.RAW_IRON, 3));
         furnace.setItem(1, new ItemStack(Items.COAL, 2));
         helper.runAfterDelay(50, () -> {
@@ -287,7 +288,7 @@ public final class WrightsGameTestsCarry {
     }
 
     private static CompoundTag data(GameTestHelper helper, BlockPos at) {
-        return helper.getBlockEntity(at).saveWithFullMetadata(helper.getLevel().registryAccess());
+        return WrightsGameTestsHelp.blockEntity(helper, at).saveWithFullMetadata(helper.getLevel().registryAccess());
     }
 
     @GameTest(template = "test_empty")
@@ -297,13 +298,13 @@ public final class WrightsGameTestsCarry {
         BlockPos other = AT.relative(ChestBlock.getConnectedDirection(chest.setValue(ChestBlock.TYPE, ChestType.LEFT)));
         helper.setBlock(AT, chest.setValue(ChestBlock.TYPE, ChestType.LEFT));
         helper.setBlock(other, chest.setValue(ChestBlock.TYPE, ChestType.RIGHT));
-        ((Container) helper.getBlockEntity(AT)).setItem(0, new ItemStack(Items.DIAMOND));
-        ((Container) helper.getBlockEntity(other)).setItem(0, new ItemStack(Items.EMERALD));
+        ((Container) WrightsGameTestsHelp.blockEntity(helper, AT)).setItem(0, new ItemStack(Items.DIAMOND));
+        ((Container) WrightsGameTestsHelp.blockEntity(helper, other)).setItem(0, new ItemStack(Items.EMERALD));
         move(helper, player);
         helper.assertTrue(helper.getBlockState(other).getValue(ChestBlock.TYPE) == ChestType.SINGLE, "the half that stays is single");
         helper.assertTrue(helper.getBlockState(TO).getValue(ChestBlock.TYPE) == ChestType.SINGLE, "the half that went is single");
-        helper.assertTrue(((Container) helper.getBlockEntity(other)).getItem(0).is(Items.EMERALD), "each keeps its own");
-        helper.assertTrue(((Container) helper.getBlockEntity(TO)).getItem(0).is(Items.DIAMOND), "each keeps its own");
+        helper.assertTrue(((Container) WrightsGameTestsHelp.blockEntity(helper, other)).getItem(0).is(Items.EMERALD), "each keeps its own");
+        helper.assertTrue(((Container) WrightsGameTestsHelp.blockEntity(helper, TO)).getItem(0).is(Items.DIAMOND), "each keeps its own");
         helper.succeed();
     }
 
@@ -398,7 +399,7 @@ public final class WrightsGameTestsCarry {
     public static void carryAsksClaimsAtBothEnds(GameTestHelper helper) {
         ServerPlayer player = carrier(helper, PRICE);
         helper.setBlock(AT, Blocks.CHEST);
-        ((Container) helper.getBlockEntity(AT)).setItem(3, new ItemStack(Items.DIAMOND, 9));
+        ((Container) WrightsGameTestsHelp.blockEntity(helper, AT)).setItem(3, new ItemStack(Items.DIAMOND, 9));
         Consumer<BlockEvent.BreakEvent> noBreak = event -> event.setCanceled(event.isCanceled() || event.getPlayer() == player);
         Consumer<BlockEvent.EntityPlaceEvent> noPlace = event -> event.setCanceled(event.isCanceled() || event.getEntity() == player);
         open(() -> {
@@ -423,7 +424,7 @@ public final class WrightsGameTestsCarry {
             helper.assertTrue(ledger(helper).of(player.getUUID()).isPresent(), "still carried");
             done(helper, down(helper, player));
         });
-        helper.assertTrue(((Container) helper.getBlockEntity(TO)).getItem(3).getCount() == 9, "with what is in it");
+        helper.assertTrue(((Container) WrightsGameTestsHelp.blockEntity(helper, TO)).getItem(3).getCount() == 9, "with what is in it");
         helper.assertTrue(helper.getBlockState(TO).getValue(BlockStateProperties.WATERLOGGED), "in the water it was set down in");
         helper.succeed();
     }

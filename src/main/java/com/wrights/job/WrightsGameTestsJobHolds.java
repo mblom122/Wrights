@@ -17,6 +17,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import com.wrights.WrightsMod;
 import com.wrights.job.WrightsGameTestsSpectator.Guest;
+import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -57,7 +58,7 @@ public final class WrightsGameTestsJobHolds {
         Guest guest = Guest.join(helper, GameType.SURVIVAL);
         var profile = guest.player().getGameProfile();
         guest.leave();
-        BuildJob job = holding(helper, profile.getId());
+        BuildJob job = holding(helper, Players.id(profile));
         ends.accept(job);
         helper.assertTrue(library(helper).job(job.id()).isEmpty(), "The job is still on the list");
         Guest[] back = {null};
@@ -187,7 +188,7 @@ public final class WrightsGameTestsJobHolds {
     @GameTest(template = "test_empty")
     public static void whatDoesNotFitLiesUntilItIsTaken(GameTestHelper helper) {
         Guest guest = Guest.join(helper, GameType.SURVIVAL);
-        guest.player().getInventory().items.replaceAll(stack -> new ItemStack(Items.SAND, 64));
+        Players.items(guest.player().getInventory()).replaceAll(stack -> new ItemStack(Items.SAND, 64));
         JobManager.stop(guest.player(), holding(helper, guest.player().getUUID()));
         var ground = helper.getLevel().getEntitiesOfClass(ItemEntity.class, guest.player().getBoundingBox().inflate(4), item -> item.getItem().is(Items.RAW_IRON));
         int lies = ground.stream().mapToInt(item -> item.getItem().getCount()).sum();

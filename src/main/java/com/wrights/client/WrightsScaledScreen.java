@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Draw;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.gui.GuiGraphics;
@@ -110,14 +111,14 @@ public abstract class WrightsScaledScreen extends Screen {
             }
             WrightsGuiScale.begin(graphics, this.width, this.height);
         } else {
-            graphics.pose().pushPose();
-            graphics.pose().scale(shrink, shrink, 1F);
+            Draw.push(graphics);
+            Draw.scale(graphics, shrink, shrink, 1F);
         }
         itemTip = null;
         try {
             renderScaled(graphics, localX, localY, partialTick);
         } finally {
-            graphics.pose().popPose();
+            Draw.pop(graphics);
         }
         if (itemTip != null) {
             graphics.renderTooltip(this.font, itemTip, mouseX, mouseY);

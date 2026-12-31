@@ -13,7 +13,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.util.Mth;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsConfig;
 import com.wrights.client.QuickEditLayout.Area;
@@ -24,6 +23,7 @@ import com.wrights.network.CrewPayloads;
 import com.wrights.network.PortPayloads;
 import com.wrights.network.PortPayloads.Spot;
 import com.wrights.platform.Ids;
+import com.wrights.platform.client.ToServer;
 
 /** The map of the player's placed ports, and what there is to know and to set about the one they click on. */
 final class PortMapPage implements MenuPage {
@@ -338,7 +338,7 @@ final class PortMapPage implements MenuPage {
 
         @Override
         public void send(CustomPacketPayload payload) {
-            PacketDistributor.sendToServer(payload);
+            ToServer.send(payload);
         }
 
         @Override

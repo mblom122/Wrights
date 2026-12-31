@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.client.QuickEditLayout.Area;
@@ -20,6 +19,7 @@ import com.wrights.logistics.PortStorage.Place;
 import com.wrights.logistics.PortStorage.Look;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.PortStorePayloads;
+import com.wrights.platform.client.ToServer;
 import com.wrights.research.Research;
 /** The Wright Hangar of a placed wrightport. What is on it is listed by {@link HangarView}; this tells it what there is, and does what is clicked. */
 public class WrightportScreen extends PortScreen<WrightportMenu> {
@@ -129,7 +129,7 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
 
     @Override
     public void store(Place place, boolean on) {
-        PacketDistributor.sendToServer(new PortStorePayloads.Pick(menu.pos(), place, on));
+        ToServer.send(new PortStorePayloads.Pick(menu.pos(), place, on));
     }
 
     @Override
@@ -140,7 +140,7 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
 
     @Override
     public void add(int count, boolean order) {
-        PacketDistributor.sendToServer(new BlueprintPayloads.HangarBatch(menu.pos(), order ? HangarOps.ADD_COUNT : HangarOps.ADD_STOCK, count, new int[0]));
+        ToServer.send(new BlueprintPayloads.HangarBatch(menu.pos(), order ? HangarOps.ADD_COUNT : HangarOps.ADD_STOCK, count, new int[0]));
     }
 
     @Override
@@ -149,7 +149,7 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
             case AREA -> WrightportBounds.toggle(minecraft.level.dimension(), menu.pos());
             case LINK -> {
                 if (hasShiftDown()) {
-                    PacketDistributor.sendToServer(new BlueprintPayloads.BindPortChest(menu.pos(), BlockPos.ZERO, true));
+                    ToServer.send(new BlueprintPayloads.BindPortChest(menu.pos(), BlockPos.ZERO, true));
                 } else if (WrightsClientState.beginPortChest(menu.pos())) {
                     onClose();
                 }

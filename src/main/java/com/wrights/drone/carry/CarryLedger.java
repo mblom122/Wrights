@@ -40,6 +40,7 @@ import com.wrights.WrightsMod;
 import com.wrights.drone.carry.CarryTrail.Area;
 import com.wrights.drone.carry.CarryTrail.Settled;
 import com.wrights.drone.carry.CarryTrail.Spot;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
 
@@ -81,7 +82,7 @@ public final class CarryLedger extends SavedData {
     }
 
     static Area area(Level level, LevelChunk chunk) {
-        return new Area(Ids.of(level.dimension()).toString(), chunk.getPos().x, chunk.getPos().z);
+        return new Area(Ids.of(level.dimension()).toString(), Chunks.x(chunk.getPos()), Chunks.z(chunk.getPos()));
     }
 
     @Nullable

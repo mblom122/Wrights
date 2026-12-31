@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Draw;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -70,16 +71,16 @@ public final class WrightsGuiScale {
 
     /** Scale around the screen center. Always paired with {@link #end}. */
     public static void begin(GuiGraphics graphics, int width, int height) {
-        graphics.pose().pushPose();
+        Draw.push(graphics);
         float factor = factor();
         if (factor < 0.999F) {
-            graphics.pose().translate(width * 0.5F, height * 0.5F, 0.0F);
-            graphics.pose().scale(factor, factor, 1.0F);
-            graphics.pose().translate(-width * 0.5F, -height * 0.5F, 0.0F);
+            Draw.move(graphics, width * 0.5F, height * 0.5F, 0.0F);
+            Draw.scale(graphics, factor, factor, 1.0F);
+            Draw.move(graphics, -width * 0.5F, -height * 0.5F, 0.0F);
         }
     }
 
     public static void end(GuiGraphics graphics) {
-        graphics.pose().popPose();
+        Draw.pop(graphics);
     }
 }

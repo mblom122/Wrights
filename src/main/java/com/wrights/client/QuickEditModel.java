@@ -24,6 +24,7 @@ import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.ShapeMaterials;
 import com.wrights.blueprint.Shapes;
+import com.wrights.platform.client.Draw;
 
 /** The quick settings hologram: what the tool would build now, in the chosen blocks, turning slowly. */
 final class QuickEditModel {
@@ -245,15 +246,15 @@ final class QuickEditModel {
             outline(graphics, x + (float) Math.cos(angle) * away, floor + (float) Math.sin(angle) * away, 20F + i, scale, yaw,
                     HoloDraw.alpha(HoloStyle.CYAN, i < 8 ? 0.10F : 0.22F));
         }
-        graphics.flush();
-        graphics.pose().pushPose();
+        Draw.flush(graphics);
+        Draw.push(graphics);
         place(graphics.pose(), x, floor, 150F, scale, scale, yaw);
         BlueprintModelView.renderHere(graphics, ghosts);
-        graphics.pose().popPose();
+        Draw.pop(graphics);
     }
 
     private void outline(GuiGraphics graphics, float x, float y, float z, float scale, float yaw, int color) {
-        graphics.pose().pushPose();
+        Draw.push(graphics);
         // Flattened, so all of it stays behind the blocks.
         place(graphics.pose(), x, y, z, scale, 0.004F, yaw);
         Matrix4f pose = graphics.pose().last().pose();
@@ -263,7 +264,7 @@ final class QuickEditModel {
                 out.addVertex(pose, face[i], face[i + 1], face[i + 2]).setColor(color);
             }
         }
-        graphics.pose().popPose();
+        Draw.pop(graphics);
     }
 
     private void place(PoseStack pose, float x, float floor, float z, float scale, float depth, float yaw) {

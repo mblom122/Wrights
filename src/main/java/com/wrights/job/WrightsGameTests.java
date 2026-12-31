@@ -46,7 +46,10 @@ import com.wrights.item.PortUpgrades;
 import com.wrights.item.WrightItem;
 import com.wrights.logistics.ItemAccess;
 import com.wrights.menu.BasicAssemblerMenu;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.platform.Stacks;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
@@ -307,13 +310,13 @@ public final class WrightsGameTests {
         var registries = level.registryAccess();
         var saved = port.saveWithoutMetadata(registries);
         var loaded = new WrightportBlockEntity(pos, state);
-        loaded.loadWithComponents(saved, registries);
+        Levels.load(loaded, saved, registries);
         helper.assertTrue(loaded.energyStored() == 493, "Charge lost on reload");
         helper.assertTrue(loaded.upgrades(kind) == 2, "Upgrades lost on reload");
         helper.assertTrue(loaded.swarm().equals(crew), "Lost a chassis, name, id or partial build");
         helper.assertTrue("First".equals(loaded.ownerName()), "Owner not restored");
         var empty = new WrightportBlockEntity(pos, state);
-        loaded.loadWithComponents(empty.saveWithoutMetadata(registries), registries);
+        Levels.load(loaded, empty.saveWithoutMetadata(registries), registries);
         helper.assertTrue(loaded.owner() == null && loaded.ownerName().isEmpty(), "Stale port owner");
         helper.assertTrue(loaded.swarm().units().isEmpty() && loaded.upgrades(kind) == 0 && loaded.energyStored() == 0,
                 "Empty port retained old data");
@@ -340,7 +343,7 @@ public final class WrightsGameTests {
     public static void anExchangeWaitsForRoom(GameTestHelper helper) {
         var level = helper.getLevel();
         var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "NoRoom"));
-        player.getInventory().items.replaceAll(stack -> new ItemStack(Items.SAND, 64));
+        Players.items(player.getInventory()).replaceAll(stack -> new ItemStack(Items.SAND, 64));
         var home = helper.absolutePos(new BlockPos(0, 1, 0));
         var supplies = helper.absolutePos(new BlockPos(1, 1, 0));
         var target = helper.absolutePos(new BlockPos(2, 1, 0));
@@ -449,7 +452,7 @@ public final class WrightsGameTests {
         var mixed = new Loadout(2, 1, 3, 5);
         job.setCrew(List.of(mixed.rotor()), 1, 1, 5);
         job.hands().getFirst().fit(mixed);
-        var resumed = BuildJob.load(job.save(registries), net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(), registries);
+        var resumed = BuildJob.load(job.save(registries), Ids.lookup(net.minecraft.core.registries.BuiltInRegistries.BLOCK), registries);
         helper.assertTrue(mixed.equals(resumed.hands().getFirst().parts()), "Job failed to restore its Apex chassis");
         helper.succeed();
     }
@@ -577,7 +580,7 @@ public final class WrightsGameTests {
             job.setQueued(true);
             var saved = job.save(registries);
             Nbt.putUUID(saved, "id", new UUID(0L, id));
-            library.addJob(BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), registries));
+            library.addJob(BuildJob.load(saved, Ids.lookup(BuiltInRegistries.BLOCK), registries));
         }
         var restored = SchematicLibrary.load(library.save(new CompoundTag(), registries), registries);
         var order = restored.jobsFor(owner).stream().map(job -> job.id().getLeastSignificantBits()).toList();
@@ -605,7 +608,7 @@ public final class WrightsGameTests {
         job.markFinished(1, false);
         helper.assertTrue(!job.hasCrew() && job.crewUnits().isEmpty() && job.crewSource() == 2,
                 "History kept a live crew or lost the port label");
-        var restored = BuildJob.load(job.save(level.registryAccess()), BuiltInRegistries.BLOCK.asLookup(), level.registryAccess());
+        var restored = BuildJob.load(job.save(level.registryAccess()), Ids.lookup(BuiltInRegistries.BLOCK), level.registryAccess());
         var library = new SchematicLibrary();
         library.addJob(restored);
         helper.assertTrue(CrewRoster.assignUndoCrew(player, library, restored), "Available crew did not join undo");
@@ -631,14 +634,14 @@ public final class WrightsGameTests {
         job.setWaitKind(BuildJob.WAIT_ITEMS);
         job.setQueued(true);
         var saved = job.save(level.registryAccess());
-        var resumed = BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), level.registryAccess());
+        var resumed = BuildJob.load(saved, Ids.lookup(BuiltInRegistries.BLOCK), level.registryAccess());
         helper.assertTrue(resumed.queued() && resumed.waitKind() == BuildJob.WAIT_ITEMS, "Lost the queued wait reason");
         helper.assertTrue(resumed.cursor() == 2 && resumed.nextShapeIndex() == 1, "Lost an out-of-order shape cell");
         helper.assertTrue(!resumed.resolveShapeIndex(2) && !resumed.resolveShapeIndex(0),
                 "Recounted finished cells");
         helper.assertTrue(resumed.resolveShapeIndex(1) && resumed.cursor() == 3, "Lost the final cell");
         saved.remove("shapeResolved");
-        var legacy = BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), level.registryAccess());
+        var legacy = BuildJob.load(saved, Ids.lookup(BuiltInRegistries.BLOCK), level.registryAccess());
         helper.assertTrue(legacy.cursor() == 1 && legacy.isShapeResolved(2) && !legacy.isShapeResolved(0),
                 "Legacy recovery must preserve known placements and rescan unknown skips");
         helper.succeed();
@@ -685,7 +688,7 @@ public final class WrightsGameTests {
             NeoForge.EVENT_BUS.unregister(cancel);
         }
         helper.assertTrue(level.getBlockState(pos).is(Blocks.DIRT) && job.skipped() == 1, "Denied break changed the block");
-        var resumed = BuildJob.load(job.save(level.registryAccess()), BuiltInRegistries.BLOCK.asLookup(), level.registryAccess());
+        var resumed = BuildJob.load(job.save(level.registryAccess()), Ids.lookup(BuiltInRegistries.BLOCK), level.registryAccess());
         helper.assertTrue(WorkPicker.satisfied(level, resumed, entry), "Rescan tried to mine the protected cell again");
         helper.succeed();
     }
@@ -793,7 +796,7 @@ public final class WrightsGameTests {
         helper.runAfterDelay(40, () -> {
             var registries = helper.getLevel().registryAccess();
             var restored = new BasicAssemblerBlockEntity(bench.getBlockPos(), bench.getBlockState());
-            restored.loadWithComponents(bench.saveWithoutMetadata(registries), registries);
+            Levels.load(restored, bench.saveWithoutMetadata(registries), registries);
             helper.assertTrue(restored.working() && restored.target() == 1 && restored.progress(0F) == bench.progress(0F)
                     && restored.progress(0F) > 0.05F, "Progress was lost");
             for (var slot : PartSlot.values()) {
@@ -933,7 +936,7 @@ public final class WrightsGameTests {
         // The block is gone and comes back from what was saved, as a chunk does.
         level.removeBlockEntity(bench.getBlockPos());
         var restored = (BasicAssemblerBlockEntity) level.getBlockEntity(bench.getBlockPos());
-        restored.loadWithComponents(saved, level.registryAccess());
+        Levels.load(restored, saved, level.registryAccess());
         helper.assertTrue(restored.working() && restored.made() == 1 && restored.progress(0F) == 0.5F, "The run was lost");
         run(restored, 80 + 160);
         helper.assertTrue(!restored.running() && result(restored).getCount() == 3 && returned(restored, PartSlot.ROTOR.item(1)) == 12,
@@ -969,7 +972,7 @@ public final class WrightsGameTests {
         saved.putInt("Target", 2);
         saved.putInt("Ticks", 400);
         saved.putInt("Progress", 200);
-        bench.loadWithComponents(saved, registries);
+        Levels.load(bench, saved, registries);
         run(bench, 300);
         helper.assertTrue(!bench.running() && result(bench).isEmpty() && partCount(bench, PartSlot.ROTOR) == 4, "An old run built a Ranger from parts");
         helper.succeed();
@@ -1200,7 +1203,7 @@ public final class WrightsGameTests {
         lab.samples().insertItem(4, samples(5, 9), false);
         ledger.setAge(player.getUUID(), 1);
         var saved = lab.saveWithoutMetadata(helper.getLevel().registryAccess());
-        lab.loadWithComponents(saved, helper.getLevel().registryAccess());
+        Levels.load(lab, saved, helper.getLevel().registryAccess());
         work(lab, 1);
         helper.assertTrue(lab.target() == ResearchNode.KINETIC && lab.queue().equals(List.of(ResearchNode.CORE_RANGER))
                 && lab.sampleCount() == 9, "The lab lost what it was saved with");

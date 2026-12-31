@@ -62,6 +62,7 @@ import com.wrights.menu.WrightportMenu;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.UpgradePayloads;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 
@@ -92,7 +93,7 @@ public final class WrightsGameTestsSpectator {
             NetworkRegistry.configureMockConnection(connection);
             server.getPlayerList().placeNewPlayer(connection, player, cookie);
             Vec3 at = helper.absoluteVec(AT.getCenter().add(0, 1.5, 0));
-            player.teleportTo(helper.getLevel(), at.x, at.y, at.z, 0, 0);
+            Players.teleport(player, helper.getLevel(), at.x, at.y, at.z, 0, 0);
             return new Guest(player, channel);
         }
 
@@ -131,7 +132,7 @@ public final class WrightsGameTestsSpectator {
                 } catch (GameTestAssertException e) {
                     throw e;
                 } catch (RuntimeException e) {
-                    throw new GameTestAssertException(what + ": the player's game crashes, " + e);
+                    throw WrightsGameTestsHelp.wrong(what + ": the player's game crashes, " + e);
                 }
             }
             return null;
@@ -173,7 +174,7 @@ public final class WrightsGameTestsSpectator {
         helper.setBlock(AT, ModBlocks.WRIGHTPORT.get());
         helper.setBlock(AT.above(), ModBlocks.WRIGHTPORT.get().defaultBlockState()
                 .setValue(com.wrights.block.WrightportBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
-        return helper.getBlockEntity(AT);
+        return WrightsGameTestsHelp.blockEntity(helper, AT);
     }
 
     private static void port(GameTestHelper helper, GameType mode) {
@@ -268,7 +269,7 @@ public final class WrightsGameTestsSpectator {
         for (GameType mode : List.of(GameType.SPECTATOR, GameType.SURVIVAL)) {
             helper.setBlock(AT, Blocks.AIR);
             helper.setBlock(AT, ModBlocks.RESEARCH_LAB.get());
-            ResearchLabBlockEntity lab = helper.getBlockEntity(AT);
+            ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, AT);
             Guest guest = Guest.join(helper, mode);
             boolean may = mode == GameType.SURVIVAL;
             try {

@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import com.wrights.WrightsClientConfig;
 import com.wrights.blueprint.ShapeMaterials;
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.platform.client.Draw;
 import com.wrights.sound.ModSounds;
 import com.wrights.util.BlockFilters;
 
@@ -285,7 +286,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
             // Leave room for the count of those that do not fit.
             int fit = Math.min(MAX_ICONS, (right - control.x()) / (ICON + 1));
             int shown = entries.size() <= fit ? entries.size() : Math.max(1, Math.min(fit, (right - control.x() - 14) / (ICON + 1)));
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             for (int i = 0; i < shown; i++) {
                 ItemStack stack = entries.get(i).item().getDefaultInstance();
                 int x = control.x() + i * (ICON + 1);
@@ -381,7 +382,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         row.painter = (draw, at, mouseX, mouseY) -> {
             // Green for what is taken, red for what is not.
             draw.rect(at.x(), at.y() + 1, 2, ROW - 2, line.dimmed() ? HoloStyle.MUTED : line.take() ? MenuParts.GOOD : MenuParts.BAD);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             draw.graphics.renderItem(line.icon(), at.x() + ROW + 8, at.y());
             int room = at.w() - ROW * 5 - 24;
             draw.text(draw.cut(line.name().getString(), room, 1F), at.x() + ROW * 2 + 12, at.y() + 4, room, 1F, line.dimmed() ? HoloStyle.MUTED : HoloStyle.TEXT);
@@ -479,7 +480,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
                 button.render(graphics, mouseX, mouseY, partialTick);
             }
         }
-        graphics.flush();
+        Draw.flush(graphics);
         if (tip != null) {
             graphics.renderTooltip(this.font, this.font.split(tip, 220), mouseX, mouseY);
         }
@@ -509,7 +510,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         draw.glow(at.x(), at.y(), at.w(), at.h(), 6, HoloStyle.CYAN);
         draw.framed(at.x(), at.y(), at.w(), at.h(), 6, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, HoloStyle.EDGE);
         draw.framed(at.x() + 2, at.y() + 2, at.w() - 4, at.h() - 4, 5, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         float x = layout.view().x();
         float right = x + layout.view().w();
         Component close = Component.translatable("screen.wrights.quick_edit_close");
@@ -525,7 +526,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         }
         draw.rect(x, at.y() + 22, right - x, 1, HoloDraw.alpha(HoloStyle.CYAN, 0.5F));
         draw.rect(x + titleW + 14, at.y() + 21, 3, 3, HoloStyle.CYAN);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
     }
 
     private void rows(int mouseX, int mouseY, float partialTick) {
@@ -558,7 +559,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
                     tip = Component.translatable(row.tipKey);
                 }
             }
-            graphics.flush();
+            Draw.flush(graphics);
         } finally {
             graphics.disableScissor();
         }
@@ -567,7 +568,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
             float size = view.h() * (float) view.h() / layout.contentHeight();
             draw.rect(x, view.y(), 2, view.h(), HoloStyle.BAR_OFF);
             draw.rect(x, view.y() + (view.h() - size) * scroll / layout.maxScroll(), 2, size, HoloStyle.CYAN);
-            graphics.flush();
+            Draw.flush(graphics);
         }
     }
 
@@ -761,7 +762,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
                 }
                 case DONE -> {
                     draw.framed(x, y, w, h, 3, HoloStyle.CYAN, HoloStyle.CYAN, lit ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
-                    graphics.flush();
+                    Draw.flush(graphics);
                     label(HoloStyle.DARK_TEXT);
                 }
                 case ITEM -> {

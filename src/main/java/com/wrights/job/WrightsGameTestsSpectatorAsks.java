@@ -569,7 +569,7 @@ public final class WrightsGameTestsSpectatorAsks {
             }
             return ids;
         } catch (ReflectiveOperationException e) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("The game keeps its messages another way now: " + e);
+            throw WrightsGameTestsHelp.wrong("The game keeps its messages another way now: " + e);
         }
     }
 

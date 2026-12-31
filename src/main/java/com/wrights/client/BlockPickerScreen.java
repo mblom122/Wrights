@@ -19,9 +19,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 import com.wrights.util.BlockFilters;
 
 public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview {
@@ -159,7 +160,7 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
         if (!asked) {
             // What the player has the most of comes first, also here.
             asked = true;
-            PickOrder.ask(PacketDistributor::sendToServer);
+            PickOrder.ask(ToServer::send);
         }
         int searchW = panelW - 24 - (lookChoice != null ? CELL + 4 : 0);
         lookX = panelX + 12 + searchW + 4;
@@ -263,9 +264,9 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
         WrightsUi.inset(graphics, listX - 4, listY - 4, COLS * CELL + 8, rows * CELL + 8);
         WrightsUi.scrollBar(graphics, listX + COLS * CELL + 7, listY - 4, rows * CELL + 8, scroll, rows + maxScroll, rows);
         if (shown.isEmpty()) {
-            graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.picker_empty"), panelX + panelW / 2, listY + 8, HoloStyle.MUTED);
+            Draw.centered(graphics, this.font, Component.translatable("screen.wrights.picker_empty"), panelX + panelW / 2, listY + 8, HoloStyle.MUTED);
             if (tab == Tab.RECENT || tab == Tab.INVENTORY) {
-                graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.picker_empty_try_all"), panelX + panelW / 2, listY + 22, HoloStyle.MUTED);
+                Draw.centered(graphics, this.font, Component.translatable("screen.wrights.picker_empty_try_all"), panelX + panelW / 2, listY + 22, HoloStyle.MUTED);
             }
         } else {
             int start = scroll * COLS;
@@ -312,7 +313,7 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
     }
 
     private Choice renderTray(GuiGraphics graphics, int mouseX, int mouseY, Choice hovered) {
-        graphics.drawString(this.font, Component.translatable("screen.wrights.picker_selected"), trayX, trayY, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.picker_selected"), trayX, trayY, HoloStyle.MUTED, false);
         Component hint = Component.translatable("screen.wrights.picker_selected_hint");
         int hintRoom = COLS * CELL - this.font.width(Component.translatable("screen.wrights.picker_selected")) - 8;
         WrightsUi.textRight(graphics, this.font, hint, trayX + COLS * CELL, trayY, hintRoom, HoloStyle.MUTED);
@@ -658,7 +659,7 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
             this.minecraft.setScreen(parent);
             return;
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.EditCell(id, cellX, cellY, cellZ, choice.stateId(), false));
+        ToServer.send(new BlueprintPayloads.EditCell(id, cellX, cellY, cellZ, choice.stateId(), false));
         this.minecraft.setScreen(parent);
     }
 

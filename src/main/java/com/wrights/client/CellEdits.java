@@ -6,9 +6,9 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.ToServer;
 import com.wrights.util.BlockFilters;
 
 public final class CellEdits {
@@ -27,6 +27,6 @@ public final class CellEdits {
                 RecentBlocks.remember(item);
             }
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.EditCell(id, x, y, z, Block.getId(state), false));
+        ToServer.send(new BlueprintPayloads.EditCell(id, x, y, z, Block.getId(state), false));
     }
 }

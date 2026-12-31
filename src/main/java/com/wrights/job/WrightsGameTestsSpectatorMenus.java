@@ -199,6 +199,6 @@ public final class WrightsGameTestsSpectatorMenus {
 
     private static BasicAssemblerBlockEntity bench(GameTestHelper helper) {
         helper.setBlock(AT, ModBlocks.BASIC_ASSEMBLER.get());
-        return helper.getBlockEntity(AT);
+        return WrightsGameTestsHelp.blockEntity(helper, AT);
     }
 }

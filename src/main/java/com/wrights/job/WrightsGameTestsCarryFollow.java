@@ -54,6 +54,8 @@ import com.wrights.drone.carry.CarryFollow;
 import com.wrights.drone.carry.CarryLook;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.ModItems;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Entities;
 import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -87,7 +89,7 @@ public final class WrightsGameTestsCarryFollow {
 
     private static Listener player(GameTestHelper helper, UUID id) {
         Listener player = new Listener(helper.getLevel(), id);
-        player.moveTo(helper.absoluteVec(AT.getCenter().add(0, 1.5, 0)));
+        Entities.put(player, helper.absoluteVec(AT.getCenter().add(0, 1.5, 0)));
         return player;
     }
 
@@ -151,7 +153,7 @@ public final class WrightsGameTestsCarryFollow {
         ticks(player, 60);
         near(helper, player, drone);
         // Ten blocks on: it comes after, not all at once.
-        player.moveTo(player.position().add(0, 10, 0));
+        Entities.put(player, player.position().add(0, 10, 0));
         double before = drone.position().distanceTo(player.position());
         ticks(player, 1);
         double after = drone.position().distanceTo(player.position());
@@ -184,7 +186,7 @@ public final class WrightsGameTestsCarryFollow {
     @GameTest(template = "test_empty")
     public static void carryWrightKeepsOutOfTheView(GameTestHelper helper) {
         Listener player = carrying(helper, Blocks.CHEST);
-        player.moveTo(player.position().add(0, 30, 0));
+        Entities.put(player, player.position().add(0, 30, 0));
         ticks(player, 80);
         DroneEntity drone = one(helper, player);
         for (float yaw : new float[] {0, 25, 90, -90, 100, -80, 135}) {
@@ -209,7 +211,7 @@ public final class WrightsGameTestsCarryFollow {
         turn(player, 0);
         ticks(player, 40);
         for (int i = 0; i < 60; i++) {
-            player.moveTo(player.getX(), player.getY(), player.getZ() + 0.28, 0, 0);
+            Entities.put(player, player.getX(), player.getY(), player.getZ() + 0.28, 0, 0);
             ticks(player, 1);
         }
         helper.assertTrue(drone.position().distanceTo(player.position()) < 5.5, "running leaves it " + drone.position().distanceTo(player.position()) + " behind");
@@ -233,7 +235,7 @@ public final class WrightsGameTestsCarryFollow {
                 };
                 level.setBlock(at, open ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
-            player.moveTo(middle.getX() + 0.5, middle.getY(), middle.getZ() + 0.5, 0, 0);
+            Entities.put(player, middle.getX() + 0.5, middle.getY(), middle.getZ() + 0.5, 0, 0);
             turn(player, 0);
             ticks(player, 1);
             DroneEntity drone = one(helper, player);
@@ -257,7 +259,7 @@ public final class WrightsGameTestsCarryFollow {
         Listener player = player(helper, UUID.randomUUID());
         WrightsGameTestsCarry.equip(helper, player, PRICE);
         helper.setBlock(AT, Blocks.CHEST);
-        ((Container) helper.getBlockEntity(AT)).setItem(0, new ItemStack(Items.DIAMOND));
+        ((Container) WrightsGameTestsHelp.blockEntity(helper, AT)).setItem(0, new ItemStack(Items.DIAMOND));
         open(() -> done(helper, up(helper, player, AT)));
         String look = one(helper, player).carryLook().toString();
         helper.assertTrue(look.contains("minecraft:chest") && !look.contains("diamond"), look);
@@ -269,12 +271,12 @@ public final class WrightsGameTestsCarryFollow {
     @GameTest(template = "test_empty", timeoutTicks = 200)
     public static void carryWrightKeepsUpWithATeleport(GameTestHelper helper) {
         Listener player = carrying(helper, Blocks.CHEST);
-        player.moveTo(player.position().add(1_000, 0, 0));
+        Entities.put(player, player.position().add(1_000, 0, 0));
         ticks(player, 1);
         near(helper, player, CarryFollow.wright(player.getUUID()));
         // As a real player does. A wright counts as shown once the place is loaded.
         var chunk = player.chunkPosition();
-        helper.getLevel().setChunkForced(chunk.x, chunk.z, true);
+        helper.getLevel().setChunkForced(Chunks.x(chunk), Chunks.z(chunk), true);
         WrightsGameTestsLand.awaken(helper.getLevel(), () -> helper.getLevel().isPositionEntityTicking(player.blockPosition()));
         helper.onEachTick(() -> {
             if (ledger(helper).of(player.getUUID()).isPresent()) {
@@ -283,7 +285,7 @@ public final class WrightsGameTestsCarryFollow {
         });
         helper.succeedWhen(() -> {
             near(helper, player, one(helper, player));
-            helper.getLevel().setChunkForced(chunk.x, chunk.z, false);
+            helper.getLevel().setChunkForced(Chunks.x(chunk), Chunks.z(chunk), false);
         });
     }
 
@@ -301,7 +303,7 @@ public final class WrightsGameTestsCarryFollow {
         helper.assertTrue(helper.getLevel().getEntities(EntityTypeTest.forClass(DroneEntity.class),
                 drone -> drone.carrying() && player.getUUID().equals(drone.ownerId())).isEmpty(), "one is left behind");
         player.setServerLevel(helper.getLevel());
-        player.moveTo(home);
+        Entities.put(player, home);
         ticks(player, 1);
         near(helper, player, one(helper, player));
         helper.assertTrue(there.isRemoved(), "one is left in the Nether");

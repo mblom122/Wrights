@@ -16,6 +16,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.ChunkPos;
 
 import com.wrights.crew.CrewChoice;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Nbt;
 
 /**
@@ -70,7 +71,7 @@ public final class SurveyJob {
     }
 
     private void sort() {
-        left.sort(SurveyArea.nearest(new ChunkPos(port.pos())));
+        left.sort(SurveyArea.nearest(Chunks.at(port.pos())));
     }
 
     public GlobalPos port() {
@@ -150,8 +151,8 @@ public final class SurveyJob {
             tag.put("choice", choice.save());
         }
         List<Long> chunks = new ArrayList<>();
-        left.forEach(chunk -> chunks.add(chunk.toLong()));
-        flights.forEach(flight -> chunks.add(flight.chunk.toLong()));
+        left.forEach(chunk -> chunks.add(Chunks.key(chunk)));
+        flights.forEach(flight -> chunks.add(Chunks.key(flight.chunk)));
         tag.putLongArray("left", chunks);
         return tag;
     }
@@ -165,7 +166,7 @@ public final class SurveyJob {
         }
         List<ChunkPos> chunks = new ArrayList<>();
         for (long chunk : Nbt.getLongArray(tag, "left")) {
-            chunks.add(new ChunkPos(chunk));
+            chunks.add(Chunks.of(chunk));
         }
         SurveyJob job = new SurveyJob(port, Nbt.getUUID(tag, "owner"), Nbt.contains(tag, "choice", Tag.TAG_COMPOUND) ? CrewChoice.load(Nbt.getCompound(tag, "choice")) : null, chunks);
         job.count = Nbt.getInt(tag, "count");

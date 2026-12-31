@@ -8,6 +8,7 @@ import net.minecraft.network.chat.MutableComponent;
 
 import com.wrights.logistics.ChestRole;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.client.Draw;
 
 /** While the Storage task is on and a chest is looked at: its name, its tag, and the row of roles to scroll through. */
 final class StorageHud {
@@ -71,10 +72,10 @@ final class StorageHud {
         float scale = places.scale();
         int[] panel = panel(places, graphics.guiWidth(), graphics.guiHeight());
         WrightsHud.panel(panel[0], panel[1], panel[2], panel[3]);
-        graphics.flush();
-        graphics.pose().pushPose();
-        graphics.pose().translate((graphics.guiWidth() - HoldMenuLayout.WIDTH * scale) / 2F, graphics.guiHeight() - HoldMenuLayout.HEIGHT * scale, 0F);
-        graphics.pose().scale(scale, scale, 1F);
+        Draw.flush(graphics);
+        Draw.push(graphics);
+        Draw.move(graphics, (graphics.guiWidth() - HoldMenuLayout.WIDTH * scale) / 2F, graphics.guiHeight() - HoldMenuLayout.HEIGHT * scale, 0F);
+        Draw.scale(graphics, scale, scale, 1F);
         HoloDraw draw = new HoloDraw(graphics);
         float middle = HoldMenuLayout.WIDTH / 2F;
         StoragePayloads.TagView tag = StorageTool.tagAt(pos);
@@ -100,7 +101,7 @@ final class StorageHud {
         // A dark strip behind the names: the controller in the hand is nearly white.
         float under = places.row() + RADIUS * HoldMenuLayout.SQUASH;
         draw.framed(middle - STEP * roles.length / 2F, under + 3, STEP * roles.length, 15, 3, HoloStyle.HUD_TOP, HoloStyle.HUD_BOTTOM, HoloStyle.INNER_EDGE);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         for (int i = 0; i < roles.length; i++) {
             float x = middle + (i - (roles.length - 1) / 2F) * STEP;
             boolean selected = fixed != null || i == StorageTool.picked();
@@ -118,8 +119,8 @@ final class StorageHud {
             }
         }
         hints(draw, fixed == null);
-        graphics.pose().popPose();
-        graphics.flush();
+        Draw.pop(graphics);
+        Draw.flush(graphics);
         return true;
     }
 
@@ -153,7 +154,7 @@ final class StorageHud {
         y -= more;
         float lift = tip == null ? 0F : 10F;
         draw.framed(middle - width / 2, y - 10 - lift, width, 34 + lift + more, 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.CYAN);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.centered(looking, middle, y - 7 - lift, width - 10, 1F, HoloStyle.TEXT);
         draw.centered(now, middle, y + 3 - lift, width - 10, 1F, StorageTool.color(tag == null ? null : tag.role()));
         if (tip != null) {
@@ -191,7 +192,7 @@ final class StorageHud {
             Component key = Component.translatable(HINTS[i][0]);
             int width = draw.font.width(key) + 6;
             draw.rect(8, y, width, 11, i == 0 ? HoloStyle.CYAN : HoloStyle.KEY);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             draw.text(key, 11, y + 2, width, 1F, HoloStyle.DARK_TEXT);
             draw.text(Component.translatable(HINTS[i][1]), 13 + width, y + 2, 172 - width, 1F, HoloStyle.TEXT);
             y += 12F;

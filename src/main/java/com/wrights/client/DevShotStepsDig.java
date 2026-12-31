@@ -19,6 +19,7 @@ import com.wrights.drone.WrightModules;
 import com.wrights.energy.PortEnergy;
 import com.wrights.item.ModItems;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
 
 /** The pictures of digging: the four ways, the levels, the Shift menu and the modules on a wright. */
@@ -86,7 +87,7 @@ final class DevShotStepsDig {
             } else if (tool.isEmpty()) {
                 Minecraft.getInstance().player.setYRot(0);
                 Minecraft.getInstance().player.setXRot(0);
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.ScanOres());
+                ToServer.send(new com.wrights.network.BlueprintPayloads.ScanOres());
             } else {
                 page.open().run();
             }

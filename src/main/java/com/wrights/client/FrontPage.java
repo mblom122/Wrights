@@ -15,6 +15,7 @@ import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.drone.WrightHomes;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.Draw;
 
 /** The first page of the main menu: how the wrights are doing, and the way to everything else. */
 final class FrontPage implements MenuPage {
@@ -156,7 +157,7 @@ final class FrontPage implements MenuPage {
         Status now = status.get();
         MenuParts.Part wrights = parts.add("wrights", WRIGHTS, (draw, at, hover) -> {
             draw.platform(86, 116, 50, hover, now.tier() == 0);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             AgePage.wright(draw.graphics, Math.max(1, now.tier()), 86, 92, 86, now.tier() == 0 ? 0x500050 : LightTexture.FULL_BRIGHT);
             MenuParts.overItems(draw, () -> {
                 Component rest = now.crew().rest();
@@ -179,7 +180,7 @@ final class FrontPage implements MenuPage {
         if (now.running() > 0) {
             parts.add("jobs_running", new Area(PLATFORM_X[0] + 12, PLATFORM_Y - 49, 17, 14), (draw, at, hover) -> MenuParts.overItems(draw, () -> {
                 draw.framed(at.x(), at.y(), at.w(), at.h(), 3, HoloStyle.CYAN, HoloStyle.CYAN, HoloStyle.CYAN);
-                draw.graphics.flush();
+                Draw.flush(draw.graphics);
                 draw.centered(Component.literal(now.running() > 99 ? "99+" : Integer.toString(now.running())), at.x() + at.w() / 2F + 0.3F, at.y() + 3.5F, at.w() - 2, 1F, 0xFF10161E);
             }));
         }
@@ -235,7 +236,7 @@ final class FrontPage implements MenuPage {
                 }
                 if (news > 0) {
                     draw.framed(area.x() + area.w() - 17, area.y() + 6, 13, 12, 3, NEWS, NEWS, NEWS);
-                    draw.graphics.flush();
+                    Draw.flush(draw.graphics);
                     draw.centered(Component.literal(Integer.toString(news)), area.x() + area.w() - 10.2F, area.y() + 8, 11, 1F, 0xFF10161E);
                 }
             }).click(() -> open.accept(id)).lock(locked ? Component.translatable(copy.lockedKey()) : null)

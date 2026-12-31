@@ -43,6 +43,8 @@ import com.wrights.item.PortItems;
 import com.wrights.job.JobManager.PlaceResult;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.menu.WrightportMenu;
+import com.wrights.platform.Entities;
+import com.wrights.platform.Ids;
 import com.wrights.platform.Stacks;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
@@ -61,7 +63,7 @@ public final class WrightsGameTestsFusion {
     private static ServerPlayer player(GameTestHelper helper, ResearchNode... done) {
         var player = new FakePlayer(helper.getLevel(), new GameProfile(UUID.randomUUID(), "Fusion"));
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-        player.moveTo(helper.absoluteVec(AT.getCenter().add(0, 1.5, 0)));
+        Entities.put(player, helper.absoluteVec(AT.getCenter().add(0, 1.5, 0)));
         for (ResearchNode node : done) {
             ResearchLedger.get(helper.getLevel().getServer()).finish(player.getUUID(), node);
         }
@@ -222,7 +224,7 @@ public final class WrightsGameTestsFusion {
         var registries = helper.getLevel().registryAccess();
         var saved = BuildJob.shape(player.getUUID(), UUID.randomUUID(), helper.getLevel().dimension(), pos, pos).save(registries);
         saved.putBoolean("exchange", true);
-        BuildJob exchange = crewed(player, BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), registries));
+        BuildJob exchange = crewed(player, BuildJob.load(saved, Ids.lookup(BuiltInRegistries.BLOCK), registries));
         helper.assertTrue(exchange.exchangeJob(), "Not an exchange");
         for (BuildJob job : List.of(replace, exchange)) {
             int base = WrightsConfig.energyCost(job, true, false);

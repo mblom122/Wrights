@@ -43,6 +43,7 @@ import com.wrights.item.ControllerModules;
 import com.wrights.item.ModItems;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.BlockFilters;
@@ -80,7 +81,7 @@ public final class WrightsGameTestsKept {
             player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Keeper"));
             player.setGameMode(GameType.CREATIVE);
             player.moveTo(this.at.getX() + 0.5, this.at.getY(), this.at.getZ() + 1.5);
-            player.getInventory().items.set(player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+            Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             BlueprintSessions.get(player).setInstantJobs(true);
         }
 
@@ -614,12 +615,12 @@ public final class WrightsGameTestsKept {
         var inventory = site.player.getInventory();
         for (boolean full : new boolean[] {false, true}) {
             for (int modules = 1; modules <= 2; modules++) {
-                for (int i = 0; i < inventory.items.size(); i++) {
-                    inventory.items.set(i, full ? new ItemStack(Items.DIRT, 64) : ItemStack.EMPTY);
+                for (int i = 0; i < Players.items(inventory).size(); i++) {
+                    Players.items(inventory).set(i, full ? new ItemStack(Items.DIRT, 64) : ItemStack.EMPTY);
                 }
                 var stack = modules == 1 ? ControllerModules.takeLast(controller.copy()) : new ItemStack(module, modules);
                 site.check(stack.is(module), "The module did not come out");
-                inventory.items.set(inventory.selected, stack);
+                Players.items(inventory).set(Players.slot(inventory), stack);
                 var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
                 site.player.gameMode.useItem(site.player, site.level, site.player.getItemInHand(hand), hand);
                 var dropped = site.level.getEntitiesOfClass(ItemEntity.class, new AABB(site.player.blockPosition()).inflate(4));
@@ -645,7 +646,7 @@ public final class WrightsGameTestsKept {
         ledger.finish(site.player.getUUID(), com.wrights.research.ResearchNode.MINING);
         ItemStack port = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
         com.wrights.energy.PortEnergy.writeItem(port, com.wrights.energy.PortEnergy.itemCapacity(port));
-        site.player.getInventory().items.set(9, port);
+        Players.items(site.player.getInventory()).set(9, port);
         int before = com.wrights.energy.PortEnergy.itemStored(port);
         OreScan.scan(site.player);
         site.check(OreScan.live(site.player, site.level).isEmpty() && com.wrights.energy.PortEnergy.itemStored(port) == before, "It scanned without the research");

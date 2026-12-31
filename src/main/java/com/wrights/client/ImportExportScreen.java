@@ -8,11 +8,12 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.blueprint.BlueprintActions;
 import com.wrights.item.BlueprintSlips;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 public class ImportExportScreen extends WrightsScaledScreen {
     private final Screen parent;
@@ -111,11 +112,11 @@ public class ImportExportScreen extends WrightsScaledScreen {
         saveButton = addRenderableWidget(new WrightsButton(rightX, bodyY + 38, columnW, 18, Component.translatable("screen.wrights.transfer_save_blueprint"), button -> saveItem()));
         addRenderableWidget(new WrightsButton(rightX, bodyY + 60, columnW, 18, Component.translatable("screen.wrights.transfer_load_blueprints"), button -> {
             this.minecraft.setScreen(new BlueprintLoadScreen(this));
-            PacketDistributor.sendToServer(new BlueprintPayloads.RequestBlueprintItems());
+            ToServer.send(new BlueprintPayloads.RequestBlueprintItems());
         }));
         addRenderableWidget(new WrightsButton(rightX, bodyY + 82, columnW, 18, Component.translatable("screen.wrights.transfer_load_folders"), button -> {
             this.minecraft.setScreen(new FolderLoadScreen(this));
-            PacketDistributor.sendToServer(new BlueprintPayloads.RequestFolderItems());
+            ToServer.send(new BlueprintPayloads.RequestFolderItems());
         }));
         addRenderableWidget(new WrightsButton(panelX + panelW - 78, panelY + panelH - 22, 66, 16, Component.translatable("menu.wrights.close"), button -> onClose()));
         copyButton.active = selectedId != null;
@@ -205,7 +206,7 @@ public class ImportExportScreen extends WrightsScaledScreen {
         if (selectedId == null) {
             return;
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.CopyClipboard(selectedId, selectedFolder));
+        ToServer.send(new BlueprintPayloads.CopyClipboard(selectedId, selectedFolder));
     }
 
     private void pasteClicked() {
@@ -229,7 +230,7 @@ public class ImportExportScreen extends WrightsScaledScreen {
         reviewing = true;
         waitingPreview = true;
         showActions();
-        PacketDistributor.sendToServer(new BlueprintPayloads.ClipboardPreview(BlueprintClipboard.data()));
+        ToServer.send(new BlueprintPayloads.ClipboardPreview(BlueprintClipboard.data()));
     }
 
     private void importClip(int mode) {
@@ -237,7 +238,7 @@ public class ImportExportScreen extends WrightsScaledScreen {
             return;
         }
         String name = mode == BlueprintSlips.NAMED && nameBox != null ? nameBox.getValue() : "";
-        PacketDistributor.sendToServer(new BlueprintPayloads.ClipboardImport(mode, name, BlueprintClipboard.data()));
+        ToServer.send(new BlueprintPayloads.ClipboardImport(mode, name, BlueprintClipboard.data()));
     }
 
     private void saveItem() {
@@ -245,9 +246,9 @@ public class ImportExportScreen extends WrightsScaledScreen {
             return;
         }
         if (selectedFolder) {
-            PacketDistributor.sendToServer(new BlueprintPayloads.WriteFolderItem(-1, selectedId));
+            ToServer.send(new BlueprintPayloads.WriteFolderItem(-1, selectedId));
         } else {
-            PacketDistributor.sendToServer(new BlueprintPayloads.WriteBlueprintItem(-1, selectedId));
+            ToServer.send(new BlueprintPayloads.WriteBlueprintItem(-1, selectedId));
         }
     }
 
@@ -279,8 +280,8 @@ public class ImportExportScreen extends WrightsScaledScreen {
         WrightsUi.titlePlate(graphics, panelX, panelY, panelW, this.title);
         WrightsUi.text(graphics, Component.translatable("screen.wrights.transfer_sub"), panelX + 14, panelY + 30, panelW - 28, HoloStyle.MUTED);
         WrightsUi.text(graphics, selectionLine, panelX + 14, panelY + 41, panelW - 28, selectedId == null ? HoloStyle.MUTED : HoloStyle.TEXT);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.transfer_clip"), leftX, bodyY - 12, HoloStyle.CYAN, false);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.transfer_items"), rightX, bodyY - 12, HoloStyle.CYAN, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.transfer_clip"), leftX, bodyY - 12, HoloStyle.CYAN, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.transfer_items"), rightX, bodyY - 12, HoloStyle.CYAN, false);
         int y = bodyY + 4;
         if (reviewing && status.present() && !status.folder() && BlueprintClipboard.has()) {
             SchematicViews.Shot shot = SchematicViews.fromClipboard();
@@ -296,14 +297,14 @@ public class ImportExportScreen extends WrightsScaledScreen {
                     ? Component.translatable("screen.wrights.transfer_idle")
                     : Component.translatable("screen.wrights.transfer_copied", copiedName);
             for (var line : this.font.split(tip, columnW - 8)) {
-                graphics.drawString(this.font, line, leftX, y, HoloStyle.MUTED, false);
+                Draw.text(graphics, this.font, line, leftX, y, HoloStyle.MUTED, false);
                 y += 10;
             }
         } else if (waitingPreview) {
-            graphics.drawString(this.font, Component.translatable("screen.wrights.slip_loading"), leftX, y, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, Component.translatable("screen.wrights.slip_loading"), leftX, y, HoloStyle.MUTED, false);
         } else if (!BlueprintClipboard.has() || !status.present()) {
             for (var line : this.font.split(Component.translatable(BlueprintClipboard.has() ? "screen.wrights.transfer_bad" : "screen.wrights.transfer_empty"), columnW - 8)) {
-                graphics.drawString(this.font, line, leftX, y, HoloStyle.MUTED, false);
+                Draw.text(graphics, this.font, line, leftX, y, HoloStyle.MUTED, false);
                 y += 10;
             }
         } else {
@@ -317,13 +318,13 @@ public class ImportExportScreen extends WrightsScaledScreen {
             Component body = about();
             int color = status.kind() == BlueprintSlips.DIFFERENT ? HoloStyle.NOTE : status.kind() == BlueprintSlips.EXACT ? MenuParts.GOOD : HoloStyle.TEXT;
             for (var line : this.font.split(body, columnW - 8)) {
-                graphics.drawString(this.font, line, leftX, y, color, false);
+                Draw.text(graphics, this.font, line, leftX, y, color, false);
                 y += 10;
             }
         }
         int hint = bodyY + 4;
         for (var line : this.font.split(Component.translatable(selectedId == null ? "screen.wrights.transfer_none" : selectedFolder ? "screen.wrights.transfer_save_folder_hint" : "screen.wrights.transfer_save_blueprint_hint"), columnW - 8)) {
-            graphics.drawString(this.font, line, rightX, hint, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, line, rightX, hint, HoloStyle.MUTED, false);
             hint += 10;
         }
     }

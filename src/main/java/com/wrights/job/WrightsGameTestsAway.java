@@ -42,7 +42,9 @@ import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.WrightportMenu;
 import com.wrights.network.UpgradePayloads;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 
 import static com.wrights.job.WrightsGameTestsAssembler.*;
@@ -99,9 +101,9 @@ public final class WrightsGameTestsAway {
      * next chunk, which otherwise only wakes when another test happens to lie there. Not let go again, as other tests may stand there.
      */
     static void keepAwake(GameTestHelper helper) {
-        var low = new net.minecraft.world.level.ChunkPos(helper.absolutePos(new BlockPos(-2, 1, -2)));
-        var high = new net.minecraft.world.level.ChunkPos(helper.absolutePos(new BlockPos(6, 1, 6)));
-        net.minecraft.world.level.ChunkPos.rangeClosed(low, high).forEach(chunk -> helper.getLevel().setChunkForced(chunk.x, chunk.z, true));
+        var low = Chunks.at(helper.absolutePos(new BlockPos(-2, 1, -2)));
+        var high = Chunks.at(helper.absolutePos(new BlockPos(6, 1, 6)));
+        net.minecraft.world.level.ChunkPos.rangeClosed(low, high).forEach(chunk -> helper.getLevel().setChunkForced(Chunks.x(chunk), Chunks.z(chunk), true));
     }
 
     /** Starts when a thing that is dropped here can be found again. In a chunk that is not all up yet it is there, but no search finds it. */
@@ -122,7 +124,7 @@ public final class WrightsGameTestsAway {
 
     /** How many wrights there are in all: in the player's inventory, in the port there, and on the ground. A copy may have lost its name. */
     private static int copies(GameTestHelper helper, ServerPlayer player, BlockPos port) {
-        int count = player.getInventory().items.stream().mapToInt(WrightsGameTestsAway::wrights).sum();
+        int count = Players.items(player.getInventory()).stream().mapToInt(WrightsGameTestsAway::wrights).sum();
         if (helper.getLevel().getBlockEntity(port) instanceof WrightportBlockEntity there) {
             count += there.swarm().units().size();
         }

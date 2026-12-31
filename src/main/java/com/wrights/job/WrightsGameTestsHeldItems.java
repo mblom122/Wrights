@@ -30,6 +30,8 @@ import com.wrights.blueprint.MineLaunch;
 import com.wrights.dig.DigMode;
 import com.wrights.job.WrightsGameTestsSurvey.Camp;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
@@ -58,7 +60,7 @@ public final class WrightsGameTestsHeldItems {
             this.order = order;
             camp = camp(helper, number, 2);
             ResearchLedger.get(camp.level.getServer()).finish(camp.id, ResearchNode.MINING);
-            dig = new ChunkPos(camp.middle.x + digAt, camp.middle.z);
+            dig = new ChunkPos(Chunks.x(camp.middle) + digAt, Chunks.z(camp.middle));
             chest = chestAt(camp.at.pos()).offset(chestAt * 16, 0, 0);
             hold(true);
             if (chestAt != 0) {
@@ -67,7 +69,7 @@ public final class WrightsGameTestsHeldItems {
                 camp.port.setSupplyChest(chest);
             }
             for (int slot = 1; slot < 36; slot++) {
-                camp.player.getInventory().items.set(slot, new ItemStack(Items.DIRT, 64));
+                Players.items(camp.player.getInventory()).set(slot, new ItemStack(Items.DIRT, 64));
             }
             fill();
             for (int i = 0; i < VEIN; i++) {
@@ -79,7 +81,7 @@ public final class WrightsGameTestsHeldItems {
         }
 
         void hold(boolean on) {
-            for (ChunkPos chunk : List.of(dig, new ChunkPos(chest))) {
+            for (ChunkPos chunk : List.of(dig, Chunks.at(chest))) {
                 if (chunk.getChessboardDistance(camp.middle) > 1) {
                     camp.hold(chunk, on);
                 }
@@ -172,7 +174,7 @@ public final class WrightsGameTestsHeldItems {
     private static net.minecraft.gametest.framework.GameTestSequence holds(GameTestHelper helper, Site site, int dug) {
         boolean[] full = {false};
         Consumer<BlockDropsEvent> fills = event -> {
-            if (!full[0] && new ChunkPos(event.getPos()).equals(site.dig) && event.getState().is(Blocks.IRON_ORE) && site.dug() == dug - 1) {
+            if (!full[0] && Chunks.at(event.getPos()).equals(site.dig) && event.getState().is(Blocks.IRON_ORE) && site.dug() == dug - 1) {
                 full[0] = true;
                 site.fill();
             }
@@ -330,7 +332,7 @@ public final class WrightsGameTestsHeldItems {
                     site.exact(dug);
                     says(site, BuildJob.WAIT_FULL);
                     if (!back) {
-                        site.camp.player.getInventory().items.set(20, ItemStack.EMPTY);
+                        Players.items(site.camp.player.getInventory()).set(20, ItemStack.EMPTY);
                         return;
                     }
                     site.camp.level.setBlockAndUpdate(at, ModBlocks.WRIGHTPORT.get().defaultBlockState());
@@ -376,7 +378,7 @@ public final class WrightsGameTestsHeldItems {
         holds(helper, site, 4)
                 .thenExecute(() -> {
                     BlockPos away = helper.absolutePos(BlockPos.ZERO);
-                    site.camp.player.teleportTo(site.camp.level, away.getX(), 200, away.getZ(), 0, 0);
+                    Players.teleport(site.camp.player, site.camp.level, away.getX(), 200, away.getZ(), 0, 0);
                     site.camp.hold(false);
                     site.hold(false);
                     site.camp.hold(site.camp.middle, true);
@@ -389,7 +391,7 @@ public final class WrightsGameTestsHeldItems {
                     says(site, chestAt == 0 ? BuildJob.WAIT_CHEST_FULL : BuildJob.WAIT_CHUNK);
                     site.camp.hold(true);
                     site.hold(true);
-                    site.camp.player.teleportTo(site.camp.level, home.getX(), home.getY(), home.getZ(), 0, 0);
+                    Players.teleport(site.camp.player, site.camp.level, home.getX(), home.getY(), home.getZ(), 0, 0);
                 })
                 .thenWaitUntil(() -> site.camp.check(awake(site.camp) && site.chest() != null && site.camp.level.isLoaded(site.ore(0)), "Not loaded again"))
                 .thenExecute(() -> {

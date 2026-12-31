@@ -10,12 +10,12 @@ import net.minecraft.Util;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsConfig;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.BlueprintPayloads.JobLine;
+import com.wrights.platform.client.ToServer;
 
 /** One job: how far it is, the blocks that are left, and the wrights on it. */
 final class JobPage implements MenuPage {
@@ -192,7 +192,7 @@ final class JobPage implements MenuPage {
         if (!job.undoing()) {
             parts.button("who", new Area(CREW.x() + 112, 33, 70, 15), Component.translatable("menu.wrights.crew_who"), false, () -> {
                 if (frame != null) {
-                    frame.open(new JobChoicePage(id, PacketDistributor::sendToServer, lock));
+                    frame.open(new JobChoicePage(id, ToServer::send, lock));
                 }
             }).tip(Component.translatable("menu.wrights.crew_one_about"));
         }
@@ -263,7 +263,7 @@ final class JobPage implements MenuPage {
         }).tip(tip == null || wright.tier() <= 0 ? tip : tip.copy().append("\n").append(wright.tierName()));
         if (sign != null) {
             parts.button((add ? "add/" : "take/") + wright.id(), new Area(CREW.x() + CREW.w() - 22, y + 3, 16, 16), Component.literal(sign), false,
-                    () -> PacketDistributor.sendToServer(new BlueprintPayloads.SetJobDrones(id, wright.id(), add))).lock(lock.get()).tip(Component.translatable(signTip));
+                    () -> ToServer.send(new BlueprintPayloads.SetJobDrones(id, wright.id(), add))).lock(lock.get()).tip(Component.translatable(signTip));
         }
     }
 

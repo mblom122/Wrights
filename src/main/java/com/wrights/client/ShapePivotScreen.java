@@ -11,6 +11,7 @@ import net.minecraft.util.Mth;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.blueprint.Shapes;
+import com.wrights.platform.client.Draw;
 
 /**
  * Pick which point on the shape bounding box pins to the look / world-anchor cell.
@@ -78,11 +79,11 @@ public class ShapePivotScreen extends WrightsScaledScreen {
         int y = panelY + 30;
         int inner = panelW - 32;
         for (var line : this.font.split(Component.translatable("screen.wrights.shape_pivot_hint"), inner)) {
-            graphics.drawString(this.font, line, panelX + 16, y, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, line, panelX + 16, y, HoloStyle.MUTED, false);
             y += 10;
         }
         y += 8;
-        graphics.drawString(this.font, Component.translatable("screen.wrights.shape_pivot_face"), panelX + 16, y, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.shape_pivot_face"), panelX + 16, y, HoloStyle.MUTED, false);
         y += 12;
         int gap = 4;
         int faceW = Math.max(48, (inner - gap * 5) / 6);
@@ -125,10 +126,10 @@ public class ShapePivotScreen extends WrightsScaledScreen {
         boolean centerOn = pivot == Shapes.PIVOT_CENTER;
         boolean centerHover = mouseX >= panelX + 16 && mouseX < panelX + 16 + inner && mouseY >= centerY && mouseY < centerY + 20;
         WrightsUi.choice(graphics, panelX + 16, centerY, inner, 20, centerOn, centerHover);
-        graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.shape_pivot_center"),
+        Draw.centered(graphics, this.font, Component.translatable("screen.wrights.shape_pivot_center"),
                 panelX + 16 + inner / 2, centerY + 6, centerOn ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
         hits.add(new Hit(panelX + 16, centerY, inner, 20, "center", 0));
-        graphics.drawString(this.font, Component.translatable("screen.wrights.shape_pivot_current", pivotSummary(pivot)),
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.shape_pivot_current", pivotSummary(pivot)),
                 panelX + 16, selectedY, HoloStyle.MUTED, false);
     }
 
@@ -140,7 +141,7 @@ public class ShapePivotScreen extends WrightsScaledScreen {
             graphics.fill(x + 1, y + i * step, x + size - 1, y + i * step + 1, HoloStyle.INNER_EDGE);
         }
         Direction dir = Direction.from3DDataValue(Mth.clamp(faceIndex, 0, 5));
-        graphics.drawCenteredString(this.font, Component.translatable(FACE_KEYS[dir.get3DDataValue()]),
+        Draw.centered(graphics, this.font, Component.translatable(FACE_KEYS[dir.get3DDataValue()]),
                 x + size / 2, y + size / 2 + 12, HoloStyle.OFF_TEXT);
     }
 

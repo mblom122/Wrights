@@ -6,12 +6,12 @@ import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsConfig;
 import com.wrights.client.BlueprintsPage.Copying;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
 
 /** What the buttons on the Blueprints page do to the game. */
@@ -47,7 +47,7 @@ final class PlanActions implements BlueprintsPage.Doing {
         }
         WrightsClientState.armBuild(plan);
         WrightsClientState.selectBlueprintTool();
-        PacketDistributor.sendToServer(new BlueprintPayloads.BeginBuild(plan.id()));
+        ToServer.send(new BlueprintPayloads.BeginBuild(plan.id()));
         Minecraft.getInstance().setScreen(null);
     }
 
@@ -59,7 +59,7 @@ final class PlanActions implements BlueprintsPage.Doing {
     @Override
     public void edit(BlueprintPayloads.Summary plan) {
         PlanPictures.forget(plan.id());
-        PacketDistributor.sendToServer(new BlueprintPayloads.BeginEdit(plan.id()));
+        ToServer.send(new BlueprintPayloads.BeginEdit(plan.id()));
     }
 
     @Override
@@ -79,7 +79,7 @@ final class PlanActions implements BlueprintsPage.Doing {
             return;
         }
         WrightsClientState.beginCaptureLocal();
-        PacketDistributor.sendToServer(new BlueprintPayloads.StartCapture());
+        ToServer.send(new BlueprintPayloads.StartCapture());
         Minecraft.getInstance().setScreen(null);
     }
 
@@ -99,7 +99,7 @@ final class PlanActions implements BlueprintsPage.Doing {
 
     @Override
     public void dropCopy() {
-        PacketDistributor.sendToServer(new BlueprintPayloads.CaptureCancel());
+        ToServer.send(new BlueprintPayloads.CaptureCancel());
         WrightsClientState.clearLocal();
         WrightsClientState.forgetMode();
     }
@@ -122,6 +122,6 @@ final class PlanActions implements BlueprintsPage.Doing {
 
     @Override
     public void chosen(UUID plan) {
-        PacketDistributor.sendToServer(new BlueprintPayloads.PreviewBlueprint(plan));
+        ToServer.send(new BlueprintPayloads.PreviewBlueprint(plan));
     }
 }

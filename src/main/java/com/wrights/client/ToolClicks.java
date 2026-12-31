@@ -9,6 +9,7 @@ import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 
 /**
  * One rule for the clicks of all tools: a right-click does the next thing, a left-click lets go of the last one, and
@@ -150,7 +151,7 @@ final class ToolClicks {
             }
             case BEAM -> {
                 WrightsClientState.beamPicked = false;
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BeamPayloads.LetGo());
+                ToServer.send(new com.wrights.network.BeamPayloads.LetGo());
             }
             case SPOT -> WrightsClientState.clearShapeLookSnap();
             // The anchor stays where it is, for the next time it is used.
@@ -176,7 +177,7 @@ final class ToolClicks {
         if (minecraft.level.getBlockState(pos).getBlock() instanceof com.wrights.power.BeamLinkBlock
                 || com.wrights.storage.DigitalNetworks.bindKindAt(minecraft.level, pos) != com.wrights.storage.DigitalLink.Kind.NONE
                 || SelectionRenderer.isSupplyContainer(minecraft.level, pos)) {
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BeamPayloads.Unlink(pos));
+            ToServer.send(new com.wrights.network.BeamPayloads.Unlink(pos));
         }
     }
 

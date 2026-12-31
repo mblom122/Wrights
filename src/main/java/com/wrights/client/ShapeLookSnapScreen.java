@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Draw;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
@@ -119,9 +120,9 @@ public class ShapeLookSnapScreen extends WrightsScaledScreen {
         int row0 = panelY + PAD + 12 + GAP;
         int row1 = row0 + ROW + GAP;
         int row2 = row1 + ROW + GAP;
-        graphics.drawString(this.font, "X", panelX + PAD, row0 + 3, HoloStyle.MUTED, false);
-        graphics.drawString(this.font, "Y", panelX + PAD, row1 + 3, HoloStyle.MUTED, false);
-        graphics.drawString(this.font, "Z", panelX + PAD, row2 + 3, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, "X", panelX + PAD, row0 + 3, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, "Y", panelX + PAD, row1 + 3, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, "Z", panelX + PAD, row2 + 3, HoloStyle.MUTED, false);
         if (tip != null) {
             tip(tip);
         }

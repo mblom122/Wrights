@@ -1,11 +1,11 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.ToServer;
 import java.util.Locale;
 
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.client.QuickEditLayout.Area;
 
@@ -36,7 +36,7 @@ enum WrightsTabs {
             case WHO -> CrewPage.live(CrewPage.View.JOBS);
             case TABLE -> CrewPage.live(CrewPage.View.TABLE);
             case STOCK -> new StockPage();
-            case LINK -> new LinkPage(PacketDistributor::sendToServer, PlanActions::holds);
+            case LINK -> new LinkPage(ToServer::send, PlanActions::holds);
         };
     }
 

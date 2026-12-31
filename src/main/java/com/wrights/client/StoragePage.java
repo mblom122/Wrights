@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.ToServer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -19,7 +20,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.logistics.ChestFilter;
@@ -220,7 +220,7 @@ final class StoragePage implements MenuPage {
     }
 
     static StoragePage live(@Nullable GlobalPos port) {
-        return new StoragePage(PacketDistributor::sendToServer, new Live(), port);
+        return new StoragePage(ToServer::send, new Live(), port);
     }
 
     /** Opened on that part of the page. */

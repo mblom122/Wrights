@@ -37,6 +37,7 @@ import com.wrights.logistics.StorageNets.Outcome;
 import com.wrights.network.StoragePayloads;
 import com.wrights.network.StoragePayloads.RuleEdit;
 import com.wrights.network.StoragePayloads.SortAsk;
+import com.wrights.platform.Entities;
 
 /** Filters made of ordered Take and Not rules, and sorting the contents of a chest. Uses live Minecraft registries. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -187,7 +188,7 @@ public final class WrightsGameTestsRules {
         helper.assertTrue(StorageBoards.toggle(owner, new StoragePayloads.PageToggle(pos, COAL)).ok() && rules(helper, FIRST).equals(
                 List.of(Rule.not(GOLD), Rule.takeTag(INGOTS), Rule.take(IRON))), "A click on an item with a rule gave " + rules(helper, FIRST));
         owner.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(com.wrights.item.ModItems.CONTROLLER.get()));
-        owner.moveTo(pos.pos().getCenter().add(0, 1, 0));
+        Entities.put(owner, pos.pos().getCenter().add(0, 1, 0));
         var again = StorageEdits.setFilter(owner, new StoragePayloads.SetFilter(pos.pos(), ChestFilter.Mode.PICK, List.of(COAL), List.of()));
         helper.assertTrue(again.ok(), "Naming the mode again was refused: " + again.outcome());
         helper.assertTrue(rules(helper, FIRST).equals(List.of(Rule.not(GOLD), Rule.takeTag(INGOTS), Rule.take(IRON))), "Naming the mode again gave " + rules(helper, FIRST));
@@ -367,7 +368,7 @@ public final class WrightsGameTestsRules {
                 "A chest without a tag was sorted");
         // A furnace: what comes out of it must not be laid into the slot for fuel.
         helper.setBlock(THIRD, Blocks.FURNACE);
-        Container furnace = (Container) helper.getBlockEntity(THIRD);
+        Container furnace = (Container) WrightsGameTestsHelp.blockEntity(helper, THIRD);
         furnace.setItem(0, new ItemStack(Items.COBBLESTONE, 4));
         furnace.setItem(2, new ItemStack(Items.IRON_INGOT, 6));
         helper.assertTrue(StorageNets.tag(owner, level, helper.absolutePos(THIRD), ChestRole.SUPPLY, null).ok(), "Could not tag the furnace");

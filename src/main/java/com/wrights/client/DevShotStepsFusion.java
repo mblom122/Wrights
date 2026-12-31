@@ -7,6 +7,7 @@ import com.wrights.drone.Wrightports;
 import com.wrights.energy.PortEnergy;
 import com.wrights.item.ModItems;
 import com.wrights.item.PortItems;
+import com.wrights.platform.Entities;
 import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 
@@ -99,7 +100,7 @@ final class DevShotStepsFusion {
                 new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(ModItems.SOLAR_MODULE.get())}) {
             player.getInventory().setItem(slot++, stack);
         }
-        player.teleportTo(Players.level(player), at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, 180.0F, 10.0F);
+        Players.teleport(player, Players.level(player), at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, 180.0F, 10.0F);
         Players.level(player).setDayTime(1000L);
         player.level().getServer().saveEverything(true, true, true);
     }
@@ -166,7 +167,7 @@ final class DevShotStepsFusion {
         minecraft.options.setCameraType(type);
         minecraft.options.fov().set(70);
         minecraft.options.hideGui = false;
-        minecraft.player.getInventory().selected = 0;
+        Players.select(minecraft.player.getInventory(), 0);
         minecraft.player.setXRot(10.0F);
     }
 
@@ -200,7 +201,7 @@ final class DevShotStepsFusion {
         Vec3 at = look.add(3.0D * Math.sin(side) * Math.cos(up), 3.0D * Math.sin(up), -3.0D * Math.cos(side) * Math.cos(up));
         ArmorStand camera = new ArmorStand(EntityType.ARMOR_STAND, minecraft.level);
         float yaw = (float) Math.toDegrees(Math.atan2(-(look.x - at.x), look.z - at.z));
-        camera.moveTo(at.x, at.y - camera.getEyeHeight(), at.z, yaw, ANGLES[shot][1]);
+        Entities.put(camera, at.x, at.y - camera.getEyeHeight(), at.z, yaw, ANGLES[shot][1]);
         camera.yHeadRot = yaw;
         camera.yHeadRotO = yaw;
         minecraft.setCameraEntity(camera);

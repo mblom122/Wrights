@@ -28,6 +28,7 @@ import com.wrights.energy.PortEnergy;
 import com.wrights.item.ControllerItem;
 import com.wrights.item.PersonalWrightportItem;
 import com.wrights.network.BlueprintPayloads.JobLine;
+import com.wrights.platform.client.Draw;
 
 /**
  * The Personal Wrightport while playing: a tiny panel in a corner about the one that is worn, and what the clicks do
@@ -218,7 +219,7 @@ final class PortHud {
             row(draw, x, row, Component.translatable("hud.wrights.port_power", ModulePick.brief(now.stored), ModulePick.brief(now.capacity)), HoloStyle.TEXT,
                     Component.literal(free ? "\u221E" : (int) (part * 100) + "%"), color);
             draw.bar(x + 6, row + 7, WIDTH - 12, 2, 10, free ? 1F : part, color);
-            graphics.flush();
+            Draw.flush(graphics);
             row += 11;
         }
         row(draw, x, row, Component.translatable("hud.wrights.port_wrights", now.wrights, now.bays), HoloStyle.TEXT,

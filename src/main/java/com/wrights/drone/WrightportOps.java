@@ -27,7 +27,7 @@ public final class WrightportOps {
         }
         Swarm swarm = port.swarm();
         if (port.owner() == null) {
-            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         }
         if (action == HangarOps.SEND) {
             AssemblyTransfers.sendBay(player, CraftDeliveries.Hangar.placed(port.owner(), level.dimension(), menu.pos()), index);
@@ -59,7 +59,7 @@ public final class WrightportOps {
             return;
         }
         if (port.owner() == null) {
-            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         } else if (!port.owner().equals(player.getUUID())) {
             return;
         }
@@ -82,7 +82,7 @@ public final class WrightportOps {
             return;
         }
         if (port.owner() == null) {
-            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         }
         port.setSwarm(next);
         menu.broadcastChanges();
@@ -111,7 +111,7 @@ public final class WrightportOps {
             return false;
         }
         if (port.owner() == null) {
-            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         }
         java.util.UUID owner = port.owner() == null ? player.getUUID() : port.owner();
         int capRoom = WrightLedger.room(Players.level(player).getServer(), owner);
@@ -152,7 +152,7 @@ public final class WrightportOps {
             return;
         }
         if (port.owner() == null && HangarOps.isAdd(action)) {
-            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         }
         CraftDeliveries.push(CraftDeliveries.Hangar.placed(
                 port.owner() == null ? player.getUUID() : port.owner(), level.dimension(), menu.pos()));

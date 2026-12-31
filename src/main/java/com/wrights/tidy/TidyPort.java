@@ -24,6 +24,7 @@ import com.wrights.drone.WrightportPlaces;
 import com.wrights.logistics.OwnStorage;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.network.TidyPayloads;
+import com.wrights.platform.Players;
 import com.wrights.platform.Stacks;
 import com.wrights.tidy.InventoryTidy.Result;
 import com.wrights.tidy.InventoryTidy.Plan;
@@ -118,7 +119,7 @@ public final class TidyPort {
         TidyRules rules = before.with(slot, place);
         book.put(player.getUUID(), rules);
         seen(player).until = Integer.MIN_VALUE;
-        ItemStack there = player.getInventory().items.get(slot);
+        ItemStack there = Players.items(player.getInventory()).get(slot);
         if (place.keeps() && !before.place(slot).keeps(place.item()) && (!place.keeps(there) || there.getCount() < place.count())) {
             wish(player, seen(player).wish.pick(slot));
         }
@@ -331,8 +332,8 @@ public final class TidyPort {
 
     /** Tells two states of an inventory and the ports around it apart, well enough to not try the same thing again. */
     private static int looks(ServerPlayer player) {
-        int hash = player.getInventory().selected + 31 * OwnStorage.around(player);
-        for (ItemStack stack : player.getInventory().items) {
+        int hash = Players.slot(player.getInventory()) + 31 * OwnStorage.around(player);
+        for (ItemStack stack : Players.items(player.getInventory())) {
             hash = hash * 31 + (stack.isEmpty() ? 0 : System.identityHashCode(stack.getItem()) * 67 + stack.getCount());
         }
         return hash;

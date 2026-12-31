@@ -415,7 +415,7 @@ public final class WrightsGameTestsParts {
     public static void aCrafterMakesPlatingWithNoPlayer(GameTestHelper helper) {
         BlockPos at = new BlockPos(1, 1, 1);
         helper.setBlock(at, Blocks.CRAFTER.defaultBlockState().setValue(BlockStateProperties.ORIENTATION, net.minecraft.core.FrontAndTop.UP_NORTH));
-        CrafterBlockEntity crafter = helper.getBlockEntity(at);
+        CrafterBlockEntity crafter = WrightsGameTestsHelp.blockEntity(helper, at);
         crafter.setItem(1, new ItemStack(Items.IRON_INGOT));
         crafter.setItem(4, new ItemStack(Items.IRON_INGOT));
         helper.setBlock(at.relative(Direction.EAST), Blocks.REDSTONE_BLOCK);

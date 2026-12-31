@@ -28,6 +28,7 @@ import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageNets.Outcome;
 import com.wrights.logistics.StorageSync;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Players;
 
 /** Tagging chests with the controller: what the server does with each thing a client may ask. Uses live Minecraft registries. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -148,7 +149,7 @@ public final class WrightsGameTestsTagging {
         var spot = helper.absolutePos(new BlockPos(0, 1, 2));
         level.setBlockAndUpdate(spot, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
         var next = (com.wrights.block.WrightportBlockEntity) level.getBlockEntity(spot);
-        next.assignOwner(owner.getUUID(), owner.getGameProfile().getName());
+        next.assignOwner(owner.getUUID(), Players.name(owner.getGameProfile()));
         next.setSwarm(next.swarm().addUnit());
         next.energyStorage().loadAmount(1000);
         var joined = net.minecraft.core.GlobalPos.of(level.dimension(), spot);

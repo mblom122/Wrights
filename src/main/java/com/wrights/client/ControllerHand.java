@@ -43,7 +43,7 @@ final class ControllerHand {
             Players.tell(player, Component.translatable("menu.wrights.controller_needed"), true);
             return false;
         }
-        player.getInventory().selected = slot;
+        Players.select(player.getInventory(), slot);
         player.connection.send(new ServerboundSetCarriedItemPacket(slot));
         return true;
     }

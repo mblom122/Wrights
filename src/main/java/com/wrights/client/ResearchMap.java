@@ -16,6 +16,7 @@ import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.client.ResearchMapLayout.Box;
 import com.wrights.client.ResearchMapRules.Look;
 import com.wrights.drone.WrightTier;
+import com.wrights.platform.client.Draw;
 import com.wrights.research.Ages;
 import com.wrights.research.Research;
 import com.wrights.research.LabTeam.Wait;
@@ -392,7 +393,7 @@ final class ResearchMap {
             line(draw, rules, line, ResearchNode.byId(line.from()), ResearchNode.byId(line.to()), selected, over, near, now);
         }
         draw.fade = 1F;
-        graphics.flush();
+        Draw.flush(graphics);
 
         if (near < 1F) {
             draw.fade = 1F - near;
@@ -424,9 +425,9 @@ final class ResearchMap {
             }
         }
         draw.fade = 1F;
-        graphics.flush();
-        graphics.pose().pushPose();
-        graphics.pose().translate(0F, 0F, OVER_ITEMS);
+        Draw.flush(graphics);
+        Draw.push(graphics);
+        Draw.move(graphics, 0F, 0F, OVER_ITEMS);
         ageNames(draw, rules, x, y, zoom, near);
         if (names > 0F) {
             draw.fade = names;
@@ -444,11 +445,11 @@ final class ResearchMap {
             Area at = hintArea();
             // Solid, so a name under it does not shine through.
             draw.framed(at.x(), at.y(), at.w(), at.h(), 3, 0xFF0B1622, 0xFF0B1622, HoloStyle.TEXT);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             draw.centered(text, at.x() + at.w() / 2F, at.y() + 4, 140, 1F, HoloStyle.TEXT);
         }
-        graphics.flush();
-        graphics.pose().popPose();
+        Draw.flush(graphics);
+        Draw.pop(graphics);
         graphics.disableScissor();
     }
 
@@ -542,11 +543,11 @@ final class ResearchMap {
         }
         draw.fade = light(node.branch()) * near;
         boolean met = node.met(need, rules.mask());
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.framed(left, top, w, h, 2, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, met ? AgePage.GOOD : color(node.branch()));
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.text(text, left + 3 * zoom, top + 2 * zoom, 60 * zoom, MapMarks.LEVEL_SCALE * zoom, met ? AgePage.GOOD : HoloStyle.TEXT);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.fade = light(node.branch());
     }
 
@@ -578,12 +579,12 @@ final class ResearchMap {
             int color = color(node.branch());
             draw.rim(x, y, r, look == Look.RUNNING ? HoloStyle.LIGHT_CYAN : HoloDraw.alpha(color, look == Look.FOUND ? 0.8F : 0.35F));
         }
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         if (unknown) {
             over(draw, () -> {
                 draw.centered(Component.literal("?"), x, y - 6 * zoom, 30, 1.5F * zoom, on ? HoloStyle.TEXT : HoloStyle.MUTED);
-                draw.graphics.pose().translate(x, y, 0F);
-                draw.graphics.pose().scale(zoom, zoom, 1F);
+                Draw.move(draw.graphics, x, y, 0F);
+                Draw.scale(draw.graphics, zoom, zoom, 1F);
                 level(draw, rules, node);
             });
             return;
@@ -593,12 +594,12 @@ final class ResearchMap {
         }
         // Items cannot be seen through, so they grow out of the platform instead of fading in.
         screen.picture(draw, node, x, y - r * 0.5F * near, r * 1.75F * near, on, look == Look.LATER);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.graphics.setColor(1F, 1F, 1F, 1F);
         over(draw, () -> {
             // Drawn at zoom 1 and scaled as one, so a sign stays in the middle of its box.
-            draw.graphics.pose().translate(x, y, 0F);
-            draw.graphics.pose().scale(zoom, zoom, 1F);
+            Draw.move(draw.graphics, x, y, 0F);
+            Draw.scale(draw.graphics, zoom, zoom, 1F);
             marks(draw, rules, node, look);
         });
     }
@@ -620,7 +621,7 @@ final class ResearchMap {
         boolean all = node.done(rules.mask());
         draw.framed((float) at.left(), (float) at.top(), (float) at.w(), (float) at.h(), 2, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID,
                 all ? AgePage.GOOD : rules.level(node) > 0 ? HoloStyle.CYAN : HoloStyle.EDGE);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.text(text, (float) at.left() + 3, (float) at.top() + 2, 60, MapMarks.LEVEL_SCALE, all ? AgePage.GOOD : HoloStyle.TEXT);
     }
 
@@ -632,7 +633,7 @@ final class ResearchMap {
             float top = (float) at.top();
             float size = (float) at.w();
             draw.framed(left, top, size, size, 2, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, look == Look.FOUND ? AgePage.GOOD : HoloStyle.EDGE);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             if (look == Look.FOUND) {
                 draw.tick(left + size / 2 - 4.5F, top + size / 2 - 3.5F, AgePage.GOOD);
             } else {
@@ -643,7 +644,7 @@ final class ResearchMap {
         if (queued > 0) {
             Box at = MapMarks.queue(0, 0, 1);
             draw.framed((float) at.left(), (float) at.top(), (float) at.w(), (float) at.h(), 2, HoloStyle.ON_FILL, HoloStyle.ON_FILL, HoloStyle.CYAN);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             draw.centered(Component.literal(String.valueOf(queued)), (float) (at.left() + at.w() / 2), (float) at.top() + 2, 10, 0.85F, HoloStyle.TEXT);
         }
     }
@@ -660,7 +661,7 @@ final class ResearchMap {
         float top = (float) at.top();
         float side = (float) MapMarks.SIDE;
         draw.box(left, top, (float) at.w(), (float) at.h(), 2, OUTLINE, OUTLINE);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         int color = look == Look.LATER ? HoloStyle.MUTED : look == Look.FOUND ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT;
         draw.text(name, left + side, top + (float) MapMarks.RIM, (float) at.w() - 2 * side + 0.01F, MapMarks.SCALE, color);
         if (look == Look.RUNNING) {
@@ -717,15 +718,15 @@ final class ResearchMap {
     static void label(HoloDraw draw, Component text, float x, float y, float room, float scale, int color) {
         Box at = strip(draw.font.width(text), x, y, room, scale);
         draw.box((float) at.left(), (float) at.top(), (float) at.w(), (float) at.h(), 2, OUTLINE, OUTLINE);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.centered(text, x, y, room, scale, color);
     }
 
     private static void over(HoloDraw draw, Runnable what) {
-        draw.graphics.pose().pushPose();
-        draw.graphics.pose().translate(0F, 0F, OVER_ITEMS);
+        Draw.push(draw.graphics);
+        Draw.move(draw.graphics, 0F, 0F, OVER_ITEMS);
         what.run();
-        draw.graphics.flush();
-        draw.graphics.pose().popPose();
+        Draw.flush(draw.graphics);
+        Draw.pop(draw.graphics);
     }
 }

@@ -25,6 +25,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
 
 /**
@@ -136,7 +137,7 @@ public final class GlobalBlueprintStore {
      * would replace it, so a copy is kept first, and the last good backup is used when it is better.
      */
     static GlobalBlueprintStore load(Path main) {
-        return load(main, tag -> Schematic.load(tag, BuiltInRegistries.BLOCK.asLookup()));
+        return load(main, tag -> Schematic.load(tag, Ids.lookup(BuiltInRegistries.BLOCK)));
     }
 
     static GlobalBlueprintStore load(Path main, Function<CompoundTag, Schematic> decode) {

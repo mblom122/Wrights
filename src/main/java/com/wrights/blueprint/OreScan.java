@@ -35,6 +35,7 @@ import com.wrights.network.BlueprintPayloads;
 import com.wrights.ore.OreKinds;
 import com.wrights.ore.OreSight;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -222,8 +223,8 @@ public final class OreScan {
     /** Every block that is wanted within the sphere, in chunks that are loaded. Sections with none in them are skipped whole. */
     private static List<BlockPos> find(ServerLevel level, BlockPos origin, int radius, java.util.function.Predicate<BlockState> wanted) {
         List<BlockPos> found = new ArrayList<>();
-        int minY = Math.max(level.getMinBuildHeight(), origin.getY() - radius);
-        int maxY = Math.min(level.getMaxBuildHeight() - 1, origin.getY() + radius);
+        int minY = Math.max(Levels.bottom(level), origin.getY() - radius);
+        int maxY = Math.min(Levels.top(level) - 1, origin.getY() + radius);
         long reach = (long) radius * radius;
         for (int chunkX = (origin.getX() - radius) >> 4; chunkX <= (origin.getX() + radius) >> 4; chunkX++) {
             for (int chunkZ = (origin.getZ() - radius) >> 4; chunkZ <= (origin.getZ() + radius) >> 4; chunkZ++) {

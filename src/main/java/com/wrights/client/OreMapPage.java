@@ -19,7 +19,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.client.QuickEditLayout.Area;
@@ -36,6 +35,7 @@ import com.wrights.ore.OreLens;
 import com.wrights.ore.SurveyArea;
 import com.wrights.ore.RichFind;
 import com.wrights.ore.SurveyFleet;
+import com.wrights.platform.client.ToServer;
 import com.wrights.research.Ages;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -502,7 +502,7 @@ final class OreMapPage implements MenuPage {
     static final class Live implements World {
         @Override
         public void send(CustomPacketPayload payload) {
-            PacketDistributor.sendToServer(payload);
+            ToServer.send(payload);
         }
 
         @Override

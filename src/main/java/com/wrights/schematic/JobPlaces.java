@@ -12,6 +12,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
 import com.wrights.job.BuildJob;
+import com.wrights.platform.Chunks;
 
 /**
  * Where the jobs are, in squares of 64 by 64 blocks. A job that waits for its ground asks every tick what else is there, and
@@ -48,7 +49,7 @@ final class JobPlaces {
         add(found, wide, dimension, min, max);
         for (int x = min.getX() >> SQUARE; x <= max.getX() >> SQUARE; x++) {
             for (int z = min.getZ() >> SQUARE; z <= max.getZ() >> SQUARE; z++) {
-                add(found, squares.get(new Square(dimension, ChunkPos.asLong(x, z))), dimension, min, max);
+                add(found, squares.get(new Square(dimension, Chunks.key(x, z))), dimension, min, max);
             }
         }
         if (found.size() < 2) {
@@ -88,7 +89,7 @@ final class JobPlaces {
             }
             for (int x = min.getX() >> SQUARE; x <= max.getX() >> SQUARE; x++) {
                 for (int z = min.getZ() >> SQUARE; z <= max.getZ() >> SQUARE; z++) {
-                    squares.computeIfAbsent(new Square(job.dimension(), ChunkPos.asLong(x, z)), at -> new ArrayList<>()).add(placed);
+                    squares.computeIfAbsent(new Square(job.dimension(), Chunks.key(x, z)), at -> new ArrayList<>()).add(placed);
                 }
             }
         }

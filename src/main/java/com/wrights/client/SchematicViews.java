@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import com.wrights.WrightsConfig;
 import com.wrights.item.ClipboardExchange;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.client.Draw;
 import com.wrights.schematic.Schematic;
 
 /** The spinning block model used by the blueprint list, shared with import and item tooltips. */
@@ -78,7 +79,7 @@ public final class SchematicViews {
         graphics.fill(x, y, x + width, y + height, HoloStyle.PANEL_SOLID);
         WrightsUi.border(graphics, x, y, width, height, HoloStyle.INNER_EDGE);
         if (shot.ghosts().isEmpty()) {
-            graphics.drawCenteredString(font, Component.translatable("screen.wrights.preview_hidden"), x + width / 2, y + height / 2 - 4, HoloStyle.MUTED);
+            Draw.centered(graphics, font, Component.translatable("screen.wrights.preview_hidden"), x + width / 2, y + height / 2 - 4, HoloStyle.MUTED);
             return;
         }
         render(graphics, x + 1, y + 1, width - 2, height - 2, shot);

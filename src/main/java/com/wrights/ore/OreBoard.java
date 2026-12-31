@@ -39,6 +39,7 @@ import com.wrights.logistics.HaulPlanner;
 import com.wrights.network.OrePayloads;
 import com.wrights.network.RoutinePayloads;
 import com.wrights.item.FreeWork;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
 import com.wrights.research.WorkLevels;
 import com.wrights.util.Messages;
@@ -85,21 +86,21 @@ public final class OreBoard {
             return new OrePayloads.MapView(ports, Optional.empty(), "", radius(player), SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), OrePayloads.Land.NONE, Optional.empty());
         }
         GlobalPos port = ports.get(shown);
-        ChunkPos home = new ChunkPos(port.pos());
+        ChunkPos home = Chunks.at(port.pos());
         int level = OreSight.level(player);
         Map<OrePlace, OreChunk> map = OreLedger.get(server).map(player.getUUID());
         List<OrePayloads.Tile> tiles = new ArrayList<>();
         for (ChunkPos chunk : SurveyArea.around(home, WrightHomes.PORT_CHUNKS)) {
-            OreChunk ores = map.get(OrePlace.of(port.dimension(), chunk.toLong()));
+            OreChunk ores = map.get(OrePlace.of(port.dimension(), Chunks.key(chunk)));
             if (ores != null) {
-                tiles.add(new OrePayloads.Tile(chunk.x - home.x, chunk.z - home.z, ores.seen(kind -> OreSight.names(level, kind))));
+                tiles.add(new OrePayloads.Tile(Chunks.x(chunk) - Chunks.x(home), Chunks.z(chunk) - Chunks.z(home), ores.seen(kind -> OreSight.names(level, kind))));
             }
         }
         OrePayloads.Land land = land(player, port, map, level);
         SurveyJob job = SurveyFleet.at(server, port);
         List<OrePayloads.Air> air = job == null ? List.of() : SurveyFleet.inAir(job).stream()
                 .filter(each -> each.chunk().getChessboardDistance(home) <= WrightHomes.PORT_CHUNKS)
-                .map(each -> new OrePayloads.Air(each.chunk().x - home.x, each.chunk().z - home.z, each.progress())).toList();
+                .map(each -> new OrePayloads.Air(Chunks.x(each.chunk()) - Chunks.x(home), Chunks.z(each.chunk()) - Chunks.z(home), each.progress())).toList();
         String name = placed.get(shown).name();
         return new OrePayloads.MapView(ports, Optional.of(port), name == null ? "" : name.substring(0, Math.min(64, name.length())), radius(player),
                 SurveyFleet.state(server, port), OreDig.busy(port), tiles, air, plan(player, port, land, mode), land, Optional.ofNullable(OreOrders.get(server).at(port)).filter(order -> order.owner().equals(player.getUUID())).map(OreBoard::order));
@@ -202,7 +203,7 @@ public final class OreBoard {
         Map<String, Integer> veins = new HashMap<>();
         int left = 0;
         for (ChunkPos chunk : SurveyFleet.reach(player, port)) {
-            OreChunk ores = map.get(OrePlace.of(port.dimension(), chunk.toLong()));
+            OreChunk ores = map.get(OrePlace.of(port.dimension(), Chunks.key(chunk)));
             if (ores == null) {
                 left++;
             } else {
@@ -342,7 +343,7 @@ public final class OreBoard {
         UUID id = player.getUUID();
         Map<OrePlace, OreChunk> map = OreLedger.get(player.level().getServer()).map(id);
         return area.stream().filter(chunk -> {
-            OreChunk ores = map.get(OrePlace.of(port.dimension(), chunk.toLong()));
+            OreChunk ores = map.get(OrePlace.of(port.dimension(), Chunks.key(chunk)));
             return ores != null && kinds.stream().anyMatch(ores.counts()::containsKey);
         }).toList();
     }

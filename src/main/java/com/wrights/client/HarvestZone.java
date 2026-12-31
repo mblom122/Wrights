@@ -15,7 +15,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
@@ -24,7 +23,9 @@ import com.wrights.crew.JobType;
 import com.wrights.job.HarvestJobs;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.RoutinePayloads;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 
 /**
  * The area of a harvest from corner to corner: right-click for each corner and once more to start, left-click to take the last
@@ -144,7 +145,7 @@ final class HarvestZone {
             BlockPos low = new BlockPos(box[0], box[1], box[2]);
             BlockPos high = new BlockPos(box[3], box[4], box[5]);
             if (editing != null) {
-                PacketDistributor.sendToServer(new RoutinePayloads.HarvestMove(editing, low, high));
+                ToServer.send(new RoutinePayloads.HarvestMove(editing, low, high));
             } else {
                 CrewAsk.send(JobType.HARVEST, false, new BlueprintPayloads.HarvestArea(low, high, WrightsClientConfig.digMode(), WrightsClientConfig.droneCountFor(false), true));
             }
@@ -177,7 +178,7 @@ final class HarvestZone {
         if (side == null || level == null) {
             return;
         }
-        int[] next = moved(span(one, other), side, outward, level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);
+        int[] next = moved(span(one, other), side, outward, Levels.bottom(level), Levels.top(level) - 1);
         if (next != null) {
             one = new BlockPos(next[0], next[1], next[2]);
             other = new BlockPos(next[3], next[4], next[5]);
@@ -221,7 +222,7 @@ final class HarvestZone {
                 if (!(level.getChunk(cx, cz, ChunkStatus.FULL, false) instanceof LevelChunk chunk)) {
                     continue;
                 }
-                for (int cy = Math.max(box[1], level.getMinBuildHeight()) >> 4; cy <= Math.min(box[4], level.getMaxBuildHeight() - 1) >> 4; cy++) {
+                for (int cy = Math.max(box[1], Levels.bottom(level)) >> 4; cy <= Math.min(box[4], Levels.top(level) - 1) >> 4; cy++) {
                     LevelChunkSection section = chunk.getSection(level.getSectionIndexFromSectionY(cy));
                     if (section.hasOnlyAir() || !section.maybeHas(HarvestJobs::target)) {
                         continue;

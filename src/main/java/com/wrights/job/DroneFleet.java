@@ -28,6 +28,7 @@ import com.wrights.entity.DroneEntity;
 import com.wrights.entity.ModEntities;
 import com.wrights.item.ControllerData;
 import com.wrights.item.ControllerItem;
+import com.wrights.platform.Entities;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.sound.ModSounds;
@@ -452,7 +453,7 @@ public final class DroneFleet {
         drone.setHomePort(homePort);
         float yaw = player == null ? 0.0F : player.getYRot();
         if (!WrightsConfig.flyToJob()) {
-            drone.moveTo(work.x, work.y, work.z, yaw, 0.0F);
+            Entities.put(drone, work.x, work.y, work.z, yaw, 0.0F);
             drone.setYRot(yaw);
             return;
         }
@@ -467,7 +468,7 @@ public final class DroneFleet {
                 drone.setHomePort(homePort);
                 return;
             }
-            drone.moveTo(work.x, work.y + 8.0D, work.z, yaw, 0.0F);
+            Entities.put(drone, work.x, work.y + 8.0D, work.z, yaw, 0.0F);
             drone.setYRot(yaw);
             return;
         }
@@ -475,7 +476,7 @@ public final class DroneFleet {
             drone.departFromPlayer(player, work, lane, lanes);
             return;
         }
-        drone.moveTo(work.x, work.y + 8.0D, work.z, yaw, 0.0F);
+        Entities.put(drone, work.x, work.y + 8.0D, work.z, yaw, 0.0F);
         drone.setYRot(yaw);
     }
 

@@ -47,7 +47,9 @@ import com.wrights.ore.OreOrder.State;
 import com.wrights.ore.OreOrders;
 import com.wrights.ore.OreStock;
 import com.wrights.ore.OreSurvey;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
@@ -234,7 +236,7 @@ public final class WrightsGameTestsOrders {
         vein(camp);
         survey(camp, 2);
         Consumer<BlockDropsEvent> eats = event -> {
-            if (new ChunkPos(event.getPos()).equals(camp.middle)) {
+            if (Chunks.at(event.getPos()).equals(camp.middle)) {
                 event.setCanceled(true);
             }
         };
@@ -263,7 +265,7 @@ public final class WrightsGameTestsOrders {
         vein(camp);
         survey(camp, 2);
         Consumer<BlockEvent.BreakEvent> guards = event -> {
-            if (new ChunkPos(event.getPos()).equals(camp.middle)) {
+            if (Chunks.at(event.getPos()).equals(camp.middle)) {
                 event.setCanceled(true);
             }
         };
@@ -507,7 +509,7 @@ public final class WrightsGameTestsOrders {
                     camp.check(camp.level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, near).isEmpty(), "Orbs are left where nobody is");
                     BlockPos stand = vein(camp, 0).below(60).offset(-3, 1, 0);
                     camp.level.setBlockAndUpdate(stand.below(), Blocks.STONE.defaultBlockState());
-                    camp.player.teleportTo(camp.level, stand.getX() + 0.5D, stand.getY(), stand.getZ() + 0.5D, 0, 0);
+                    Players.teleport(camp.player, camp.level, stand.getX() + 0.5D, stand.getY(), stand.getZ() + 0.5D, 0, 0);
                     chest(camp, camp.at.pos()).clearContent();
                     camp.player.getInventory().clearOrCountMatchingItems(stack -> stack.is(Items.REDSTONE), -1, camp.player.inventoryMenu.getCraftSlots());
                 })

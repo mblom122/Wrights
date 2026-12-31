@@ -65,7 +65,7 @@ final class DevShotStepsPortal {
         }
         level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
         if (level.getBlockEntity(home) instanceof WrightportBlockEntity port) {
-            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
             port.refundEnergy(100_000);
             port.setSwarm(Swarm.EMPTY.addUnit(new Loadout(3, 3, 3, 3), "Digger"));
             // Without storage nobody leaves a port.

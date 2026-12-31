@@ -54,7 +54,7 @@ public class ControllerItem extends Item {
 
     /** The place on the hotbar that holds a controller, the one in the hand before the others, or -1. */
     public static int hotbarSlot(Player player) {
-        return hotbarSlot(player.getInventory().selected, slot -> player.getInventory().getItem(slot).getItem() instanceof ControllerItem);
+        return hotbarSlot(Players.slot(player.getInventory()), slot -> player.getInventory().getItem(slot).getItem() instanceof ControllerItem);
     }
 
     static int hotbarSlot(int selected, java.util.function.IntPredicate controller) {

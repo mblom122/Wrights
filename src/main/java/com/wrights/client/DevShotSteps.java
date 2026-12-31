@@ -14,6 +14,8 @@ import net.minecraft.world.level.block.Blocks;
 import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.item.ModItems;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Entities;
 import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchLedger;
@@ -293,7 +295,7 @@ final class DevShotSteps {
         STEPS.put("see_lab", new Step((player, pos) -> {
         }, () -> {
             // The controller would mark a corner instead.
-            net.minecraft.client.Minecraft.getInstance().player.getInventory().selected = 5;
+            Players.select(net.minecraft.client.Minecraft.getInstance().player.getInventory(), 5);
             DevShots.use();
         }, () -> {
         }));
@@ -481,7 +483,7 @@ final class DevShotSteps {
             view(0.0F, 70, false);
             var minecraft = net.minecraft.client.Minecraft.getInstance();
             minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
-            minecraft.player.getInventory().selected = 8;
+            Players.select(minecraft.player.getInventory(), 8);
         }, () -> {
         }));
         STEPS.put("ctl_first", new Step(DevShotSteps::controllers, () -> hold(net.minecraft.client.CameraType.FIRST_PERSON, 0.0F, 0), () -> {
@@ -807,7 +809,7 @@ final class DevShotSteps {
         for (BlockPos floor : BlockPos.betweenClosed(at.offset(-5, -1, -5), at.offset(5, -1, 5))) {
             level.setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
         }
-        player.teleportTo(level, at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, 180.0F, 15.0F);
+        Players.teleport(player, level, at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, 180.0F, 15.0F);
     }
 
     /** Both controllers in the hotbar, one in a frame ahead and one on the floor, on the platform {@link #wear} builds. */
@@ -877,7 +879,7 @@ final class DevShotSteps {
         var minecraft = net.minecraft.client.Minecraft.getInstance();
         minecraft.options.setCameraType(camera);
         minecraft.options.hideGui = camera != net.minecraft.client.CameraType.FIRST_PERSON;
-        minecraft.player.getInventory().selected = slot;
+        Players.select(minecraft.player.getInventory(), slot);
     }
 
     /** Third person from behind, the camera turned {@code side} degrees off the player's back. */
@@ -909,7 +911,7 @@ final class DevShotSteps {
 
     private static void flyIn(ServerPlayer player) {
         var drone = scout(player, false);
-        drone.moveTo(player.getX() + 1.0D, player.getY() + 2.5D, player.getZ() + 3.0D, 0.0F, 0.0F);
+        Entities.put(drone, player.getX() + 1.0D, player.getY() + 2.5D, player.getZ() + 3.0D, 0.0F, 0.0F);
         Players.level(player).addFreshEntity(drone);
         drone.flyHome(player, 0, 1, null);
     }
@@ -934,7 +936,7 @@ final class DevShotSteps {
         clearSpot(player, pos);
         Players.level(player).setBlockAndUpdate(pos, ModBlocks.RESEARCH_LAB.get().defaultBlockState());
         if (Players.level(player).getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
-            lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            lab.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
             return lab;
         }
         return null;
@@ -947,7 +949,7 @@ final class DevShotSteps {
         }
         // Labs of earlier pictures would work along on this one.
         var here = player.chunkPosition();
-        net.minecraft.world.level.ChunkPos.rangeClosed(here, 6).forEach(chunk -> List.copyOf(Players.level(player).getChunk(chunk.x, chunk.z).getBlockEntities().values())
+        net.minecraft.world.level.ChunkPos.rangeClosed(here, 6).forEach(chunk -> List.copyOf(Players.level(player).getChunk(Chunks.x(chunk), Chunks.z(chunk)).getBlockEntities().values())
                 .forEach(block -> {
                     if (block instanceof ResearchLabBlockEntity lab) {
                         lab.takeSamples();
@@ -1019,7 +1021,7 @@ final class DevShotSteps {
         for (int i = 1; i < 3; i++) {
             Players.level(player).setBlockAndUpdate(pos.above(i), ModBlocks.RESEARCH_LAB.get().defaultBlockState());
             if (Players.level(player).getBlockEntity(pos.above(i)) instanceof ResearchLabBlockEntity more) {
-                more.assignOwner(player.getUUID(), player.getGameProfile().getName());
+                more.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
                 more.samples().insertItem(2, new ItemStack(ModItems.sample(3), 5), false);
             }
         }
@@ -1092,7 +1094,7 @@ final class DevShotSteps {
         if (!(Players.level(player).getBlockEntity(pos) instanceof com.wrights.block.WrightportBlockEntity port)) {
             return;
         }
-        port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+        port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
         port.modules().setItem(com.wrights.item.PortUpgrades.Kind.ENERGY.slot(), new ItemStack(ModItems.ENERGY_UPGRADE.get(), 2));
         port.modules().setItem(com.wrights.item.PortUpgrades.Kind.BAYS.slot(), new ItemStack(ModItems.BAY_UPGRADE.get(), 2));
         port.setSwarm(crew());
@@ -1122,14 +1124,14 @@ final class DevShotSteps {
         Players.level(player).setBlockAndUpdate(port.above(), state.setValue(com.wrights.block.WrightportBlock.HALF,
                 net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
         if (Players.level(player).getBlockEntity(port) instanceof com.wrights.block.WrightportBlockEntity entity) {
-            entity.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            entity.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
             entity.setSwarm(crew());
             entity.energyStorage().loadAmount(entity.energyCapacity() * 62 / 100);
         }
         ItemStack item = new ItemStack(ModBlocks.WRIGHTPORT_ITEM.get());
         com.wrights.drone.Swarm.write(item, crew());
         player.setItemInHand(InteractionHand.MAIN_HAND, item);
-        player.teleportTo(Players.level(player), port.getX() + 2.8D, port.getY(), port.getZ() + 2.8D, 135.0F, 9.0F);
+        Players.teleport(player, Players.level(player), port.getX() + 2.8D, port.getY(), port.getZ() + 2.8D, 135.0F, 9.0F);
     }
 
     /**
@@ -1160,14 +1162,14 @@ final class DevShotSteps {
         level.setBlockAndUpdate(at, ModBlocks.RESEARCH_LAB.get().defaultBlockState()
                 .setValue(com.wrights.block.ResearchLabBlock.FACING, net.minecraft.core.Direction.SOUTH));
         if (level.getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
-            lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            lab.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
             lab.samples().insertItem(0, new ItemStack(ModItems.sample(1), samples), false);
             lab.pick(ResearchNode.CHASSIS_VECTOR);
         }
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         player.getInventory().setItem(1, new ItemStack(ModBlocks.RESEARCH_LAB_ITEM.get()));
         player.getInventory().setItem(2, new ItemStack(ModItems.sample(1), 12));
-        player.teleportTo(level, at.getX() + 0.5D + dx, at.getY(), at.getZ() + 0.5D + dz, yaw, pitch);
+        Players.teleport(player, level, at.getX() + 0.5D + dx, at.getY(), at.getZ() + 0.5D + dz, yaw, pitch);
     }
 
     /** The same with finished wrights of the tier below, and parts and kits to take them up to that tier. */
@@ -1200,7 +1202,7 @@ final class DevShotSteps {
         }
         level.setDayTime(6000L);
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        player.teleportTo(level, at.getX() + 0.85D, at.getY(), at.getZ() + 1.6D, 168.0F, 40.0F);
+        Players.teleport(player, level, at.getX() + 0.85D, at.getY(), at.getZ() + 1.6D, 168.0F, 40.0F);
     }
 
     private static void bench(ServerPlayer player, BlockPos at) {
@@ -1238,7 +1240,7 @@ final class DevShotSteps {
         Players.level(player).setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         Players.level(player).setBlockAndUpdate(pos, ModBlocks.BASIC_RESEARCH_LAB.get().defaultBlockState());
         if (Players.level(player).getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
-            lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            lab.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
             lab.samples().insertItem(1, new ItemStack(ModItems.sample(2), 12), false);
             lab.pick(ResearchNode.BLUEPRINTS);
             lab.toggleQueue(ResearchNode.SHAPE);
@@ -1272,7 +1274,7 @@ final class DevShotSteps {
         Players.level(player).setBlockAndUpdate(at, ModBlocks.BASIC_RESEARCH_LAB.get().defaultBlockState()
                 .setValue(com.wrights.block.ResearchLabBlock.FACING, facing));
         if (Players.level(player).getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
-            lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            lab.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
             if (node != null) {
                 if (samples > 0) {
                     lab.samples().insertItem(1, new ItemStack(ModItems.sample(2), samples), false);
@@ -1282,16 +1284,16 @@ final class DevShotSteps {
         }
         double x = at.getX() + 0.5D + facing.getStepX() * 1.9D + facing.getCounterClockWise().getStepX() * 0.5D;
         double z = at.getZ() + 0.5D + facing.getStepZ() * 1.9D + facing.getCounterClockWise().getStepZ() * 0.5D;
-        player.getInventory().setItem(player.getInventory().selected, new ItemStack(ModBlocks.BASIC_RESEARCH_LAB.get()));
+        player.getInventory().setItem(Players.slot(player.getInventory()), new ItemStack(ModBlocks.BASIC_RESEARCH_LAB.get()));
         Players.level(player).setBlockAndUpdate(BlockPos.containing(x, at.getY() - 0.5D, z), Blocks.SMOOTH_STONE.defaultBlockState());
-        player.teleportTo(Players.level(player), x, at.getY() + 0.05D, z, facing.getOpposite().toYRot() - 14.0F, 24.0F);
+        Players.teleport(player, Players.level(player), x, at.getY() + 0.05D, z, facing.getOpposite().toYRot() - 14.0F, 24.0F);
     }
 
     /** The whole lab seen from in front, for what floats over it. */
     private static void holo(ServerPlayer player, ResearchNode node, int samples) {
         bay(player, node, samples);
         BlockPos at = bayLab(player);
-        player.teleportTo(Players.level(player), at.getX() + 0.6D, at.getY() - 0.4D, at.getZ() + 3.4D, 178.0F, 8.0F);
+        Players.teleport(player, Players.level(player), at.getX() + 0.6D, at.getY() - 0.4D, at.getZ() + 3.4D, 178.0F, 8.0F);
     }
 
     /** The same with a project of the player's choice, or none, and that many samples. */
@@ -1311,14 +1313,14 @@ final class DevShotSteps {
                 .setValue(com.wrights.block.ResearchLabBlock.FACING, net.minecraft.core.Direction.SOUTH));
         level.setDayTime(6000L);
         if (level.getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
-            lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            lab.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
             if (node != null) {
                 lab.samples().insertItem(1, new ItemStack(ModItems.sample(2), samples), false);
                 lab.pick(node);
             }
         }
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        player.teleportTo(level, at.getX() + 0.65D, at.getY() - 1.0D, at.getZ() + 1.75D, 180.0F, 24.0F);
+        Players.teleport(player, level, at.getX() + 0.65D, at.getY() - 1.0D, at.getZ() + 1.75D, 180.0F, 24.0F);
     }
 
     private static BlockPos bayLab(ServerPlayer player) {
@@ -1346,14 +1348,14 @@ final class DevShotSteps {
         for (int i = 0; i < spots.length; i++) {
             com.wrights.entity.DroneEntity drone = new com.wrights.entity.DroneEntity(com.wrights.entity.ModEntities.DRONE.get(), minecraft.level);
             drone.setParts(parts[i]);
-            drone.moveTo(port.getX() + spots[i][0], port.getY() + spots[i][1], port.getZ() + spots[i][2], 200.0F, 0.0F);
+            Entities.put(drone, port.getX() + spots[i][0], port.getY() + spots[i][1], port.getZ() + spots[i][2], 200.0F, 0.0F);
             minecraft.level.addEntity(drone);
         }
     }
 
     static void openPersonal() {
         DevShots.server((player, pos) -> com.wrights.drone.PersonalHangars.open(player,
-                new com.wrights.drone.WrightportPlaces.Spot(com.wrights.drone.WrightportPlaces.MAIN, player.getInventory().selected)));
+                new com.wrights.drone.WrightportPlaces.Spot(com.wrights.drone.WrightportPlaces.MAIN, Players.slot(player.getInventory()))));
     }
 
     static void personal(ServerPlayer player, BlockPos pos) {
@@ -1383,8 +1385,8 @@ final class DevShotSteps {
         for (BlockPos floor : BlockPos.betweenClosed(platform.offset(-5, 0, -5), platform.offset(5, 0, 5))) {
             level.setBlockAndUpdate(floor, Blocks.AIR.defaultBlockState());
         }
-        player.teleportTo(level, from.x, from.y, from.z, 0.0F, 25.0F);
-        player.getInventory().selected = 0;
+        Players.teleport(player, level, from.x, from.y, from.z, 0.0F, 25.0F);
+        Players.select(player.getInventory(), 0);
         player.getInventory().clearContent();
         top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).flatMap(handler -> handler.findFirstCurio(ModItems.PERSONAL_WRIGHTPORT.get()))
                 .ifPresent(found -> com.wrights.energy.PortEnergy.writeItem(found.stack(), com.wrights.energy.PortEnergy.itemCapacity(found.stack())));
@@ -1403,7 +1405,7 @@ final class DevShotSteps {
         Research.sync(player);
         level.setBlockAndUpdate(pos, ModBlocks.RESEARCH_LAB.get().defaultBlockState());
         if (level.getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
-            lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            lab.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
             lab.samples().insertItem(2, new ItemStack(ModItems.sample(3), 32), false);
             lab.pick(ResearchNode.CHASSIS_VECTOR);
             lab.toggleQueue(ResearchNode.EXCHANGE);

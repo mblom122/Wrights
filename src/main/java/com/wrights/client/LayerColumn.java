@@ -15,11 +15,12 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.blueprint.LayerAxis;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 /**
  * Left column shared by the build editor and the blueprint editor: layer grid,
@@ -281,7 +282,7 @@ public final class LayerColumn {
     public void render(GuiGraphics graphics) {
         syncSelection();
         if (view.concealed()) {
-            graphics.drawCenteredString(font, Component.translatable("screen.wrights.preview_hidden"), modelX + wide / 2, gridY + modelSize / 2, HoloStyle.MUTED);
+            Draw.centered(graphics, font, Component.translatable("screen.wrights.preview_hidden"), modelX + wide / 2, gridY + modelSize / 2, HoloStyle.MUTED);
         } else {
             layoutGrid();
             grid.render(graphics, view.ghosts(), view.sizeX(), view.sizeY(), view.sizeZ(), layer, axis, view.pivotX(), view.pivotY(), view.pivotZ(), selX, selY, selZ);
@@ -294,14 +295,14 @@ public final class LayerColumn {
         if (mapButton != null) {
             mapButton.setShown(StructureGrid.oversized(planeH(), planeV()));
         }
-        graphics.drawCenteredString(font, Component.translatable("screen.wrights.layer", LayerAxis.letter(axis), layer + 1, depth()), modelX + wide / 2, layerY - 12, HoloStyle.MUTED);
-        graphics.drawString(font, Component.translatable("screen.wrights.selection"), modelX, selectionY - 12, HoloStyle.TEXT, false);
+        Draw.centered(graphics, font, Component.translatable("screen.wrights.layer", LayerAxis.letter(axis), layer + 1, depth()), modelX + wide / 2, layerY - 12, HoloStyle.MUTED);
+        Draw.text(graphics, font, Component.translatable("screen.wrights.selection"), modelX, selectionY - 12, HoloStyle.TEXT, false);
         // On each side of the letter over the layer.
         int side = wide / 2 - 6;
         int legendY = gridY + 2;
         WrightsUi.text(graphics, Component.translatable("screen.wrights.hint_selected"), modelX, legendY, side, WrightsUi.SELECT);
         WrightsUi.textRight(graphics, font, Component.translatable("screen.wrights.hint_anchor"), modelX + wide, legendY, side, WrightsUi.BLUE);
-        graphics.drawString(font, Component.translatable("screen.wrights.layers"), modelX, layersY - 12, HoloStyle.TEXT, false);
+        Draw.text(graphics, font, Component.translatable("screen.wrights.layers"), modelX, layersY - 12, HoloStyle.TEXT, false);
         if (promptOpen) {
             WrightsUi.text(graphics, Component.translatable(movePrompt ? "screen.wrights.move_prompt" : "screen.wrights.add_prompt"), modelX, promptY + 2, wide, HoloStyle.MUTED);
         }
@@ -455,7 +456,7 @@ public final class LayerColumn {
         }
         clearSelection();
         int to = operation == BlueprintPayloads.EditLayer.REMOVE ? from : target;
-        PacketDistributor.sendToServer(new BlueprintPayloads.EditLayer(view.id(), operation, from, to, axis));
+        ToServer.send(new BlueprintPayloads.EditLayer(view.id(), operation, from, to, axis));
     }
 
     private void showPrompt(boolean move) {
@@ -511,14 +512,14 @@ public final class LayerColumn {
         if (view.id() == null || !inside(selX, selY, selZ)) {
             return;
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.SetAnchor(view.id(), selX, selY, selZ));
+        ToServer.send(new BlueprintPayloads.SetAnchor(view.id(), selX, selY, selZ));
     }
 
     private void removeSelected() {
         if (view.id() == null || !inside(selX, selY, selZ)) {
             return;
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.EditCell(view.id(), selX, selY, selZ, 0, true));
+        ToServer.send(new BlueprintPayloads.EditCell(view.id(), selX, selY, selZ, 0, true));
     }
 
     private void changeSelected() {

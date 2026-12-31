@@ -27,6 +27,7 @@ import com.wrights.drone.WrightTier;
 import com.wrights.item.ModItems;
 import com.wrights.item.ResearchSampleItem;
 import com.wrights.menu.ResearchLabMenu;
+import com.wrights.platform.client.Draw;
 import com.wrights.research.Ages;
 import com.wrights.research.Breakthrough;
 import com.wrights.research.Research;
@@ -206,7 +207,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         Area window = layout.window();
         draw.framed(window.x(), window.y(), window.w(), window.h(), 5, HoloStyle.PANEL_TOP, HoloStyle.PANEL_SOLID, HoloStyle.EDGE);
         draw.framed(window.x() + 2, window.y() + 2, window.w() - 4, window.h() - 4, 4, HoloStyle.PANEL_TOP, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
-        graphics.flush();
+        Draw.flush(graphics);
         if (agesOpen) {
             AgePage.render(draw, layout.agePage(), status(), rules.mine(), mouseX, mouseY);
             return;
@@ -216,8 +217,8 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         map.under(overMap(now));
         map.draw(draw, this, rules, labItem, selected, over, overSlice(mouseX, mouseY), now < freshUntil ? fresh : List.of(), now);
         bottomBar(draw, mouseX, mouseY, now);
-        graphics.pose().pushPose();
-        graphics.pose().translate(0F, 0F, WINDOW);
+        Draw.push(graphics);
+        Draw.move(graphics, 0F, 0F, WINDOW);
         overMap(draw, mouseX, mouseY, now);
         if (samplesOpen) {
             samplePanel(draw);
@@ -227,8 +228,8 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         if (queueOpen) {
             queueList(draw, mouseX, mouseY);
         }
-        graphics.flush();
-        graphics.pose().popPose();
+        Draw.flush(graphics);
+        Draw.pop(graphics);
     }
 
     private Breakthrough.Status status() {
@@ -375,14 +376,14 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             Component news = fresh.size() == 1 ? text("fresh_one") : text("fresh", fresh.size());
             ResearchMap.label(draw, news, middle, window.y() + 20, window.w() - 190, 1.5F, AgePage.GOOD);
         }
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
     }
 
     /** A category's picture and name, and how many of its projects can be started. */
     private void plate(HoloDraw draw, Branch branch, Area at, boolean hover) {
         int color = ResearchMap.color(branch);
         draw.framed(at.x(), at.y(), at.w(), at.h(), 3, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, hover ? HoloStyle.TEXT : color);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         boolean small = at.h() < ResearchLabLayout.OPEN_H;
         int up = at.h() < ResearchLabLayout.PLATE_H ? 2 : 0;
         branchPicture(draw, branch, at.x() + (small ? 9 : 13), at.y() + at.h() / 2F, small ? 11 : 16);
@@ -400,11 +401,11 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         Area panel = list.panel();
         List<ResearchNode> queue = rules.queue();
         queueScroll = Math.clamp(queueScroll, 0, Math.max(0, queue.size() - list.rows()));
-        draw.graphics.pose().pushPose();
+        Draw.push(draw.graphics);
         // Over the pictures on the card below it.
-        draw.graphics.pose().translate(0F, 0F, OVER_CARD);
+        Draw.move(draw.graphics, 0F, 0F, OVER_CARD);
         draw.framed(panel.x(), panel.y(), panel.w(), panel.h(), 4, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.text(text("queue_title", queue.size()), panel.x() + 8, panel.y() + 7, panel.w() - 30, 1F, HoloStyle.TEXT);
         Area close = list.close();
         draw.centered(Component.literal("x"), close.x() + close.w() / 2F, close.y() + 3, 10, 1F, close.has(mouseX, mouseY) ? HoloStyle.TEXT : HoloStyle.MUTED);
@@ -413,7 +414,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             ResearchNode node = queue.get(place);
             Area row = list.row(i);
             draw.framed(row.x(), row.y(), row.w(), row.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, row.has(mouseX, mouseY) ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             draw.centered(Component.literal(String.valueOf(place + 1)), row.x() + 9, row.y() + 5, 14, 0.9F, HoloStyle.MUTED);
             picture(draw, node, row.x() + 25, row.y() + row.h() / 2F, 14, false, node.age() > rules.reach());
             draw.text(Research.name(node, rules.levelAt(place)), row.x() + 36, row.y() + 5, row.w() - 38 - (rules.mine() ? 48 : 0), 0.9F, HoloStyle.TEXT);
@@ -427,8 +428,8 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             draw.rect(track.x() + 1, track.y(), 2, track.h(), HoloStyle.BAR_OFF);
             draw.rect(track.x() + 1, track.y() + (track.h() - size) * queueScroll / (queue.size() - list.rows()), 2, size, HoloStyle.CYAN);
         }
-        draw.graphics.flush();
-        draw.graphics.pose().popPose();
+        Draw.flush(draw.graphics);
+        Draw.pop(draw.graphics);
     }
 
     private void bottomBar(HoloDraw draw, int mouseX, int mouseY, long now) {
@@ -442,7 +443,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         } else {
             if (run.has(mouseX, mouseY)) {
                 draw.framed(run.x(), run.y(), run.w(), run.h(), 3, HoloStyle.ON_FILL, HoloStyle.ON_FILL, HoloStyle.CYAN);
-                draw.graphics.flush();
+                Draw.flush(draw.graphics);
             }
             picture(draw, target, run.x() + 15, run.y() + run.h() / 2F, 20, false, false);
             float x = run.x() + 30;
@@ -483,12 +484,12 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             draw.button(more.x(), more.y(), more.w(), more.h(), queueOpen, more.has(mouseX, mouseY));
             draw.centered(Component.literal("+" + (queue.size() - layout.queue().size())), more.x() + more.w() / 2F, more.y() + 7, more.w() - 4, 1F, HoloStyle.TEXT);
         }
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         if (moving >= 0) {
-            draw.graphics.pose().pushPose();
-            draw.graphics.pose().translate(0F, 0F, WINDOW);
+            Draw.push(draw.graphics);
+            Draw.move(draw.graphics, 0F, 0F, WINDOW);
             moveButtons(draw, moving, layout.queueButtons(moving), new String[] {"<", ">", "x"}, mouseX, mouseY);
-            draw.graphics.pose().popPose();
+            Draw.pop(draw.graphics);
         }
 
         if (layout.goals() != null) {
@@ -502,7 +503,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             draw.button(see.x(), see.y(), see.w(), see.h(), false, see.has(mouseX, mouseY));
         }
         draw.centered(text(open ? "open_age" : "see_goals"), see.x() + see.w() / 2F, see.y() + 6, see.w() - 8, 1F, open ? HoloStyle.DARK_TEXT : HoloStyle.TEXT);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
     }
 
     private Component waiting() {
@@ -553,11 +554,11 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             Area at = buttons.get(i);
             boolean hover = can[i] && at.has(mouseX, mouseY);
             draw.framed(at.x(), at.y(), at.w(), at.h(), 1, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             draw.centered(Component.literal(signs[i]), at.x() + at.w() / 2F + 0.5F, at.y() + at.h() / 2F - 4, 10, 1F,
                     !can[i] ? HoloStyle.INNER_EDGE : i == 2 ? AgePage.BAD : HoloStyle.TEXT);
         }
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
     }
 
     private void card(HoloDraw draw, int mouseX, int mouseY) {
@@ -571,11 +572,11 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             float r = map.selectedRadius();
             draw.line(nx + r, ny, card.x() - 8, card.y() + 24, 1.5F, HoloStyle.LIGHT_CYAN);
             draw.line(card.x() - 8, card.y() + 24, card.x(), card.y() + 24, 1.5F, HoloStyle.LIGHT_CYAN);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             draw.graphics.disableScissor();
         }
         draw.framed(card.x(), card.y(), card.w(), card.h(), 4, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         float x = card.x() + 8;
         float room = card.w() - 16;
         boolean unknown = look == Look.UNKNOWN;
@@ -655,7 +656,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
                     ResearchNode next = opens.get(i);
                     float at = x + 9 + i * 24;
                     draw.framed(at - 9, top + 8, 19, 19, 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
-                    draw.graphics.flush();
+                    Draw.flush(draw.graphics);
                     if (known(next)) {
                         picture(draw, next, at + 0.5F, top + 17.5F, 14, false, false);
                     } else {
@@ -673,7 +674,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
                 draw.text(then, x, top + 3, room, 0.75F, HoloStyle.MUTED);
                 float at = x + draw.font.width(then) * 0.75F + 11;
                 ResearchNode next = opens.getFirst();
-                draw.graphics.flush();
+                Draw.flush(draw.graphics);
                 if (known(next)) {
                     picture(draw, next, at, top + 6, 12, false, false);
                 } else {
@@ -765,7 +766,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     private void samplePanel(HoloDraw draw) {
         Area panel = layout.samplePanel();
         draw.framed(panel.x(), panel.y(), panel.w(), panel.h(), 4, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         for (Slot slot : menu.slots) {
             if (!slot.isActive()) {
                 continue;
@@ -776,7 +777,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
                 draw.framed(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18, 1, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
             }
         }
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.text(text("samples_title"), panel.x() + 8, panel.y() + 6, panel.w() - 30, 1F, HoloStyle.TEXT);
         draw.centered(Component.literal("x"), panel.x() + panel.w() - 10, panel.y() + 5, 10, 1F, HoloStyle.MUTED);
         float x = panel.x() + 8;
@@ -815,10 +816,10 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         if (used) {
             int light = empty ? WARNING : HoloStyle.TEXT;
             draw.framed(x - 3, y - 3, 22, 22, 2, light, light, light);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
         }
         draw.framed(x - 1, y - 1, 18, 18, 1, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, age > rules.age() ? HoloStyle.INNER_EDGE : color);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.centered(Component.translatable(WrightTier.nameKey(age)), x + 8, y + 20, ResearchLabMenu.SAMPLE_STEP - 2, 0.75F,
                 age > rules.age() ? HoloStyle.MUTED : used && empty ? WARNING : color);
     }
@@ -829,10 +830,10 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         if (isSample(slot) && !slot.hasItem()) {
             // A faint picture of what goes here.
             graphics.renderFakeItem(new ItemStack(ModItems.sample(slot.index + 1)), slot.x, slot.y);
-            graphics.pose().pushPose();
-            graphics.pose().translate(0F, 0F, 320F);
+            Draw.push(graphics);
+            Draw.move(graphics, 0F, 0F, 320F);
             graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, slot.index + 1 > rules.age() ? 0xD80A0C14 : 0xA80A0C14);
-            graphics.pose().popPose();
+            Draw.pop(graphics);
         }
         if (isSample(slot) || !slot.hasItem()) {
             super.renderSlot(graphics, slot);
@@ -848,11 +849,11 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             return;
         }
         super.renderSlot(graphics, slot);
-        graphics.pose().pushPose();
+        Draw.push(graphics);
         // Over the item and its count, under a carried stack.
-        graphics.pose().translate(0F, 0F, 320F);
+        Draw.move(graphics, 0F, 0F, 320F);
         graphics.fill(x, y, x + 16, y + 16, 0xB00A0C14);
-        graphics.pose().popPose();
+        Draw.pop(graphics);
     }
 
     // ------------------------------------------------------------------ what is under the mouse

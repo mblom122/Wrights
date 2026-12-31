@@ -15,6 +15,7 @@ import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
+import com.wrights.platform.client.Draw;
 import com.wrights.research.Ages;
 import com.wrights.research.Breakthrough;
 import com.wrights.research.Breakthrough.Status;
@@ -115,12 +116,12 @@ final class AgePage {
             draw.text(text("last"), all.x() + 8, all.y() + 8, all.w() - 16, 1.5F, HoloStyle.TEXT);
             lines(draw, text("last_text"), all.x() + 8, all.y() + 28, all.w() - 16, 4);
             draw.centered(age(Ages.LAST), at.price().x() + at.price().w() / 2F, at.price().y() + at.price().h() / 2F - 8, at.price().w() - 16, 2F, color);
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             return;
         }
         goals(draw, at.goals(), status);
         price(draw, at, status, mine, mouseX, mouseY);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
     }
 
     private static void platforms(HoloDraw draw, ResearchLabLayout.AgePage at, int now) {
@@ -139,7 +140,7 @@ final class AgePage {
                 draw.dashes(x1, y, x2, y, 2, 4, 0, HoloStyle.EDGE);
             }
         }
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         for (int i = 0; i < at.platforms().size(); i++) {
             Area area = at.platforms().get(i);
             int age = i + 1;
@@ -158,7 +159,7 @@ final class AgePage {
 
     /** The same, or standing still when it is turned to {@code still} degrees. */
     static void wright(GuiGraphics graphics, int tier, float x, float y, float size, int light, @Nullable Float still) {
-        graphics.flush();
+        Draw.flush(graphics);
         Loadout parts = WrightItem.parts(WrightItem.tierStack(tier));
         double seconds = net.minecraft.Util.getMillis() / 1000.0;
         PoseStack pose = graphics.pose();
@@ -170,7 +171,7 @@ final class AgePage {
         pose.translate(-0.5F, -0.35F, -0.5F);
         Lighting.setupFor3DItems();
         WrightModel.render(pose, graphics.bufferSource(), parts, WrightModel.State.idle(still == null ? (float) (seconds * ROTOR_SPIN % 360) : 0F), light);
-        graphics.flush();
+        Draw.flush(graphics);
         pose.popPose();
     }
 

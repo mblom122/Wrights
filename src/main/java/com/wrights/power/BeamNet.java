@@ -15,6 +15,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import com.wrights.WrightsConfig;
+import com.wrights.platform.Chunks;
 
 /**
  * One network of Beam Links: all the links that are joined to each other, straight or over other links, and are loaded. It is
@@ -122,8 +123,8 @@ final class BeamNet {
             most[i] = (int) Math.min(Integer.MAX_VALUE, out[i]);
             into[i] = (int) Math.min(Integer.MAX_VALUE, in[i]);
             fed[i] = into[i] > 0 || source[i] && links[i].fedFromAway();
-            places.putIfAbsent(ChunkPos.asLong(links[i].getBlockPos()), places.size());
-            long host = ChunkPos.asLong(links[i].hostPos());
+            places.putIfAbsent(Chunks.key(links[i].getBlockPos()), places.size());
+            long host = Chunks.key(links[i].hostPos());
             places.putIfAbsent(host, places.size());
             hostChunk[i] = places.get(host);
         }

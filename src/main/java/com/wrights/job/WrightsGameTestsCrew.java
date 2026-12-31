@@ -32,8 +32,10 @@ import com.wrights.dig.DigMode;
 import com.wrights.drone.Swarm;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
+import com.wrights.platform.Entities;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -67,7 +69,7 @@ public final class WrightsGameTestsCrew {
             int site = sites++ % 52;
             first = helper.absolutePos(new BlockPos(0, 46 + 20 * (site / 4) + 3 * (site % 4), 0));
             player.moveTo(first.getX() + 0.5, first.getY(), first.getZ() + 6.5);
-            player.getInventory().items.set(player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+            Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             level.setBlockAndUpdate(first.south(8), ModBlocks.WRIGHTPORT.get().defaultBlockState());
             level.setBlockAndUpdate(first.south(8).east(2), Blocks.CHEST.defaultBlockState());
             port = (WrightportBlockEntity) level.getBlockEntity(first.south(8));
@@ -205,7 +207,7 @@ public final class WrightsGameTestsCrew {
         for (boolean with : new boolean[] {false, true}) {
             bag.clearContent();
             if (with) {
-                bag.items.set(20, controller);
+                Players.items(bag).set(20, controller);
             }
             String said = with ? "With one in the bag" : "Without one";
             CrewRoster.setJobQuota(site.player, job.id(), 2);
@@ -590,9 +592,9 @@ public final class WrightsGameTestsCrew {
     @GameTest(template = "test_empty")
     public static void freeWorkNeedsNoPower(GameTestHelper helper) {
         Site site = apexAndVector(helper, 0);
-        site.player.getInventory().items.set(site.player.getInventory().selected, new ItemStack(ModItems.CREATIVE_CONTROLLER.get()));
+        Players.items(site.player.getInventory()).set(Players.slot(site.player.getInventory()), new ItemStack(ModItems.CREATIVE_CONTROLLER.get()));
         site.check(sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 1, 1, 1).equals(List.of("Apex")), "Apex waits for power it does not need");
-        site.player.getInventory().items.set(site.player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+        Players.items(site.player.getInventory()).set(Players.slot(site.player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
         BuildJob job = site.dig(1, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true);
         CrewRoster.placeCrew(site.player, site.library, job, List.of());
         job.recordPlaced((short) 0, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), true);
@@ -865,7 +867,7 @@ public final class WrightsGameTestsCrew {
         waitsThenGoes(site, job, digger, "Go to the job's world with Digger", () -> {
         }, () -> {
             site.player.setServerLevel(site.level);
-            site.player.moveTo(home);
+            Entities.put(site.player, home);
         });
     }
 

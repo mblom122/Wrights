@@ -26,7 +26,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.logistics.ChestFilter;
@@ -44,6 +43,9 @@ import com.wrights.network.StoragePayloads.RuleEdit;
 import com.wrights.network.StoragePayloads.SetAmount;
 import com.wrights.network.StoragePayloads.SideEdit;
 import com.wrights.network.StoragePayloads.TakingEdit;
+import com.wrights.platform.Players;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 /**
  * The settings of a tagged block. To the left the block itself, folded out, with its tags under it: a click on a side gives
@@ -237,12 +239,12 @@ final class TagPage implements MenuPage {
 
             @Override
             public List<ItemStack> carried() {
-                return game.player == null ? List.of() : game.player.getInventory().items;
+                return game.player == null ? List.of() : Players.items(game.player.getInventory());
             }
 
             @Override
             public void send(CustomPacketPayload payload) {
-                PacketDistributor.sendToServer(payload);
+                ToServer.send(payload);
             }
         };
     }
@@ -637,7 +639,7 @@ final class TagPage implements MenuPage {
     /** The number of a rule in a square of its colour. */
     private static void badge(HoloDraw draw, float x, float y, float size, int number, int color) {
         draw.rect(x, y, size, size, color);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.centered(Component.literal(Integer.toString(number)), x + size / 2F, y + size / 2F - 4, size, 1F, HoloStyle.DARK_TEXT);
     }
 

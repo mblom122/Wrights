@@ -101,7 +101,7 @@ final class DevShotStepsBeams {
     private static void stand(ServerPlayer player, double x, double y, double z, float pitch) {
         player.getAbilities().flying = true;
         player.onUpdateAbilities();
-        player.teleportTo(Players.level(player), base.getX() + x, base.getY() + y, base.getZ() + z, 180.0F, pitch);
+        Players.teleport(player, Players.level(player), base.getX() + x, base.getY() + y, base.getZ() + z, 180.0F, pitch);
     }
 
     private static void show(int shot) {

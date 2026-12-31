@@ -9,6 +9,7 @@ import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.dig.DigSpeed;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightTier;
+import com.wrights.platform.client.Draw;
 import com.wrights.research.Ages;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -71,7 +72,7 @@ final class DigLevelsPage implements MenuPage {
                 float middle = at.x() + at.w() / 2F;
                 draw.framed(at.x(), at.y(), at.w(), at.h(), 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, here ? Ages.color(level) : HoloStyle.INNER_EDGE);
                 draw.platform(middle, at.y() + 58, 28, here, !open);
-                draw.graphics.flush();
+                Draw.flush(draw.graphics);
                 AgePage.wright(draw.graphics, level, middle, at.y() + 40, 44, LightTexture.FULL_BRIGHT);
                 draw.item(pickaxe(level).getDefaultInstance(), middle, at.y() + 101, 18);
                 MenuParts.overItems(draw, () -> {

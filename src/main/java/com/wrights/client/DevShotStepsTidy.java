@@ -98,13 +98,13 @@ final class DevShotStepsTidy {
                     var home = pos.offset(-3, 0, 3);
                     level.setBlockAndUpdate(home, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
                     if (level.getBlockEntity(home) instanceof com.wrights.block.WrightportBlockEntity port) {
-                        port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+                        port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
                         port.setSwarm(com.wrights.drone.Swarm.EMPTY.addUnit(com.wrights.drone.Loadout.SCOUT, "").addUnit(new com.wrights.drone.Loadout(3, 3, 3, 3), ""));
                         port.energyStorage().loadAmount(port.energyCapacity());
                     }
                 }
                 player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                player.teleportTo(level, pos.getX() + 0.5, pos.getY(), pos.getZ() - 1.5, 0F, 8F);
+                Players.teleport(player, level, pos.getX() + 0.5, pos.getY(), pos.getZ() - 1.5, 0F, 8F);
                 level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(24)).forEach(net.minecraft.world.entity.Entity::discard);
             }, () -> {
                 Minecraft game = Minecraft.getInstance();

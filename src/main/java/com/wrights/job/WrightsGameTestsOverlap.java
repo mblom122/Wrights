@@ -48,7 +48,7 @@ public final class WrightsGameTestsOverlap {
         Side(ServerLevel level, BlockPos at, String name) {
             player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), name));
             player.moveTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5);
-            player.getInventory().items.set(player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+            Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             level.setBlockAndUpdate(at, ModBlocks.WRIGHTPORT.get().defaultBlockState());
             level.setBlockAndUpdate(at.east(), Blocks.CHEST.defaultBlockState());
             port = (WrightportBlockEntity) level.getBlockEntity(at);

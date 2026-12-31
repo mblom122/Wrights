@@ -30,6 +30,8 @@ import com.wrights.logistics.ChestSorter;
 import com.wrights.logistics.ItemAccess;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
+import com.wrights.platform.Entities;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Stacks;
 
 /**
@@ -404,7 +406,7 @@ public final class WrightsGameTestsSortSafe {
             items.add(Stacks.save(stacks[i], level.registryAccess(), line));
         }
         saved.put("Items", items);
-        chest.loadWithComponents(saved, level.registryAccess());
+        Levels.load(chest, saved, level.registryAccess());
         ItemAccess access = ItemAccess.at(level, pos);
         helper.assertTrue(access != null, "The chest is no storage");
         var before = counts(held(access));
@@ -439,7 +441,7 @@ public final class WrightsGameTestsSortSafe {
                 helper.assertTrue(set.ok(), "The page could not switch the chest to Pick: " + set.outcome());
             } else {
                 owner.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(com.wrights.item.ModItems.CONTROLLER.get()));
-                owner.moveTo(pos.pos().getCenter().add(0, 1, 0));
+                Entities.put(owner, pos.pos().getCenter().add(0, 1, 0));
                 // The quick menu was sent the first 64 names only, and sends those back.
                 var set = com.wrights.logistics.StorageEdits.setFilter(owner, new com.wrights.network.StoragePayloads.SetFilter(pos.pos(), ChestFilter.Mode.PICK,
                         kinds.subList(0, com.wrights.network.StoragePayloads.MAX_NAMES), List.of()));

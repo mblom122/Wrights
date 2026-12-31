@@ -6,11 +6,11 @@ import java.util.UUID;
 
 import org.jetbrains.annotations.Nullable;
 
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.blueprint.ShapeSupply;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.ToServer;
 
 /** The blocks the chosen blueprint needs, counted by the server while its page is open. */
 final class PlanNeeds {
@@ -53,7 +53,7 @@ final class PlanNeeds {
         asked = plan;
         wait = ASK_TICKS;
         waiting++;
-        PacketDistributor.sendToServer(new BlueprintPayloads.MaterialsRequest(plan, 0, 0, 0, WrightsClientConfig.PLACE_FLUIDS.get(), WrightsClientConfig.PLACE_NBT_BLOCKS.get(),
+        ToServer.send(new BlueprintPayloads.MaterialsRequest(plan, 0, 0, 0, WrightsClientConfig.PLACE_FLUIDS.get(), WrightsClientConfig.PLACE_NBT_BLOCKS.get(),
                 WrightsClientState.placeSettingsChosen(), WrightsClientState.placeAllChosen(), false, null, 0, 0, 0, ShapeSupply.encode(WrightsClientConfig.shapeSupplyOrder())));
     }
 

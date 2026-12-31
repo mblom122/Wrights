@@ -75,7 +75,7 @@ public final class WrightsGameTestsTidy {
         var guest = WrightsGameTestsSpectator.Guest.join(helper, GameType.SURVIVAL);
         WrightsGameTestsStorage.researched(helper, guest.player());
         guest.player().getInventory().clearContent();
-        guest.player().getInventory().selected = 0;
+        Players.select(guest.player().getInventory(), 0);
         guest.player().getInventory().setItem(PORT, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
         return guest;
     }

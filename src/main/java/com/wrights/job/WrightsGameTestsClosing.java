@@ -18,6 +18,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import com.wrights.CleanClose;
 import com.wrights.WrightsMod;
+import com.wrights.platform.Chunks;
 
 /** The tick that closes a level, with a chunk that is still being made. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -36,7 +37,7 @@ public final class WrightsGameTestsClosing {
         Queue<Runnable> unloads = ObfuscationReflectionHelper.getPrivateValue(ChunkMap.class, chunks.chunkMap, "unloadQueue");
         Map<Long, ChunkHolder> holders = ObfuscationReflectionHelper.getPrivateValue(ChunkMap.class, chunks.chunkMap, "updatingChunkMap");
         BlockableEventLoop<Runnable> main = ObfuscationReflectionHelper.getPrivateValue(ServerChunkCache.class, chunks, "mainThreadProcessor");
-        ChunkHolder chunk = holders.get(new ChunkPos(helper.absolutePos(BlockPos.ZERO)).toLong());
+        ChunkHolder chunk = holders.get(Chunks.key(Chunks.at(helper.absolutePos(BlockPos.ZERO))));
         chunk.increaseGenerationRefCount();
         main.tell(chunk::decreaseGenerationRefCount);
         boolean[] over = {false};

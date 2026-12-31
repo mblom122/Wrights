@@ -12,12 +12,13 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.BlueprintTransforms;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPreview {
     private final LayerColumn column = new LayerColumn(LayerColumn.EDIT);
@@ -185,7 +186,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
             return;
         }
         if (WrightsClientState.editId != null) {
-            PacketDistributor.sendToServer(new BlueprintPayloads.FinishEdit(
+            ToServer.send(new BlueprintPayloads.FinishEdit(
                     keep,
                     WrightsClientConfig.PLACE_FLUIDS.get(),
                     WrightsClientConfig.PLACE_NBT_BLOCKS.get(),
@@ -202,7 +203,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
     /** Back to placing the copy: as a blueprint, or as it was before this page. */
     private void finishCopy(boolean keep) {
         if (keep) {
-            PacketDistributor.sendToServer(new BlueprintPayloads.SaveSession(
+            ToServer.send(new BlueprintPayloads.SaveSession(
                     name,
                     WrightsClientConfig.PLACE_FLUIDS.get(),
                     WrightsClientConfig.VOID_BLOCKS.get(),
@@ -217,7 +218,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
             WrightsClientConfig.setPlaceNbtBlocks(nbtBefore);
             WrightsClientConfig.setPlaceNbtSettings(settingsBefore);
             WrightsClientConfig.setPlaceNbtAll(allBefore);
-            PacketDistributor.sendToServer(new BlueprintPayloads.FinishEdit(false, false, false, false, false));
+            ToServer.send(new BlueprintPayloads.FinishEdit(false, false, false, false, false));
         }
         this.minecraft.setScreen(null);
     }
@@ -285,11 +286,11 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         int sizeX = controlsX + side;
         int anchorX = controlsX + side + half;
         if (copy) {
-            graphics.drawString(this.font, Component.translatable("screen.wrights.copy_save_name"), sizeX, detailY - NAME_H, WrightsUi.BLUE, false);
+            Draw.text(graphics, this.font, Component.translatable("screen.wrights.copy_save_name"), sizeX, detailY - NAME_H, WrightsUi.BLUE, false);
         }
-        graphics.drawString(this.font, Component.translatable("screen.wrights.size_label"), sizeX, detailY, WrightsUi.BLUE, false);
-        graphics.drawString(this.font, Component.literal(WrightsClientState.editX + " × " + WrightsClientState.editY + " × " + WrightsClientState.editZ), sizeX, detailY + 12, WrightsUi.SIZE, false);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.anchor_section"), anchorX, detailY, WrightsUi.BLUE, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.size_label"), sizeX, detailY, WrightsUi.BLUE, false);
+        Draw.text(graphics, this.font, Component.literal(WrightsClientState.editX + " × " + WrightsClientState.editY + " × " + WrightsClientState.editZ), sizeX, detailY + 12, WrightsUi.SIZE, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.anchor_section"), anchorX, detailY, WrightsUi.BLUE, false);
         String pivot = WrightsClientState.editPivotX + ", " + WrightsClientState.editPivotY + ", " + WrightsClientState.editPivotZ;
         WrightsUi.text(graphics, Component.literal(pivot), anchorX, detailY + 12, controlsW - side - half, HoloStyle.TEXT);
         helpTip = null;
@@ -418,7 +419,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
             return;
         }
         column.clearSelection();
-        PacketDistributor.sendToServer(new BlueprintPayloads.TransformBlueprint(WrightsClientState.editId, operation.ordinal()));
+        ToServer.send(new BlueprintPayloads.TransformBlueprint(WrightsClientState.editId, operation.ordinal()));
     }
 
     private void togglePlaceFluids() {

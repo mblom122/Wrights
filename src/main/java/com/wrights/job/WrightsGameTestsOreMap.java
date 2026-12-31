@@ -37,6 +37,9 @@ import com.wrights.ore.OreDig;
 import com.wrights.ore.OreLedger;
 import com.wrights.ore.OreSight;
 import com.wrights.ore.OreSurvey;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Entities;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
@@ -114,12 +117,12 @@ public final class WrightsGameTestsOreMap {
     @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void eachChunkWithThePickIsOneJobTheNearestFirst(GameTestHelper helper) {
         Camp camp = camp(helper, 1, 1);
-        ChunkPos corner = new ChunkPos(camp.middle.x + 1, camp.middle.z + 1);
+        ChunkPos corner = new ChunkPos(Chunks.x(camp.middle) + 1, Chunks.z(camp.middle) + 1);
         camp.put(corner, 40, Blocks.IRON_ORE);
         camp.put(corner, 41, Blocks.DEEPSLATE_IRON_ORE);
         camp.put(corner, 60, Blocks.GOLD_ORE);
         camp.put(camp.middle, 40, Blocks.IRON_ORE);
-        camp.put(new ChunkPos(camp.middle.x - 1, camp.middle.z), 40, Blocks.GOLD_ORE);
+        camp.put(new ChunkPos(Chunks.x(camp.middle) - 1, Chunks.z(camp.middle)), 40, Blocks.GOLD_ORE);
         survey(camp, camp.id);
         helper.startSequence()
                 .thenWaitUntil(() -> camp.check(awake(camp) && camp.mapped() == 9, "Not on the map"))
@@ -140,7 +143,7 @@ public final class WrightsGameTestsOreMap {
                 .thenExecute(() -> {
                     List<BuildJob> jobs = jobs(camp, camp.id);
                     camp.check(jobs.size() == 2, "Jobs: " + jobs.size());
-                    camp.check(blocks(camp, jobs.get(0)).size() == 1 && new ChunkPos(jobs.get(0).min()).equals(camp.middle), "The nearest is not first");
+                    camp.check(blocks(camp, jobs.get(0)).size() == 1 && Chunks.at(jobs.get(0).min()).equals(camp.middle), "The nearest is not first");
                     camp.check(blocks(camp, jobs.get(1)).equals(List.of("Deepslate Iron Ore", "Iron Ore")), "It digs " + blocks(camp, jobs.get(1)));
                     camp.check(mine(camp.player, camp.at), "It cannot look once more");
                 })
@@ -165,7 +168,7 @@ public final class WrightsGameTestsOreMap {
     @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void whatChangedSinceTheSurveyCounts(GameTestHelper helper) {
         Camp camp = camp(helper, 2, 1);
-        ChunkPos other = new ChunkPos(camp.middle.x + 1, camp.middle.z);
+        ChunkPos other = new ChunkPos(Chunks.x(camp.middle) + 1, Chunks.z(camp.middle));
         camp.put(camp.middle, 40, Blocks.IRON_ORE);
         camp.put(other, 40, Blocks.IRON_ORE);
         survey(camp, camp.id);
@@ -241,7 +244,7 @@ public final class WrightsGameTestsOreMap {
         camp.check(!mine(camp.player, camp.at), "It starts without a controller");
         // A choice in the menu: any place on the hotbar or the other hand will do, but not the bag.
         var inventory = camp.player.getInventory();
-        for (int slot : new int[] {20, (inventory.selected + 5) % 9, net.minecraft.world.entity.player.Inventory.SLOT_OFFHAND}) {
+        for (int slot : new int[] {20, (Players.slot(inventory) + 5) % 9, net.minecraft.world.entity.player.Inventory.SLOT_OFFHAND}) {
             inventory.setItem(slot, new ItemStack(ModItems.CONTROLLER.get()));
             OreBoard.survey(camp.player, new OrePayloads.MapSurvey(Optional.of(camp.at), true));
             camp.check((camp.job() != null) == (slot != 20), "With the controller in place " + slot + " the survey is " + camp.job());
@@ -256,7 +259,7 @@ public final class WrightsGameTestsOreMap {
     @GameTest(template = "test_empty", timeoutTicks = 1200)
     public static void aChunkThatWentAwayIsLeftOut(GameTestHelper helper) {
         Camp camp = camp(helper, 5, 1);
-        ChunkPos gone = new ChunkPos(camp.middle.x + 1, camp.middle.z + 1);
+        ChunkPos gone = new ChunkPos(Chunks.x(camp.middle) + 1, Chunks.z(camp.middle) + 1);
         camp.put(camp.middle, 40, Blocks.IRON_ORE);
         camp.put(gone, 40, Blocks.IRON_ORE);
         survey(camp, camp.id);
@@ -283,7 +286,7 @@ public final class WrightsGameTestsOreMap {
         Camp camp = camp(helper, 6, 1);
         ServerPlayer rival = FakePlayerFactory.get(camp.level, new GameProfile(UUID.randomUUID(), "Rival"));
         rival.setGameMode(GameType.SURVIVAL);
-        rival.moveTo(camp.player.position());
+        Entities.put(rival, camp.player.position());
         ready(rival, 1);
         BlockPos second = camp.at.pos().east(3);
         camp.level.setBlockAndUpdate(second, ModBlocks.WRIGHTPORT.get().defaultBlockState());

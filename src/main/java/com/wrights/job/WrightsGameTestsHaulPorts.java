@@ -34,6 +34,7 @@ import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageWaits;
 import com.wrights.logistics.WaitReason;
+import com.wrights.platform.Players;
 
 /** Hauling with more than one port: a port that is broken with cargo in the air, and a port that keeps to its bound chest. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -52,7 +53,7 @@ public final class WrightsGameTestsHaulPorts {
         var at = helper.absolutePos(relative);
         level.setBlockAndUpdate(at, ModBlocks.WRIGHTPORT.get().defaultBlockState());
         var port = (WrightportBlockEntity) level.getBlockEntity(at);
-        port.assignOwner(owner.getUUID(), owner.getGameProfile().getName());
+        port.assignOwner(owner.getUUID(), Players.name(owner.getGameProfile()));
         for (int i = 0; i < wrights; i++) {
             port.setSwarm(port.swarm().addUnit());
         }

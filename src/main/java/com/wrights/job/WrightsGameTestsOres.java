@@ -40,6 +40,8 @@ import com.wrights.ore.OrePlace;
 import com.wrights.ore.OreReader;
 import com.wrights.ore.OreSight;
 import com.wrights.ore.OreSurvey;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 
@@ -68,9 +70,9 @@ public final class WrightsGameTestsOres {
             player = FakePlayerFactory.get(level, new GameProfile(id, "Prospector"));
             player.setGameMode(GameType.SURVIVAL);
             player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 1.5);
-            player.getInventory().items.set(player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+            Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             PortEnergy.writeItem(port, PortEnergy.itemCapacity(port));
-            player.getInventory().items.set(9, port);
+            Players.items(player.getInventory()).set(9, port);
             BlueprintSessions.get(player).setInstantJobs(true);
         }
 
@@ -161,9 +163,9 @@ public final class WrightsGameTestsOres {
     @GameTest(template = "test_empty")
     public static void researchOffAndCreativeSeeEveryOre(GameTestHelper helper) {
         Site site = new Site(helper);
-        site.player.getInventory().items.set(20, new ItemStack(ModItems.CREATIVE_CONTROLLER.get()));
+        Players.items(site.player.getInventory()).set(20, new ItemStack(ModItems.CREATIVE_CONTROLLER.get()));
         site.check(OreSight.level(site.player) == 4 && OreSight.picks(site.player) == Integer.MAX_VALUE, "Not with a Creative Controller");
-        site.player.getInventory().items.set(20, ItemStack.EMPTY);
+        Players.items(site.player.getInventory()).set(20, ItemStack.EMPTY);
         site.check(OreSight.level(site.player) == 0, "It stayed");
         site.player.setGameMode(GameType.CREATIVE);
         site.check(OreSight.names(site.player, "c:ores/netherite_scrap"), "Not in creative");
@@ -300,9 +302,9 @@ public final class WrightsGameTestsOres {
 
     /** A chunk of its own, far from every other test and kept loaded while the test runs. */
     private static ChunkPos ground(Site site, int number) {
-        ChunkPos chunk = new ChunkPos(new BlockPos(site.at.getX(), 0, site.at.getZ() - 4000 - number * 160));
-        site.level.setChunkForced(chunk.x, chunk.z, true);
-        site.level.getChunk(chunk.x, chunk.z);
+        ChunkPos chunk = Chunks.at(new BlockPos(site.at.getX(), 0, site.at.getZ() - 4000 - number * 160));
+        site.level.setChunkForced(Chunks.x(chunk), Chunks.z(chunk), true);
+        site.level.getChunk(Chunks.x(chunk), Chunks.z(chunk));
         return chunk;
     }
 
@@ -332,7 +334,7 @@ public final class WrightsGameTestsOres {
             site.check(seen.counts().equals(Map.of("c:ores/iron", 2, "", 1)) && !seen.toString().contains("diamond"), "The player is told " + seen);
             site.ledger.fitLens(site.id, 3);
             site.check(OreSight.map(site.player).get(OrePlace.of(site.level, chunk)).counts().containsKey("c:ores/diamond"), "A new lens needs a new survey");
-            site.level.setChunkForced(chunk.x, chunk.z, false);
+            site.level.setChunkForced(Chunks.x(chunk), Chunks.z(chunk), false);
         });
     }
 
@@ -373,7 +375,7 @@ public final class WrightsGameTestsOres {
                 .thenWaitUntil(() -> site.check(count(site, chunk, "c:ores/iron") == 0, "After another mod"))
                 .thenExecute(() -> site.level.setBlockAndUpdate(chunk.getBlockAt(11, 100, 8), Blocks.GOLD_ORE.defaultBlockState()))
                 .thenWaitUntil(() -> site.check(count(site, chunk, "c:ores/gold") == 1, "After one was placed"))
-                .thenExecute(() -> site.level.setChunkForced(chunk.x, chunk.z, false))
+                .thenExecute(() -> site.level.setChunkForced(Chunks.x(chunk), Chunks.z(chunk), false))
                 .thenSucceed();
     }
 
@@ -381,13 +383,13 @@ public final class WrightsGameTestsOres {
     @GameTest(template = "test_empty", timeoutTicks = 200)
     public static void aChunkThatIsNotLoadedIsLeftAlone(GameTestHelper helper) {
         Site site = new Site(helper);
-        ChunkPos chunk = new ChunkPos(new BlockPos(site.at.getX() + 9000, 0, site.at.getZ()));
+        ChunkPos chunk = Chunks.at(new BlockPos(site.at.getX() + 9000, 0, site.at.getZ()));
         List<Boolean> done = new ArrayList<>();
         OreSurvey.survey(site.level, chunk, site.id, done::add);
         helper.succeedWhen(() -> {
             site.check(done.equals(List.of(false)), "No answer yet: " + done);
             site.check(count(site, chunk, "c:ores/iron") == -1, "It was saved");
-            site.check(site.level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null, "It was loaded");
+            site.check(site.level.getChunkSource().getChunkNow(Chunks.x(chunk), Chunks.z(chunk)) == null, "It was loaded");
         });
     }
 
@@ -401,8 +403,8 @@ public final class WrightsGameTestsOres {
             put(site, chunk.getBlockAt(3, 40 + y * 16, 3), Blocks.IRON_ORE);
             put(site, other.getBlockAt(3, 40 + y * 16, 3), Blocks.GOLD_ORE);
         }
-        var one = site.level.getChunk(chunk.x, chunk.z);
-        var two = site.level.getChunk(other.x, other.z);
+        var one = site.level.getChunk(Chunks.x(chunk), Chunks.z(chunk));
+        var two = site.level.getChunk(Chunks.x(other), Chunks.z(other));
         net.minecraft.world.level.chunk.LevelChunk[] there = {one};
         List<OreChunk> read = new ArrayList<>();
         OreReader reader = new OreReader((level, pos) -> there[0]);
@@ -440,8 +442,8 @@ public final class WrightsGameTestsOres {
         }
         site.check(read.size() == 1 && read.getFirst().counts().equals(Map.of("c:ores/gold", 5)), "Two chunks were mixed: " + read);
         site.check(changed.equals(List.of(true)), "Nobody was told that it changed on the way");
-        site.level.setChunkForced(chunk.x, chunk.z, false);
-        site.level.setChunkForced(other.x, other.z, false);
+        site.level.setChunkForced(Chunks.x(chunk), Chunks.z(chunk), false);
+        site.level.setChunkForced(Chunks.x(other), Chunks.z(other), false);
         helper.succeed();
     }
 }

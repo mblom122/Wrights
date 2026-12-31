@@ -5,6 +5,7 @@ import java.util.List;
 import com.wrights.logistics.ChestSpace;
 import com.wrights.logistics.StackUpgrades;
 import com.wrights.menu.RoleChestMenu;
+import com.wrights.platform.client.Draw;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
@@ -60,7 +61,7 @@ public class RoleChestScreen extends AbstractContainerScreen<RoleChestMenu> {
                 // Something the game cannot read lies here and is kept: a dark slot with a question mark.
                 Slot slot = menu.slots.get(index);
                 graphics.fill(leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, DARK);
-                graphics.drawCenteredString(font, "?", leftPos + slot.x + 8, topPos + slot.y + 4, 0xFFE0B040);
+                Draw.centered(graphics, font, "?", leftPos + slot.x + 8, topPos + slot.y + 4, 0xFFE0B040);
             }
         }
         for (int index = menu.open(); index < ChestSpace.SLOTS; index++) {
@@ -117,17 +118,17 @@ public class RoleChestScreen extends AbstractContainerScreen<RoleChestMenu> {
             super.renderSlot(graphics, slot);
             return;
         }
-        graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, 100.0F);
+        Draw.push(graphics);
+        Draw.move(graphics, 0.0F, 0.0F, 100.0F);
         graphics.renderItem(stack, slot.x, slot.y, slot.x + slot.y * imageWidth);
         graphics.renderItemDecorations(font, stack, slot.x, slot.y, "");
         String count = StackUpgrades.text(stack.getCount());
         int width = font.width(count);
         float scale = Math.min(1.0F, 16.0F / width);
-        graphics.pose().translate(slot.x + 17 - width * scale, slot.y + 17 - 8 * scale, 200.0F);
-        graphics.pose().scale(scale, scale, 1.0F);
-        graphics.drawString(font, count, 0, 0, 0xFFFFFF, true);
-        graphics.pose().popPose();
+        Draw.move(graphics, slot.x + 17 - width * scale, slot.y + 17 - 8 * scale, 200.0F);
+        Draw.scale(graphics, scale, scale, 1.0F);
+        Draw.text(graphics, font, count, 0, 0, 0xFFFFFF, true);
+        Draw.pop(graphics);
     }
 
     @Override
@@ -154,7 +155,7 @@ public class RoleChestScreen extends AbstractContainerScreen<RoleChestMenu> {
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         // The chest's name only: the rows of the player's own things follow closely and need no heading.
-        graphics.drawString(font, title, titleLabelX, titleLabelY, 0x404040, false);
+        Draw.text(graphics, font, title, titleLabelX, titleLabelY, 0x404040, false);
     }
 
     @Override

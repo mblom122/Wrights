@@ -1,5 +1,6 @@
 package com.wrights.compat.ae2;
 
+import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
 import java.util.function.Consumer;
 
@@ -70,7 +71,7 @@ public final class Ae2CableExtras {
         if (!(raw instanceof CompoundTag facadeTag) || facadeTag.isEmpty()) {
             return;
         }
-        BlockState skin = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), facadeTag);
+        BlockState skin = NbtUtils.readBlockState(Ids.lookup(BuiltInRegistries.BLOCK), facadeTag);
         if (skin == null || skin.isAir()) {
             return;
         }

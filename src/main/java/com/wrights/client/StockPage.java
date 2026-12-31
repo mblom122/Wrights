@@ -10,11 +10,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.item.FreeWork;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.ToServer;
 
 /** The blocks in the linked network, and how many of them the player carries. */
 final class StockPage implements MenuPage {
@@ -47,7 +47,7 @@ final class StockPage implements MenuPage {
     public void tick() {
         if (--wait <= 0) {
             wait = ASK_TICKS;
-            PacketDistributor.sendToServer(new BlueprintPayloads.DigitalInfoRequest());
+            ToServer.send(new BlueprintPayloads.DigitalInfoRequest());
         }
     }
 

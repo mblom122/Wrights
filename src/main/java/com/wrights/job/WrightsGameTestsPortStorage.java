@@ -41,7 +41,9 @@ import com.wrights.logistics.PortStorage.Place;
 import com.wrights.logistics.PortStorage.Problem;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
@@ -77,7 +79,7 @@ public final class WrightsGameTestsPortStorage {
             level = helper.getLevel();
             player = WrightsGameTestsStorage.player(helper, "Chooser");
             BlockPos test = helper.absolutePos(BlockPos.ZERO);
-            corner = new ChunkPos(test).getBlockAt(2, test.getY() + 60 + floor * 12, 2);
+            corner = Chunks.at(test).getBlockAt(2, test.getY() + 60 + floor * 12, 2);
             beside = corner.offset(4, 0, 10);
             heart = corner.offset(11, 0, 9);
             player.moveTo(corner.getX() + 0.5, corner.getY(), corner.getZ() + 5.5);
@@ -361,7 +363,7 @@ public final class WrightsGameTestsPortStorage {
             site.check(site.ready(), "Not ready");
             site.chest(0).setItem(0, new ItemStack(Items.GLASS, 1));
             site.other().setItem(0, new ItemStack(Items.GLASS, 2));
-            site.player.getInventory().items.set(3, new ItemStack(Items.GLASS, 4));
+            Players.items(site.player.getInventory()).set(3, new ItemStack(Items.GLASS, 4));
             if (site.link.bound() && DigitalNetworks.count(site.level, site.link, Items.GLASS) == 0) {
                 site.check(DigitalNetworks.insert(site.player, site.level, site.link, new ItemStack(Items.GLASS, 8)) == 8, "No room in the network");
             }

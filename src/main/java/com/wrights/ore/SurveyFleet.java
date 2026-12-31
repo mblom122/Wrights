@@ -48,6 +48,8 @@ import com.wrights.logistics.HaulPlanner;
 import com.wrights.logistics.Reservation;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.network.BlueprintNetwork;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Entities;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
@@ -84,7 +86,7 @@ public final class SurveyFleet {
 
     /** The chunks this player may have surveyed from that port, the nearest first. */
     public static List<ChunkPos> area(ServerPlayer player, BlockPos port) {
-        return SurveyArea.around(new ChunkPos(port), SurveyArea.radius(node -> Research.has(player, node)));
+        return SurveyArea.around(Chunks.at(port), SurveyArea.radius(node -> Research.has(player, node)));
     }
 
     /** The chunks this player may have surveyed from that port and from those it works with, the nearest to it first. */
@@ -96,8 +98,8 @@ public final class SurveyFleet {
         }
         int radius = SurveyArea.radius(node -> Research.has(player, node));
         Set<ChunkPos> chunks = new HashSet<>();
-        with.forEach(pos -> chunks.addAll(SurveyArea.around(new ChunkPos(pos), radius)));
-        return chunks.stream().sorted(SurveyArea.nearest(new ChunkPos(port.pos()))).toList();
+        with.forEach(pos -> chunks.addAll(SurveyArea.around(Chunks.at(pos), radius)));
+        return chunks.stream().sorted(SurveyArea.nearest(Chunks.at(port.pos()))).toList();
     }
 
     /** The survey that port takes part in: its own, or that of a port it works with. Null when there is none. */
@@ -322,8 +324,8 @@ public final class SurveyFleet {
         job.ports = ledger.version();
         List<BlockPos> with = ledger.networks(job.owner(), job.port().dimension()).network(job.port().pos());
         var map = OreLedger.get(server).map(job.owner());
-        if (!with.isEmpty() && job.drop(chunk -> map.containsKey(OrePlace.of(job.port().dimension(), chunk.toLong()))
-                || with.stream().noneMatch(port -> chunk.getChessboardDistance(new ChunkPos(port)) <= WrightHomes.PORT_CHUNKS))) {
+        if (!with.isEmpty() && job.drop(chunk -> map.containsKey(OrePlace.of(job.port().dimension(), Chunks.key(chunk)))
+                || with.stream().noneMatch(port -> chunk.getChessboardDistance(Chunks.at(port)) <= WrightHomes.PORT_CHUNKS))) {
             book.setDirty();
         }
     }
@@ -414,7 +416,7 @@ public final class SurveyFleet {
             drone.travel(start, distance > 64 ? step * 2.1 : step);
             if (!drone.launching() && !awake(level, drone.chunkPosition())) {
                 // Over land that is not loaded it would be lost, so it is there at once.
-                drone.moveTo(start.x, start.y, start.z);
+                Entities.put(drone, start.x, start.y, start.z);
             }
             return;
         }
@@ -429,7 +431,7 @@ public final class SurveyFleet {
         ChunkPos chunk = flight.chunk;
         int top = flight.home.getY();
         if (!level.dimensionType().hasCeiling()) {
-            var land = level.getChunk(chunk.x, chunk.z);
+            var land = level.getChunk(Chunks.x(chunk), Chunks.z(chunk));
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
                     top = Math.max(top, land.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z));
@@ -442,13 +444,13 @@ public final class SurveyFleet {
     // ------------------------------------------------------------------ who, where and what it costs
 
     static boolean awake(ServerLevel level, ChunkPos chunk) {
-        return level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null && level.isPositionEntityTicking(chunk.getMiddleBlockPosition(0));
+        return level.getChunkSource().getChunkNow(Chunks.x(chunk), Chunks.z(chunk)) != null && level.isPositionEntityTicking(chunk.getMiddleBlockPosition(0));
     }
 
     /** The chunk left for that wright: loaded, and the nearest to its port. One that stays at its port does not go further than that port reaches. */
     @Nullable
     private static ChunkPos next(ServerLevel level, SurveyJob job, BlockPos home, UUID unit) {
-        ChunkPos from = new ChunkPos(home);
+        ChunkPos from = Chunks.at(home);
         int most = CrewBook.get(level.getServer()).stays(job.owner(), unit) ? WrightHomes.PORT_CHUNKS : Integer.MAX_VALUE;
         return job.left().stream().filter(chunk -> chunk.getChessboardDistance(from) <= most).sorted(SurveyArea.nearest(from))
                 .filter(chunk -> awake(level, chunk) && !flown(level, job, chunk)).findFirst().orElse(null);

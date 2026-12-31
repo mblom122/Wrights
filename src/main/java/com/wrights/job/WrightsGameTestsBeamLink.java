@@ -34,6 +34,7 @@ import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.item.ModItems;
 import com.wrights.network.BeamPayloads;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Levels;
 import com.wrights.power.BeamLinkBlock;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamLinking;
@@ -77,7 +78,7 @@ public final class WrightsGameTestsBeamLink {
     /** A Coal Generator that burns nothing and holds {@code energy}: a block that lets power out. */
     private static CoalGeneratorBlockEntity source(GameTestHelper helper, BlockPos at, int energy) {
         helper.setBlock(at, ModBlocks.COAL_GENERATOR.get());
-        CoalGeneratorBlockEntity generator = helper.getBlockEntity(at);
+        CoalGeneratorBlockEntity generator = WrightsGameTestsHelp.blockEntity(helper, at);
         generator.buffer().add(energy);
         return generator;
     }
@@ -85,12 +86,12 @@ public final class WrightsGameTestsBeamLink {
     /** A machine that takes power and uses none while it has nothing to work on. */
     private static ResearchLabBlockEntity machine(GameTestHelper helper, BlockPos at) {
         helper.setBlock(at, ModBlocks.RESEARCH_LAB.get());
-        return helper.getBlockEntity(at);
+        return WrightsGameTestsHelp.blockEntity(helper, at);
     }
 
     private static BeamLinkBlockEntity link(GameTestHelper helper, BlockPos at, Direction facing, BeamMode mode, ServerPlayer owner) {
         helper.setBlock(at, ModBlocks.BEAM_LINK.get().defaultBlockState().setValue(BeamLinkBlock.FACING, facing).setValue(BeamLinkBlock.MODE, mode));
-        BeamLinkBlockEntity link = helper.getBlockEntity(at);
+        BeamLinkBlockEntity link = WrightsGameTestsHelp.blockEntity(helper, at);
         link.claim(owner);
         return link;
     }
@@ -610,7 +611,7 @@ public final class WrightsGameTestsBeamLink {
         var receive = link(helper, RECEIVE, Direction.NORTH, BeamMode.RECEIVE, owner);
         send.connect(receive.getBlockPos());
         BeamLinking.change(owner, send);
-        helper.assertTrue(send.mode() == BeamMode.RECEIVE && send.targets().isEmpty() && helper.getBlockEntity(SEND) == send, "It did not become a Receive link");
+        helper.assertTrue(send.mode() == BeamMode.RECEIVE && send.targets().isEmpty() && WrightsGameTestsHelp.blockEntity(helper, SEND) == send, "It did not become a Receive link");
         pass(send);
         helper.assertTrue(held(machine) == 0, "A Receive link sent power");
         BeamLinking.change(owner, send);
@@ -698,7 +699,7 @@ public final class WrightsGameTestsBeamLink {
         helper.assertTrue(shape.maxZ > 1.0, "It is not sunk into the generator: " + shape);
         helper.assertTrue(link.fold(100) == 1.0F, "The arms of a new Send link are not in");
         BeamLinking.change(owner, link);
-        helper.assertTrue(helper.getBlockEntity(SEND) == link && link.mode() == BeamMode.RECEIVE, "It is not the same link");
+        helper.assertTrue(WrightsGameTestsHelp.blockEntity(helper, SEND) == link && link.mode() == BeamMode.RECEIVE, "It is not the same link");
         helper.assertTrue(link.getBlockState().getShape(level, link.getBlockPos()).bounds().equals(shape), "It moved when it changed");
         float last = link.fold(100);
         helper.assertTrue(last == 1.0F, "The arms jumped to " + last);
@@ -761,17 +762,17 @@ public final class WrightsGameTestsBeamLink {
         var registries = helper.getLevel().registryAccess();
         var back = new BeamLinkBlockEntity(send.getBlockPos(), send.getBlockState());
         back.setLevel(helper.getLevel());
-        back.loadWithComponents(send.saveWithoutMetadata(registries), registries);
+        Levels.load(back, send.saveWithoutMetadata(registries), registries);
         helper.assertTrue(back.targets().equals(send.targets()) && back.targets().size() == 2 && owner.getUUID().equals(back.owner()), "Loaded " + back.targets());
         // What the client is told: where the beams go and which carry power.
         var shown = new BeamLinkBlockEntity(send.getBlockPos(), send.getBlockState());
         shown.setLevel(helper.getLevel());
-        shown.loadWithComponents(send.getUpdateTag(registries), registries);
+        Levels.load(shown, send.getUpdateTag(registries), registries);
         helper.assertTrue(shown.targets().equals(send.targets()) && shown.tier() == 1, "The client is told " + shown.targets());
         helper.runAfterDelay(2, () -> {
             var later = new BeamLinkBlockEntity(send.getBlockPos(), send.getBlockState());
             later.setLevel(helper.getLevel());
-            later.loadWithComponents(send.getUpdateTag(registries), registries);
+            Levels.load(later, send.getUpdateTag(registries), registries);
             helper.assertTrue(later.live(helper.absolutePos(RECEIVE)) && later.live(helper.absolutePos(RECEIVE_2)), "The client is not told which beams carry power");
             helper.succeed();
         });

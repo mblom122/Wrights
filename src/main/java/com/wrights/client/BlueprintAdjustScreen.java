@@ -8,13 +8,14 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.BlueprintTransforms;
 import com.wrights.blueprint.BoxEdits;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 public class BlueprintAdjustScreen extends WrightsScaledScreen {
     private int panelX;
@@ -199,10 +200,10 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
         Component title = Component.translatable(WrightsClientState.editingId == null ? "screen.wrights.adjust" : "screen.wrights.adjust_edit");
         WrightsUi.titlePlate(graphics, panelX, panelY, panelW, title);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.location"), panelX + 12, locationY, WrightsUi.BLUE, false);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.size_label"), sizeLeft, locationY, WrightsUi.BLUE, false);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.rotate"), panelX + 12, rotateLabelY, WrightsUi.BLUE, false);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.flip"), panelX + 12, flipLabelY, WrightsUi.BLUE, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.location"), panelX + 12, locationY, WrightsUi.BLUE, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.size_label"), sizeLeft, locationY, WrightsUi.BLUE, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.rotate"), panelX + 12, rotateLabelY, WrightsUi.BLUE, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.flip"), panelX + 12, flipLabelY, WrightsUi.BLUE, false);
         axis(graphics, locAxisX, locationY + 16, "X");
         axis(graphics, locAxisX, locationY + 34, "Y");
         axis(graphics, locAxisX, locationY + 52, "Z");
@@ -221,7 +222,7 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
                     BoxEdits.volume(WrightsClientState.cornerA, WrightsClientState.cornerB),
                     WrightsClientState.solidSelection()), panelX + 12, volumeY, volW, HoloStyle.MUTED);
         } else {
-            graphics.drawString(this.font, Component.translatable("hud.wrights.capture"), panelX + 12, volumeY, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, Component.translatable("hud.wrights.capture"), panelX + 12, volumeY, HoloStyle.MUTED, false);
         }
         if (helpTip != null) {
             tip(helpTip);
@@ -372,7 +373,7 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
         WrightsClientState.name = nameBox.getValue();
         WrightsClientState.markSaving();
         updateSaveButton();
-        PacketDistributor.sendToServer(new BlueprintPayloads.CaptureConfirm(
+        ToServer.send(new BlueprintPayloads.CaptureConfirm(
                 nameBox.getValue(),
                 WrightsClientConfig.COPY_FLUIDS.get(),
                 WrightsClientConfig.COPY_NBT_BLOCKS.get(),
@@ -424,7 +425,7 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
         if (savedKey != null && savedKey.equals(fingerprint()) && WrightsClientState.editingId != null) {
             WrightsClientState.clearBuildAims();
             WrightsClientState.markRestorePlacement();
-            PacketDistributor.sendToServer(new BlueprintPayloads.BeginBuild(WrightsClientState.editingId));
+            ToServer.send(new BlueprintPayloads.BeginBuild(WrightsClientState.editingId));
             return;
         }
         save(true);
@@ -534,7 +535,7 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
     }
 
     private void axis(GuiGraphics graphics, int x, int y, String label) {
-        graphics.drawString(this.font, label, x, y, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, label, x, y, HoloStyle.MUTED, false);
     }
 
     private void renderModel(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -545,16 +546,16 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
         }
         if (!preview.ghosts().isEmpty()) {
             BlueprintModelView.render(graphics, modelX, modelY, modelW, modelH, preview.ghosts(), preview.sizeX(), preview.sizeY(), preview.sizeZ(), yaw, pitch);
-            graphics.drawCenteredString(this.font, Component.translatable("menu.wrights.spin"), modelX + modelW / 2, modelY + modelH - 10, HoloStyle.MUTED);
+            Draw.centered(graphics, this.font, Component.translatable("menu.wrights.spin"), modelX + modelW / 2, modelY + modelH - 10, HoloStyle.MUTED);
             if (preview.sampled()) {
                 WrightsUi.text(graphics, Component.translatable("screen.wrights.sampled"), modelX + 2, modelY + 2, modelW - 4, HoloStyle.MUTED);
             }
         } else if (WrightsClientState.cornerA != null && WrightsClientState.cornerB != null) {
-            graphics.drawCenteredString(this.font, Component.translatable("message.wrights.copy_empty"), modelX + modelW / 2, modelY + modelH / 2, HoloStyle.MUTED);
+            Draw.centered(graphics, this.font, Component.translatable("message.wrights.copy_empty"), modelX + modelW / 2, modelY + modelH / 2, HoloStyle.MUTED);
         }
         int optionsY = (WrightsConfig.allowCopyFluids() ? fluidY : nbtY) - 14;
         Component options = Component.translatable("screen.wrights.copy_options");
-        graphics.drawString(this.font, options, modelX, optionsY, WrightsUi.BLUE, false);
+        Draw.text(graphics, this.font, options, modelX, optionsY, WrightsUi.BLUE, false);
         if (WrightsUi.helpMark(graphics, this.font, mouseX, mouseY, modelX + this.font.width(options) + 4, optionsY - 2, "screen.wrights.copy_options_hint")) {
             helpTip = Component.translatable("screen.wrights.copy_options_hint");
         }

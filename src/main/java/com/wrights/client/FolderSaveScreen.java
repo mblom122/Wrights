@@ -8,9 +8,10 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 public class FolderSaveScreen extends WrightsScaledScreen {
     private static final int ROW = 22;
@@ -84,7 +85,7 @@ public class FolderSaveScreen extends WrightsScaledScreen {
             List<BlueprintPayloads.FolderLine> found = folders();
             int index = ((int) mouseY - listY + scroll) / ROW;
             if (index >= 0 && index < found.size()) {
-                PacketDistributor.sendToServer(new BlueprintPayloads.WriteFolderItem(slot, found.get(index).id()));
+                ToServer.send(new BlueprintPayloads.WriteFolderItem(slot, found.get(index).id()));
                 onClose();
                 return true;
             }
@@ -119,12 +120,12 @@ public class FolderSaveScreen extends WrightsScaledScreen {
         WrightsUi.titlePlate(graphics, panelX, panelY, panelW, this.title);
         int hintY = panelY + 30;
         for (var line : this.font.split(Component.translatable("screen.wrights.folder_save_hint"), panelW - 28)) {
-            graphics.drawString(this.font, line, panelX + 14, hintY, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, line, panelX + 14, hintY, HoloStyle.MUTED, false);
             hintY += 10;
         }
         List<BlueprintPayloads.FolderLine> found = folders();
         if (found.isEmpty()) {
-            graphics.drawString(this.font, Component.translatable("screen.wrights.folder_save_empty"), listX + 6, listY + 8, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, Component.translatable("screen.wrights.folder_save_empty"), listX + 6, listY + 8, HoloStyle.MUTED, false);
             return;
         }
         WrightsUi.clip(graphics, listX, listY, listX + listW, listY + listH);
@@ -136,7 +137,7 @@ public class FolderSaveScreen extends WrightsScaledScreen {
                     WrightsUi.row(graphics, listX + 2, y, listW - 4, ROW - 1, false);
                 }
                 WrightsUi.text(graphics, Component.literal(folder.name()), listX + 7, y + 2, listW - 16, HoloStyle.TEXT);
-                graphics.drawString(this.font, Component.translatable("screen.wrights.folder_row", nested(folder.id()), blueprints(folder.id())), listX + 7, y + 12, HoloStyle.MUTED, false);
+                Draw.text(graphics, this.font, Component.translatable("screen.wrights.folder_row", nested(folder.id()), blueprints(folder.id())), listX + 7, y + 12, HoloStyle.MUTED, false);
             }
             y += ROW;
         }

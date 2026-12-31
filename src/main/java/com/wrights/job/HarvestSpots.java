@@ -1,5 +1,6 @@
 package com.wrights.job;
 
+import com.wrights.platform.Chunks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -78,7 +79,7 @@ final class HarvestSpots {
         for (LongIterator each = spots.iterator(); each.hasNext();) {
             long spot = each.nextLong();
             pos.set(spot);
-            long in = net.minecraft.world.level.ChunkPos.asLong(pos);
+            long in = Chunks.key(pos);
             if (in != at) {
                 at = in;
                 chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);

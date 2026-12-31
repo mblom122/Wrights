@@ -47,6 +47,7 @@ import com.wrights.job.JobManager;
 import com.wrights.job.JobSupply;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.ore.OreOrder.State;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Players;
 import com.wrights.research.Research;
@@ -539,7 +540,7 @@ public final class OreOrders extends SavedData {
         MinecraftServer server = owner.level().getServer();
         if (SurveyFleet.at(server, order.port()) == null) {
             var map = OreLedger.get(server).map(owner.getUUID());
-            boolean all = SurveyFleet.reach(owner, order.port()).stream().allMatch(chunk -> map.containsKey(OrePlace.of(order.port().dimension(), chunk.toLong())));
+            boolean all = SurveyFleet.reach(owner, order.port()).stream().allMatch(chunk -> map.containsKey(OrePlace.of(order.port().dimension(), Chunks.key(chunk))));
             if (all) {
                 if (order.state != State.NOT_LOADED && order.state != State.BUSY || order.rests.isEmpty()) {
                     order.say(State.NO_ORE, kind, 0);

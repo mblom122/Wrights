@@ -1,5 +1,6 @@
 package com.wrights.compat.create;
 
+import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
 import java.util.ArrayList;
 import java.util.List;
@@ -91,7 +92,7 @@ public final class CopycatExtras {
         CompoundTag materialTag = Nbt.contains(nbt, "Material", Tag.TAG_COMPOUND)
                 ? Nbt.getCompound(nbt, "Material")
                 : Nbt.getCompound(nbt, "material");
-        BlockState material = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), materialTag);
+        BlockState material = NbtUtils.readBlockState(Ids.lookup(BuiltInRegistries.BLOCK), materialTag);
         if (material == null || material.isAir() || isCopycatBase(material)) {
             return null;
         }

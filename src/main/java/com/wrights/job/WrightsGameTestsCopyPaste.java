@@ -30,6 +30,7 @@ import com.wrights.blueprint.BlueprintActions;
 import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.item.ModItems;
 import com.wrights.network.BlueprintPayloads.CapturePick;
+import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -60,7 +61,7 @@ public final class WrightsGameTestsCopyPaste {
             server.getPlayerList().placeNewPlayer(connection, player, cookie);
             player.setGameMode(GameType.CREATIVE);
             Vec3 at = helper.absoluteVec(new Vec3(1.5, 3, 1.5));
-            player.teleportTo(helper.getLevel(), at.x, at.y, at.z, 0, 0);
+            Players.teleport(player, helper.getLevel(), at.x, at.y, at.z, 0, 0);
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
             for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(2, 2, 2))) {
                 helper.setBlock(pos, Blocks.AIR);

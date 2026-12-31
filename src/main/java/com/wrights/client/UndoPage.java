@@ -3,10 +3,10 @@ package com.wrights.client;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.ToServer;
 
 /** Undoing would give back more than there is room for: asks before anything drops on the ground. */
 final class UndoPage implements MenuPage {
@@ -43,7 +43,7 @@ final class UndoPage implements MenuPage {
     @Override
     public Action action() {
         return new Action(Component.translatable("screen.wrights.undo_confirm"), null, () -> {
-            PacketDistributor.sendToServer(new BlueprintPayloads.JobControl(about.id(), BlueprintPayloads.JobControl.UNDO_FORCE));
+            ToServer.send(new BlueprintPayloads.JobControl(about.id(), BlueprintPayloads.JobControl.UNDO_FORCE));
             if (frame != null) {
                 frame.back();
             }

@@ -26,6 +26,8 @@ import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.block.ModBlocks;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.power.BeamLinkBlock;
 import com.wrights.power.BeamLinkBlockEntity;
@@ -412,12 +414,12 @@ public final class WrightsGameTestsBeamNet {
         var owner = stronger(player(helper, ResearchNode.BEAM_LINKS));
         ServerLevel level = helper.getLevel();
         ChunkPos near = new ChunkPos(-300, -300);
-        ChunkPos far = new ChunkPos(near.x + 3, near.z);
+        ChunkPos far = new ChunkPos(Chunks.x(near) + 3, Chunks.z(near));
         BlockPos generatorAt = new BlockPos(near.getMaxBlockX(), 100, near.getMinBlockZ() + 8);
         BlockPos nearAt = generatorAt.west(3);
         BlockPos farAt = new BlockPos(far.getMinBlockX(), 100, near.getMinBlockZ() + 8);
-        level.setChunkForced(near.x, near.z, true);
-        level.setChunkForced(far.x, far.z, true);
+        level.setChunkForced(Chunks.x(near), Chunks.z(near), true);
+        level.setChunkForced(Chunks.x(far), Chunks.z(far), true);
         level.setBlockAndUpdate(generatorAt, ModBlocks.COAL_GENERATOR.get().defaultBlockState());
         var source = (CoalGeneratorBlockEntity) level.getBlockEntity(generatorAt);
         BlockState up = ModBlocks.BEAM_LINK.get().defaultBlockState().setValue(BeamLinkBlock.FACING, Direction.UP);
@@ -434,12 +436,12 @@ public final class WrightsGameTestsBeamNet {
             send.connect(spots[i].above());
         }
         Runnable clear = () -> {
-            level.setChunkForced(far.x, far.z, true);
+            level.setChunkForced(Chunks.x(far), Chunks.z(far), true);
             for (BlockPos at : List.of(generatorAt.above(), nearAt.above(), farAt.above(), generatorAt, nearAt, farAt)) {
                 level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
-            level.setChunkForced(near.x, near.z, false);
-            level.setChunkForced(far.x, far.z, false);
+            level.setChunkForced(Chunks.x(near), Chunks.z(near), false);
+            level.setChunkForced(Chunks.x(far), Chunks.z(far), false);
         };
         // What the generator was given in all. It is topped up every tick, and never runs dry.
         long[] given = new long[1];
@@ -467,7 +469,7 @@ public final class WrightsGameTestsBeamNet {
                         }
                         if (since[0] == 6) {
                             helper.assertTrue(held(machines[0]) >= 40_000 && held(machines[1]) >= 40_000 && BeamNets.size(send) == 3, "With both loaded they hold " + held(machines[0]) + " and " + held(machines[1]));
-                            level.setChunkForced(far.x, far.z, false);
+                            level.setChunkForced(Chunks.x(far), Chunks.z(far), false);
                             stage[0] = 1;
                         }
                     }
@@ -499,7 +501,7 @@ public final class WrightsGameTestsBeamNet {
                             helper.assertTrue(BeamNets.size(send) == 2, "The network has " + BeamNets.size(send) + " links with one not loaded");
                             helper.assertTrue(held(machines[1]) == farHeld[0], "Power went into a chunk that is not loaded");
                             helper.assertTrue(held(machines[0]) == 100_000, "The machine that is loaded got " + held(machines[0]) + " in ten ticks");
-                            level.setChunkForced(far.x, far.z, true);
+                            level.setChunkForced(Chunks.x(far), Chunks.z(far), true);
                             stage[0] = 3;
                             since[0] = 0;
                         }
@@ -662,7 +664,7 @@ public final class WrightsGameTestsBeamNet {
         CompoundTag old = new CompoundTag();
         Nbt.putUUID(old, "Owner", owner.getUUID());
         old.putLongArray("Targets", java.util.Arrays.stream(targets).mapToLong(BlockPos::asLong).toArray());
-        link.loadWithComponents(old, link.getLevel().registryAccess());
+        Levels.load(link, old, link.getLevel().registryAccess());
     }
 
     /**
@@ -789,7 +791,7 @@ public final class WrightsGameTestsBeamNet {
             CompoundTag old = new CompoundTag();
             Nbt.putUUID(old, "Owner", owner.getUUID());
             old.putLongArray("Targets", joined.stream().mapToLong(BlockPos::asLong).toArray());
-            send.loadWithComponents(old, helper.getLevel().registryAccess());
+            Levels.load(send, old, helper.getLevel().registryAccess());
             helper.assertTrue(send.targets().equals(joined) && owner.getUUID().equals(send.owner()) && send.carry() == 0, "It loaded " + send.targets().size() + " links");
             helper.assertTrue(BeamNets.size(send) == 17, "The network has " + BeamNets.size(send) + " links");
             BeamNets.pass(send);

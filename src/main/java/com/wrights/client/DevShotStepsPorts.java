@@ -252,7 +252,7 @@ final class DevShotStepsPorts {
             var bag = player.getInventory();
             ItemStack port = player.getMainHandItem();
             bag.clearContent();
-            bag.setItem(bag.selected, port);
+            bag.setItem(Players.slot(bag), port);
             // The wrights of the worn port do it.
             ItemStack worn = name.equals("personal_tidy_no_wright") ? ItemStack.EMPTY : new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
             if (!worn.isEmpty()) {
@@ -263,9 +263,9 @@ final class DevShotStepsPorts {
                     new ItemStack(Items.OAK_LOG, 33), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.REDSTONE, 5), new ItemStack(ModItems.CONTROLLER.get()), new ItemStack(Items.GLASS, 64));
             for (int i = 0; i < things.size(); i++) {
                 bag.setItem(9 + i * 2, things.get(i));
-                bag.setItem(i == bag.selected ? 8 : i, i % 2 == 0 ? things.get(i).copy() : ItemStack.EMPTY);
+                bag.setItem(i == Players.slot(bag) ? 8 : i, i % 2 == 0 ? things.get(i).copy() : ItemStack.EMPTY);
             }
-            var rules = com.wrights.tidy.TidyRules.first(bag.items).with(20, com.wrights.tidy.TidyRules.Place.keep(new ItemStack(Items.BREAD), 16))
+            var rules = com.wrights.tidy.TidyRules.first(Players.items(bag)).with(20, com.wrights.tidy.TidyRules.Place.keep(new ItemStack(Items.BREAD), 16))
                     .with(9, com.wrights.tidy.TidyRules.Place.keep(new ItemStack(Items.TORCH), 32));
             com.wrights.tidy.TidyBook.get(player.level().getServer()).put(player.getUUID(), rules);
             var chest = pos.offset(3, 0, 0);
@@ -302,7 +302,7 @@ final class DevShotStepsPorts {
             var at = pos.offset(5, 0, 3 + i * 3);
             level.setBlockAndUpdate(at, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
             if (level.getBlockEntity(at) instanceof WrightportBlockEntity port) {
-                port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+                port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
                 port.setLabel(names[i]);
             }
         }

@@ -27,6 +27,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.blueprint.OreScan;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Levels;
 
 /** Puts chunks in a player's ore map, and keeps the maps right when ores are dug or placed. */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
@@ -70,7 +72,7 @@ public final class OreSurvey {
             List<BlockPos> blocks = new java.util.ArrayList<>();
             for (int[] vein : Veins.of(cells.getOrDefault(kind, new int[0]))) {
                 for (int cell : vein) {
-                    blocks.add(chunk.getBlockAt(cell & 15, level.getMinBuildHeight() + (cell >> 8), cell >> 4 & 15));
+                    blocks.add(chunk.getBlockAt(cell & 15, Levels.bottom(level) + (cell >> 8), cell >> 4 & 15));
                 }
             }
             return blocks;
@@ -133,7 +135,7 @@ public final class OreSurvey {
 
     private static LevelChunk loaded(ServerLevel level, OrePlace place) {
         ChunkPos pos = place.pos();
-        return level.getChunkSource().getChunkNow(pos.x, pos.z);
+        return level.getChunkSource().getChunkNow(Chunks.x(pos), Chunks.z(pos));
     }
 
     public static void reset() {
@@ -191,7 +193,7 @@ public final class OreSurvey {
     private static void changed(LevelAccessor world, BlockPos pos, int wait) {
         // While a world is made there is no overworld yet to keep the maps in.
         if (world instanceof ServerLevel level && level.getServer().overworld() != null) {
-            changed(level, OrePlace.of(level, new ChunkPos(pos)), wait);
+            changed(level, OrePlace.of(level, Chunks.at(pos)), wait);
         }
     }
 

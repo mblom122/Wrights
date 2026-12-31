@@ -9,6 +9,7 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.WrightTier;
 import com.wrights.entity.DroneEntity;
 import com.wrights.entity.ModEntities;
+import com.wrights.platform.Entities;
 import com.wrights.platform.Players;
 
 import net.minecraft.client.CameraType;
@@ -99,7 +100,7 @@ final class DevShotStepsHeld {
                 drone.setParts(new Loadout(t, t, t, t, 4));
                 drone.setWorkStatus(new ItemStack(held[i]), ItemStack.EMPTY, 0);
                 // Tier by tier from the left, which is east when looking south.
-                drone.moveTo(eyes.x + ((tiers.length - 1) / 2.0D - i) * apart, eyes.y + up - down, eyes.z + away, yaw, 0.0F);
+                Entities.put(drone, eyes.x + ((tiers.length - 1) / 2.0D - i) * apart, eyes.y + up - down, eyes.z + away, yaw, 0.0F);
                 minecraft.level.addEntity(drone);
                 SHOWN.add(drone);
             }

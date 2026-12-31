@@ -27,7 +27,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.drone.Swarm;
@@ -39,7 +38,9 @@ import com.wrights.crew.JobType;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
@@ -1056,11 +1057,11 @@ public final class WrightsClientState {
             if (!BuildModes.blueprints() || !id.equals(net.minecraft.Util.NIL_UUID) && libraryKnown && summary(id) == null) {
                 id = net.minecraft.Util.NIL_UUID;
             }
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.Resume(2, id));
+            ToServer.send(new com.wrights.network.BlueprintPayloads.Resume(2, id));
             return;
         }
         if (last == 1 && WrightsConfig.allowCapture() && BuildModes.blueprints()) {
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+            ToServer.send(
                     new com.wrights.network.BlueprintPayloads.Resume(1, net.minecraft.Util.NIL_UUID));
             return;
         }
@@ -1248,7 +1249,7 @@ public final class WrightsClientState {
             return;
         }
         beginCaptureLocal();
-        PacketDistributor.sendToServer(new BlueprintPayloads.StartCapture());
+        ToServer.send(new BlueprintPayloads.StartCapture());
     }
 
     public static void enterBuildFromLast() {
@@ -1259,7 +1260,7 @@ public final class WrightsClientState {
         BlueprintPayloads.Summary known = summary(id);
         if (known != null) {
             armBuild(known);
-            PacketDistributor.sendToServer(new BlueprintPayloads.BeginBuild(known.id()));
+            ToServer.send(new BlueprintPayloads.BeginBuild(known.id()));
             return;
         }
         mode = Mode.BUILD;
@@ -1275,7 +1276,7 @@ public final class WrightsClientState {
         clearCapturePreview();
         updateFlags();
         UUID send = id != null && !libraryKnown ? id : Util.NIL_UUID;
-        PacketDistributor.sendToServer(new BlueprintPayloads.BeginBuild(send));
+        ToServer.send(new BlueprintPayloads.BeginBuild(send));
     }
 
     /**
@@ -1359,7 +1360,7 @@ public final class WrightsClientState {
     }
 
     private static void sendQuickCopy() {
-        PacketDistributor.sendToServer(new BlueprintPayloads.QuickCopy(
+        ToServer.send(new BlueprintPayloads.QuickCopy(
                 WrightsClientConfig.COPY_FLUIDS.get(),
                 WrightsClientConfig.COPY_NBT_BLOCKS.get(),
                 WrightsConfig.copySettings() && WrightsClientConfig.COPY_NBT_SETTINGS.get(),
@@ -1404,7 +1405,7 @@ public final class WrightsClientState {
             boxDragging = false;
             cornerB = null;
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.CopyBack());
+        ToServer.send(new BlueprintPayloads.CopyBack());
     }
 
     private static UUID parseId(String raw) {
@@ -1423,7 +1424,7 @@ public final class WrightsClientState {
         if (mode != Mode.CAPTURE && mode != Mode.SAVING) {
             return;
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.CaptureCancel());
+        ToServer.send(new BlueprintPayloads.CaptureCancel());
         cornerA = null;
         cornerB = null;
         editingId = null;
@@ -1501,7 +1502,7 @@ public final class WrightsClientState {
         libraryGlobal = global;
         libraryKnown = false;
         selected = null;
-        PacketDistributor.sendToServer(new BlueprintPayloads.LibraryRequest(global));
+        ToServer.send(new BlueprintPayloads.LibraryRequest(global));
     }
 
     public static void toggleFavoriteLocal(UUID id) {
@@ -1802,7 +1803,7 @@ public final class WrightsClientState {
             return;
         }
         com.wrights.drone.Wrightports.replaceWorn(minecraft.player, swarm.withAssign(next));
-        PacketDistributor.sendToServer(new BlueprintPayloads.SetAssign(next));
+        ToServer.send(new BlueprintPayloads.SetAssign(next));
     }
 
     public static void applyPool(int free, int stored) {
@@ -1994,7 +1995,7 @@ public final class WrightsClientState {
             clearPortChestAim();
             return;
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.BindPortChest(bindPort, chest, false));
+        ToServer.send(new BlueprintPayloads.BindPortChest(bindPort, chest, false));
         clearPortChestAim();
         WrightsInput.swallowUse = true;
     }
@@ -2008,7 +2009,7 @@ public final class WrightsClientState {
         WrightsInput.swallowUse = true;
         supplyBound = true;
         supplyPos = pos.immutable();
-        PacketDistributor.sendToServer(new BlueprintPayloads.BindSupply(pos, false));
+        ToServer.send(new BlueprintPayloads.BindSupply(pos, false));
         bindFromMenu = false;
     }
 
@@ -2016,7 +2017,7 @@ public final class WrightsClientState {
         supplyBound = false;
         supplyPos = null;
         supplyHighlightUntil = 0L;
-        PacketDistributor.sendToServer(new BlueprintPayloads.BindSupply(BlockPos.ZERO, true));
+        ToServer.send(new BlueprintPayloads.BindSupply(BlockPos.ZERO, true));
     }
 
     public static void highlightSupply() {
@@ -2062,7 +2063,7 @@ public final class WrightsClientState {
         if (!supplyBound || supplyPos == null) {
             return;
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.VisitSupply());
+        ToServer.send(new BlueprintPayloads.VisitSupply());
     }
 
     public static boolean tryBuild() {
@@ -2639,7 +2640,7 @@ public final class WrightsClientState {
         if (bridgeActive) {
             // Asked once, when the path was switched on.
             CrewAsk.answer(JobType.BUILD, bridgeCrew);
-            PacketDistributor.sendToServer(start);
+            ToServer.send(start);
         } else {
             CrewAsk.send(JobType.BUILD, force, start);
         }
@@ -2800,7 +2801,7 @@ public final class WrightsClientState {
             return;
         }
         if (minecraft.player == null || minecraft.screen != null || mode != Mode.CAPTURE || captureStyle != CaptureStyle.BOX
-                || !ControllerItem.isHeld(minecraft.player) || minecraft.player.getInventory().selected != boxSlot || cornerA == null) {
+                || !ControllerItem.isHeld(minecraft.player) || Players.slot(minecraft.player.getInventory()) != boxSlot || cornerA == null) {
             releaseBoxDrag();
             return;
         }
@@ -3113,7 +3114,7 @@ public final class WrightsClientState {
             if (!boxDragging) {
                 if (cornerA != null && cornerB == null) {
                     boxDragging = true;
-                    boxSlot = minecraft.player.getInventory().selected;
+                    boxSlot = Players.slot(minecraft.player.getInventory());
                     cornerB = aimCorner(cornerA);
                     return;
                 }
@@ -3130,14 +3131,14 @@ public final class WrightsClientState {
                 cornerA = pos;
                 cornerB = pos;
                 boxDragging = true;
-                boxSlot = minecraft.player.getInventory().selected;
-                PacketDistributor.sendToServer(new BlueprintPayloads.CapturePick(pos, BlueprintPayloads.CapturePick.BOX_BEGIN));
+                boxSlot = Players.slot(minecraft.player.getInventory());
+                ToServer.send(new BlueprintPayloads.CapturePick(pos, BlueprintPayloads.CapturePick.BOX_BEGIN));
                 return;
             }
             BlockPos pos = cornerB != null ? cornerB : aimCorner(cornerA);
             cornerB = pos;
             boxDragging = false;
-            PacketDistributor.sendToServer(new BlueprintPayloads.CapturePick(pos, BlueprintPayloads.CapturePick.BOX_COMMIT));
+            ToServer.send(new BlueprintPayloads.CapturePick(pos, BlueprintPayloads.CapturePick.BOX_COMMIT));
             if (quickCopies()) {
                 sendQuickCopy();
             }
@@ -3160,7 +3161,7 @@ public final class WrightsClientState {
         if (next == CaptureClicks.Do.SECOND) {
             secondNext = false;
             cornerB = clicked;
-            PacketDistributor.sendToServer(new BlueprintPayloads.CapturePick(clicked, BlueprintPayloads.CapturePick.SECOND));
+            ToServer.send(new BlueprintPayloads.CapturePick(clicked, BlueprintPayloads.CapturePick.SECOND));
             if (quickCopies()) {
                 sendQuickCopy();
             }
@@ -3168,7 +3169,7 @@ public final class WrightsClientState {
         }
         secondNext = cornerB != null;
         cornerA = clicked;
-        PacketDistributor.sendToServer(new BlueprintPayloads.CapturePick(clicked, BlueprintPayloads.CapturePick.CORNER));
+        ToServer.send(new BlueprintPayloads.CapturePick(clicked, BlueprintPayloads.CapturePick.CORNER));
     }
 
     public static boolean hasBox() {
@@ -3220,7 +3221,7 @@ public final class WrightsClientState {
         moveSizeZ = BoxEdits.span(cornerA, cornerB, 2);
         moveOriginA = cornerA;
         moveOriginB = cornerB;
-        moveSlot = minecraft.player.getInventory().selected;
+        moveSlot = Players.slot(minecraft.player.getInventory());
         moveGrabbed = true;
         return true;
     }
@@ -3228,7 +3229,7 @@ public final class WrightsClientState {
     private static void tickMove() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.screen != null || mode != Mode.CAPTURE || captureStyle != CaptureStyle.MOVE
-                || !ControllerItem.isHeld(minecraft.player) || minecraft.player.getInventory().selected != moveSlot || !hasBox()) {
+                || !ControllerItem.isHeld(minecraft.player) || Players.slot(minecraft.player.getInventory()) != moveSlot || !hasBox()) {
             cancelMove();
             return;
         }
@@ -3375,8 +3376,8 @@ public final class WrightsClientState {
         if (minecraft.level == null) {
             return true;
         }
-        int floor = minecraft.level.getMinBuildHeight();
-        int ceil = minecraft.level.getMaxBuildHeight() - 1;
+        int floor = Levels.bottom(minecraft.level);
+        int ceil = Levels.top(minecraft.level) - 1;
         int lowY = Math.min(min.getY(), max.getY());
         int highY = Math.max(min.getY(), max.getY());
         return lowY >= floor && highY <= ceil;
@@ -3457,7 +3458,7 @@ public final class WrightsClientState {
         Vec3 end = eye.add(look.scale(range));
         BlockHitResult hit = minecraft.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, minecraft.player));
         BlockPos pos = hit.getType() == HitResult.Type.BLOCK ? hit.getBlockPos() : BlockPos.containing(eye.add(look.scale(12.0D)));
-        int y = Mth.clamp(pos.getY(), minecraft.level.getMinBuildHeight(), minecraft.level.getMaxBuildHeight() - 1);
+        int y = Mth.clamp(pos.getY(), Levels.bottom(minecraft.level), Levels.top(minecraft.level) - 1);
         return new BlockPos(pos.getX(), y, pos.getZ());
     }
 
@@ -3486,7 +3487,7 @@ public final class WrightsClientState {
                     Mth.clamp(pos.getY(), origin.getY() - limit, origin.getY() + limit),
                     Mth.clamp(pos.getZ(), origin.getZ() - limit, origin.getZ() + limit));
         }
-        int y = Mth.clamp(pos.getY(), minecraft.level.getMinBuildHeight(), minecraft.level.getMaxBuildHeight() - 1);
+        int y = Mth.clamp(pos.getY(), Levels.bottom(minecraft.level), Levels.top(minecraft.level) - 1);
         return new BlockPos(pos.getX(), y, pos.getZ());
     }
 
@@ -3528,7 +3529,7 @@ public final class WrightsClientState {
         seq++;
         boolean hasA = cornerA != null;
         boolean hasB = cornerB != null;
-        PacketDistributor.sendToServer(new BlueprintPayloads.CaptureUpdate(
+        ToServer.send(new BlueprintPayloads.CaptureUpdate(
                 generation,
                 seq,
                 hasA,

@@ -24,6 +24,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightLedger;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Levels;
 
 /** Placed ports that work together. Every test has an owner of its own, so tests beside each other do not connect. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -77,9 +78,9 @@ public final class WrightsGameTestsPorts {
         port.setJoins(false);
         helper.assertTrue(network(helper, owner, two).equals(List.of(two)), "A port that was switched off stayed connected");
         CompoundTag saved = port.saveWithoutMetadata(registries);
-        port.loadWithComponents(older, registries);
+        Levels.load(port, older, registries);
         helper.assertTrue(port.joins(), "A port from an older world does not work with others");
-        port.loadWithComponents(saved, registries);
+        Levels.load(port, saved, registries);
         helper.assertTrue(!port.joins(), "The switch was not saved");
         port.setJoins(true);
         helper.assertTrue(network(helper, owner, two).size() == 2, "The port did not connect again");

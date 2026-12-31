@@ -5,6 +5,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Players;
 
 /**
  * The one way to hand a player items without losing any. The game's own {@code Inventory.add} throws away what
@@ -37,23 +38,23 @@ public final class SafeGive {
         int asked = rest.getCount();
         long had = count(bag, like);
         int limit = Math.min(like.getMaxStackSize(), bag.getMaxStackSize());
-        for (int slot = 0; slot < bag.items.size() && !rest.isEmpty() && limit > 1; slot++) {
-            ItemStack there = bag.items.get(slot);
+        for (int slot = 0; slot < Players.items(bag).size() && !rest.isEmpty() && limit > 1; slot++) {
+            ItemStack there = Players.items(bag).get(slot);
             if (!there.isEmpty() && there.getCount() < limit && ItemStack.isSameItemSameComponents(there, like)) {
                 int moved = Math.min(rest.getCount(), limit - there.getCount());
                 there.grow(moved);
                 rest.shrink(moved);
             }
         }
-        for (int slot = 0; slot < bag.items.size() && !rest.isEmpty(); slot++) {
-            if (bag.items.get(slot).isEmpty()) {
-                bag.items.set(slot, rest.split(Math.min(rest.getCount(), limit)));
+        for (int slot = 0; slot < Players.items(bag).size() && !rest.isEmpty(); slot++) {
+            if (Players.items(bag).get(slot).isEmpty()) {
+                Players.items(bag).set(slot, rest.split(Math.min(rest.getCount(), limit)));
             }
         }
         int moved = asked - rest.getCount();
         long has = count(bag, like);
         if (has - had != moved) {
-            WrightsMod.LOGGER.error("Handing {} of {} to {}: the bag went from {} to {}", moved, like, player.getGameProfile().getName(), had, has);
+            WrightsMod.LOGGER.error("Handing {} of {} to {}: the bag went from {} to {}", moved, like, Players.name(player.getGameProfile()), had, has);
         }
         if (moved > 0) {
             bag.setChanged();
@@ -64,7 +65,7 @@ public final class SafeGive {
 
     private static long count(Inventory bag, ItemStack like) {
         long count = 0;
-        for (ItemStack there : bag.items) {
+        for (ItemStack there : Players.items(bag)) {
             count += ItemStack.isSameItemSameComponents(there, like) ? there.getCount() : 0;
         }
         return count;

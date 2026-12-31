@@ -47,6 +47,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import com.wrights.WrightsMod;
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
 
@@ -173,8 +174,8 @@ public final class MoveLog {
         }
         Set<ChunkPos> chunks = new LinkedHashSet<>();
         moves.forEach(move -> {
-            chunks.add(new ChunkPos(move.from));
-            chunks.add(new ChunkPos(move.to));
+            chunks.add(Chunks.at(move.from));
+            chunks.add(Chunks.at(move.to));
         });
         if (save(level, chunks)) {
             close(List.of(wright));
@@ -185,7 +186,7 @@ public final class MoveLog {
         try {
             var map = level.getChunkSource().chunkMap;
             for (ChunkPos pos : chunks) {
-                LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+                LevelChunk chunk = level.getChunkSource().getChunkNow(Chunks.x(pos), Chunks.z(pos));
                 // One that is not loaded was saved when it was put away.
                 if (chunk != null) {
                     CompoundTag tag = ChunkSerializer.write(level, chunk);
@@ -219,8 +220,8 @@ public final class MoveLog {
         for (List<Move> moves : log.open.values()) {
             for (Move move : moves) {
                 if (move.dimension.equals(level.dimension())) {
-                    move.fromSaved |= chunk.equals(new ChunkPos(move.from));
-                    move.toSaved |= chunk.equals(new ChunkPos(move.to));
+                    move.fromSaved |= chunk.equals(Chunks.at(move.from));
+                    move.toSaved |= chunk.equals(Chunks.at(move.to));
                 }
             }
         }
@@ -476,7 +477,7 @@ public final class MoveLog {
             if (lives) {
                 WrightsMod.LOGGER.info("Wright {} was saved in two ports. It is taken out of the one at {}", last.wright, pos.toShortString());
                 port.setSwarm(port.swarm().without(Set.of(last.wright)));
-                changed.computeIfAbsent(level, each -> new LinkedHashSet<>()).add(new ChunkPos(pos));
+                changed.computeIfAbsent(level, each -> new LinkedHashSet<>()).add(Chunks.at(pos));
             }
             lives = true;
         }
@@ -492,11 +493,11 @@ public final class MoveLog {
             if (with != null && with.contains(last.wright)) {
                 WrightsMod.LOGGER.info("Wright {} was on its way between two ports. It is put into the one at {}", last.wright, pos.toShortString());
                 port.setSwarm(with);
-                changed.computeIfAbsent(level, each -> new LinkedHashSet<>()).add(new ChunkPos(pos));
+                changed.computeIfAbsent(level, each -> new LinkedHashSet<>()).add(Chunks.at(pos));
                 return;
             }
         }
         DockRecovery.recover(level, null, last.owner, last.to, last.unit);
-        places.forEach(pos -> changed.computeIfAbsent(level, each -> new LinkedHashSet<>()).add(new ChunkPos(pos)));
+        places.forEach(pos -> changed.computeIfAbsent(level, each -> new LinkedHashSet<>()).add(Chunks.at(pos)));
     }
 }

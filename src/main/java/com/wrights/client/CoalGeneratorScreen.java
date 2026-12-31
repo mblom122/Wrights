@@ -9,6 +9,7 @@ import net.minecraft.world.item.Items;
 
 import com.wrights.WrightsConfig;
 import com.wrights.menu.CoalGeneratorMenu;
+import com.wrights.platform.client.Draw;
 import com.wrights.power.CoalGeneratorBlockEntity;
 import com.wrights.power.StatusRoom;
 
@@ -47,7 +48,7 @@ public class CoalGeneratorScreen extends GeneratorScreen<CoalGeneratorMenu> {
         Component makes = text("makes", number(WrightsConfig.coalGeneratorPerTick(level)));
         draw.text(makes, from, y, room, 1F, burning ? HoloStyle.TEXT : HoloStyle.MUTED);
         draw.bar(from, y + 10, room, 6, 10, menu.burn(), burning ? FIRE : WARNING);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         float lineY = y + StatusRoom.FIRST_LINE;
         Component says = switch (state) {
             case BURNING -> text("burning", number(WrightsConfig.coalGeneratorPerCoal(level)));

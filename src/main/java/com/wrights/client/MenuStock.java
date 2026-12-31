@@ -10,13 +10,13 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.blueprint.ShapeMaterials;
 import com.wrights.blueprint.ShapeSupply;
 import com.wrights.item.FreeWork;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.ToServer;
 
 /** Whether there are blocks enough for what the menu shows. The server counts them, since only it sees every chest. */
 public final class MenuStock {
@@ -38,7 +38,7 @@ public final class MenuStock {
         wait = ASK_TICKS;
         asked = items;
         if (!items.isEmpty()) {
-            PacketDistributor.sendToServer(new BlueprintPayloads.StockRequest(items.stream().map(Item::getId).toList(), ShapeSupply.encode(WrightsClientConfig.shapeSupplyOrder())));
+            ToServer.send(new BlueprintPayloads.StockRequest(items.stream().map(Item::getId).toList(), ShapeSupply.encode(WrightsClientConfig.shapeSupplyOrder())));
         }
     }
 

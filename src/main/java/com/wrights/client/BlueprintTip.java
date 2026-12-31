@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Draw;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -34,7 +35,7 @@ public record BlueprintTip(CompoundTag tag) implements TooltipComponent {
         public void renderImage(Font font, int x, int y, GuiGraphics graphics) {
             SchematicViews.Shot shot = SchematicViews.fromTag(tip.tag());
             if (!shot.visible()) {
-                graphics.drawString(font, Component.translatable("screen.wrights.preview_hidden"), x, y + 2, HoloStyle.MUTED, false);
+                Draw.text(graphics, font, Component.translatable("screen.wrights.preview_hidden"), x, y + 2, HoloStyle.MUTED, false);
                 return;
             }
             SchematicViews.render(graphics, x, y, 96, 76, shot);

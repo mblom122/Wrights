@@ -23,6 +23,8 @@ import com.wrights.WrightsMod;
 import com.wrights.drone.carry.CarryEntry.Phase;
 import com.wrights.drone.carry.CarryLedger.Change;
 import com.wrights.drone.carry.CarryTrail.Spot;
+import com.wrights.job.WrightsGameTestsHelp;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 
 /**
@@ -65,7 +67,7 @@ public final class WrightsGameTestsCarryLedger {
     }
 
     private static CarryEntry held(GameTestHelper helper, CarryLedger ledger) {
-        return ledger.of(OWNER).orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("the wright has nothing"));
+        return ledger.of(OWNER).orElseThrow(() -> WrightsGameTestsHelp.wrong("the wright has nothing"));
     }
 
     private static void phase(GameTestHelper helper, CarryLedger ledger, Phase expected) {
@@ -114,7 +116,7 @@ public final class WrightsGameTestsCarryLedger {
 
     /** Lifted, held and set down again, with the list on the disk each time. */
     private static void everyPhaseThroughDisk(GameTestHelper helper, Block block, CompoundTag mark, java.util.function.Consumer<CompoundTag> check) {
-        CompoundTag data = helper.getBlockEntity(A).saveWithFullMetadata(helper.getLevel().registryAccess());
+        CompoundTag data = WrightsGameTestsHelp.blockEntity(helper, A).saveWithFullMetadata(helper.getLevel().registryAccess());
         CarryLedger ledger = new CarryLedger();
         Change lift = ledger.lift(OWNER, WRIGHT, spot(helper, A), block.defaultBlockState(), data.copy(), mark);
         for (Phase phase : new Phase[] {Phase.LIFTING, Phase.HELD, Phase.DROPPING}) {
@@ -139,7 +141,7 @@ public final class WrightsGameTestsCarryLedger {
     public static void carriedContentsAreOnTheDiskInEveryPhase(GameTestHelper helper) {
         var registries = helper.getLevel().registryAccess();
         helper.setBlock(A, Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(A);
+        ChestBlockEntity chest = WrightsGameTestsHelp.blockEntity(helper, A);
         for (int slot = 0; slot < chest.getContainerSize(); slot++) {
             ItemStack stack = slot % 3 == 0 ? new ItemStack(Items.DIAMOND_PICKAXE) : new ItemStack(Items.COBBLESTONE, slot + 1);
             if (slot % 3 == 0) {
@@ -160,7 +162,7 @@ public final class WrightsGameTestsCarryLedger {
         for (CompoundTag tag : new CompoundTag[] {null, mark}) {
             everyPhaseThroughDisk(helper, Blocks.CHEST, tag, data -> {
                 ChestBlockEntity read = new ChestBlockEntity(helper.absolutePos(A), Blocks.CHEST.defaultBlockState());
-                read.loadWithComponents(data, registries);
+                Levels.load(read, data, registries);
                 for (int slot = 0; slot < before.size(); slot++) {
                     helper.assertTrue(ItemStack.matches(before.get(slot), read.getItem(slot)), "slot " + slot + ": " + before.get(slot) + " became " + read.getItem(slot));
                 }
@@ -168,7 +170,7 @@ public final class WrightsGameTestsCarryLedger {
         }
         chest.clearContent();
         helper.setBlock(A, Blocks.SPAWNER);
-        ((net.minecraft.world.level.block.entity.SpawnerBlockEntity) helper.getBlockEntity(A)).setEntityId(net.minecraft.world.entity.EntityType.BLAZE, helper.getLevel().random);
+        ((net.minecraft.world.level.block.entity.SpawnerBlockEntity) WrightsGameTestsHelp.blockEntity(helper, A)).setEntityId(net.minecraft.world.entity.EntityType.BLAZE, helper.getLevel().random);
         everyPhaseThroughDisk(helper, Blocks.SPAWNER, null, data ->
                 helper.assertTrue(Nbt.getString(Nbt.getCompound(Nbt.getCompound(data, "SpawnData"), "entity"), "id").equals("minecraft:blaze"), "not a blaze: " + data));
         helper.succeed();
@@ -198,7 +200,7 @@ public final class WrightsGameTestsCarryLedger {
         CarryLedger ledger = new CarryLedger();
         lift(helper, ledger, A, Blocks.CHEST);
         helper.setBlock(A, Blocks.CHEST);
-        ((ChestBlockEntity) helper.getBlockEntity(A)).setItem(0, new ItemStack(Items.DIAMOND, 5));
+        ((ChestBlockEntity) WrightsGameTestsHelp.blockEntity(helper, A)).setItem(0, new ItemStack(Items.DIAMOND, 5));
         CarryLedger read = restart(helper, ledger);
         helper.assertBlockPresent(Blocks.AIR, A);
         helper.assertTrue(helper.getLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(helper.absolutePos(A)).inflate(1)).isEmpty(),

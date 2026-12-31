@@ -38,6 +38,7 @@ import com.wrights.menu.CoalGeneratorMenu;
 import com.wrights.menu.CrystalGeneratorMenu;
 import com.wrights.menu.GeneratorMenu;
 import com.wrights.menu.SolarPanelMenu;
+import com.wrights.platform.Levels;
 import com.wrights.power.ChargeSlot;
 import com.wrights.power.CoalGeneratorBlockEntity;
 import com.wrights.power.CrystalGeneratorBlockEntity;
@@ -341,7 +342,7 @@ public final class WrightsGameTestsChargeSlot {
         helper.assertTrue(crystal.burnLeft() == after / 5, "The piece has " + crystal.burnLeft() + " left, not " + after / 5);
         // Told to the clients.
         var client = new CrystalGeneratorBlockEntity(crystal.getBlockPos(), crystal.getBlockState());
-        client.loadWithComponents(crystal.getUpdateTag(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
+        Levels.load(client, crystal.getUpdateTag(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
         helper.assertTrue(!client.core(), "The clients still see a core");
         helper.succeed();
     }
@@ -371,21 +372,21 @@ public final class WrightsGameTestsChargeSlot {
             }
             var tag = machine.saveWithoutMetadata(registries);
             var back = machine.getType().create(machine.getBlockPos(), machine.getBlockState());
-            back.loadWithComponents(tag, registries);
+            Levels.load(back, tag, registries);
             helper.assertTrue(charge(back) == 1_234 && (!(back instanceof CrystalGeneratorBlockEntity crystal) || crystal.core()), kind + " loaded " + charge(back));
             var settings = BlockEntityNbt.settings(tag);
             var copy = machine.getType().create(machine.getBlockPos(), machine.getBlockState());
-            copy.loadWithComponents(settings == null ? new net.minecraft.nbt.CompoundTag() : settings, registries);
+            Levels.load(copy, settings == null ? new net.minecraft.nbt.CompoundTag() : settings, registries);
             helper.assertTrue(slot(copy).item().isEmpty() && (!(copy instanceof CrystalGeneratorBlockEntity crystal) || !crystal.core()), kind + ": a copy got " + settings);
             // As it was saved before there were such slots.
             tag.remove("ChargeItem");
             tag.remove("CoreItem");
-            back.loadWithComponents(tag, registries);
+            Levels.load(back, tag, registries);
             helper.assertTrue(slot(back).item().isEmpty(), kind + ": an older one has " + slot(back).item());
             if (back instanceof CrystalGeneratorBlockEntity crystal) {
                 helper.assertTrue(crystal.core() && crystal.coreSlot().item().is(ModItems.OVERDRIVE_CORE.get()) && crystal.coreSlot().item().getCount() == 1, "An older one lost its core");
                 tag.remove("OverdriveCore");
-                back.loadWithComponents(tag, registries);
+                Levels.load(back, tag, registries);
                 helper.assertTrue(!crystal.core(), "An older one without a core has one");
             }
             clear(helper);

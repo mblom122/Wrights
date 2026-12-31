@@ -19,6 +19,7 @@ import net.minecraft.world.phys.HitResult;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.platform.Ids;
+import com.wrights.platform.client.Draw;
 
 /**
  * Edit the shape anchor coordinates and preview the nearby world blocks so the
@@ -112,12 +113,12 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
         WrightsUi.titlePlate(graphics, panelX, panelY, panelW, this.title);
         int hintY = panelY + 29;
         for (var line : this.font.split(Component.translatable("screen.wrights.shape_anchor_hint"), panelW - 32)) {
-            graphics.drawString(this.font, line, panelX + 16, hintY, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, line, panelX + 16, hintY, HoloStyle.MUTED, false);
             hintY += 10;
         }
-        graphics.drawString(this.font, "X", panelX + 16, panelY + 69, HoloStyle.MUTED, false);
-        graphics.drawString(this.font, "Y", panelX + 16, panelY + 87, HoloStyle.MUTED, false);
-        graphics.drawString(this.font, "Z", panelX + 16, panelY + 105, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, "X", panelX + 16, panelY + 69, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, "Y", panelX + 16, panelY + 87, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, "Z", panelX + 16, panelY + 105, HoloStyle.MUTED, false);
         String dim = dimension == null || dimension.isBlank() ? "-" : shortDim(dimension);
         WrightsUi.text(graphics, Component.translatable("screen.wrights.shape_anchor_dim", dim),
                 panelX + 16, panelY + 176, panelW / 2 - 24, HoloStyle.MUTED);
@@ -130,7 +131,7 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
             new HoloDraw(graphics).centered(Component.translatable("screen.wrights.shape_anchor_missing_world"),
                     previewLeft + previewWidth / 2F, previewTop + previewHeight / 2F - 4, previewWidth - 8, 1F, HoloStyle.MUTED);
         } else if (preview.isEmpty()) {
-            graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.preview_hidden"),
+            Draw.centered(graphics, this.font, Component.translatable("screen.wrights.preview_hidden"),
                     previewLeft + previewWidth / 2, previewTop + previewHeight / 2 - 4, HoloStyle.MUTED);
         } else {
             if (!dragging) {

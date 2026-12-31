@@ -10,12 +10,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.blueprint.BlueprintActions;
 import com.wrights.item.BlueprintItem;
 import com.wrights.item.BlueprintSlips;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 public class BlueprintLoadScreen extends WrightsScaledScreen {
     private static final int ROW = 24;
@@ -176,7 +177,7 @@ public class BlueprintLoadScreen extends WrightsScaledScreen {
             return;
         }
         String name = mode == BlueprintSlips.NAMED && nameBox != null ? nameBox.getValue() : "";
-        PacketDistributor.sendToServer(new BlueprintPayloads.LoadBlueprintItem(line.slot(), mode, name));
+        ToServer.send(new BlueprintPayloads.LoadBlueprintItem(line.slot(), mode, name));
     }
 
     @Override
@@ -235,13 +236,13 @@ public class BlueprintLoadScreen extends WrightsScaledScreen {
 
     private void renderList(GuiGraphics graphics, int mouseX, int mouseY) {
         if (!received) {
-            graphics.drawString(this.font, Component.translatable("screen.wrights.slip_loading"), listX + 6, listY + 8, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, Component.translatable("screen.wrights.slip_loading"), listX + 6, listY + 8, HoloStyle.MUTED, false);
             return;
         }
         if (lines.isEmpty()) {
             int emptyY = listY + 8;
             for (var line : this.font.split(Component.translatable("screen.wrights.slip_empty"), listW - 12)) {
-                graphics.drawString(this.font, line, listX + 6, emptyY, HoloStyle.MUTED, false);
+                Draw.text(graphics, this.font, line, listX + 6, emptyY, HoloStyle.MUTED, false);
                 emptyY += 10;
             }
             return;
@@ -252,9 +253,9 @@ public class BlueprintLoadScreen extends WrightsScaledScreen {
             int height = view.height();
             if (y + height >= listY && y <= listY + listH) {
                 if (view.header != null) {
-                    graphics.drawString(this.font, view.header, listX + 4, y + 4, HoloStyle.CYAN, false);
+                    Draw.text(graphics, this.font, view.header, listX + 4, y + 4, HoloStyle.CYAN, false);
                 } else if (view.line == null) {
-                    graphics.drawString(this.font, Component.translatable("screen.wrights.slip_none"), listX + 8, y + 2, HoloStyle.MUTED, false);
+                    Draw.text(graphics, this.font, Component.translatable("screen.wrights.slip_none"), listX + 8, y + 2, HoloStyle.MUTED, false);
                 } else {
                     boolean on = view.line.slot() == selectedSlot;
                     boolean hover = mouseX >= listX && mouseX < listX + listW && mouseY >= y && mouseY < y + height;
@@ -265,7 +266,7 @@ public class BlueprintLoadScreen extends WrightsScaledScreen {
                     WrightsUi.text(graphics, Component.literal(view.line.name()), listX + 7, y + 3, listW - 14, color);
                     Component tag = Component.translatable(tagKey(view.line.kind()));
                     int tagW = this.font.width(tag);
-                    graphics.drawString(this.font, tag, listX + listW - 7 - tagW, y + 13, tagColor(view.line.kind()), false);
+                    Draw.text(graphics, this.font, tag, listX + listW - 7 - tagW, y + 13, tagColor(view.line.kind()), false);
                     WrightsUi.text(graphics, Component.translatable("screen.wrights.slip_row", view.line.sizeX(), view.line.sizeY(), view.line.sizeZ(), WrightsUi.count(view.line.blocks())), listX + 7, y + 13, listW - 20 - tagW, HoloStyle.MUTED);
                 }
             }
@@ -281,7 +282,7 @@ public class BlueprintLoadScreen extends WrightsScaledScreen {
         if (!received || line == null) {
             Component text = Component.translatable(received ? "screen.wrights.slip_pick" : "screen.wrights.slip_loading");
             for (var split : this.font.split(text, detailW - 12)) {
-                graphics.drawString(this.font, split, detailX + 6, y, HoloStyle.MUTED, false);
+                Draw.text(graphics, this.font, split, detailX + 6, y, HoloStyle.MUTED, false);
                 y += 10;
             }
             return;
@@ -306,7 +307,7 @@ public class BlueprintLoadScreen extends WrightsScaledScreen {
         y += 14;
         int color = line.kind() == BlueprintSlips.DIFFERENT ? HoloStyle.NOTE : line.kind() == BlueprintSlips.EXACT ? MenuParts.GOOD : HoloStyle.TEXT;
         for (var split : about) {
-            graphics.drawString(this.font, split, detailX + 6, y, color, false);
+            Draw.text(graphics, this.font, split, detailX + 6, y, color, false);
             y += 10;
         }
     }

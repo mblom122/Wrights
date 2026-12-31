@@ -81,7 +81,7 @@ public final class WrightsGameTestsAssembler {
     static void place(net.minecraft.server.level.ServerLevel level, BlockPos pos, String id) {
         var block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
         if (block == Blocks.AIR) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("Missing block " + id);
+            throw WrightsGameTestsHelp.wrong("Missing block " + id);
         }
         level.setBlockAndUpdate(pos, block.defaultBlockState());
     }
@@ -507,7 +507,7 @@ public final class WrightsGameTestsAssembler {
             run(assembler, 2 * AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks() + 5);
             helper.assertTrue(assembler.homeward().size() == 1, "Carl did not wait for the broken port");
             helper.assertTrue(assembler.take(player, assembler.homeward().getFirst().id()) && assembler.done().size() == 1, "Could not take Carl");
-            helper.assertTrue(player.getInventory().items.stream().filter(stack -> "Carl".equals(WrightItem.nameOf(stack))).count() == 1, "Carl is not in the inventory");
+            helper.assertTrue(Players.items(player.getInventory()).stream().filter(stack -> "Carl".equals(WrightItem.nameOf(stack))).count() == 1, "Carl is not in the inventory");
         });
     }
 

@@ -35,6 +35,7 @@ import com.wrights.logistics.SafeGive;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -372,8 +373,8 @@ public final class HarvestJobs {
             return;
         }
         int[] box = MineBoxes.bounds(job.harvestAreas());
-        int bottom = Math.max(level.getMinBuildHeight(), box[1] - 1);
-        int top = Math.min(level.getMaxBuildHeight() - 1, box[4] + 1);
+        int bottom = Math.max(Levels.bottom(level), box[1] - 1);
+        int top = Math.min(Levels.top(level) - 1, box[4] + 1);
         job.setHarvestBox(new BlockPos(box[0] - 1, bottom, box[2] - 1), box[3] - box[0] + 3, top - bottom + 1, box[5] - box[2] + 3);
         job.setAnchor(new BlockPos((box[0] + box[3]) / 2, (box[1] + box[4]) / 2, (box[2] + box[5]) / 2));
     }
@@ -487,8 +488,8 @@ public final class HarvestJobs {
     /** Blocks of that kind in the box, in chunks that are loaded. Parts of the world without any are passed over at once. */
     static List<BlockPos> find(ServerLevel level, BlockPos min, BlockPos max, TagKey<Block> kind) {
         List<BlockPos> found = new ArrayList<>();
-        int bottom = Math.max(min.getY(), level.getMinBuildHeight());
-        int top = Math.min(max.getY(), level.getMaxBuildHeight() - 1);
+        int bottom = Math.max(min.getY(), Levels.bottom(level));
+        int top = Math.min(max.getY(), Levels.top(level) - 1);
         for (int cx = min.getX() >> 4; cx <= max.getX() >> 4; cx++) {
             for (int cz = min.getZ() >> 4; cz <= max.getZ() >> 4; cz++) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);

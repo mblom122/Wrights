@@ -6,6 +6,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import com.wrights.WrightsClientConfig;
+import com.wrights.platform.client.Draw;
 
 /** Drag the hint and the toast, or snap the selected one to a side. */
 public class HudPlaceScreen extends WrightsScaledScreen {
@@ -61,13 +62,13 @@ public class HudPlaceScreen extends WrightsScaledScreen {
         int barX = (this.width - barW) / 2;
         int barY = this.height - 22;
         WrightsUi.hudPanel(graphics, barX, barY, barW, 20, HoloStyle.EDGE, 1F);
-        graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_hotbar"), this.width / 2, barY + 6, HoloStyle.MUTED);
+        Draw.centered(graphics, this.font, Component.translatable("screen.wrights.hud_hotbar"), this.width / 2, barY + 6, HoloStyle.MUTED);
         place();
         int actionY = this.height - 68;
         boolean covered = inside(this.width / 2, actionY + 4, hintX, hintY - 6, hintW, HINT_H + 12)
                 || inside(this.width / 2, actionY + 4, toastX, toastY - 6, toastW, WrightsHud.sampleToastHeight() + 12);
         if (!covered) {
-            graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_action"), this.width / 2, actionY, HoloStyle.MUTED);
+            Draw.centered(graphics, this.font, Component.translatable("screen.wrights.hud_action"), this.width / 2, actionY, HoloStyle.MUTED);
         }
     }
 
@@ -92,10 +93,10 @@ public class HudPlaceScreen extends WrightsScaledScreen {
     static void help(GuiGraphics graphics, net.minecraft.client.gui.Font font, Component moving, Component hint) {
         var lines = font.split(hint, 228);
         WrightsUi.inset(graphics, 8, 29, 240, 18 + lines.size() * 10);
-        graphics.drawString(font, moving, 14, 33, HoloStyle.TEXT, false);
+        Draw.text(graphics, font, moving, 14, 33, HoloStyle.TEXT, false);
         int y = 44;
         for (var line : lines) {
-            graphics.drawString(font, line, 14, y, HoloStyle.LIGHT_CYAN, false);
+            Draw.text(graphics, font, line, 14, y, HoloStyle.LIGHT_CYAN, false);
             y += 10;
         }
     }

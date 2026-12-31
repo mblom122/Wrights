@@ -150,9 +150,9 @@ public final class WrightsGameTestsLabelsKept {
     private static ServerPlayer carrierWithChest(GameTestHelper helper) {
         ServerPlayer player = WrightsGameTestsCarry.carrier(helper, 1_000_000);
         helper.setBlock(PORT, ModBlocks.WRIGHTPORT.get());
-        ((WrightportBlockEntity) helper.getBlockEntity(PORT)).assignOwner(player.getUUID(), "Carry");
+        ((WrightportBlockEntity) WrightsGameTestsHelp.blockEntity(helper, PORT)).assignOwner(player.getUUID(), "Carry");
         helper.setBlock(AT, Blocks.CHEST);
-        ((Container) helper.getBlockEntity(AT)).setItem(3, new ItemStack(Items.DIAMOND, 7));
+        ((Container) WrightsGameTestsHelp.blockEntity(helper, AT)).setItem(3, new ItemStack(Items.DIAMOND, 7));
         ledger(helper).put(new ChestTag(at(helper, AT), null, player.getUUID(), at(helper, PORT), ChestRole.STORAGE, RULES, 4, "Gems and metals", false, LABEL));
         return player;
     }
@@ -179,7 +179,7 @@ public final class WrightsGameTestsLabelsKept {
         down(helper, player, FLOOR);
         whole(helper, StorageNets.tagAt(helper.getLevel(), helper.absolutePos(TO)), "after the chest was set down");
         plated(helper, player, helper.absolutePos(TO), false, "after the chest was set down");
-        helper.assertTrue(((Container) helper.getBlockEntity(TO)).getItem(3).getCount() == 7, "The chest lost its contents");
+        helper.assertTrue(((Container) WrightsGameTestsHelp.blockEntity(helper, TO)).getItem(3).getCount() == 7, "The chest lost its contents");
         // And back again, and once more on the same spot.
         helper.setBlock(AT.below(), Blocks.STONE);
         up(helper, player, TO);
@@ -198,8 +198,8 @@ public final class WrightsGameTestsLabelsKept {
         BlockPos other = AT.relative(ChestBlock.getConnectedDirection(chest.setValue(ChestBlock.TYPE, ChestType.LEFT)));
         helper.setBlock(AT, chest.setValue(ChestBlock.TYPE, ChestType.LEFT));
         helper.setBlock(other, chest.setValue(ChestBlock.TYPE, ChestType.RIGHT));
-        ((Container) helper.getBlockEntity(AT)).setItem(3, new ItemStack(Items.DIAMOND, 7));
-        ((Container) helper.getBlockEntity(other)).setItem(5, new ItemStack(Items.COAL, 9));
+        ((Container) WrightsGameTestsHelp.blockEntity(helper, AT)).setItem(3, new ItemStack(Items.DIAMOND, 7));
+        ((Container) WrightsGameTestsHelp.blockEntity(helper, other)).setItem(5, new ItemStack(Items.COAL, 9));
         var tagged = StorageNets.tag(owner, helper.getLevel(), helper.absolutePos(AT), ChestRole.STORAGE, RULES);
         helper.assertTrue(tagged.ok(), "Could not tag the double chest: " + tagged.outcome());
         ledger(helper).put(tagged.tag().withName("Gems and metals").withPriority(4).withLabel(LABEL));
@@ -248,7 +248,7 @@ public final class WrightsGameTestsLabelsKept {
         ServerPlayer player = WrightsGameTestsCarry.carrier(helper, 1_000_000);
         for (boolean first : new boolean[] {true, false}) {
             helper.setBlock(PORT, ModBlocks.WRIGHTPORT.get());
-            ((WrightportBlockEntity) helper.getBlockEntity(PORT)).assignOwner(player.getUUID(), "Carry");
+            ((WrightportBlockEntity) WrightsGameTestsHelp.blockEntity(helper, PORT)).assignOwner(player.getUUID(), "Carry");
             helper.setBlock(TO, Blocks.AIR);
             BlockPos other = labelledPair(helper, player);
             BlockPos keptOn = ledger(helper).ownedBy(player.getUUID()).getFirst().pos().pos();
@@ -265,8 +265,8 @@ public final class WrightsGameTestsLabelsKept {
             helper.assertTrue(StorageNets.tagAt(helper.getLevel(), helper.absolutePos(TO)) == null && ledger(helper).ownedBy(player.getUUID()).size() == 1,
                     "The carried half has a tag, or there is more than one: " + ledger(helper).ownedBy(player.getUUID()));
             whole(helper, StorageNets.tagAt(helper.getLevel(), helper.absolutePos(stays)), "on the half that stayed, after the other was set down");
-            Container here = (Container) helper.getBlockEntity(stays);
-            Container there = (Container) helper.getBlockEntity(TO);
+            Container here = (Container) WrightsGameTestsHelp.blockEntity(helper, stays);
+            Container there = (Container) WrightsGameTestsHelp.blockEntity(helper, TO);
             helper.assertTrue(here.countItem(Items.DIAMOND) + there.countItem(Items.DIAMOND) == 7 && here.countItem(Items.COAL) + there.countItem(Items.COAL) == 9,
                     "Items were lost or made when a half was carried away");
             StorageNets.takeTag(helper.getLevel(), helper.absolutePos(stays));

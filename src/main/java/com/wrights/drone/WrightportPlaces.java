@@ -14,6 +14,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.item.PersonalWrightportItem;
+import com.wrights.platform.Players;
 
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
@@ -51,7 +52,7 @@ public final class WrightportPlaces {
             });
         }
         Inventory inventory = player.getInventory();
-        int selected = inventory.selected;
+        int selected = Players.slot(inventory);
         if (inventory.getItem(selected).getItem() instanceof PersonalWrightportItem) {
             spots.add(new Spot(MAIN, selected));
         }

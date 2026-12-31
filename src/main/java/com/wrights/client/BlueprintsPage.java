@@ -17,13 +17,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsConfig;
 import com.wrights.client.PlanShelf.Side;
 import com.wrights.client.PlanShelf.View;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 /** Every saved blueprint as a card with its picture. The chosen one stands at the right. */
 final class BlueprintsPage implements MenuPage {
@@ -155,7 +156,7 @@ final class BlueprintsPage implements MenuPage {
             if (!WrightsConfig.allowGlobal() && WrightsClientState.libraryGlobal) {
                 shelf.library(false);
             } else {
-                PacketDistributor.sendToServer(new BlueprintPayloads.LibraryRequest(WrightsClientState.libraryGlobal));
+                ToServer.send(new BlueprintPayloads.LibraryRequest(WrightsClientState.libraryGlobal));
             }
         }
         shelf.sync();
@@ -444,7 +445,7 @@ final class BlueprintsPage implements MenuPage {
     private static void model(HoloDraw draw, UUID id, float x, float floor, float radius, float room, float yaw, boolean lit) {
         QuickEditModel model = PlanPictures.model(id);
         if (model != null) {
-            draw.graphics.flush();
+            Draw.flush(draw.graphics);
             model.draw(draw.graphics, x, floor, radius, room, yaw);
         } else if (PlanPictures.waiting(id)) {
             draw.centered(Component.literal("..."), x, floor - room / 2, 30, 1F, HoloStyle.MUTED);
@@ -637,13 +638,13 @@ final class BlueprintsPage implements MenuPage {
         Component text = moving.size() > 1 ? Component.translatable("menu.wrights.drag_many", moving.size()) : Component.literal(row.name());
         Area at = new Area((int) Mth.clamp(atX + 6, 14, 366), (int) Mth.clamp(atY - 6, 10, 246), 98, 14);
         parts.add("dragged", at, (draw, area, hover) -> {
-            draw.graphics.flush();
-            draw.graphics.pose().pushPose();
-            draw.graphics.pose().translate(0F, 0F, 400F);
+            Draw.flush(draw.graphics);
+            Draw.push(draw.graphics);
+            Draw.move(draw.graphics, 0F, 0F, 400F);
             draw.framed(area.x(), area.y(), area.w(), area.h(), 2, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
             draw.text(text, area.x() + 4, area.y() + 3, area.w() - 8, 0.9F, HoloStyle.TEXT);
-            draw.graphics.flush();
-            draw.graphics.pose().popPose();
+            Draw.flush(draw.graphics);
+            Draw.pop(draw.graphics);
         });
     }
 }

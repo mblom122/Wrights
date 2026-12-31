@@ -11,7 +11,6 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsMod;
 import com.wrights.block.ModBlocks;
@@ -19,6 +18,7 @@ import com.wrights.client.DevShotSteps.Step;
 import com.wrights.logistics.ChestRole;
 import com.wrights.network.StoragePayloads;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 
 /**
  * Tags for the sides of a furnace as a player sets them, with the same methods the mouse buttons call: the hints, the light
@@ -75,7 +75,7 @@ final class DevShotStepsSides {
                 Map.entry("the top is chosen", () -> DevShotStepsChests.tapPart("side/up")),
                 Map.entry("request there", () -> DevShotStepsChests.tapPart("role/request")),
                 Map.entry("raw iron from the inventory", () -> DevShotStepsChests.tapPart("bag/13")),
-                Map.entry("thirty-two of it", () -> PacketDistributor.sendToServer(new StoragePayloads.SetAmount(at, 1, false, iron, 32))),
+                Map.entry("thirty-two of it", () -> ToServer.send(new StoragePayloads.SetAmount(at, 1, false, iron, 32))),
                 Map.entry("the groups it is in", () -> DevShotStepsChests.tapPart("kinds")),
                 Map.entry("and back", () -> DevShotStepsChests.tapPart("kinds")),
                 Map.entry("one more tag", () -> DevShotStepsChests.tapPart("add")),
@@ -85,7 +85,7 @@ final class DevShotStepsSides {
                 Map.entry("and a Dump tag", () -> DevShotStepsChests.tapPart("add")),
                 Map.entry("below", () -> DevShotStepsChests.tapPart("role/dump")),
                 Map.entry("for ingots", () -> DevShotStepsChests.tapPart("bag/17")),
-                Map.entry("that leaves eight", () -> PacketDistributor.sendToServer(new StoragePayloads.SetAmount(at, 3, false, ResourceLocation.parse("minecraft:iron_ingot"), 8))),
+                Map.entry("that leaves eight", () -> ToServer.send(new StoragePayloads.SetAmount(at, 3, false, ResourceLocation.parse("minecraft:iron_ingot"), 8))),
                 Map.entry("all items", () -> DevShotStepsChests.tapPart("search")),
                 Map.entry("groups", () -> {
                     DevShotStepsChests.tapPart("back");
@@ -97,13 +97,13 @@ final class DevShotStepsSides {
                 }),
                 Map.entry("another type for it", () -> DevShotStepsChests.tapPart("change")),
                 Map.entry("or not", () -> DevShotStepsChests.tapPart("cancel")),
-                Map.entry("coal where it cannot go in", () -> PacketDistributor.sendToServer(new StoragePayloads.SetAmount(at, 1, false, ResourceLocation.parse("minecraft:coal"), 8))),
-                Map.entry("and gone again", () -> PacketDistributor.sendToServer(new StoragePayloads.SetAmount(at, 1, false, ResourceLocation.parse("minecraft:coal"), 0))),
+                Map.entry("coal where it cannot go in", () -> ToServer.send(new StoragePayloads.SetAmount(at, 1, false, ResourceLocation.parse("minecraft:coal"), 8))),
+                Map.entry("and gone again", () -> ToServer.send(new StoragePayloads.SetAmount(at, 1, false, ResourceLocation.parse("minecraft:coal"), 0))),
                 Map.entry("a machine", () -> {
-                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.remove(furnace, 2));
-                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.remove(furnace, 3));
-                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.sides(furnace, 1, com.wrights.logistics.SideTag.ALL));
-                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.role(furnace, 1, ChestRole.MACHINE));
+                    ToServer.send(StoragePayloads.SideEdit.remove(furnace, 2));
+                    ToServer.send(StoragePayloads.SideEdit.remove(furnace, 3));
+                    ToServer.send(StoragePayloads.SideEdit.sides(furnace, 1, com.wrights.logistics.SideTag.ALL));
+                    ToServer.send(StoragePayloads.SideEdit.role(furnace, 1, ChestRole.MACHINE));
                 }),
                 Map.entry("it is fed iron", () -> DevShotStepsChests.tapPart("bag/13")),
                 Map.entry("its fuel", () -> DevShotStepsChests.tapPart("into/fuel")),
@@ -154,7 +154,7 @@ final class DevShotStepsSides {
             case 3 -> DevShotStepsChests.look(0.5D, 2.3D, 35.0F);
             case 5 -> {
                 for (var line : Map.of("raw_iron", 32, "coal", 8).entrySet()) {
-                    PacketDistributor.sendToServer(new StoragePayloads.SetWant(furnace, ResourceLocation.parse("minecraft:" + line.getKey()), line.getValue(), 1));
+                    ToServer.send(new StoragePayloads.SetWant(furnace, ResourceLocation.parse("minecraft:" + line.getKey()), line.getValue(), 1));
                 }
                 pick(ChestRole.DUMP);
             }

@@ -22,6 +22,7 @@ import com.wrights.block.ModBlocks;
 import com.wrights.drone.PartSlot;
 import com.wrights.learn.Lesson;
 import com.wrights.learn.Lessons;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
@@ -150,7 +151,7 @@ public final class WrightsGameTestsLearn {
     public static void dockingNeedsNothingFromThePlayer(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 2, 1);
         helper.setBlock(pos, ModBlocks.WRIGHTPORT.get());
-        com.wrights.block.WrightportBlockEntity port = helper.getBlockEntity(pos);
+        com.wrights.block.WrightportBlockEntity port = WrightsGameTestsHelp.blockEntity(helper, pos);
         ServerPlayer player = player(helper);
         port.assignOwner(player.getUUID(), "Pupil");
         port.setSwarm(port.swarm().addUnit(com.wrights.drone.Loadout.SCOUT, "One"));
@@ -187,7 +188,7 @@ public final class WrightsGameTestsLearn {
     public static void theAssemblerEndsItsLesson(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 2, 1);
         helper.setBlock(pos, ModBlocks.BASIC_ASSEMBLER.get());
-        BasicAssemblerBlockEntity bench = helper.getBlockEntity(pos);
+        BasicAssemblerBlockEntity bench = WrightsGameTestsHelp.blockEntity(helper, pos);
         for (PartSlot slot : PartSlot.values()) {
             bench.items().setStackInSlot(BasicAssemblerBlockEntity.PARTS + slot.ordinal(), new ItemStack(slot.item(1), 4));
         }
@@ -195,7 +196,7 @@ public final class WrightsGameTestsLearn {
         Lessons.start(player, Lesson.PARTS);
         helper.assertTrue(bench.start(player), "The assembler did not start");
         CompoundTag saved = bench.saveWithoutMetadata(helper.getLevel().registryAccess());
-        bench.loadWithComponents(saved, helper.getLevel().registryAccess());
+        Levels.load(bench, saved, helper.getLevel().registryAccess());
         Lessons lessons = Lessons.get(player.level().getServer());
         helper.assertTrue(!lessons.done(player.getUUID(), Lesson.PARTS), "The lesson ended before anything was made");
         for (int i = 0; i < 2_000 && bench.items().getStackInSlot(BasicAssemblerBlockEntity.RESULT).isEmpty(); i++) {

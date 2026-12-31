@@ -1,5 +1,6 @@
 package com.wrights.power;
 
+import com.wrights.platform.Chunks;
 import java.util.function.IntSupplier;
 
 import net.minecraft.server.level.ServerLevel;
@@ -50,7 +51,7 @@ public final class PowerBuffer implements IEnergyStorage {
     /** A save can start between two transfers, even within one tick. Only flag an already loaded chunk. */
     public static void markChanged(BlockEntity block) {
         if (block.getLevel() instanceof ServerLevel level) {
-            BeamNet.saveLater(level, ChunkPos.asLong(block.getBlockPos()));
+            BeamNet.saveLater(level, Chunks.key(block.getBlockPos()));
         }
     }
 

@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 
 import com.wrights.logistics.OwnStorage;
 import com.wrights.logistics.PortStorage.Problem;
+import com.wrights.platform.Players;
 import com.wrights.tidy.TidyRules.Mode;
 import com.wrights.tidy.TidyRules.Place;
 import com.wrights.tidy.TidyTrip.Load;
@@ -179,7 +180,7 @@ public final class InventoryTidy {
     static boolean wants(Inventory bag, TidyRules rules, boolean tidy, boolean fill) {
         for (int slot = 0; slot < TidyRules.PLACES; slot++) {
             Place place = rules.place(slot);
-            ItemStack there = bag.items.get(slot);
+            ItemStack there = Players.items(bag).get(slot);
             if (fill && rules.covers(slot) && missing(place, there) > 0 || tidy && open(bag, rules, slot) && extra(rules, place, there) > 0) {
                 return true;
             }
@@ -189,7 +190,7 @@ public final class InventoryTidy {
 
     /** Whether something may be taken out of this place now. */
     private static boolean open(Inventory bag, TidyRules rules, int slot) {
-        return rules.covers(slot) && slot != bag.selected && rules.place(slot).mode() != Mode.LOCKED;
+        return rules.covers(slot) && slot != Players.slot(bag) && rules.place(slot).mode() != Mode.LOCKED;
     }
 
     /** How many of what lies in that place should not be there. */
@@ -204,7 +205,7 @@ public final class InventoryTidy {
 
     /** How many may leave that place now. @param picked the player picked another item for it */
     static int leaves(Inventory bag, TidyRules rules, int slot, boolean picked) {
-        ItemStack there = bag.items.get(slot);
+        ItemStack there = Players.items(bag).get(slot);
         Place place = rules.place(slot);
         if (picked && place.keeps() && !place.keeps(there) && !TidyRules.always(there)) {
             return there.getCount();
@@ -215,7 +216,7 @@ public final class InventoryTidy {
     /** How many of that item the place lacks now. @param picked the player picked an item for it, so it is filled also in a part that is off */
     static int lacks(Inventory bag, TidyRules rules, int slot, ItemStack item, boolean picked) {
         Place place = rules.place(slot);
-        return (picked || rules.covers(slot)) && place.keeps(item) ? missing(place, bag.items.get(slot)) : 0;
+        return (picked || rules.covers(slot)) && place.keeps(item) ? missing(place, Players.items(bag).get(slot)) : 0;
     }
 
     static Trouble whole(OwnStorage storage) {
@@ -237,7 +238,7 @@ public final class InventoryTidy {
 
     /** Fills the kept places with what the player carries loose. That takes no wright. */
     static void gather(ServerPlayer player, TidyRules rules, Wish wish) {
-        InventoryTidy tidy = new InventoryTidy(player, rules, player.getInventory().items);
+        InventoryTidy tidy = new InventoryTidy(player, rules, Players.items(player.getInventory()));
         wish.picks().forEach(slot -> tidy.gather(slot, true));
         for (int slot = 0; (wish.tidy() || wish.fill()) && slot < TidyRules.PLACES; slot++) {
             tidy.gather(slot, false);
@@ -283,7 +284,7 @@ public final class InventoryTidy {
      */
     static Plan plan(ServerPlayer player, TidyRules rules, Wish wish, int carry, OwnStorage storage, Collection<TidyTrip> others, TidyReport report) {
         List<ItemStack> copy = new ArrayList<>();
-        player.getInventory().items.forEach(stack -> copy.add(stack.copy()));
+        Players.items(player.getInventory()).forEach(stack -> copy.add(stack.copy()));
         InventoryTidy tidy = new InventoryTidy(player, rules, copy);
         tidy.storage = storage;
         tidy.carry = carry;

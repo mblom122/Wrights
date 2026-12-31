@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Draw;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
@@ -30,7 +31,7 @@ final class PlayerPicture {
         player.setXRot(-nod * 20F);
         player.yHeadRot = player.getYRot();
         player.yHeadRotO = player.getYRot();
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         Quaternionf tilt = new Quaternionf().rotateX(nod * 20F * (float) (Math.PI / 180));
         // The scale is about the block, whatever size the player has now.
         InventoryScreen.renderEntityInInventory(draw.graphics, x, floor, size / player.getScale(), new Vector3f(), new Quaternionf().rotateZ((float) Math.PI).mul(tilt), tilt, player);

@@ -36,7 +36,9 @@ import com.wrights.logistics.NetKey;
 import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -67,7 +69,7 @@ public final class WrightsGameTestsSharedChest {
             level = helper.getLevel();
             player = WrightsGameTestsStorage.player(helper, "Sharer");
             BlockPos test = helper.absolutePos(BlockPos.ZERO);
-            corner = new ChunkPos(test).getBlockAt(2, test.getY() + 60 + floor * 12, 2);
+            corner = Chunks.at(test).getBlockAt(2, test.getY() + 60 + floor * 12, 2);
             chest = corner.offset(0, 0, 8);
             player.moveTo(corner.getX() + 0.5, corner.getY(), corner.getZ() + 5.5);
             if (twice) {
@@ -79,8 +81,8 @@ public final class WrightsGameTestsSharedChest {
                 ports.add(port(i));
             }
             // A full bag: what does not find the chest has nowhere to go.
-            for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
-                player.getInventory().items.set(slot, new ItemStack(Items.DIRT, 64));
+            for (int slot = 0; slot < Players.items(player.getInventory()).size(); slot++) {
+                Players.items(player.getInventory()).set(slot, new ItemStack(Items.DIRT, 64));
             }
         }
 

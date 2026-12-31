@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.blueprint.LayerAxis;
+import com.wrights.platform.client.Draw;
 
 public class BlueprintMapScreen extends WrightsScaledScreen implements JeiPreview {
     public interface Pick {
@@ -121,7 +122,7 @@ public class BlueprintMapScreen extends WrightsScaledScreen implements JeiPrevie
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
         WrightsUi.titlePlate(graphics, panelX, panelY, panelW - 90, this.title);
         Component layerLine = Component.translatable("screen.wrights.layer", LayerAxis.letter(axis), layer + 1, LayerAxis.of(sizeX, sizeY, sizeZ, axis));
-        graphics.drawString(this.font, layerLine, panelX + panelW - 12 - this.font.width(layerLine), panelY + 9, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, layerLine, panelX + panelW - 12 - this.font.width(layerLine), panelY + 9, HoloStyle.MUTED, false);
         List<WrightsClientState.Ghost> shown = ghosts.get();
         grid.render(graphics, shown == null ? List.of() : shown, sizeX, sizeY, sizeZ, layer, axis, anchorX, anchorY, anchorZ, pendingX, pendingY, pendingZ);
     }
@@ -253,7 +254,7 @@ public class BlueprintMapScreen extends WrightsScaledScreen implements JeiPrevie
             float knob = getX() + 2 + (float) this.value * (this.width - 10);
             draw.rect(getX() + 2, getY() + 2, knob - getX() - 2, this.height - 4, HoloStyle.ON_FILL);
             draw.rect(knob, getY() + 2, 6, this.height - 4, HoloStyle.CYAN);
-            graphics.flush();
+            Draw.flush(graphics);
             draw.centered(getMessage(), getX() + this.width / 2F, getY() + 4.5F, this.width - 20, 1F, HoloStyle.TEXT);
         }
 

@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Draw;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -118,7 +119,7 @@ public final class BlueprintModelView {
         float radius = 0.5F * (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
         float span = Math.max(sx, Math.max(sy, sz));
 
-        graphics.flush();
+        Draw.flush(graphics);
         WrightsUi.clip(graphics, x, y, x + width, y + height);
         var pose = graphics.pose();
         pose.pushPose();
@@ -176,7 +177,7 @@ public final class BlueprintModelView {
      * The mesh is only built again when {@code ghosts} is another list.
      */
     static void renderHere(GuiGraphics graphics, List<WrightsClientState.Ghost> ghosts) {
-        graphics.flush();
+        Draw.flush(graphics);
         Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(graphics.pose().last().pose());
         RenderSystem.enableDepthTest();
         meshFor(ghosts).draw(modelView, new Matrix4f(RenderSystem.getProjectionMatrix()));

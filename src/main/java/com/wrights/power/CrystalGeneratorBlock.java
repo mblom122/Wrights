@@ -42,6 +42,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import com.wrights.block.ModBlockEntities;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Players;
 
 /**
@@ -116,7 +117,7 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockPos pos = context.getClickedPos();
         Level level = context.getLevel();
-        if (pos.getY() >= level.getMaxBuildHeight() - 1 || !level.getBlockState(pos.above()).canBeReplaced(context)) {
+        if (pos.getY() >= Levels.top(level) - 1 || !level.getBlockState(pos.above()).canBeReplaced(context)) {
             return null;
         }
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());

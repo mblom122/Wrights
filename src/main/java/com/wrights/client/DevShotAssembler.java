@@ -12,6 +12,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
 
 import net.minecraft.client.Minecraft;
@@ -196,7 +197,7 @@ final class DevShotAssembler {
             makes(player, at, PartSlot.ROTOR.item(3), 1);
             Players.level(player).setDayTime(6000L);
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-            player.teleportTo(Players.level(player), at.getX() + 0.85D, at.getY(), at.getZ() + 1.6D, 168.0F, 40.0F);
+            Players.teleport(player, Players.level(player), at.getX() + 0.85D, at.getY(), at.getZ() + 1.6D, 168.0F, 40.0F);
         }, NOTHING, () -> {
             DevShots.server((player, pos) -> ((com.wrights.block.BasicAssemblerBlockEntity) Players.level(player).getBlockEntity(at(player))).make(player));
             DevShots.burst(20, 6);
@@ -358,7 +359,7 @@ final class DevShotAssembler {
                 var bench = build(player, at(player).offset(i % 5 * 2 - 4, 0, -i / 5 * 2), 1 + i % 5, i > 4, 6000L);
                 bench.order(1 + i % 5, 1);
             }
-            player.teleportTo(Players.level(player), at(player).getX() + 0.5D, at(player).getY() + 1, at(player).getZ() + 4.5D, 180.0F, 30.0F);
+            Players.teleport(player, Players.level(player), at(player).getX() + 0.5D, at(player).getY() + 1, at(player).getZ() + 4.5D, 180.0F, 30.0F);
         }, NOTHING, () -> DevShots.burst(6, 20)));
         for (boolean unlocked : new boolean[] {false, true}) {
             String end = unlocked ? "_open" : "_locked";
@@ -402,7 +403,7 @@ final class DevShotAssembler {
             for (BlockPos floor : BlockPos.betweenClosed(pos.offset(-5, -1, -4), pos.offset(4, -1, 5))) {
                 Players.level(player).setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
             }
-            player.teleportTo(Players.level(player), pos.getX() + 0.5D, pos.getY(), pos.getZ() - 1.5D, 0.0F, 30.0F);
+            Players.teleport(player, Players.level(player), pos.getX() + 0.5D, pos.getY(), pos.getZ() - 1.5D, 0.0F, 30.0F);
             place(player, pos, 3, false, 6000L, Direction.NORTH);
             network(player, pos, 3);
         }, NOTHING, NOTHING));
@@ -439,7 +440,7 @@ final class DevShotAssembler {
         }, () -> {
             com.wrights.WrightsClientConfig.setMenuIntroSeen(true);
             DevShotSteps.menuPage(new StockPage());
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.DigitalInfoRequest());
+            ToServer.send(new com.wrights.network.BlueprintPayloads.DigitalInfoRequest());
         }, NOTHING));
         // Two orders from storage networks and one of the player's.
         steps.put("component_menu_network", componentMenu(6, (player, at) -> {
@@ -526,10 +527,10 @@ final class DevShotAssembler {
             level.setBlockAndUpdate(home, Blocks.AIR.defaultBlockState());
             level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
             if (level.getBlockEntity(home) instanceof com.wrights.block.WrightportBlockEntity port) {
-                port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+                port.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
                 port.setSwarm(Swarm.EMPTY.addUnit(Loadout.SCOUT, "Berta"));
             }
-            player.teleportTo(level, at.getX() - 0.5D, at.getY(), at.getZ() + 2.6D, 180.0F, 30.0F);
+            Players.teleport(player, level, at.getX() - 0.5D, at.getY(), at.getZ() + 2.6D, 180.0F, 30.0F);
         }, () -> DevShots.server((player, pos) -> com.wrights.drone.AssemblyTransfers.sendBay(player,
                 com.wrights.drone.CraftDeliveries.Hangar.placed(player.getUUID(), Players.level(player).dimension(), at(player).offset(-2, 0, 0)), 0)),
                 () -> DevShots.burst(50, 4)));
@@ -711,7 +712,7 @@ final class DevShotAssembler {
             Players.level(player).setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
         }
         var bench = place(player, at, tier, hyper, time, Direction.SOUTH);
-        player.teleportTo(Players.level(player), at.getX() + 0.85D, at.getY(), at.getZ() + 1.9D, 168.0F, 32.0F);
+        Players.teleport(player, Players.level(player), at.getX() + 0.85D, at.getY(), at.getZ() + 1.9D, 168.0F, 32.0F);
         return bench;
     }
 

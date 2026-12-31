@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Draw;
 import java.text.NumberFormat;
 
 import org.joml.Vector3f;
@@ -148,7 +149,7 @@ public final class WrightsUi {
         HoloDraw draw = new HoloDraw(graphics);
         draw.glow(x, y, width, height, WINDOW_CUT, HoloStyle.CYAN);
         draw.framed(x, y, width, height, WINDOW_CUT, HoloStyle.PANEL_TOP, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     /**
@@ -160,7 +161,7 @@ public final class WrightsUi {
         float wide = Math.max(24, draw.text(title, x + 12, y + 7, width - 40, 1.25F, HoloStyle.TEXT));
         draw.rect(x + 12, y + 20, wide, 1, HoloStyle.CYAN);
         draw.rect(x + 12 + wide, y + 19, 3, 3, HoloStyle.CYAN);
-        graphics.flush();
+        Draw.flush(graphics);
         return y + PLATE_H + 1;
     }
 
@@ -174,7 +175,7 @@ public final class WrightsUi {
         HoloDraw draw = new HoloDraw(graphics);
         draw.fade = fade;
         draw.outlined(x, y, width, height, PART_CUT, HoloStyle.HUD_TOP, HoloStyle.HUD_BOTTOM, edge);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     /** One line of text, made smaller when it is wider than {@code room}. Returns the width it got. */
@@ -204,7 +205,7 @@ public final class WrightsUi {
             draw.button(x, y, width, height, on, hover);
         } else {
             draw.framed(x, y, width, height, PART_CUT, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
-            graphics.flush();
+            Draw.flush(graphics);
         }
     }
 
@@ -220,7 +221,7 @@ public final class WrightsUi {
             color = HoloStyle.DARK_TEXT;
         } else if (kind == Kind.DANGER) {
             draw.framed(x, y, width, height, PART_CUT, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, hover ? HoloStyle.TEXT : MenuParts.BAD);
-            graphics.flush();
+            Draw.flush(graphics);
             color = hover ? HoloStyle.TEXT : MenuParts.BAD;
         } else {
             draw.button(x, y, width, height, on, hover);
@@ -238,7 +239,7 @@ public final class WrightsUi {
         int edge = !enabled ? HoloStyle.INNER_EDGE : on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE;
         draw.framed(x, y + 1, TOGGLE_W, 10, 2, on && enabled ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM, on && enabled ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM, edge);
         draw.rect(on ? x + TOGGLE_W - 9 : x + 3, y + 3, 6, 6, !enabled ? HoloStyle.OFF_TEXT : on ? HoloStyle.CYAN : HoloStyle.MUTED);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     /**
@@ -247,7 +248,7 @@ public final class WrightsUi {
      * @return true while the cursor is on a label that has a tip
      */
     public static boolean tipLabel(GuiGraphics graphics, Font font, int x, int y, String text, int color, int mouseX, int mouseY, boolean hasTip) {
-        graphics.drawString(font, text, x, y, color, false);
+        Draw.text(graphics, font, text, x, y, color, false);
         if (!hasTip) {
             return false;
         }
@@ -275,13 +276,13 @@ public final class WrightsUi {
     /** The dark field behind a list, a model or a detail card. */
     public static void inset(GuiGraphics graphics, int x, int y, int width, int height) {
         new HoloDraw(graphics).framed(x, y, width, height, PART_CUT, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.INNER_EDGE);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     /** The frame round one item, 18 wide. */
     public static void slot(GuiGraphics graphics, int x, int y, int edge) {
         new HoloDraw(graphics).framed(x, y, 18, 18, 1, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, edge);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     /**
@@ -295,7 +296,7 @@ public final class WrightsUi {
         boolean over = over(mouseX, mouseY, x, y, 12, 12);
         HoloDraw draw = new HoloDraw(graphics);
         draw.framed(x, y, 12, 12, 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, over ? HoloStyle.CYAN : HoloStyle.EDGE);
-        graphics.flush();
+        Draw.flush(graphics);
         draw.centered(Component.literal("?"), x + 6.5F, y + 2, 10, 1F, over ? HoloStyle.CYAN : HoloStyle.LIGHT_CYAN);
         return over;
     }

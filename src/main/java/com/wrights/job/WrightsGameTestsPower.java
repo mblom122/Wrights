@@ -35,6 +35,7 @@ import com.wrights.energy.BlockPortGenerators;
 import com.wrights.item.ModItems;
 import com.wrights.item.PortItems;
 import com.wrights.menu.CoalGeneratorMenu;
+import com.wrights.platform.Levels;
 import com.wrights.power.CableNets;
 import com.wrights.power.CoalGeneratorBlock;
 import com.wrights.power.CoalGeneratorBlockEntity;
@@ -67,7 +68,7 @@ public final class WrightsGameTestsPower {
 
     private static CoalGeneratorBlockEntity generator(GameTestHelper helper, BlockPos at, ServerPlayer owner) {
         helper.setBlock(at, ModBlocks.COAL_GENERATOR.get());
-        CoalGeneratorBlockEntity generator = helper.getBlockEntity(at);
+        CoalGeneratorBlockEntity generator = WrightsGameTestsHelp.blockEntity(helper, at);
         generator.claim(owner);
         return generator;
     }
@@ -79,7 +80,7 @@ public final class WrightsGameTestsPower {
     /** A machine that takes power and uses none while it has nothing to work on. */
     private static ResearchLabBlockEntity lab(GameTestHelper helper, BlockPos at) {
         helper.setBlock(at, ModBlocks.RESEARCH_LAB.get());
-        return helper.getBlockEntity(at);
+        return WrightsGameTestsHelp.blockEntity(helper, at);
     }
 
     private static WrightportBlockEntity port(GameTestHelper helper, BlockPos lower, UUID owner) {
@@ -226,9 +227,9 @@ public final class WrightsGameTestsPower {
         helper.setBlock(AT, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
         var generator = generator(helper, middle);
         helper.setBlock(middle.above(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
-        HopperBlockEntity in = helper.getBlockEntity(middle.above());
+        HopperBlockEntity in = WrightsGameTestsHelp.blockEntity(helper, middle.above());
         in.setItem(0, new ItemStack(Items.LAVA_BUCKET));
-        HopperBlockEntity under = helper.getBlockEntity(AT);
+        HopperBlockEntity under = WrightsGameTestsHelp.blockEntity(helper, AT);
         helper.succeedWhen(() -> {
             helper.assertTrue(in.isEmpty(), "The hopper above keeps its lava");
             helper.assertTrue(under.getItem(0).is(Items.BUCKET), "The hopper under it has " + under.getItem(0));
@@ -266,7 +267,7 @@ public final class WrightsGameTestsPower {
         var registries = helper.getLevel().registryAccess();
         var back = new CoalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
         back.setLevel(helper.getLevel());
-        back.loadWithComponents(generator.saveWithoutMetadata(registries), registries);
+        Levels.load(back, generator.saveWithoutMetadata(registries), registries);
         helper.assertTrue(stored(back) == 4_000 && back.burnLeft() == 60_000 && fuel(back) == 6 && generator.owner().equals(back.owner()),
                 "Loaded " + stored(back) + " FE, " + back.burnLeft() + " to burn and " + fuel(back) + " coal");
         helper.succeed();
@@ -548,7 +549,7 @@ public final class WrightsGameTestsPower {
         var west = lab(helper, WEST);
         var east = lab(helper, EAST);
         helper.setBlock(AT, ModBlocks.CRYSTAL_GENERATOR.get());
-        var generator = (com.wrights.power.CrystalGeneratorBlockEntity) helper.getBlockEntity(AT);
+        var generator = (com.wrights.power.CrystalGeneratorBlockEntity) WrightsGameTestsHelp.blockEntity(helper, AT);
         generator.buffer().set(Integer.MAX_VALUE);
         com.wrights.power.PowerShare.tick(helper.getLevel(), helper.absolutePos(AT), generator.buffer());
         long all = (long) generator.buffer().getEnergyStored() + west.power().getEnergyStored() + east.power().getEnergyStored();

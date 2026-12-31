@@ -38,7 +38,9 @@ import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.network.TidyPayloads;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.tidy.TidyBook;
@@ -74,7 +76,7 @@ public final class WrightsGameTestsTidyLoad {
         WrightsGameTestsStorage.researched(helper, player);
         player.setInvulnerable(true);
         player.getInventory().clearContent();
-        player.getInventory().selected = 0;
+        Players.select(player.getInventory(), 0);
         TidyBook.get(player.level().getServer()).put(player.getUUID(), rules(torches));
         return guest;
     }
@@ -371,7 +373,7 @@ public final class WrightsGameTestsTidyLoad {
             SchematicLibrary.get(server).setDirty(false);
             server.saveAllChunks(true, false, false);
             net.neoforged.neoforge.common.IOUtilities.waitUntilIOWorkerComplete();
-            var saved = level.getChunkSource().chunkMap.read(new net.minecraft.world.level.ChunkPos(at)).join().orElseThrow();
+            var saved = level.getChunkSource().chunkMap.read(Chunks.at(at)).join().orElseThrow();
             String there = Nbt.getList(saved, "block_entities", 10).stream().map(net.minecraft.nbt.CompoundTag.class::cast)
                     .filter(tag -> Nbt.getInt(tag, "x") == at.getX() && Nbt.getInt(tag, "y") == at.getY() && Nbt.getInt(tag, "z") == at.getZ()).map(tag -> Nbt.getList(tag, "Items", 10).toString()).findFirst().orElse("no chest");
             helper.assertTrue(there.contains("gravel") && !there.contains("torch"), "On the disk the chest has " + there);
@@ -410,10 +412,10 @@ public final class WrightsGameTestsTidyLoad {
             var drones = level.getEntitiesOfClass(com.wrights.entity.DroneEntity.class, new net.minecraft.world.phys.AABB(at).inflate(400), drone -> unit.equals(drone.unitId()));
             if (far[0] == 0 && WrightsGameTestsTidyRush.step(player).equals(stage)) {
                 far[0] = 1;
-                player.teleportTo(level, at.getX() + 3000, at.getY() + 5, at.getZ(), 0, 0);
+                Players.teleport(player, level, at.getX() + 3000, at.getY() + 5, at.getZ(), 0, 0);
             } else if (far[0] > 0 && ++far[0] == back) {
                 var home = helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 3, 1.5));
-                player.teleportTo(level, home.x, home.y, home.z, 0, 0);
+                Players.teleport(player, level, home.x, home.y, home.z, 0, 0);
             }
             if (far[0] == 0 || WrightsGameTestsTidyRush.trips(player) > 0 || ++rested[0] < 300) {
                 return;

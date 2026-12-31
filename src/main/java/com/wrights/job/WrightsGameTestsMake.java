@@ -32,6 +32,7 @@ import com.wrights.drone.PartSlot;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightPartItem;
 import com.wrights.menu.BasicAssemblerMenu;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.ResearchNode;
@@ -47,7 +48,7 @@ public final class WrightsGameTestsMake {
 
     private static BasicAssemblerBlockEntity bench(GameTestHelper helper) {
         helper.setBlock(AT, ModBlocks.BASIC_ASSEMBLER.get());
-        return helper.getBlockEntity(AT);
+        return WrightsGameTestsHelp.blockEntity(helper, AT);
     }
 
     private static AssemblerRecipe recipe(GameTestHelper helper, Item item) {
@@ -235,7 +236,7 @@ public final class WrightsGameTestsMake {
         tag.putInt("Ticks", 250);
         tag.putInt("Progress", 230);
         var restored = new BasicAssemblerBlockEntity(bench.getBlockPos(), bench.getBlockState());
-        restored.loadWithComponents(tag, level.registryAccess());
+        Levels.load(restored, tag, level.registryAccess());
         restored.setLevel(level);
         run(restored, 19);
         helper.assertTrue(restored.working() && restored.make().finished(ModItems.LIFT_COIL.get()) == 0, "Done too early");
@@ -269,7 +270,7 @@ public final class WrightsGameTestsMake {
         helper.assertFalse(bench.start(player), "It also builds a wright");
 
         var restored = new BasicAssemblerBlockEntity(bench.getBlockPos(), bench.getBlockState());
-        restored.loadWithComponents(bench.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
+        Levels.load(restored, bench.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
         restored.setLevel(level);
         run(restored, ticks - ticks / 2);
         helper.assertTrue(restored.make().finished(coil) == 2 * recipe.makes().getCount() && restored.working(), "The work did not go on after a save");
@@ -368,12 +369,12 @@ public final class WrightsGameTestsMake {
     public static void anOldAssemblerKeepsItsMaterials(GameTestHelper helper) {
         var level = helper.getLevel();
         helper.setBlock(AT, ModBlocks.ADVANCED_ASSEMBLER.get());
-        AdvancedAssemblerBlockEntity assembler = helper.getBlockEntity(AT);
+        AdvancedAssemblerBlockEntity assembler = WrightsGameTestsHelp.blockEntity(helper, AT);
         assembler.supplies().setStackInSlot(17, new ItemStack(Items.DIAMOND, 7));
         var tag = assembler.saveWithoutMetadata(level.registryAccess());
         Nbt.getCompound(tag, "Supplies").putInt("Size", 18);
         assembler.supplies().setStackInSlot(17, ItemStack.EMPTY);
-        assembler.loadWithComponents(tag, level.registryAccess());
+        Levels.load(assembler, tag, level.registryAccess());
         helper.assertTrue(assembler.supplies().getSlots() == AdvancedAssemblerBlockEntity.SUPPLIES, "It still has " + assembler.supplies().getSlots());
         for (int i = 0; i < 25; i++) {
             AdvancedAssemblerBlockEntity.serverTick(level, assembler.getBlockPos(), assembler.getBlockState(), assembler);

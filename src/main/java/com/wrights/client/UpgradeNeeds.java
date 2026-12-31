@@ -4,12 +4,12 @@ import java.util.UUID;
 
 import javax.annotation.Nullable;
 
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.UpgradeCheck;
 import com.wrights.network.UpgradePayloads;
+import com.wrights.platform.client.ToServer;
 
 /** What the wright shown in a port lacks for its next tier. The server is asked once for each wright that is shown. */
 public final class UpgradeNeeds {
@@ -37,7 +37,7 @@ public final class UpgradeNeeds {
             unit = shown.id();
             parts = shown.parts();
             check = null;
-            PacketDistributor.sendToServer(new UpgradePayloads.Ask(unit, parts));
+            ToServer.send(new UpgradePayloads.Ask(unit, parts));
         }
         return check;
     }

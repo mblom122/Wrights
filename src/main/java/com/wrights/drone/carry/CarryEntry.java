@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.drone.carry.CarryTrail.Move;
 import com.wrights.drone.carry.CarryTrail.Spot;
+import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
 
 /**
@@ -46,7 +47,7 @@ public record CarryEntry(UUID id, UUID owner, @Nullable UUID unit, CompoundTag s
     public Optional<BlockState> block() {
         ResourceLocation name = ResourceLocation.tryParse(Nbt.getString(state, "Name"));
         return name == null || !BuiltInRegistries.BLOCK.containsKey(name) ? Optional.empty()
-                : Optional.of(NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), state));
+                : Optional.of(NbtUtils.readBlockState(Ids.lookup(BuiltInRegistries.BLOCK), state));
     }
 
     /** Its name as saved, for a block that is unknown now. */

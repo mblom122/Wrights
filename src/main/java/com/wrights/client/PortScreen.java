@@ -12,7 +12,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import org.lwjgl.glfw.GLFW;
 
@@ -26,6 +25,7 @@ import com.wrights.drone.WrightModules;
 import com.wrights.item.WrightItem;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.UpgradePayloads;
+import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
 
 /** What the screens of the two ports do alike: the wrights by their id, their names, and the way to the research map. */
@@ -75,31 +75,31 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
 
     @Override
     public void take(List<UUID> wrights) {
-        PacketDistributor.sendToServer(wrights.size() == 1 ? new UpgradePayloads.WrightAct(home(), wrights.getFirst(), HangarOps.TAKE)
+        ToServer.send(wrights.size() == 1 ? new UpgradePayloads.WrightAct(home(), wrights.getFirst(), HangarOps.TAKE)
                 : new UpgradePayloads.WrightsTake(home(), wrights));
     }
 
     @Override
     public void send(UUID wright) {
-        PacketDistributor.sendToServer(new UpgradePayloads.WrightAct(home(), wright, HangarOps.SEND));
+        ToServer.send(new UpgradePayloads.WrightAct(home(), wright, HangarOps.SEND));
         AwayWrights.ask(home());
     }
 
     @Override
     public void recall(UUID wright) {
-        PacketDistributor.sendToServer(new UpgradePayloads.RecallAsk(home(), wright));
+        ToServer.send(new UpgradePayloads.RecallAsk(home(), wright));
     }
 
     @Override
     public void stay(UUID wright, boolean stays) {
         CrewState.stay(wright, stays);
-        PacketDistributor.sendToServer(new com.wrights.network.CrewPayloads.Stay(wright, stays));
+        ToServer.send(new com.wrights.network.CrewPayloads.Stay(wright, stays));
     }
 
     @Override
     public void work(UUID wright, java.util.Set<com.wrights.crew.JobType> kinds) {
         CrewState.work(wright, kinds);
-        PacketDistributor.sendToServer(new com.wrights.network.CrewPayloads.Work(wright, kinds));
+        ToServer.send(new com.wrights.network.CrewPayloads.Work(wright, kinds));
     }
 
     /** The wright with that id that is at home in this port, or null. */
@@ -120,18 +120,18 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
             return;
         }
         if (one != null) {
-            PacketDistributor.sendToServer(new UpgradePayloads.WrightModuleFetch(home(), wright, slot, one.one()));
+            ToServer.send(new UpgradePayloads.WrightModuleFetch(home(), wright, slot, one.one()));
             return;
         }
         if (slot.accepts(menu.getCarried())) {
-            PacketDistributor.sendToServer(new UpgradePayloads.WrightModulePut(home(), wright, slot, WrightActions.CURSOR));
+            ToServer.send(new UpgradePayloads.WrightModulePut(home(), wright, slot, WrightActions.CURSOR));
         } else if (WrightModules.of(unit).has(slot)) {
-            PacketDistributor.sendToServer(new UpgradePayloads.WrightModuleTake(home(), wright, slot));
+            ToServer.send(new UpgradePayloads.WrightModuleTake(home(), wright, slot));
         } else {
             Inventory inventory = minecraft.player.getInventory();
             for (int i = 0; i < inventory.getContainerSize(); i++) {
                 if (slot.accepts(inventory.getItem(i))) {
-                    PacketDistributor.sendToServer(new UpgradePayloads.WrightModulePut(home(), wright, slot, i));
+                    ToServer.send(new UpgradePayloads.WrightModulePut(home(), wright, slot, i));
                     return;
                 }
             }
@@ -149,7 +149,7 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
                 WrightModules modules = WrightModules.of(unit);
                 for (ModuleSlot slot : ModuleSlot.shown(minecraft.player, modules)) {
                     if (slot.accepts(stack) && !ItemStack.isSameItemSameComponents(modules.in(slot), stack)) {
-                        PacketDistributor.sendToServer(new UpgradePayloads.WrightModulePut(home(), unit.id(), slot, place.getContainerSlot()));
+                        ToServer.send(new UpgradePayloads.WrightModulePut(home(), unit.id(), slot, place.getContainerSlot()));
                         return;
                     }
                 }
@@ -176,7 +176,7 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
             add(1, false);
             return true;
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.DigitalInfoRequest());
+        ToServer.send(new BlueprintPayloads.DigitalInfoRequest());
         WrightHave.ask(home());
         return false;
     }
@@ -189,7 +189,7 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
 
     @Override
     public void put(WrightPick.Have one) {
-        PacketDistributor.sendToServer(new UpgradePayloads.WrightPut(home(), one.one()));
+        ToServer.send(new UpgradePayloads.WrightPut(home(), one.one()));
     }
 
     @Override
@@ -239,7 +239,7 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
 
     protected void putName() {
         if (name != null && named != null) {
-            PacketDistributor.sendToServer(new UpgradePayloads.WrightName(home(), named, name.getValue().trim()));
+            ToServer.send(new UpgradePayloads.WrightName(home(), named, name.getValue().trim()));
         }
         stopNaming();
     }

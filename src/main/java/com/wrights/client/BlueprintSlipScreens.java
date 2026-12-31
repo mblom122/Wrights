@@ -3,9 +3,9 @@ package com.wrights.client;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.ToServer;
 
 public final class BlueprintSlipScreens {
     private BlueprintSlipScreens() {
@@ -15,10 +15,10 @@ public final class BlueprintSlipScreens {
         Minecraft minecraft = Minecraft.getInstance();
         if (filled) {
             minecraft.setScreen(new BlueprintLoadScreen(null));
-            PacketDistributor.sendToServer(new BlueprintPayloads.RequestBlueprintItems());
+            ToServer.send(new BlueprintPayloads.RequestBlueprintItems());
         } else {
             minecraft.setScreen(new BlueprintSaveScreen(slot, null));
-            PacketDistributor.sendToServer(new BlueprintPayloads.RequestSlipLibrary());
+            ToServer.send(new BlueprintPayloads.RequestSlipLibrary());
         }
     }
 
@@ -26,10 +26,10 @@ public final class BlueprintSlipScreens {
         Minecraft minecraft = Minecraft.getInstance();
         if (filled) {
             minecraft.setScreen(new FolderLoadScreen(null));
-            PacketDistributor.sendToServer(new BlueprintPayloads.RequestFolderItems());
+            ToServer.send(new BlueprintPayloads.RequestFolderItems());
         } else {
             minecraft.setScreen(new FolderSaveScreen(slot, null));
-            PacketDistributor.sendToServer(new BlueprintPayloads.RequestSlipLibrary());
+            ToServer.send(new BlueprintPayloads.RequestSlipLibrary());
         }
     }
 

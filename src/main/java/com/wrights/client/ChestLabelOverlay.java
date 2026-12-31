@@ -19,7 +19,6 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsMod;
 import com.wrights.client.ChestLabelBar.Hit;
@@ -28,6 +27,8 @@ import com.wrights.logistics.ChestLabel;
 import com.wrights.logistics.ChestSort;
 import com.wrights.logistics.ChestTag;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 /**
  * Lays the label bar over the open screen of one of the player's tagged chests, whatever mod the chest is from.
@@ -101,7 +102,7 @@ public final class ChestLabelOverlay {
     /** Sends the name when it is not the one the chest has. */
     private static void save() {
         if (label != null && name != null && !name.getValue().strip().equals(label.name())) {
-            PacketDistributor.sendToServer(new StoragePayloads.PageRename(label.pos(), name.getValue().strip()));
+            ToServer.send(new StoragePayloads.PageRename(label.pos(), name.getValue().strip()));
         }
     }
 
@@ -154,15 +155,15 @@ public final class ChestLabelOverlay {
         if (!spot.onLine() && wait != null) {
             ChestLabelBar.Spot mark = ChestLabelBar.markSpot(spot);
             graphics.fill(mark.x(), mark.y(), mark.x() + mark.w(), mark.y() + mark.h(), 0xFF1C2430);
-            graphics.renderOutline(mark.x(), mark.y(), mark.w(), mark.h(), lineColor);
-            graphics.drawCenteredString(minecraft.font, wait.reason().warns() ? "!" : "\u2026", mark.x() + mark.w() / 2, mark.y() + 2, lineColor);
+            Draw.outline(graphics, mark.x(), mark.y(), mark.w(), mark.h(), lineColor);
+            Draw.centered(graphics, minecraft.font, wait.reason().warns() ? "!" : "\u2026", mark.x() + mark.w() / 2, mark.y() + 2, lineColor);
             if (mark.over(mouseX, mouseY)) {
                 return List.of(why);
             }
         }
         if (spot.onLine() && bar != null) {
             graphics.fill(bar.x() - 2, spot.y() - 2, bar.x() + bar.w() + 2, spot.y() + spot.h() + 2, PANEL);
-            graphics.renderOutline(bar.x() - 2, spot.y() - 2, bar.w() + 4, spot.h() + 4, role);
+            Draw.outline(graphics, bar.x() - 2, spot.y() - 2, bar.w() + 4, spot.h() + 4, role);
             if (line != null) {
                 // A line too long for its place slides, and is given in full to the mouse.
                 int textX = spot.x() + spot.w() + 4;
@@ -175,8 +176,8 @@ public final class ChestLabelOverlay {
         }
         boolean over = spot.over(mouseX, mouseY);
         graphics.fill(spot.x(), spot.y(), spot.x() + spot.w(), spot.y() + spot.h(), 0xFF1C2430);
-        graphics.renderOutline(spot.x(), spot.y(), spot.w(), spot.h(), over ? 0xFFFFFFFF : role);
-        graphics.drawCenteredString(minecraft.font, Component.translatable(takes.buttonKey()), spot.x() + spot.w() / 2, spot.y() + 2, over ? 0xFFFFFFFF : 0xFF9FD8E8);
+        Draw.outline(graphics, spot.x(), spot.y(), spot.w(), spot.h(), over ? 0xFFFFFFFF : role);
+        Draw.centered(graphics, minecraft.font, Component.translatable(takes.buttonKey()), spot.x() + spot.w() / 2, spot.y() + 2, over ? 0xFFFFFFFF : 0xFF9FD8E8);
         if (!over) {
             return List.of();
         }
@@ -251,7 +252,7 @@ public final class ChestLabelOverlay {
             int width = Minecraft.getInstance().font.width(line);
             int left = chest.getGuiLeft() + (chest.getXSize() - width) / 2;
             graphics.fill(left - 3, chest.getGuiTop() - 13, left + width + 3, chest.getGuiTop() - 1, PANEL);
-            graphics.drawString(Minecraft.getInstance().font, line, left, chest.getGuiTop() - 11, 0xFF9FD8E8, false);
+            Draw.text(graphics, Minecraft.getInstance().font, line, left, chest.getGuiTop() - 11, 0xFF9FD8E8, false);
             return;
         }
         AbstractContainerScreen<?> open = labelled(event.getScreen());
@@ -259,13 +260,13 @@ public final class ChestLabelOverlay {
             if (open != null) {
                 // No room for the bar: the button that opens what the chest takes is there all the same.
                 GuiGraphics graphics = event.getGuiGraphics();
-                graphics.pose().pushPose();
-                graphics.pose().translate(0.0F, 0.0F, 300.0F);
+                Draw.push(graphics);
+                Draw.move(graphics, 0.0F, 0.0F, 300.0F);
                 List<Component> tips = drawTakes(graphics, open, null, event.getMouseX(), event.getMouseY());
                 if (!tips.isEmpty()) {
                     graphics.renderComponentTooltip(Minecraft.getInstance().font, tips, event.getMouseX(), event.getMouseY());
                 }
-                graphics.pose().popPose();
+                Draw.pop(graphics);
             }
             return;
         }
@@ -273,11 +274,11 @@ public final class ChestLabelOverlay {
         GuiGraphics graphics = event.getGuiGraphics();
         int role = StorageTool.color(label.role());
         Hit hover = bar.hit(event.getMouseX(), event.getMouseY(), colors);
-        graphics.pose().pushPose();
+        Draw.push(graphics);
         // Over the chest's own screen and whatever it drew, items included.
-        graphics.pose().translate(0.0F, 0.0F, 300.0F);
+        Draw.move(graphics, 0.0F, 0.0F, 300.0F);
         graphics.fill(bar.x() - 2, bar.y() - 2, bar.x() + bar.w() + 2, bar.y() + ChestLabelBar.HEIGHT + 2, PANEL);
-        graphics.renderOutline(bar.x() - 2, bar.y() - 2, bar.w() + 4, ChestLabelBar.HEIGHT + 4, role);
+        Draw.outline(graphics, bar.x() - 2, bar.y() - 2, bar.w() + 4, ChestLabelBar.HEIGHT + 4, role);
         Component tip = null;
         if (colors) {
             for (int i = 0; i < ChestLabelBar.SWATCHES; i++) {
@@ -286,7 +287,7 @@ public final class ChestLabelOverlay {
                 boolean on = label.color() == ChestLabelBar.colorOf(i);
                 graphics.fill(left + 1, bar.y() + 2, left + bar.swatchWidth() - 1, bar.y() + ChestLabelBar.HEIGHT - 2, color);
                 if (on || hover.part() == Part.SWATCH && hover.swatch() == i) {
-                    graphics.renderOutline(left, bar.y() + 1, bar.swatchWidth(), ChestLabelBar.HEIGHT - 2, 0xFFFFFFFF);
+                    Draw.outline(graphics, left, bar.y() + 1, bar.swatchWidth(), ChestLabelBar.HEIGHT - 2, 0xFFFFFFFF);
                 }
             }
             if (hover.part() == Part.SWATCH) {
@@ -296,15 +297,15 @@ public final class ChestLabelOverlay {
         } else {
             // The picture: the player's own pick, or dimmed what the chest proposes.
             graphics.fill(bar.iconX(), bar.y(), bar.iconX() + ChestLabelBar.HEIGHT, bar.y() + ChestLabelBar.HEIGHT, 0xFF1C2430);
-            graphics.renderOutline(bar.iconX(), bar.y(), ChestLabelBar.HEIGHT, ChestLabelBar.HEIGHT, hover.part() == Part.ICON ? 0xFFFFFFFF : 0xFF3A4656);
+            Draw.outline(graphics, bar.iconX(), bar.y(), ChestLabelBar.HEIGHT, ChestLabelBar.HEIGHT, hover.part() == Part.ICON ? 0xFFFFFFFF : 0xFF3A4656);
             ResourceLocation shown = label.icon().or(label::proposed).orElse(null);
             if (shown != null) {
                 graphics.renderItem(new ItemStack(BuiltInRegistries.ITEM.get(shown)), bar.iconX() + 1, bar.y() + 1);
                 if (label.icon().isEmpty()) {
-                    graphics.pose().pushPose();
-                    graphics.pose().translate(0.0F, 0.0F, 200.0F);
+                    Draw.push(graphics);
+                    Draw.move(graphics, 0.0F, 0.0F, 200.0F);
                     graphics.fill(bar.iconX() + 1, bar.y() + 1, bar.iconX() + ChestLabelBar.HEIGHT - 1, bar.y() + ChestLabelBar.HEIGHT - 1, DIM);
-                    graphics.pose().popPose();
+                    Draw.pop(graphics);
                 }
             }
             name.setTextColor(ChestLabel.textColor(label.color(), role & 0xFFFFFF) & 0xFFFFFF);
@@ -342,7 +343,7 @@ public final class ChestLabelOverlay {
         } else if (tip != null) {
             graphics.renderTooltip(minecraft.font, tip, event.getMouseX(), event.getMouseY());
         }
-        graphics.pose().popPose();
+        Draw.pop(graphics);
     }
 
     /** A small lamp: lit with rays while the plate glows, dark without. */
@@ -360,7 +361,7 @@ public final class ChestLabelOverlay {
             graphics.fill(x + 3, y + 11, x + 5, y + 13, color);
             graphics.fill(x + 11, y + 11, x + 13, y + 13, color);
         }
-        graphics.renderOutline(x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
+        Draw.outline(graphics, x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
     }
 
     /** Three bars, the longest on top: put in order. */
@@ -370,7 +371,7 @@ public final class ChestLabelOverlay {
         graphics.fill(x + 3, y + 4, x + 13, y + 6, color);
         graphics.fill(x + 3, y + 7, x + 10, y + 9, color);
         graphics.fill(x + 3, y + 10, x + 7, y + 12, color);
-        graphics.renderOutline(x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
+        Draw.outline(graphics, x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
     }
 
     /** The way the chest sorts, as one sign: a grid for type, "Az" for name, "9" for count. */
@@ -383,16 +384,16 @@ public final class ChestLabelOverlay {
                     graphics.fill(x + 4 + i % 2 * 5, y + 4 + i / 2 * 5, x + 7 + i % 2 * 5, y + 7 + i / 2 * 5, color);
                 }
             }
-            case NAME -> graphics.drawString(Minecraft.getInstance().font, "Az", x + 3, y + 4, color, false);
-            case COUNT -> graphics.drawString(Minecraft.getInstance().font, "9", x + 6, y + 4, color, false);
+            case NAME -> Draw.text(graphics, Minecraft.getInstance().font, "Az", x + 3, y + 4, color, false);
+            case COUNT -> Draw.text(graphics, Minecraft.getInstance().font, "9", x + 6, y + 4, color, false);
         }
-        graphics.renderOutline(x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
+        Draw.outline(graphics, x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
     }
 
     private static void button(GuiGraphics graphics, int x, int y, boolean hover, int color) {
         graphics.fill(x, y, x + ChestLabelBar.BUTTON, y + ChestLabelBar.BUTTON, 0xFF1C2430);
         graphics.fill(x + 4, y + 4, x + ChestLabelBar.BUTTON - 4, y + ChestLabelBar.BUTTON - 4, color);
-        graphics.renderOutline(x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
+        Draw.outline(graphics, x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -435,7 +436,7 @@ public final class ChestLabelOverlay {
             return;
         }
         ItemStack carried = event.getScreen() instanceof AbstractContainerScreen<?> chest ? chest.getMenu().getCarried() : ItemStack.EMPTY;
-        ChestLabelBar.click(label, hit, carried.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(carried.getItem())).ifPresent(PacketDistributor::sendToServer);
+        ChestLabelBar.click(label, hit, carried.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(carried.getItem())).ifPresent(ToServer::send);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

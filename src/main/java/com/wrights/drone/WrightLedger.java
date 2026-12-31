@@ -32,6 +32,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.WrightportBlockItem;
+import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
 
@@ -255,7 +256,7 @@ public final class WrightLedger extends SavedData {
 
     /** Replace just the loaded chunk's records. Unloaded chunks still count towards the cap. */
     public void reconcile(ResourceKey<Level> dimension, LevelChunk chunk) {
-        var key = new PortChunk(Ids.of(dimension).toString(), chunk.getPos().x, chunk.getPos().z);
+        var key = new PortChunk(Ids.of(dimension).toString(), Chunks.x(chunk.getPos()), Chunks.z(chunk.getPos()));
         Map<Long, Port> live = null;
         for (BlockEntity entity : chunk.getBlockEntities().values()) {
             if (entity instanceof WrightportBlockEntity port && !port.isRemoved()) {

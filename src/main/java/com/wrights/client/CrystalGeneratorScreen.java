@@ -10,6 +10,7 @@ import net.minecraft.world.item.Items;
 import com.wrights.item.ModItems;
 import com.wrights.menu.CoalGeneratorMenu;
 import com.wrights.menu.CrystalGeneratorMenu;
+import com.wrights.platform.client.Draw;
 import com.wrights.power.CrystalFuel;
 import com.wrights.power.CrystalGeneratorBlockEntity;
 import com.wrights.power.CrystalLevels;
@@ -68,7 +69,7 @@ public class CrystalGeneratorScreen extends GeneratorScreen<CrystalGeneratorMenu
         Component makes = text("makes", number(CrystalLevels.perTick(fuel, menu.level())));
         draw.text(makes, from, y, room, 1F, burning ? HoloStyle.TEXT : HoloStyle.MUTED);
         draw.bar(from, y + 10, room, 6, 10, menu.burn(), burning ? FIRE : WARNING);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         float lineY = y + StatusRoom.FIRST_LINE;
         Component says = switch (state) {
             case BURNING -> text("burning", Component.translatable(fuel.nameKey()), CrystalText.time(menu.seconds()));

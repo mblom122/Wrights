@@ -108,7 +108,7 @@ public final class RoleChestWeights {
             waiting.add(Stacks.save(stack, player.registryAccess()));
         }
         player.getPersistentData().put(HELD_BACK, waiting);
-        WrightsMod.LOGGER.warn("{} chests that hold too much for one item were taken out of the slots of {}; they are opened at the player's feet", heavy.size(), player.getGameProfile().getName());
+        WrightsMod.LOGGER.warn("{} chests that hold too much for one item were taken out of the slots of {}; they are opened at the player's feet", heavy.size(), Players.name(player.getGameProfile()));
     }
 
     @SubscribeEvent

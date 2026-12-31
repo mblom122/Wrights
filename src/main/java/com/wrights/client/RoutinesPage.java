@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.ToServer;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -10,7 +11,6 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.client.QuickEditLayout.Area;
@@ -45,7 +45,7 @@ final class RoutinesPage implements MenuPage {
     }
 
     static RoutinesPage live() {
-        return new RoutinesPage(RoutinesPage::tree, PacketDistributor::sendToServer, MainMenu::open);
+        return new RoutinesPage(RoutinesPage::tree, ToServer::send, MainMenu::open);
     }
 
     /** Logistics, what Routines holds in the Shift menu, and Ore orders. Only the middle ones are tools to aim with. */

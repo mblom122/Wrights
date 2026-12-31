@@ -25,6 +25,8 @@ import com.wrights.ore.OreKinds;
 import com.wrights.ore.OreSight;
 import com.wrights.ore.OreSurvey;
 import com.wrights.ore.SurveyFleet;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Players;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
@@ -55,7 +57,7 @@ final class DevShotStepsOreMap {
             level.getChunk(other);
             level.setBlockAndUpdate(other, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
             if (level.getBlockEntity(other) instanceof WrightportBlockEntity block) {
-                block.assignOwner(player.getUUID(), player.getGameProfile().getName());
+                block.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
             }
             ores(player, other, 1);
         }, () -> DevShotSteps.menuPage(OreMapPage.live(port)), () -> {
@@ -63,15 +65,15 @@ final class DevShotStepsOreMap {
         steps.put("survey_world", new Step((player, spot) -> {
             // Land nobody has looked at, also when the world is used again.
             var level = Players.level(player);
-            ChunkPos land = new ChunkPos(spot.offset((int) (System.currentTimeMillis() / 1000 % 5000) * 16 + 2000, 0, 0));
-            level.getChunk(land.x, land.z);
+            ChunkPos land = Chunks.at(spot.offset((int) (System.currentTimeMillis() / 1000 % 5000) * 16 + 2000, 0, 0));
+            level.getChunk(Chunks.x(land), Chunks.z(land));
             BlockPos pos = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, land.getMiddleBlockPosition(0));
             setup(player, pos, 1, 1, -1, first, true);
             player.setGameMode(GameType.CREATIVE);
             player.getAbilities().flying = true;
             player.onUpdateAbilities();
             BlockPos middle = pos;
-            player.teleportTo(Players.level(player), middle.getX() - 13, middle.getY() + 6, middle.getZ() - 13, -45, 14);
+            Players.teleport(player, Players.level(player), middle.getX() - 13, middle.getY() + 6, middle.getZ() - 13, -45, 14);
         }, () -> DevShots.burst(16, 15), () -> {
         }));
         for (int scale = 1; scale <= 4; scale++) {
@@ -157,11 +159,11 @@ final class DevShotStepsOreMap {
     /** Puts ores in the chunks round that place, so far out, and has them surveyed. */
     private static void ores(ServerPlayer player, BlockPos pos, int known) {
         var level = Players.level(player);
-        ChunkPos.rangeClosed(new ChunkPos(pos), known).forEach(chunk -> {
+        ChunkPos.rangeClosed(Chunks.at(pos), known).forEach(chunk -> {
             for (int i = 0; i < 5; i++) {
-                Block ore = ORES[Math.floorMod(chunk.x * 3 + chunk.z * 5 + i * i, ORES.length)];
+                Block ore = ORES[Math.floorMod(Chunks.x(chunk) * 3 + Chunks.z(chunk) * 5 + i * i, ORES.length)];
                 for (int j = 0; j <= i * 2; j++) {
-                    level.setBlock(chunk.getBlockAt(2 + i * 3 - j % 2, level.getMinBuildHeight() + 2 + j / 2, (i * 7 + 3) % 15), ore.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    level.setBlock(chunk.getBlockAt(2 + i * 3 - j % 2, Levels.bottom(level) + 2 + j / 2, (i * 7 + 3) % 15), ore.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
             }
             OreSurvey.survey(level, chunk, player.getUUID(), ready -> {

@@ -33,6 +33,7 @@ import com.wrights.logistics.StorageNets.Outcome;
 import com.wrights.network.StoragePayloads;
 import com.wrights.network.StoragePayloads.LabelSet;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 
 /** The name plate on a tagged chest's front and the label bar over the open chest, as the server keeps and sends them. Uses live Minecraft registries. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -167,7 +168,7 @@ public final class WrightsGameTestsLabels {
         for (ServerPlayer viewer : List.of(owner, visitor, stranger)) {
             var plate = plate(helper, viewer, pos.pos()).orElse(null);
             helper.assertTrue(plate != null && plate.name().equals("Metals") && plate.role() == ChestRole.STORAGE && plate.glow() && plate.color() == ChestLabel.ROLE_COLOR
-                    && plate.other().isEmpty() && plate.icon().equals(Optional.of(IRON)), viewer.getGameProfile().getName() + " sees " + plate);
+                    && plate.other().isEmpty() && plate.icon().equals(Optional.of(IRON)), Players.name(viewer.getGameProfile()) + " sees " + plate);
         }
         // What there is most of changes: the picture follows when the chest is next looked at.
         barrel.setItem(2, new ItemStack(Items.COAL, 64));

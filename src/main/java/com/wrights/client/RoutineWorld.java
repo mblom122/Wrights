@@ -1,6 +1,7 @@
 package com.wrights.client;
 
 import com.wrights.platform.Ids;
+import com.wrights.platform.client.ToServer;
 import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
@@ -10,7 +11,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /** What the pages about routines need from the game. A test gives them its own. */
 interface RoutineWorld {
@@ -49,7 +49,7 @@ interface RoutineWorld {
         return new RoutineWorld() {
             @Override
             public void send(CustomPacketPayload payload) {
-                PacketDistributor.sendToServer(payload);
+                ToServer.send(payload);
             }
 
             @Override

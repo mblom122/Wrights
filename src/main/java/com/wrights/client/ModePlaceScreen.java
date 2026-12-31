@@ -6,6 +6,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import com.wrights.WrightsClientConfig;
+import com.wrights.platform.client.Draw;
 
 /** Drag the Ctrl/Shift mode menu, or snap it to a side. */
 public class ModePlaceScreen extends WrightsScaledScreen {
@@ -57,19 +58,19 @@ public class ModePlaceScreen extends WrightsScaledScreen {
         int barX = (this.width - barW) / 2;
         int barY = this.height - 22;
         WrightsUi.hudPanel(graphics, barX, barY, barW, 20, HoloStyle.EDGE, 1F);
-        graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_hotbar"), this.width / 2, barY + 6, HoloStyle.MUTED);
-        graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_action"), this.width / 2, this.height - 68, HoloStyle.MUTED);
+        Draw.centered(graphics, this.font, Component.translatable("screen.wrights.hud_hotbar"), this.width / 2, barY + 6, HoloStyle.MUTED);
+        Draw.centered(graphics, this.font, Component.translatable("screen.wrights.hud_action"), this.width / 2, this.height - 68, HoloStyle.MUTED);
     }
 
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics, mouseX, mouseY, partialTick);
         place();
-        graphics.pose().pushPose();
-        graphics.pose().translate(boxX, boxY, 0F);
-        graphics.pose().scale(scale, scale, 1F);
+        Draw.push(graphics);
+        Draw.move(graphics, boxX, boxY, 0F);
+        Draw.scale(graphics, scale, scale, 1F);
         WrightsHud.drawSampleModeMenu(graphics, this.minecraft, 0, 0, WrightsHud.sampleModeMenuWidth(this.minecraft), WrightsHud.sampleModeMenuHeight(this.minecraft));
-        graphics.pose().popPose();
+        Draw.pop(graphics);
         WrightsUi.border(graphics, boxX - 2, boxY - 2, boxW + 4, boxH + 4, HoloStyle.CYAN);
         for (Renderable renderable : this.renderables) {
             renderable.render(graphics, mouseX, mouseY, partialTick);

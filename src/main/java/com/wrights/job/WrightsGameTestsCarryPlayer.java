@@ -44,6 +44,7 @@ import com.wrights.drone.Wrightports;
 import com.wrights.drone.carry.CarryFollow;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.PersonalWrightportItem;
+import com.wrights.platform.Players;
 
 /** Carry with a player who is really on the server: the game itself saves, kills, respawns and moves them. Only their connection leads nowhere. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -69,7 +70,7 @@ public final class WrightsGameTestsCarryPlayer {
 
     private static void toTest(GameTestHelper helper, ServerPlayer player) {
         Vec3 at = helper.absoluteVec(AT.getCenter().add(0, 1.5, 0));
-        player.teleportTo(helper.getLevel(), at.x, at.y, at.z, 0, 0);
+        Players.teleport(player, helper.getLevel(), at.x, at.y, at.z, 0, 0);
     }
 
     private static ServerPlayer carrying(GameTestHelper helper) {
@@ -78,7 +79,7 @@ public final class WrightsGameTestsCarryPlayer {
         toTest(helper, player);
         WrightsGameTestsCarry.equip(helper, player, PRICE);
         helper.setBlock(AT, Blocks.CHEST);
-        ((Container) helper.getBlockEntity(AT)).setItem(3, new ItemStack(Items.DIAMOND, 5));
+        ((Container) WrightsGameTestsHelp.blockEntity(helper, AT)).setItem(3, new ItemStack(Items.DIAMOND, 5));
         open(() -> done(helper, up(helper, player, AT)));
         return player;
     }
@@ -94,7 +95,7 @@ public final class WrightsGameTestsCarryPlayer {
     private static void setDown(GameTestHelper helper, ServerPlayer player) {
         open(() -> done(helper, down(helper, player)));
         helper.assertBlockPresent(Blocks.CHEST, TO);
-        ItemStack inside = ((Container) helper.getBlockEntity(TO)).getItem(3);
+        ItemStack inside = ((Container) WrightsGameTestsHelp.blockEntity(helper, TO)).getItem(3);
         helper.assertTrue(inside.is(Items.DIAMOND) && inside.getCount() == 5, "in the chest: " + inside);
         helper.assertBlockPresent(Blocks.AIR, AT);
         helper.assertTrue(ledger(helper).of(player.getUUID()).isEmpty(), "still in the list");

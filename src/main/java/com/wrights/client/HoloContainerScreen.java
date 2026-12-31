@@ -10,6 +10,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.platform.client.Draw;
 import com.wrights.sound.ModSounds;
 
 /**
@@ -84,11 +85,11 @@ abstract class HoloContainerScreen<T extends AbstractContainerMenu> extends Abst
         parts.clear();
         list();
         parts.clip(null);
-        graphics.pose().pushPose();
-        graphics.pose().scale(layout.scale(), layout.scale(), 1F);
+        Draw.push(graphics);
+        Draw.scale(graphics, layout.scale(), layout.scale(), 1F);
         super.render(graphics, (int) local(mouseX), (int) local(mouseY), partialTick);
-        graphics.flush();
-        graphics.pose().popPose();
+        Draw.flush(graphics);
+        Draw.pop(graphics);
         if (!menu.getCarried().isEmpty()) {
             return;
         }
@@ -103,10 +104,10 @@ abstract class HoloContainerScreen<T extends AbstractContainerMenu> extends Abst
         }
         Component tip = parts.tipAt(x, y);
         if (tip != null && !tip.getString().isEmpty()) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(0F, 0F, 100F);
+            Draw.push(graphics);
+            Draw.move(graphics, 0F, 0F, 100F);
             graphics.renderTooltip(this.font, this.font.split(tip, 200), mouseX, mouseY);
-            graphics.pose().popPose();
+            Draw.pop(graphics);
         }
     }
 
@@ -118,15 +119,15 @@ abstract class HoloContainerScreen<T extends AbstractContainerMenu> extends Abst
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(leftPos, topPos, 0F);
+        Draw.push(graphics);
+        Draw.move(graphics, leftPos, topPos, 0F);
         HoloDraw draw = new HoloDraw(graphics);
         MenuParts.Part over = parts.at(parts.mouseX(), parts.mouseY());
         for (MenuParts.Part part : parts.all()) {
             part.painter().paint(draw, part.area(), part == over);
         }
-        graphics.flush();
-        graphics.pose().popPose();
+        Draw.flush(graphics);
+        Draw.pop(graphics);
     }
 
     @Override

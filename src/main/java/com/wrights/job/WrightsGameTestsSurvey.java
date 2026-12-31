@@ -46,6 +46,8 @@ import com.wrights.ore.SurveyBook;
 import com.wrights.ore.SurveyFleet;
 import com.wrights.ore.SurveyFleet.State;
 import com.wrights.ore.SurveyJob;
+import com.wrights.platform.Chunks;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
@@ -83,9 +85,9 @@ public final class WrightsGameTestsSurvey {
             level = helper.getLevel();
             BlockPos corner = helper.absolutePos(BlockPos.ZERO);
             if (start == null) {
-                start = new ChunkPos(new BlockPos(corner.getX(), 0, corner.getZ() + 6000));
+                start = Chunks.at(new BlockPos(corner.getX(), 0, corner.getZ() + 6000));
             }
-            middle = new ChunkPos(start.x, start.z + 20 * camps++);
+            middle = new ChunkPos(Chunks.x(start), Chunks.z(start) + 20 * camps++);
             hold(true);
             BlockPos home = middle.getBlockAt(8, 100, 8);
             level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
@@ -93,7 +95,7 @@ public final class WrightsGameTestsSurvey {
             at = GlobalPos.of(level.dimension(), home);
             player = real != null ? real : FakePlayerFactory.get(level, new GameProfile(id, "Surveyor"));
             player.setGameMode(GameType.SURVIVAL);
-            player.teleportTo(level, home.getX() + 2, home.getY(), home.getZ(), 0, 0);
+            Players.teleport(player, level, home.getX() + 2, home.getY(), home.getZ(), 0, 0);
             port.assignOwner(id, "Surveyor");
             Swarm swarm = port.swarm();
             for (int i = 0; i < wrights; i++) {
@@ -108,17 +110,17 @@ public final class WrightsGameTestsSurvey {
         void hold(boolean on) {
             // All are held before the first is loaded: things count as running there only once the game has gone through what is held,
             // and it does that when it loads a chunk that is not there yet.
-            around(1).forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, on));
+            around(1).forEach(chunk -> level.setChunkForced(Chunks.x(chunk), Chunks.z(chunk), on));
             if (on) {
-                around(1).forEach(chunk -> level.getChunk(chunk.x, chunk.z));
+                around(1).forEach(chunk -> level.getChunk(Chunks.x(chunk), Chunks.z(chunk)));
                 WrightsGameTestsLand.awaken(level, () -> around(1).stream().allMatch(chunk -> level.isPositionEntityTicking(chunk.getWorldPosition())));
             }
         }
 
         void hold(ChunkPos chunk, boolean on) {
-            level.setChunkForced(chunk.x, chunk.z, on);
+            level.setChunkForced(Chunks.x(chunk), Chunks.z(chunk), on);
             if (on) {
-                level.getChunk(chunk.x, chunk.z);
+                level.getChunk(Chunks.x(chunk), Chunks.z(chunk));
             }
         }
 
@@ -174,7 +176,7 @@ public final class WrightsGameTestsSurvey {
     @GameTest(template = "test_empty", timeoutTicks = 2400)
     public static void everyChunkRoundThePortIsSurveyedOnceByOneWright(GameTestHelper helper) {
         Camp camp = new Camp(helper, 1, 3);
-        ChunkPos corner = new ChunkPos(camp.middle.x + 1, camp.middle.z - 1);
+        ChunkPos corner = new ChunkPos(Chunks.x(camp.middle) + 1, Chunks.z(camp.middle) - 1);
         camp.put(camp.middle, 40, Blocks.IRON_ORE);
         camp.put(corner, 20, Blocks.DIAMOND_ORE);
         camp.start();
@@ -210,8 +212,8 @@ public final class WrightsGameTestsSurvey {
         var research = ResearchLedger.get(camp.level.getServer());
         research.takeLenses(camp.id);
         research.fitLens(camp.id, 1);
-        ChunkPos beside = new ChunkPos(camp.middle.x + 1, camp.middle.z);
-        ChunkPos behind = new ChunkPos(camp.middle.x - 1, camp.middle.z);
+        ChunkPos beside = new ChunkPos(Chunks.x(camp.middle) + 1, Chunks.z(camp.middle));
+        ChunkPos behind = new ChunkPos(Chunks.x(camp.middle) - 1, Chunks.z(camp.middle));
         camp.check(com.wrights.ore.OreSight.pick(player, "c:ores/iron"), "Iron cannot be picked");
         for (int i = 0; i < 12; i++) {
             // It has a name, but nobody asked for it.

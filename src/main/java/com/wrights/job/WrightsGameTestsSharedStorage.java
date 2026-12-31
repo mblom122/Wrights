@@ -43,6 +43,7 @@ import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageWaits;
 import com.wrights.logistics.WaitReason;
+import com.wrights.platform.Chunks;
 import com.wrights.storage.DigitalLink;
 
 /** Ports that work together use each other's chests: to fetch, to store and to carry between. */
@@ -70,7 +71,7 @@ public final class WrightsGameTestsSharedStorage {
             server = level.getServer();
             owner = WrightsGameTestsStorage.player(helper, "Sharer");
             BlockPos test = helper.absolutePos(BlockPos.ZERO);
-            corner = new ChunkPos(test).getBlockAt(1, test.getY() + 66 + floor * 12, 1);
+            corner = Chunks.at(test).getBlockAt(1, test.getY() + 66 + floor * 12, 1);
         }
 
         void check(boolean right, String message) {
@@ -480,12 +481,12 @@ public final class WrightsGameTestsSharedStorage {
         int[] row = {0, 90, 180};
         List<ChunkPos> forced = new ArrayList<>();
         for (int x : row) {
-            var chunk = new ChunkPos(camp.corner.offset(x, 0, 0));
+            var chunk = Chunks.at(camp.corner.offset(x, 0, 0));
             forced.add(chunk);
-            camp.level.setChunkForced(chunk.x, chunk.z, true);
-            camp.level.getChunk(chunk.x, chunk.z);
+            camp.level.setChunkForced(Chunks.x(chunk), Chunks.z(chunk), true);
+            camp.level.getChunk(Chunks.x(chunk), Chunks.z(chunk));
         }
-        Runnable release = () -> forced.forEach(chunk -> camp.level.setChunkForced(chunk.x, chunk.z, false));
+        Runnable release = () -> forced.forEach(chunk -> camp.level.setChunkForced(Chunks.x(chunk), Chunks.z(chunk), false));
         BooleanSupplier awake = () -> java.util.Arrays.stream(row).allMatch(x -> camp.level.isPositionEntityTicking(camp.corner.offset(x, 0, 0)));
         Container[] chests = new Container[2];
         boolean[] portal = new boolean[1];

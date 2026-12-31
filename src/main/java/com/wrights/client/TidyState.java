@@ -12,11 +12,11 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsMod;
 import com.wrights.logistics.OwnStorage;
 import com.wrights.network.TidyPayloads;
+import com.wrights.platform.client.ToServer;
 import com.wrights.tidy.InventoryTidy.Result;
 import com.wrights.tidy.InventoryTidy.Trouble;
 import com.wrights.tidy.TidyRules;
@@ -111,7 +111,7 @@ public final class TidyState {
                 && (game.player.containerMenu == game.player.inventoryMenu || game.screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen);
         if (now != looking) {
             looking = now;
-            PacketDistributor.sendToServer(new TidyPayloads.Looking(now));
+            ToServer.send(new TidyPayloads.Looking(now));
         }
     }
 }

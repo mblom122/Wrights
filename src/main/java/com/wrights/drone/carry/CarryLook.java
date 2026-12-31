@@ -15,6 +15,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 
 /** What players may see of a carried block: its state, and what the block itself tells clients when it stands in the world. */
@@ -34,7 +36,7 @@ public final class CarryLook {
             try {
                 BlockEntity entity = block.newBlockEntity(BlockPos.ZERO, state);
                 if (entity != null) {
-                    entity.loadWithComponents(entry.data().copy(), registries);
+                    Levels.load(entity, entry.data().copy(), registries);
                     CompoundTag told = entity.getUpdateTag(registries);
                     if (!told.isEmpty() && told.sizeInBytes() <= MOST_BYTES) {
                         look.put("data", told);
@@ -54,7 +56,7 @@ public final class CarryLook {
         if (state.isEmpty()) {
             return Optional.empty();
         }
-        BlockState read = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), state);
+        BlockState read = NbtUtils.readBlockState(Ids.lookup(BuiltInRegistries.BLOCK), state);
         return read.isAir() ? Optional.empty() : Optional.of(read);
     }
 

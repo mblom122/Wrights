@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.ToServer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -15,7 +16,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.storage.LevelResource;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.crew.JobType;
 import com.wrights.platform.Ids;
@@ -100,7 +100,7 @@ final class MenuPlaces {
             }
             case "who" -> {
                 UUID id = one(words, UUID::fromString);
-                yield id == null ? null : new JobChoicePage(id, PacketDistributor::sendToServer, PlanActions::carries);
+                yield id == null ? null : new JobChoicePage(id, ToServer::send, PlanActions::carries);
             }
             case "history" -> new HistoryPage();
             case "help" -> new HelpPage(key -> Component.translatable(key).getString()).at(words.length < 2 ? "" : words[1]);

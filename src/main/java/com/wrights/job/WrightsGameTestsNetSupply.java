@@ -21,6 +21,7 @@ import com.wrights.drone.Loadout;
 import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.StorageNets;
+import com.wrights.platform.Players;
 
 /** Building from the storage net and sorting what is dug up into it. Uses live Minecraft registries. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -127,8 +128,8 @@ public final class WrightsGameTestsNetSupply {
         // A mining job may go on while a storage chest of the net has an empty slot, also with a full player.
         job.setCrew(List.of(1), 1, 1, 1);
         job.hands().add(hand);
-        for (int slot = 0; slot < owner.getInventory().items.size(); slot++) {
-            owner.getInventory().items.set(slot, new ItemStack(Items.DIRT, 64));
+        for (int slot = 0; slot < Players.items(owner.getInventory()).size(); slot++) {
+            Players.items(owner.getInventory()).set(slot, new ItemStack(Items.DIRT, 64));
         }
         helper.assertTrue(DropRoom.wait(level, owner, job, home, List.of(new ItemStack(Items.DIAMOND)), true) == BuildJob.WAIT_NONE, "A net with empty storage slots counts as full");
         for (int slot = 0; slot < anything.getContainerSize(); slot++) {

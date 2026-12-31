@@ -30,6 +30,7 @@ import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.item.ModItems;
 import com.wrights.menu.CrystalGeneratorMenu;
+import com.wrights.platform.Levels;
 import com.wrights.power.CrystalFuel;
 import com.wrights.power.CrystalGeneratorBlock;
 import com.wrights.power.CrystalGeneratorBlockEntity;
@@ -77,7 +78,7 @@ public final class WrightsGameTestsCrystalGenerator {
         BlockState state = ModBlocks.CRYSTAL_GENERATOR.get().defaultBlockState();
         helper.getLevel().setBlockAndUpdate(pos, state);
         state.getBlock().setPlacedBy(helper.getLevel(), pos, state, owner, new ItemStack(ModBlocks.CRYSTAL_GENERATOR_ITEM.get()));
-        return helper.getBlockEntity(at);
+        return WrightsGameTestsHelp.blockEntity(helper, at);
     }
 
     private static CrystalGeneratorBlockEntity generator(GameTestHelper helper, BlockPos at) {
@@ -87,7 +88,7 @@ public final class WrightsGameTestsCrystalGenerator {
     /** A machine that takes power and uses none while it has nothing to work on. */
     private static ResearchLabBlockEntity lab(GameTestHelper helper, BlockPos at) {
         helper.setBlock(at, ModBlocks.RESEARCH_LAB.get());
-        return helper.getBlockEntity(at);
+        return WrightsGameTestsHelp.blockEntity(helper, at);
     }
 
     private static void tick(CrystalGeneratorBlockEntity generator, int ticks) {
@@ -318,12 +319,12 @@ public final class WrightsGameTestsCrystalGenerator {
         var registries = helper.getLevel().registryAccess();
         var back = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
         back.setLevel(helper.getLevel());
-        back.loadWithComponents(generator.saveWithoutMetadata(registries), registries);
+        Levels.load(back, generator.saveWithoutMetadata(registries), registries);
         var client = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
-        client.loadWithComponents(generator.getUpdateTag(registries), registries);
+        Levels.load(client, generator.getUpdateTag(registries), registries);
         helper.assertTrue(back.core() && client.core(), "The core is not saved or not shown");
         // The clients are told again when it changes, and one without a core shows none.
-        client.loadWithComponents(new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState()).getUpdateTag(registries), registries);
+        Levels.load(client, new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState()).getUpdateTag(registries), registries);
         helper.assertTrue(!client.core(), "A generator without a core shows one");
         helper.getLevel().destroyBlock(pos, false);
         var items = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2.0));
@@ -347,7 +348,7 @@ public final class WrightsGameTestsCrystalGenerator {
             var registries = helper.getLevel().registryAccess();
             var back = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
             back.setLevel(helper.getLevel());
-            back.loadWithComponents(generator.saveWithoutMetadata(registries), registries);
+            Levels.load(back, generator.saveWithoutMetadata(registries), registries);
             helper.assertTrue(back.burnLeft() == left && back.burning() == CrystalFuel.Kind.CRYSTAL, "Loaded " + back.burnLeft() + " of " + back.burning());
             var menu = new CrystalGeneratorMenu(1, owner.getInventory(), generator);
             menu.broadcastChanges();
@@ -371,7 +372,7 @@ public final class WrightsGameTestsCrystalGenerator {
         tag.putInt("BurnTotal", SHARD);
         var back = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
         back.setLevel(helper.getLevel());
-        back.loadWithComponents(tag, registries);
+        Levels.load(back, tag, registries);
         helper.assertTrue(back.burnLeft() == 777_000 && back.burning() == CrystalFuel.Kind.SHARD && !back.core() && fuel(back) == 1,
                 "Loaded " + back.burnLeft() + " of " + back.burning());
         helper.succeed();
@@ -380,7 +381,7 @@ public final class WrightsGameTestsCrystalGenerator {
     private static CrystalGeneratorBlockEntity reload(GameTestHelper helper, net.minecraft.nbt.CompoundTag tag) {
         var pos = helper.absolutePos(AT);
         var back = new CrystalGeneratorBlockEntity(pos, helper.getBlockState(AT));
-        back.loadWithComponents(tag, helper.getLevel().registryAccess());
+        Levels.load(back, tag, helper.getLevel().registryAccess());
         // In the place of the one that was there, as when its chunk is read again.
         helper.getLevel().setBlockEntity(back);
         return back;
@@ -460,7 +461,7 @@ public final class WrightsGameTestsCrystalGenerator {
         var registries = helper.getLevel().registryAccess();
         var settings = com.wrights.util.BlockEntityNbt.settings(generator.saveWithoutMetadata(registries));
         var copy = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
-        copy.loadWithComponents(settings == null ? new net.minecraft.nbt.CompoundTag() : settings, registries);
+        Levels.load(copy, settings == null ? new net.minecraft.nbt.CompoundTag() : settings, registries);
         helper.assertTrue(!copy.core() && copy.burnLeft() == 0 && copy.burning() == null && fuel(copy) == 0 && stored(copy) == 0, "The copy got " + settings);
         helper.succeed();
     }
@@ -662,7 +663,7 @@ public final class WrightsGameTestsCrystalGenerator {
         var generator = generator(helper, AT);
         generator.buffer().set(HOLDS);
         helper.setBlock(AT.above(2), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
-        HopperBlockEntity hopper = helper.getBlockEntity(AT.above(2));
+        HopperBlockEntity hopper = WrightsGameTestsHelp.blockEntity(helper, AT.above(2));
         hopper.setItem(0, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 3));
         helper.succeedWhen(() -> helper.assertTrue(fuel(generator) == 3 && generator.fuel().getStackInSlot(0).is(ModItems.RESONANCE_CRYSTAL.get()), "The hopper put in " + fuel(generator)));
     }
@@ -767,7 +768,7 @@ public final class WrightsGameTestsCrystalGenerator {
         var registries = helper.getLevel().registryAccess();
         var back = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
         back.setLevel(helper.getLevel());
-        back.loadWithComponents(generator.saveWithoutMetadata(registries), registries);
+        Levels.load(back, generator.saveWithoutMetadata(registries), registries);
         helper.assertTrue(stored(back) == 20_000 && back.burnLeft() == SHARD - 20_000 && fuel(back) == 6 && generator.owner().equals(back.owner())
                 && back.burning() == CrystalFuel.Kind.SHARD && !back.core(),
                 "Loaded " + stored(back) + " FE, " + back.burnLeft() + " to burn and " + fuel(back) + " shards");

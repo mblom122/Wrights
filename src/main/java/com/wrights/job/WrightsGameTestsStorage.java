@@ -34,6 +34,7 @@ import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageNets.Outcome;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 
 /** Chest tags: who may set them, where they are kept and when a chest drops out. Uses live Minecraft registries. */
@@ -69,7 +70,7 @@ public final class WrightsGameTestsStorage {
         level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
         var port = (WrightportBlockEntity) level.getBlockEntity(home);
         if (owner != null) {
-            port.assignOwner(owner.getUUID(), owner.getGameProfile().getName());
+            port.assignOwner(owner.getUUID(), Players.name(owner.getGameProfile()));
         }
         return port;
     }

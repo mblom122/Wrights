@@ -38,6 +38,7 @@ import com.wrights.logistics.ItemAccess;
 import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.menu.RoleChestMenu;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Stacks;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
@@ -193,7 +194,7 @@ public final class WrightsGameTestsChestSpace {
         level.setBlockAndUpdate(helper.absolutePos(AT.east()), ModBlocks.roleChest(ChestRole.STORAGE).get().defaultBlockState());
         var copy = (RoleChestBlockEntity) level.getBlockEntity(helper.absolutePos(AT.east()));
         helper.assertTrue(copy.owner() == null && copy.open() == 27, "A chest nobody placed has " + copy.open() + " open slots");
-        copy.loadWithComponents(saved, level.registryAccess());
+        Levels.load(copy, saved, level.registryAccess());
         helper.assertTrue(owner.getUUID().equals(copy.owner()) && copy.open() == 45, "A loaded chest with no tag has " + copy.open() + " open slots");
         // A player who cannot tag chests yet still gets the rows they have researched.
         var early = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Early"));
@@ -221,7 +222,7 @@ public final class WrightsGameTestsChestSpace {
             items.add(Stacks.save(new ItemStack(slot % 2 == 0 ? Items.COBBLESTONE : Items.DIRT, slot + 1), level.registryAccess(), line));
         }
         old.put("Items", items);
-        chest.loadWithComponents(old, level.registryAccess());
+        Levels.load(chest, old, level.registryAccess());
         for (int slot = 0; slot < 54; slot++) {
             ItemStack stack = chest.inside().getItem(slot);
             helper.assertTrue(slot < 27 ? stack.getCount() == slot + 1 && stack.is(slot % 2 == 0 ? Items.COBBLESTONE : Items.DIRT) : stack.isEmpty(), "Slot " + slot + " holds " + stack);
@@ -232,7 +233,7 @@ public final class WrightsGameTestsChestSpace {
         chest.inside().setItem(53, new ItemStack(Items.GOLD_INGOT, 64));
         var before = counts(held(chest.inside()));
         var again = (RoleChestBlockEntity) level.getBlockEntity(helper.absolutePos(AT));
-        again.loadWithComponents(chest.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
+        Levels.load(again, chest.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
         helper.assertTrue(before.equals(counts(held(again.inside()))) && again.inside().getItem(53).getCount() == 64 && again.open() == 27, "Saving and loading changed the chest: " + counts(held(again.inside())));
         IItemHandler pipes = level.getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), null);
         ItemAccess access = ItemAccess.at(level, helper.absolutePos(AT));

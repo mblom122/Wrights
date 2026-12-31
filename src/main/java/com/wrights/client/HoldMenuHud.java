@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Draw;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -81,8 +82,8 @@ final class HoldMenuHud {
         }
         hints(draw, rows(menu.level(), WrightsInput.optionsClick(), menu.act(WrightsInput::hasSettings)), menu.level());
         recentList(draw, recent);
-        graphics.pose().popPose();
-        graphics.flush();
+        Draw.pop(graphics);
+        Draw.flush(graphics);
     }
 
     /** How far under the title the middle of the game's own message goes: under the crew line, which two rows of platforms leave out. */
@@ -93,12 +94,12 @@ final class HoldMenuHud {
     /** Dims the screen, and sets the canvas up. The caller pops the pose. */
     private static HoloDraw begin(GuiGraphics graphics, HoldMenuLayout layout) {
         // Hotbar items sit in front of anything drawn flat after them; the menu goes over them.
-        graphics.flush();
+        Draw.flush(graphics);
         RenderSystem.clear(256, Minecraft.ON_OSX);
         graphics.fillGradient(0, 0, graphics.guiWidth(), graphics.guiHeight(), HoloStyle.DIM_TOP, HoloStyle.DIM_BOTTOM);
-        graphics.pose().pushPose();
-        graphics.pose().translate(layout.originX(), layout.originY(), 0F);
-        graphics.pose().scale(layout.scale(), layout.scale(), 1F);
+        Draw.push(graphics);
+        Draw.move(graphics, layout.originX(), layout.originY(), 0F);
+        Draw.scale(graphics, layout.scale(), layout.scale(), 1F);
         HoloDraw draw = new HoloDraw(graphics);
         draw.beam(240, 28, 212, 222, 34);
         return draw;
@@ -113,7 +114,7 @@ final class HoldMenuHud {
         HoldMenuLayout.Box at = HoldMenuLayout.RECENT;
         float wide = Math.min(at.w() / 2F, draw.font.width(key));
         draw.rect(at.x(), at.y(), wide + 6, 11, HoloStyle.KEY);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.text(key, at.x() + 3, at.y() + 2, wide, 1F, HoloStyle.DARK_TEXT);
         draw.text(Component.translatable("hud.wrights.recent_title"), at.x() + wide + 11, at.y() + 2, at.w() - wide - 11, 1F, HoloStyle.TEXT);
         for (int i = 1; i < recent.size(); i++) {
@@ -150,8 +151,8 @@ final class HoldMenuHud {
         // Over the title: under it the marked tool stands too high.
         WrightsHud.message(graphics, 240, 5);
         hints(draw, recentRows(WrightsInput.hasSettings(recent.get(marked).path())), 0);
-        graphics.pose().popPose();
-        graphics.flush();
+        Draw.pop(graphics);
+        Draw.flush(graphics);
     }
 
     /** The small words over the title that say which row this is, with a line on each side. */
@@ -159,7 +160,7 @@ final class HoldMenuHud {
         float wide = draw.font.width(text) * 0.9F;
         draw.rect(240 - wide / 2F - 30, 14.5F, 25, 1, HoloStyle.CYAN);
         draw.rect(240 + wide / 2F + 5, 14.5F, 25, 1, HoloStyle.CYAN);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.centered(text, 240, 11, 200, 0.9F, HoloStyle.CYAN);
     }
 
@@ -303,7 +304,7 @@ final class HoldMenuHud {
     private static void hint(HoloDraw draw, Component key, Component action, float y, float size, boolean highlighted) {
         float width = Math.min(75F, draw.font.width(key) * size + 6);
         draw.rect(8, y, width, 11 * size, highlighted ? HoloStyle.CYAN : HoloStyle.KEY);
-        draw.graphics.flush();
+        Draw.flush(draw.graphics);
         draw.text(key, 11, y + 2 * size, width - 6, size, HoloStyle.DARK_TEXT);
         draw.text(action, 13 + width, y + 2 * size, 172 - width, size, HoloStyle.TEXT);
     }

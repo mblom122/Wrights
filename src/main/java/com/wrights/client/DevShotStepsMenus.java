@@ -126,7 +126,7 @@ final class DevShotStepsMenus {
 
     private static void onHotbar(ServerPlayer player, BlockPos pos) {
         stand(player, pos, Blocks.STONE);
-        player.getInventory().setItem((player.getInventory().selected + 4) % 9, new ItemStack(ModItems.CONTROLLER.get()));
+        player.getInventory().setItem((Players.slot(player.getInventory()) + 4) % 9, new ItemStack(ModItems.CONTROLLER.get()));
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
     }
 

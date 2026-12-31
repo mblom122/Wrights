@@ -11,12 +11,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.BlueprintTransforms;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.ToServer;
 
 public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
     private final LayerColumn column = new LayerColumn(LayerColumn.BUILD);
@@ -292,9 +293,9 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         for (Renderable renderable : this.renderables) {
             renderable.render(graphics, mouseX, mouseY, partialTick);
         }
-        graphics.drawString(this.font, Component.translatable("screen.wrights.placement"), controlsX + 12, bodyTop - bodyScroll, HoloStyle.TEXT, false);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.location"), modelX, locationY, HoloStyle.TEXT, false);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.size_label"), sizeLeft, locationY, HoloStyle.TEXT, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.placement"), controlsX + 12, bodyTop - bodyScroll, HoloStyle.TEXT, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.location"), modelX, locationY, HoloStyle.TEXT, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.size_label"), sizeLeft, locationY, HoloStyle.TEXT, false);
         int fieldPitch = Math.max(12, btnH + 2);
         int locAxis = xBox.getX() + xBox.getWidth() + 20;
         int sizeAxis = sxBox.getX() + sxBox.getWidth() + 20;
@@ -304,14 +305,14 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         axis(graphics, sizeAxis, locationY + 12, "X");
         axis(graphics, sizeAxis, locationY + 12 + fieldPitch, "Y");
         axis(graphics, sizeAxis, locationY + 12 + fieldPitch * 2, "Z");
-        graphics.drawString(this.font, Component.translatable("screen.wrights.deploy_on_job"), controlsX + 12, deployY - 12, HoloStyle.TEXT, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.deploy_on_job"), controlsX + 12, deployY - 12, HoloStyle.TEXT, false);
         int supplyLabelY = supplySummaryY - 12;
-        graphics.drawString(this.font, Component.translatable("screen.wrights.use_items_from"), controlsX + 12, supplyLabelY, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, Component.translatable("screen.wrights.use_items_from"), controlsX + 12, supplyLabelY, HoloStyle.MUTED, false);
         String orderLine = WrightsClientConfig.supplyOrderSummary();
         WrightsUi.text(graphics, Component.literal(orderLine), controlsX + 12, supplySummaryY, controlsW - 12, HoloStyle.LIGHT_CYAN);
         boolean paceInstant = this.minecraft.player != null && this.minecraft.player.getAbilities().instabuild && !this.minecraft.player.isSpectator() && WrightsClientConfig.INSTANT_JOBS.get();
         if (paceInstant) {
-            graphics.drawString(this.font, Component.translatable("screen.wrights.drones_instant"), controlsX + 12, deployY + 3, HoloStyle.MUTED, false);
+            Draw.text(graphics, this.font, Component.translatable("screen.wrights.drones_instant"), controlsX + 12, deployY + 3, HoloStyle.MUTED, false);
         } else if (this.minecraft.player != null) {
             Component line;
             int color;
@@ -372,7 +373,7 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
     public void tick() {
         super.tick();
         if (poolTick++ % 20 == 0) {
-            PacketDistributor.sendToServer(new BlueprintPayloads.DeployAsk());
+            ToServer.send(new BlueprintPayloads.DeployAsk());
         }
         if (!WrightsClientState.follow || xBox == null || xBox.isFocused() || yBox.isFocused() || zBox.isFocused()) {
             return;
@@ -500,7 +501,7 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         if (!WrightsClientState.copyUnsaved() && !WrightsClientState.hasUnsavedBlueprintChanges(false)) {
             return;
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.SaveSession(
+        ToServer.send(new BlueprintPayloads.SaveSession(
                 "",
                 WrightsClientConfig.PLACE_FLUIDS.get(),
                 WrightsClientConfig.VOID_BLOCKS.get(),
@@ -518,7 +519,7 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
             return;
         }
         column.clearSelection();
-        PacketDistributor.sendToServer(new BlueprintPayloads.TransformBlueprint(WrightsClientState.buildId, operation.ordinal()));
+        ToServer.send(new BlueprintPayloads.TransformBlueprint(WrightsClientState.buildId, operation.ordinal()));
     }
 
     private int clamp(int size) {
@@ -629,7 +630,7 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
     }
 
     private void axis(GuiGraphics graphics, int x, int y, String label) {
-        graphics.drawString(this.font, label, x, y + 4, HoloStyle.MUTED, false);
+        Draw.text(graphics, this.font, label, x, y + 4, HoloStyle.MUTED, false);
     }
 
     @Override

@@ -33,7 +33,9 @@ import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.item.ModItems;
 import com.wrights.menu.ResearchLabMenu;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 
 /** Research Labs from when labs grew crystals: what was in them goes back to their owner, once. */
@@ -112,8 +114,8 @@ public final class WrightsGameTestsCrystal {
         if (owner != null) {
             Nbt.putUUID(tag, "Owner", owner);
         }
-        ResearchLabBlockEntity lab = helper.getBlockEntity(AT);
-        lab.loadWithComponents(tag, helper.getLevel().registryAccess());
+        ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, AT);
+        Levels.load(lab, tag, helper.getLevel().registryAccess());
         return lab;
     }
 
@@ -125,7 +127,7 @@ public final class WrightsGameTestsCrystal {
     private static ResearchLabBlockEntity reloaded(GameTestHelper helper, ResearchLabBlockEntity lab) {
         CompoundTag tag = save(lab);
         var back = new ResearchLabBlockEntity(lab.getBlockPos(), lab.getBlockState());
-        back.loadWithComponents(tag, helper.getLevel().registryAccess());
+        Levels.load(back, tag, helper.getLevel().registryAccess());
         helper.getLevel().setBlockEntity(back);
         return back;
     }
@@ -223,11 +225,11 @@ public final class WrightsGameTestsCrystal {
     public static void whatThereIsNoRoomForLandsOnTheGround(GameTestHelper helper) {
         var owner = new Visitor(helper, false);
         lab(helper, EVERYTHING, owner.getUUID());
-        for (int slot = 0; slot < owner.getInventory().items.size(); slot++) {
-            owner.getInventory().items.set(slot, new ItemStack(Items.COBBLESTONE, 64));
+        for (int slot = 0; slot < Players.items(owner.getInventory()).size(); slot++) {
+            Players.items(owner.getInventory()).set(slot, new ItemStack(Items.COBBLESTONE, 64));
         }
         // Room for three more shards and nothing else.
-        owner.getInventory().items.set(20, new ItemStack(Items.AMETHYST_SHARD, 61));
+        Players.items(owner.getInventory()).set(20, new ItemStack(Items.AMETHYST_SHARD, 61));
         open(helper, owner);
         same(helper, has(owner), "64 0 0 0", "With a full inventory");
         same(helper, dropped(helper), "5 2 4 1", "Beside the owner");
@@ -280,7 +282,7 @@ public final class WrightsGameTestsCrystal {
     private static ResearchLabBlockEntity oldLab(GameTestHelper helper, BlockPos at, net.minecraft.world.level.block.Block block, UUID owner,
             int age, int count, int cycle, String target, String... queue) {
         helper.setBlock(at, block);
-        ResearchLabBlockEntity lab = helper.getBlockEntity(at);
+        ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, at);
         var tag = new CompoundTag();
         var items = new net.neoforged.neoforge.items.ItemStackHandler(1);
         items.setStackInSlot(0, new ItemStack(ModItems.sample(age), count));
@@ -293,7 +295,7 @@ public final class WrightsGameTestsCrystal {
             waiting.add(net.minecraft.nbt.StringTag.valueOf(id));
         }
         tag.put("Queue", waiting);
-        lab.loadWithComponents(tag, helper.getLevel().registryAccess());
+        Levels.load(lab, tag, helper.getLevel().registryAccess());
         return lab;
     }
 
@@ -311,7 +313,7 @@ public final class WrightsGameTestsCrystal {
         var one = oldLab(helper, AT, ModBlocks.RESEARCH_LAB.get(), owner, 1, 9, whole - 5, "mining", "blueprints");
         var two = oldLab(helper, AT.above(), ModBlocks.BASIC_RESEARCH_LAB.get(), owner, 1, 3, 0, "solar", "blueprints", "mining");
         // Saved again before it got to tick: still nothing lost.
-        two.loadWithComponents(two.saveWithoutMetadata(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
+        Levels.load(two, two.saveWithoutMetadata(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
         var ledger = com.wrights.research.ResearchLedger.get(helper.getLevel().getServer());
         tick(one, 5);
         tick(two, 1);
@@ -329,7 +331,7 @@ public final class WrightsGameTestsCrystal {
     public static void samplesWithoutASlotDropAtTheLab(GameTestHelper helper) {
         var owner = new Visitor(helper, false).getUUID();
         var lab = oldLab(helper, AT, ModBlocks.BASIC_RESEARCH_LAB.get(), owner, 4, 11, 0, "");
-        lab.loadWithComponents(save(lab), helper.getLevel().registryAccess());
+        Levels.load(lab, save(lab), helper.getLevel().registryAccess());
         tick(lab, 2);
         helper.assertTrue(lab.sampleCount() == 0 && onTheGround(helper, ModItems.sample(4)) == 11, "On the ground: " + onTheGround(helper, ModItems.sample(4)));
         helper.succeed();
@@ -341,7 +343,7 @@ public final class WrightsGameTestsCrystal {
         for (var block : List.of(ModBlocks.RESEARCH_LAB.get(), ModBlocks.BASIC_RESEARCH_LAB.get())) {
             helper.setBlock(AT, Blocks.AIR);
             helper.setBlock(AT, block);
-            ResearchLabBlockEntity lab = helper.getBlockEntity(AT);
+            ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, AT);
             var owner = new Visitor(helper, false);
             lab.assignOwner(owner.getUUID(), "Visitor");
             var menu = new ResearchLabMenu(1, owner.getInventory(), lab);
@@ -374,7 +376,7 @@ public final class WrightsGameTestsCrystal {
         for (int i = 0; i < 10; i++) {
             BlockPos at = new BlockPos(1 + i % 2, 1 + i / 4, 1 + i / 2 % 2);
             helper.setBlock(at, ModBlocks.RESEARCH_LAB.get());
-            ResearchLabBlockEntity lab = helper.getBlockEntity(at);
+            ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, at);
             lab.assignOwner(owner, "Visitor");
             lab.samples().insertItem(0, new ItemStack(ModItems.sample(1)), false);
             labs.add(lab);
@@ -401,7 +403,7 @@ public final class WrightsGameTestsCrystal {
             var owner = new Visitor(helper, false);
             helper.setBlock(AT, Blocks.AIR);
             helper.setBlock(AT, block);
-            ResearchLabBlockEntity lab = helper.getBlockEntity(AT);
+            ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, AT);
             lab.assignOwner(owner.getUUID(), "Visitor");
             for (Direction side : Direction.values()) {
                 var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
@@ -430,7 +432,7 @@ public final class WrightsGameTestsCrystal {
         for (var block : List.of(ModBlocks.RESEARCH_LAB.get(), ModBlocks.BASIC_RESEARCH_LAB.get())) {
             helper.setBlock(AT, Blocks.AIR);
             helper.setBlock(AT, block);
-            ResearchLabBlockEntity lab = helper.getBlockEntity(AT);
+            ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, AT);
             for (Direction side : Direction.values()) {
                 lab.samples().setStackInSlot(0, ItemStack.EMPTY);
                 var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
@@ -452,9 +454,9 @@ public final class WrightsGameTestsCrystal {
         helper.setBlock(AT, Blocks.HOPPER);
         helper.setBlock(middle, ModBlocks.RESEARCH_LAB.get());
         helper.setBlock(middle.above(), Blocks.HOPPER);
-        ResearchLabBlockEntity lab = helper.getBlockEntity(middle);
-        net.minecraft.world.level.block.entity.HopperBlockEntity under = helper.getBlockEntity(AT);
-        net.minecraft.world.level.block.entity.HopperBlockEntity over = helper.getBlockEntity(middle.above());
+        ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, middle);
+        net.minecraft.world.level.block.entity.HopperBlockEntity under = WrightsGameTestsHelp.blockEntity(helper, AT);
+        net.minecraft.world.level.block.entity.HopperBlockEntity over = WrightsGameTestsHelp.blockEntity(helper, middle.above());
         over.setItem(0, new ItemStack(ModItems.sample(1), 4));
         helper.runAtTickTime(100, () -> {
             helper.assertTrue(lab.samples().getStackInSlot(0).getCount() == 4, "The hopper over it left " + lab.samples().getStackInSlot(0) + " in the lab");

@@ -15,6 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import com.wrights.WrightsMod;
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.platform.client.Draw;
 
 /** Draws the parts the hologram menus share: platforms, light, holograms, panels and the controller. */
 final class HoloDraw {
@@ -52,7 +53,7 @@ final class HoloDraw {
         ring(x, y, r, half, 1F - 1.2F / r, 1F, selected ? HoloStyle.SELECTED_EDGE : HoloStyle.PLATE_EDGE);
         ring(x, y, r, half, 0.84F - 1.2F / r, 0.84F,
                 locked ? HoloStyle.INNER_EDGE : selected ? HoloStyle.SELECTED_RING : HoloStyle.PLATE_RING);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     /** The hologram floating over a platform at {@code x, y}. {@code phase} keeps neighbours from moving as one. */
@@ -78,24 +79,24 @@ final class HoloDraw {
     }
 
     private void texture(String name, float x, float y, float w, float h, int texW, int texH, float bright) {
-        graphics.flush();
+        Draw.flush(graphics);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         // Above 1 the shader keeps multiplying and the screen cuts off at white, so the lines light up.
         graphics.setColor(bright, bright, bright, fade);
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0F);
-        graphics.pose().scale(w / texW, h / texH, 1F);
+        Draw.push(graphics);
+        Draw.move(graphics, x, y, 0F);
+        Draw.scale(graphics, w / texW, h / texH, 1F);
         graphics.blit(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "textures/gui/holdmenu/" + name + ".png"),
                 0, 0, 0F, 0F, texW, texH, texW, texH);
-        graphics.pose().popPose();
+        Draw.pop(graphics);
         graphics.setColor(1F, 1F, 1F, 1F);
         RenderSystem.disableBlend();
     }
 
     /** A picture of a side of a block. */
     void sprite(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite, int x, int y, int size) {
-        graphics.flush();
+        Draw.flush(graphics);
         graphics.setColor(1F, 1F, 1F, fade);
         graphics.blit(x, y, 0, size, size, sprite);
         graphics.setColor(1F, 1F, 1F, 1F);
@@ -103,15 +104,15 @@ final class HoloDraw {
 
     /** A green experience orb, as it lies in the world. */
     void experience(float x, float y, float size) {
-        graphics.flush();
+        Draw.flush(graphics);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         graphics.setColor(0.55F, 1F, 0.2F, fade);
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0F);
-        graphics.pose().scale(size / 16F, size / 16F, 1F);
+        Draw.push(graphics);
+        Draw.move(graphics, x, y, 0F);
+        Draw.scale(graphics, size / 16F, size / 16F, 1F);
         graphics.blit(ResourceLocation.withDefaultNamespace("textures/entity/experience_orb.png"), 0, 0, 0F, 16F, 16, 16, 64, 64);
-        graphics.pose().popPose();
+        Draw.pop(graphics);
         graphics.setColor(1F, 1F, 1F, 1F);
         RenderSystem.disableBlend();
     }
@@ -121,7 +122,7 @@ final class HoloDraw {
         int none = alpha(HoloStyle.CYAN, 0F);
         int lit = alpha(HoloStyle.CYAN, 0.38F);
         quad(x - topHalf, top, x - bottomHalf, bottom, x + bottomHalf, bottom, x + topHalf, top, none, lit, lit, none);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     /** A box with cut corners. */
@@ -166,7 +167,7 @@ final class HoloDraw {
         }
         framed(x, y, w, h, 3, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_TOP, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM,
                 on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     /** The text, cut so that it need not shrink below three quarters to fit. */
@@ -213,14 +214,14 @@ final class HoloDraw {
             return 0;
         }
         float fit = Math.min(scale, room / width);
-        graphics.pose().pushPose();
+        Draw.push(graphics);
         // A smaller line stays on the middle of the full-size one.
-        graphics.pose().translate(x, y + (scale - fit) * 4F, 0F);
-        graphics.pose().scale(fit, fit, 1F);
+        Draw.move(graphics, x, y + (scale - fit) * 4F, 0F);
+        Draw.scale(graphics, fit, fit, 1F);
         // The font draws nearly clear text as solid.
         int shown = Math.max(8, Math.round((color >>> 24) * fade)) << 24 | color & 0xFFFFFF;
-        graphics.drawString(font, text, 0, 0, shown, false);
-        graphics.pose().popPose();
+        Draw.text(graphics, font, text, 0, 0, shown, false);
+        Draw.pop(graphics);
         return width * fit;
     }
 
@@ -235,7 +236,7 @@ final class HoloDraw {
         rect(x + 2, y - 1, 3, 1, color);
         rect(x, y + 3, 7, 5, color);
         rect(x + 3, y + 5, 1, 2, HoloStyle.PANEL_BOTTOM);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     /** A bright button: the one thing to do on a page. */
@@ -243,28 +244,28 @@ final class HoloDraw {
         glow(x, y, w, h, 3, HoloStyle.CYAN);
         int fill = hover ? HoloStyle.LIGHT_CYAN : HoloStyle.CYAN;
         framed(x, y, w, h, 3, fill, fill, HoloStyle.LIGHT_CYAN);
-        graphics.flush();
+        Draw.flush(graphics);
     }
 
     /** One line of text that is already split. */
     void line(net.minecraft.util.FormattedCharSequence text, float x, float y, float scale, int color) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0F);
-        graphics.pose().scale(scale, scale, 1F);
-        graphics.drawString(font, text, 0, 0, color, false);
-        graphics.pose().popPose();
+        Draw.push(graphics);
+        Draw.move(graphics, x, y, 0F);
+        Draw.scale(graphics, scale, scale, 1F);
+        Draw.text(graphics, font, text, 0, 0, color, false);
+        Draw.pop(graphics);
     }
 
     /** An item with its middle at {@code x, y}, {@code size} wide. It stays near the flat drawing around it, below windows on top. */
     void item(net.minecraft.world.item.ItemStack stack, float x, float y, float size) {
         float scale = size / 16F;
-        graphics.flush();
-        graphics.pose().pushPose();
+        Draw.flush(graphics);
+        Draw.push(graphics);
         // Items are drawn 150 up.
-        graphics.pose().translate(x - size / 2, y - size / 2, 30F - 150F * scale);
-        graphics.pose().scale(scale, scale, scale);
+        Draw.move(graphics, x - size / 2, y - size / 2, 30F - 150F * scale);
+        Draw.scale(graphics, scale, scale, scale);
         graphics.renderFakeItem(stack, 0, 0);
-        graphics.pose().popPose();
+        Draw.pop(graphics);
     }
 
     void line(float x1, float y1, float x2, float y2, float width, int color) {

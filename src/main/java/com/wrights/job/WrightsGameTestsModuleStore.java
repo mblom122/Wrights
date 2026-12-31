@@ -27,6 +27,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightModules;
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.item.ModItems;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
@@ -94,7 +95,7 @@ public final class WrightsGameTestsModuleStore {
     }
 
     private static void fill(ServerPlayer player, int from) {
-        for (int slot = from; slot < player.getInventory().items.size(); slot++) {
+        for (int slot = from; slot < Players.items(player.getInventory()).size(); slot++) {
             if (player.getInventory().getItem(slot).isEmpty()) {
                 player.getInventory().setItem(slot, new ItemStack(Items.DIRT, 64));
             }

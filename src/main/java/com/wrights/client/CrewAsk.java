@@ -7,12 +7,12 @@ import java.util.function.Consumer;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.crew.CrewChoice;
 import com.wrights.crew.JobType;
 import com.wrights.network.CrewPayloads;
+import com.wrights.platform.client.ToServer;
 
 /** Asks who goes before a job starts, for the kinds of job where the player wants to be asked. */
 final class CrewAsk {
@@ -29,14 +29,14 @@ final class CrewAsk {
     static void send(JobType type, boolean again, CustomPacketPayload start) {
         ask(type, again, choice -> {
             answer(type, choice);
-            PacketDistributor.sendToServer(start);
+            ToServer.send(start);
         });
     }
 
     /** The answer, for the next job of that kind. The usual choice needs no word. */
     static void answer(JobType type, CrewChoice choice) {
         if (!choice.equals(CrewState.choice(type))) {
-            PacketDistributor.sendToServer(new CrewPayloads.NextCrew(type, choice));
+            ToServer.send(new CrewPayloads.NextCrew(type, choice));
         }
     }
 

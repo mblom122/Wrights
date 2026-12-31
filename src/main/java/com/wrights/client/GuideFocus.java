@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Draw;
 import net.minecraft.resources.ResourceLocation;
 
 /** A reference frame taken from the mod's GUI, with a target in half-resolution capture coordinates. */
@@ -38,7 +39,7 @@ record GuideFocus(String image, int x, int y, int start, int end, String text, S
                                int u, int v, int width, int height, float scale) {
         var g = d.graphics;
         var pose = g.pose();
-        g.flush();
+        Draw.flush(g);
         pose.pushPose();
         pose.translate(x, y, 0);
         pose.scale(scale/2, scale/2, 1);

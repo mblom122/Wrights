@@ -17,6 +17,7 @@ import com.wrights.network.BlueprintPayloads;
 import com.wrights.drone.WrightHomes;
 import com.wrights.entity.DroneEntity;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.Messages;
 
@@ -156,7 +157,7 @@ public final class WrightFlights {
             Messages.actionBar(player, "message.wrights.visit_wright_blocked");
             return;
         }
-        player.teleportTo(level, pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, player.getYRot(), player.getXRot());
+        Players.teleport(player, level, pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, player.getYRot(), player.getXRot());
         Messages.actionBar(player, "message.wrights.visited", pos.getX(), pos.getY(), pos.getZ());
     }
 
