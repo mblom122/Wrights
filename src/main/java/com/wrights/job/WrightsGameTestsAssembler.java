@@ -1551,6 +1551,9 @@ public final class WrightsGameTestsAssembler {
 
     static WrightportBlockEntity port(GameTestHelper helper, ServerPlayer owner) {
         BlockPos pos = helper.absolutePos(new BlockPos(3, 1, 3));
+        // One block outside the test's own area, so it can be in the next chunk, which nothing else holds awake.
+        helper.getLevel().setChunkForced(pos.getX() >> 4, pos.getZ() >> 4, true);
+        WrightsGameTestsLand.awaken(helper.getLevel(), () -> helper.getLevel().isPositionEntityTicking(pos));
         helper.getLevel().setBlockAndUpdate(pos, ModBlocks.WRIGHTPORT.get().defaultBlockState());
         var port = (WrightportBlockEntity) helper.getLevel().getBlockEntity(pos);
         port.assignOwner(owner.getUUID(), "Owner");
