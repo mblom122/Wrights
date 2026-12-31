@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+### Controller
+
+- Hold Shift with the controller to see which finished build is next and how many you can undo. Tap Z once per build. You can change the shortcut in Controls.
+- Undo now leaves a block another player rebuilt in the same spot, even when they used the same material. Only the original blocks you undo are refunded.
+
+### Visual guide
+
+- Follow the gold rings in captured game menus. The view on the right enlarges the target. In **Try it**, click either ring to advance.
+- Learn how to place a lab, insert samples and start Shape research. Use the controller settings to preview and build a 5 × 3 wall. Check the actual slots on assemblers, generators and chests.
+
+- Open **Learn** and choose **Watch setup** to try a short animation for any of the six lessons. Watching leaves your world and lesson progress unchanged.
+- Open **Learn → Guide → Visual guide** to search 166 three-step examples or browse the mod's items. Each of the 81 items opens its own example with a picture and a short tip.
+- Try individual shapes and swaps, ore lenses, deliveries, Tidy, port travel and research queues. Explore each tier of Wright parts, samples, solar panels and stack upgrades.
+- Filter setups by topic or search for a material, machine or action. Use S or the speed button to slow down or speed up a demonstration.
+- Explore amethyst harvesting, wireless power, ore surveys, standing orders, tunneling, stairs, hollow domes and Silk Touch.
+- Click a model or step, drag the progress bar, or use the arrow keys to move around. Space pauses and resumes. Replay starts over.
+- Drag a 3D setup to turn it. Scroll to zoom and press R to reset the view. Choose **Try it** to start each step yourself by selecting the highlighted station.
+- Follow Wrights as they carry crops, feed a furnace and place blocks. In **Try it**, explore how fuel and cables affect machines. Building guides use Replay and show the same stair spacing as the controller.
+- These local simulations shorten production times. They use no items or power from your world.
+
 ## 1.0.0
 
 This release covers all changes since 0.3.0, including work previously listed under 0.3.1. See the [release notes](https://github.com/mblom122/Wrights/releases/tag/1.0.0) for the final controls, requirements and upgrade steps.

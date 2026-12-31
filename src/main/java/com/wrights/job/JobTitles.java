@@ -21,6 +21,8 @@ public final class JobTitles {
             mode = job.harvests() ? "hud.wrights.main_routines" : "hud.wrights.hold_dig";
         } else if (job.exchangeJob()) {
             mode = "hud.wrights.hold_swap";
+        } else if (job.placeTool()) {
+            mode = "hud.wrights.tool_place";
         } else if (job.kind() == BuildJob.Kind.SHAPE) {
             mode = "hud.wrights.tool_shape";
         } else if (mirror) {
@@ -103,6 +105,10 @@ public final class JobTitles {
             return "";
         }
         String name = job.blueprintName();
+        if (job.placeTool() && name != null && name.startsWith("Place - ")) {
+            return stripMirrorSuffix(name.substring("Place - ".length()).trim());
+        }
+        if (job.placeTool() && "Place".equals(name)) return "";
         if (name != null) {
             for (String prefix : new String[] {"Shape - ", "Exchange - ", "Blueprint - "}) {
                 if (name.startsWith(prefix)) {

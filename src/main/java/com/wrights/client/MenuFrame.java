@@ -181,6 +181,10 @@ public final class MenuFrame extends Screen implements JeiPreview {
 
     /** In the middle, or at the left when things are dragged onto the page from JEI. */
     private void place() {
+        if (trail.now() instanceof GuidePage) {
+            layout = MenuLayout.guide(width, height);
+            return;
+        }
         layout = trail.now().besideJei() && net.neoforged.fml.ModList.get().isLoaded("jei") ? MenuLayout.beside(this.width, this.height, JEI_ROOM) : MenuLayout.of(this.width, this.height);
     }
 
@@ -260,7 +264,11 @@ public final class MenuFrame extends Screen implements JeiPreview {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        if (page() instanceof GuidePage || page() instanceof GuideIndex || page() instanceof GuideItem) {
+            graphics.fill(0, 0, width, height, 0xFF080F18);
+        } else {
+            renderBackground(graphics, mouseX, mouseY, partialTick);
+        }
         double x = layout.toCanvasX(mouseX);
         double y = layout.toCanvasY(mouseY);
         parts.mouse(x, y);

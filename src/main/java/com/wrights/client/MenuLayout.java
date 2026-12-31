@@ -25,6 +25,11 @@ record MenuLayout(float scale, float left, float top) {
     /** The one bright button of a page. */
     static final Area ACTION = new Area(312, 226, 144, 26);
 
+    static MenuLayout guide(int guiW, int guiH) {
+        float scale = Math.min(guiW / (float) HoldMenuLayout.WIDTH, guiH / (float) HoldMenuLayout.HEIGHT);
+        return new MenuLayout(scale, (guiW - HoldMenuLayout.WIDTH * scale) / 2F, (guiH - HoldMenuLayout.HEIGHT * scale) / 2F);
+    }
+
     static MenuLayout of(int guiW, int guiH) {
         float scale = Math.min(1F, Math.min(guiW / (float) HoldMenuLayout.WIDTH, guiH / (float) HoldMenuLayout.HEIGHT));
         return new MenuLayout(scale, (guiW - HoldMenuLayout.WIDTH * scale) / 2F, (guiH - HoldMenuLayout.HEIGHT * scale) / 2F);

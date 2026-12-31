@@ -45,6 +45,15 @@ public final class WrightsInput {
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_B,
             "key.categories.wrights");
+    static final KeyMapping UNDO = new KeyMapping(
+            "key.wrights.undo",
+            KeyConflictContext.IN_GAME,
+            KeyModifier.SHIFT,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_Z,
+            "key.categories.wrights");
+    private static final UndoHistory.Press UNDO_PRESS = new UndoHistory.Press();
+
     /** Does what the pick key does while Shift is held, for a player who wants a key of its own for it. Bound to nothing at first. */
     static final KeyMapping LAST_TOOL = new KeyMapping(
             "key.wrights.last_tool",
@@ -93,6 +102,7 @@ public final class WrightsInput {
         event.register(MENU);
         event.register(PORT);
         event.register(LAST_TOOL);
+        event.register(UNDO);
     }
 
     @SubscribeEvent
@@ -128,6 +138,11 @@ public final class WrightsInput {
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
+        boolean clickedUndo = false;
+        while (UNDO.consumeClick()) {
+            clickedUndo = true;
+        }
+        boolean undo = UNDO_PRESS.tick(clickedUndo, UNDO.isDown());
         if (swallowUse && !minecraft.options.keyUse.isDown()) {
             swallowUse = false;
         }
@@ -190,6 +205,10 @@ public final class WrightsInput {
             WrightsClientState.tickFollow();
             WrightsClientState.tickBridge();
             MineTool.tick();
+        }
+        if (undo && held && minecraft.screen == null && minecraft.player.isAlive() && !minecraft.player.isSpectator()) {
+            RECENT.cancel();
+            undoLastJob(minecraft.player);
         }
         tickHoldMenu(minecraft, held);
         boolean port = false;
@@ -1175,16 +1194,14 @@ public final class WrightsInput {
         return altHeld() && !player.isShiftKeyDown() && !controlHeld();
     }
 
-    /** Most recent finished paste that can still be undone (job list is newest-finished first). */
     private static void undoLastJob(net.minecraft.world.entity.player.Player player) {
-        for (BlueprintPayloads.JobLine job : WrightsClientState.jobs) {
-            if (job.canUndo() && !job.undoing() && !job.undone()) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-                        new BlueprintPayloads.JobControl(job.id(), BlueprintPayloads.JobControl.UNDO));
-                return;
-            }
+        BlueprintPayloads.JobLine job = UndoHistory.from(WrightsClientState.jobs).next();
+        if (job == null) {
+            player.displayClientMessage(Component.translatable("message.wrights.no_undo_job"), true);
+            return;
         }
-        player.displayClientMessage(Component.translatable("message.wrights.no_undo_job"), true);
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new BlueprintPayloads.JobControl(job.id(), BlueprintPayloads.JobControl.UNDO));
     }
 
     @SubscribeEvent

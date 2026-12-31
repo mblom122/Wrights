@@ -57,6 +57,36 @@ import com.wrights.storage.DigitalNetworks;
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTests {
+    @GameTest(template = "test_empty")
+    public static void undoLeavesAnotherPlayersReplacementAlone(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var other = FakePlayerFactory.getMinecraft(level);
+        var library = SchematicLibrary.get(level.getServer());
+        var pos = helper.absolutePos(new BlockPos(1, 3, 1));
+        var job = BuildJob.shape(UUID.randomUUID(), UUID.randomUUID(), level.dimension(), pos, pos.east());
+        var bricks = Blocks.BRICKS.defaultBlockState();
+        job.recordPlaced((short) 0, (short) 0, (short) 0, bricks, true);
+        job.recordPlaced((short) 1, (short) 0, (short) 0, bricks, true);
+        job.markFinished(1, false);
+        library.addJob(job);
+        try {
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            var snapshot = net.neoforged.neoforge.common.util.BlockSnapshot.create(level.dimension(), level, pos);
+            level.setBlockAndUpdate(pos, bricks);
+            var event = new BlockEvent.EntityPlaceEvent(snapshot, Blocks.AIR.defaultBlockState(), other);
+            event.setCanceled(true);
+            UndoPlacements.placed(event);
+            helper.assertTrue(job.refundCount() == 2, "A canceled placement changed undo history");
+            NeoForge.EVENT_BUS.post(new BlockEvent.EntityPlaceEvent(snapshot, Blocks.AIR.defaultBlockState(), other));
+            helper.assertTrue(job.refundCount() == 1 && job.refunds().getFirst().x() == 1,
+                    "Undo must keep the original neighbor and exclude the new brick");
+        } finally {
+            library.removeJob(job);
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "test_empty", timeoutTicks = 160)
     public static void storageLinksStayInTheirDimension(GameTestHelper helper) {
         var level = helper.getLevel();

@@ -1644,7 +1644,10 @@ public final class BuildJob {
     /** Undo leaves this place alone from now on: what stands there, or stood there, was moved by the player. */
     public boolean forgetPlaced(BlockPos worldPos) {
         int before = refunds.size();
-        refunds.removeIf(refund -> min.offset(refund.x(), refund.y(), refund.z()).equals(worldPos));
+        int x = worldPos.getX() - min.getX();
+        int y = worldPos.getY() - min.getY();
+        int z = worldPos.getZ() - min.getZ();
+        refunds.removeIf(refund -> refund.x() == x && refund.y() == y && refund.z() == z);
         int gone = before - refunds.size();
         if (undoing) {
             skipped += gone;

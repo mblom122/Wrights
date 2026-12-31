@@ -280,17 +280,31 @@ final class HoldMenuHud {
     private static void hints(HoloDraw draw, List<String[]> rows, int level) {
         // Under the lowest button of each level.
         float top = level == 0 ? 186 : level == 1 ? 205 : 212;
-        float pitch = Math.min(15F, (268F - top) / rows.size());
-        float y = 268F - pitch * rows.size();
+        boolean undo = !WrightsInput.UNDO.isUnbound();
+        int lines = rows.size() + (undo ? 1 : 0);
+        float pitch = Math.min(15F, (268F - top) / lines);
+        float size = Math.min(1F, pitch / 12F);
+        float y = 268F - pitch * lines;
+        // Keep the longer job title clear of the hotbar.
+        if (undo) {
+            UndoHistory history = UndoHistory.from(WrightsClientState.jobs);
+            hint(draw, WrightsInput.UNDO.getTranslatedKeyMessage(), history.label(draw.font), y, size, history.next() != null);
+            y += pitch;
+        }
+
         for (int i = 0; i < rows.size(); i++) {
             Component key = rows.get(i)[0].equals("recent") && WrightsInput.recentKey() != null ? WrightsInput.recentKey()
                     : Component.translatable("hud.wrights.hold_key_" + rows.get(i)[0]);
-            int width = draw.font.width(key) + 6;
-            draw.rect(8, y, width, 11, i == 0 ? HoloStyle.CYAN : HoloStyle.KEY);
-            draw.graphics.flush();
-            draw.text(key, 11, y + 2, width, 1F, HoloStyle.DARK_TEXT);
-            draw.text(Component.translatable("hud.wrights.hold_do_" + rows.get(i)[1]), 13 + width, y + 2, 172 - width, 1F, HoloStyle.TEXT);
+            hint(draw, key, Component.translatable("hud.wrights.hold_do_" + rows.get(i)[1]), y, size, i == 0);
             y += pitch;
         }
+    }
+
+    private static void hint(HoloDraw draw, Component key, Component action, float y, float size, boolean highlighted) {
+        float width = Math.min(75F, draw.font.width(key) * size + 6);
+        draw.rect(8, y, width, 11 * size, highlighted ? HoloStyle.CYAN : HoloStyle.KEY);
+        draw.graphics.flush();
+        draw.text(key, 11, y + 2 * size, width - 6, size, HoloStyle.DARK_TEXT);
+        draw.text(action, 13 + width, y + 2 * size, 172 - width, size, HoloStyle.TEXT);
     }
 }

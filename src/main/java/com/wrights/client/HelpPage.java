@@ -29,6 +29,7 @@ final class HelpPage implements MenuPage {
     private int bodyHeight;
     @Nullable
     private EditBox search;
+    private MenuFrame frame;
     private String wanted = "";
 
     HelpPage(UnaryOperator<String> words) {
@@ -52,6 +53,7 @@ final class HelpPage implements MenuPage {
 
     @Override
     public void opened(MenuFrame frame) {
+        this.frame = frame;
         search = frame.field(SEARCH, Component.translatable("menu.wrights.help_search"), 40);
         search.setValue(wanted);
         search.setResponder(this::find);
@@ -116,6 +118,10 @@ final class HelpPage implements MenuPage {
             parts.wrapped(new Area(TOPICS.x(), TOPICS.y() + 4, TOPICS.w(), 40), Component.translatable("menu.wrights.help_none"), 0.9F, HoloStyle.MUTED);
             return;
         }
+        parts.bright("watch", MenuLayout.ACTION, Component.translatable("guide.wrights.watch"),
+                () -> frame.open(new GuidePage(GuideScene.get(chosen.id()))));
+        parts.button("examples", MenuLayout.FOOT, Component.translatable("guide.wrights.catalog"), false,
+                () -> frame.open(new GuideIndex()));
         bodyScroll = Math.clamp(bodyScroll, 0, Math.max(0, bodyHeight - BODY.h()));
         parts.scroll(BODY, bodyHeight, bodyScroll, 24, next -> bodyScroll = next);
         parts.add("body", BODY, (draw, at, hover) -> bodyHeight = text(draw, chosen, at, at.y() - bodyScroll));

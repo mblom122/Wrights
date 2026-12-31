@@ -499,6 +499,12 @@ public final class WrightsHud {
         boolean build = WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
                 || WrightsClientState.mode == WrightsClientState.Mode.BUILD;
         keyRow(rows, "hud.wrights.keys_shift", "hud.wrights.keys_shift_do");
+        if (!WrightsInput.UNDO.isUnbound()) {
+            UndoHistory history = UndoHistory.from(WrightsClientState.jobs);
+            if (history.next() != null) {
+                rows.add(new Component[] {WrightsInput.UNDO.getTranslatedKeyMessage(), history.label(minecraft.font)});
+            }
+        }
         keyRow(rows, "hud.wrights.keys_shift_scroll", "hud.wrights.keys_shift_scroll_do");
         keyRow(rows, "hud.wrights.keys_ctrl_shift", "hud.wrights.keys_ctrl_shift_do");
         if (ctrlHelpKind() != CtrlHelp.NONE || MineTool.active()) {
