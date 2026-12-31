@@ -27,6 +27,7 @@ import com.wrights.drone.WrightHomes;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.ModItems;
 import com.wrights.job.WrightsGameTestsWormholes.Strip;
+import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 
@@ -70,7 +71,7 @@ public final class WrightsGameTestsPortHops {
     private static DroneEntity working(Strip strip, int tier, Vec3 at) {
         var drone = strip.wright(tier, at);
         var tag = drone.saveWithoutId(new net.minecraft.nbt.CompoundTag());
-        tag.putUUID("WorksFor", strip.player.getUUID());
+        Nbt.putUUID(tag, "WorksFor", strip.player.getUUID());
         drone.load(tag);
         strip.seen.clear();
         return drone;

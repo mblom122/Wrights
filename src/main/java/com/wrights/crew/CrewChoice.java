@@ -1,5 +1,6 @@
 package com.wrights.crew;
 
+import com.wrights.platform.Nbt;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -167,18 +168,18 @@ public record CrewChoice(Mode mode, Set<UUID> chosen, Set<UUID> never, boolean a
 
     private static ListTag ids(Set<UUID> ids) {
         ListTag list = new ListTag();
-        ids.forEach(id -> list.add(NbtUtils.createUUID(id)));
+        ids.forEach(id -> list.add(Nbt.createUUID(id)));
         return list;
     }
 
     public static CrewChoice load(CompoundTag tag) {
-        return new CrewChoice(Mode.at(tag.getInt("mode")), ids(tag, "chosen"), ids(tag, "never"), tag.getBoolean("ask"));
+        return new CrewChoice(Mode.at(Nbt.getInt(tag, "mode")), ids(tag, "chosen"), ids(tag, "never"), Nbt.getBoolean(tag, "ask"));
     }
 
     private static Set<UUID> ids(CompoundTag tag, String key) {
         Set<UUID> ids = new LinkedHashSet<>();
-        for (Tag id : tag.getList(key, Tag.TAG_INT_ARRAY)) {
-            ids.add(NbtUtils.loadUUID(id));
+        for (Tag id : Nbt.getList(tag, key, Tag.TAG_INT_ARRAY)) {
+            ids.add(Nbt.loadUUID(id));
         }
         return ids;
     }

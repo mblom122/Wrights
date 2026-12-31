@@ -39,6 +39,7 @@ import com.wrights.logistics.HaulPlanner;
 import com.wrights.network.OrePayloads;
 import com.wrights.network.RoutinePayloads;
 import com.wrights.item.FreeWork;
+import com.wrights.platform.Ids;
 import com.wrights.research.WorkLevels;
 import com.wrights.util.Messages;
 
@@ -61,8 +62,8 @@ public final class OreBoard {
 
     /** The player's placed ports: those in their dimension first, the nearest first. */
     static List<WrightLedger.Placed> ports(ServerPlayer player) {
-        String here = player.level().dimension().location().toString();
-        List<WrightLedger.Placed> ports = new ArrayList<>(WrightLedger.get(player.getServer()).listed(player.getUUID()));
+        String here = Ids.of(player.level().dimension()).toString();
+        List<WrightLedger.Placed> ports = new ArrayList<>(WrightLedger.get(player.level().getServer()).listed(player.getUUID()));
         ports.sort(Comparator.comparing((WrightLedger.Placed port) -> !port.dimension().equals(here))
                 .thenComparingDouble(port -> port.pos().distSqr(player.blockPosition())));
         return ports.subList(0, Math.min(MOST_PORTS, ports.size()));
@@ -76,7 +77,7 @@ public final class OreBoard {
 
     /** @param asked the port to show, or empty for the nearest. One that is not the player's shows the nearest too */
     public static OrePayloads.MapView view(ServerPlayer player, Optional<GlobalPos> asked, DigMode mode) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         List<WrightLedger.Placed> placed = ports(player).stream().filter(port -> at(port) != null).toList();
         List<GlobalPos> ports = placed.stream().map(OreBoard::at).toList();
         int shown = Math.max(0, asked.map(ports::indexOf).orElse(0));
@@ -115,9 +116,9 @@ public final class OreBoard {
         if (mine(player, payload.port()) == null) {
             return false;
         }
-        OreOrders book = OreOrders.get(player.getServer());
+        OreOrders book = OreOrders.get(player.level().getServer());
         if (payload.wants().isEmpty()) {
-            book.end(player.getServer(), payload.port());
+            book.end(player.level().getServer(), payload.port());
             return true;
         }
         if (!com.wrights.research.Research.has(player, com.wrights.research.ResearchNode.STANDING_ORDER)) {
@@ -134,14 +135,14 @@ public final class OreBoard {
             return false;
         }
         OreOrder order = new OreOrder(payload.port(), player.getUUID(), DigRules.allowed(player, DigMode.at(payload.mode())), wants);
-        book.put(player.getServer(), order);
+        book.put(player.level().getServer(), order);
         book.step(player, order);
         return true;
     }
 
     /** Tells the player how all their orders are, those of the nearest ports first. */
     public static RoutinePayloads.OrdersView orders(ServerPlayer player) {
-        OreOrders book = OreOrders.get(player.getServer());
+        OreOrders book = OreOrders.get(player.level().getServer());
         List<WrightLedger.Placed> ports = ports(player);
         Map<GlobalPos, String> names = new java.util.LinkedHashMap<>();
         for (WrightLedger.Placed port : ports) {
@@ -169,7 +170,7 @@ public final class OreBoard {
         if (payload.action() == RoutinePayloads.OrdersControl.RESUME && WrightsConfig.refuse(player, WrightsConfig.allowScan())) {
             return;
         }
-        OreOrders book = OreOrders.get(player.getServer());
+        OreOrders book = OreOrders.get(player.level().getServer());
         List<OreOrder> mine = new java.util.LinkedHashSet<>(payload.ports()).stream().map(book::at)
                 .filter(order -> order != null && order.owner().equals(player.getUUID())).toList();
         com.wrights.network.BlueprintNetwork.syncOnce(player, () -> mine.forEach(order -> control(player, book, order, payload.action())));
@@ -178,14 +179,14 @@ public final class OreBoard {
 
     private static void control(ServerPlayer player, OreOrders book, OreOrder order, int action) {
         switch (action) {
-            case RoutinePayloads.OrdersControl.PAUSE -> book.pause(player.getServer(), order, true);
+            case RoutinePayloads.OrdersControl.PAUSE -> book.pause(player.level().getServer(), order, true);
             case RoutinePayloads.OrdersControl.RESUME -> {
                 if (order.paused()) {
-                    book.pause(player.getServer(), order, false);
+                    book.pause(player.level().getServer(), order, false);
                     book.step(player, order);
                 }
             }
-            case RoutinePayloads.OrdersControl.END -> book.end(player.getServer(), order.port());
+            case RoutinePayloads.OrdersControl.END -> book.end(player.level().getServer(), order.port());
             default -> {
             }
         }
@@ -209,7 +210,7 @@ public final class OreBoard {
                 ores.veins().forEach((kind, count) -> veins.merge(kind, count, Integer::sum));
             }
         }
-        ServerLevel there = player.getServer().getLevel(port.dimension());
+        ServerLevel there = player.level().getServer().getLevel(port.dimension());
         int ports = there == null ? 1 : Math.max(1, PortMoves.with(there, player.getUUID(), port.pos()).size());
         OreChunk seen = new OreChunk(0, counts, veins, Map.of(), List.of()).seen(kind -> OreSight.names(level, kind));
         return new OrePayloads.Land(ports, left, seen.counts(), seen.veins());
@@ -233,7 +234,7 @@ public final class OreBoard {
 
     /** The wrights of the port, and those that the ports it works with can lend. @param powered only those their port has power for */
     private static List<DigPlan.Digger> diggers(ServerPlayer player, GlobalPos at, DigMode mode, boolean powered) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         WrightportBlockEntity shown = port(player, at);
         if (shown == null) {
             return List.of();
@@ -259,7 +260,7 @@ public final class OreBoard {
     /** The player's own port there, or null when it is not loaded or not theirs. */
     @Nullable
     static WrightportBlockEntity port(ServerPlayer player, GlobalPos at) {
-        ServerLevel level = player.getServer().getLevel(at.dimension());
+        ServerLevel level = player.level().getServer().getLevel(at.dimension());
         return level != null && level.isLoaded(at.pos()) && level.getBlockEntity(at.pos()) instanceof WrightportBlockEntity port
                 && player.getUUID().equals(port.owner()) ? port : null;
     }
@@ -294,7 +295,7 @@ public final class OreBoard {
             return;
         }
         if (!payload.on()) {
-            SurveyFleet.stop(player.getServer(), at);
+            SurveyFleet.stop(player.level().getServer(), at);
             return;
         }
         var no = SurveyFleet.start(player, port);
@@ -319,7 +320,7 @@ public final class OreBoard {
             return false;
         }
         var wish = new OreDig.Wish(picks, DigMode.at(payload.mode()), Math.max(0, payload.drones()), Integer.MAX_VALUE,
-                com.wrights.crew.CrewBook.get(player.getServer()).takeAnswer(player, com.wrights.crew.JobType.ORES), false);
+                com.wrights.crew.CrewBook.get(player.level().getServer()).takeAnswer(player, com.wrights.crew.JobType.ORES), false);
         return OreDig.start(player, payload.port(), wish, chunks, job -> {
         }, outcome -> tell(player, outcome));
     }
@@ -339,7 +340,7 @@ public final class OreBoard {
     /** The chunks of that area that have one of those kinds on the player's map, in the same order. */
     static List<ChunkPos> chunks(ServerPlayer player, GlobalPos port, List<String> kinds, List<ChunkPos> area) {
         UUID id = player.getUUID();
-        Map<OrePlace, OreChunk> map = OreLedger.get(player.getServer()).map(id);
+        Map<OrePlace, OreChunk> map = OreLedger.get(player.level().getServer()).map(id);
         return area.stream().filter(chunk -> {
             OreChunk ores = map.get(OrePlace.of(port.dimension(), chunk.toLong()));
             return ores != null && kinds.stream().anyMatch(ores.counts()::containsKey);

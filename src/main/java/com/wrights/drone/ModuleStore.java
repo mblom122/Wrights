@@ -105,7 +105,7 @@ public final class ModuleStore {
         if (before + more > 0) {
             kinds.add(new Kind(one.copyWithCount(1), before + more));
         }
-        READ.put(player.getUUID(), new Read(read.link(), Math.min(read.until(), player.server.getTickCount() + SETTLE_TICKS), List.copyOf(kinds)));
+        READ.put(player.getUUID(), new Read(read.link(), Math.min(read.until(), player.level().getServer().getTickCount() + SETTLE_TICKS), List.copyOf(kinds)));
     }
 
     private static final class Tally {
@@ -186,7 +186,7 @@ public final class ModuleStore {
             forget(player.getUUID());
             return List.of();
         }
-        int now = player.server.getTickCount();
+        int now = player.level().getServer().getTickCount();
         Read read = READ.get(player.getUUID());
         if (read == null || !read.link().equals(link) || now >= read.until() || read.until() - now > FRESH_TICKS) {
             List<Kind> kinds = new ArrayList<>();
@@ -203,7 +203,7 @@ public final class ModuleStore {
         StorageNet net;
         GlobalPos own;
         if (home.placed()) {
-            ServerLevel at = port(player, home) == null ? null : player.server.getLevel(home.dimension());
+            ServerLevel at = port(player, home) == null ? null : player.level().getServer().getLevel(home.dimension());
             if (at == null) {
                 return List.of();
             }
@@ -211,7 +211,7 @@ public final class ModuleStore {
             net = PortStorage.of(at, home.pos()).net();
         } else {
             own = ItemSource.chestOf(player);
-            net = StorageNets.netOfPlayer(player.server, player.getUUID());
+            net = StorageNets.netOfPlayer(player.level().getServer(), player.getUUID());
         }
         if (own != null) {
             places.add(own);
@@ -246,7 +246,7 @@ public final class ModuleStore {
     /** That placed port, when it is loaded and the player's own. */
     @Nullable
     private static WrightportBlockEntity port(ServerPlayer player, Hangar home) {
-        ServerLevel level = player.server.getLevel(home.dimension());
+        ServerLevel level = player.level().getServer().getLevel(home.dimension());
         return level != null && level.isLoaded(home.pos()) && level.getBlockEntity(home.pos()) instanceof WrightportBlockEntity port && player.getUUID().equals(port.owner()) ? port : null;
     }
 
@@ -267,7 +267,7 @@ public final class ModuleStore {
 
     /** The player's network, when that port may use it. */
     private static DigitalLink link(ServerPlayer player, Hangar home) {
-        ServerLevel at = home.placed() && port(player, home) != null ? player.server.getLevel(home.dimension()) : null;
+        ServerLevel at = home.placed() && port(player, home) != null ? player.level().getServer().getLevel(home.dimension()) : null;
         return at == null ? ItemSource.linkOf(player) : PortStorage.of(at, home.pos()).link(player);
     }
 
@@ -275,10 +275,10 @@ public final class ModuleStore {
     @Nullable
     private static ItemAccess chest(ServerPlayer player, Hangar home) {
         if (home.placed()) {
-            return port(player, home) == null ? null : JobSupply.portStock(player.server.getLevel(home.dimension()), home.pos());
+            return port(player, home) == null ? null : JobSupply.portStock(player.level().getServer().getLevel(home.dimension()), home.pos());
         }
         GlobalPos at = ItemSource.chestOf(player);
-        return NetStock.forBuild(player.server, StorageNets.netOfPlayer(player.server, player.getUUID()), ItemSource.access(player, at), at);
+        return NetStock.forBuild(player.level().getServer(), StorageNets.netOfPlayer(player.level().getServer(), player.getUUID()), ItemSource.access(player, at), at);
     }
 
     /**

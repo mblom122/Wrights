@@ -1,6 +1,7 @@
 package com.wrights.block;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Players;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -21,7 +22,7 @@ public final class RoleChestBreaking {
     public static void onBreak(BlockEvent.BreakEvent event) {
         if (event.getLevel() instanceof ServerLevel level && event.getState().getBlock() instanceof RoleChestBlock && RoleChestBlock.tooMuch(level, event.getPos())) {
             event.setCanceled(true);
-            event.getPlayer().displayClientMessage(Component.translatable("block.wrights.role_chest.too_much"), true);
+            Players.tell(event.getPlayer(), Component.translatable("block.wrights.role_chest.too_much"), true);
         }
     }
 }

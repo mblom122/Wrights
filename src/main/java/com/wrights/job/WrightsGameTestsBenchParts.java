@@ -36,6 +36,7 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
+import com.wrights.platform.Nbt;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
@@ -383,7 +384,7 @@ public final class WrightsGameTestsBenchParts {
 
     private static CompoundTag withId(AdvancedAssemblerBlockEntity assembler, GameTestHelper helper) {
         var tag = assembler.getUpdateTag(helper.getLevel().registryAccess());
-        tag.putString("id", assembler.saveWithFullMetadata(helper.getLevel().registryAccess()).getString("id"));
+        tag.putString("id", Nbt.getString(assembler.saveWithFullMetadata(helper.getLevel().registryAccess()), "id"));
         return tag;
     }
 

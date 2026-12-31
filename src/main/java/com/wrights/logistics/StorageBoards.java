@@ -74,13 +74,13 @@ public final class StorageBoards {
             return StorageBoard.Counts.NONE;
         }
         UUID id = player.getUUID();
-        StorageLedger ledger = StorageLedger.get(player.server);
+        StorageLedger ledger = StorageLedger.get(player.level().getServer());
         List<Integer> roles = new ArrayList<>(java.util.Collections.nCopies(ChestRole.values().length, 0));
         for (ChestTag chest : ledger.ownedBy(id)) {
             roles.set(chest.role().ordinal(), roles.get(chest.role().ordinal()) + 1);
         }
         List<GlobalPos> nets = nets(ledger, player);
-        boolean out = nets.stream().map(port -> home(player.server, port)).anyMatch(home -> home != null && digitalOut(player, ledger, home));
+        boolean out = nets.stream().map(port -> home(player.level().getServer(), port)).anyMatch(home -> home != null && digitalOut(player, ledger, home));
         int problems = (int) StorageSync.waits(player).stream().filter(wait -> wait.reason().warns()).count() + heldPorts(ledger, player).size() + (out ? 1 : 0);
         return new StorageBoard.Counts(nets.size() + (own(ledger.net(NetKey.personal(id)), id).isEmpty() ? 0 : 1), problems, out, roles);
     }
@@ -94,7 +94,7 @@ public final class StorageBoards {
     /** Whether the wrights of this port of the player's should carry to the digital storage, and cannot get to it. */
     private static boolean digitalOut(ServerPlayer player, StorageLedger ledger, WrightportBlockEntity home) {
         GlobalPos port = GlobalPos.of(home.getLevel().dimension(), home.getBlockPos());
-        DigitalLink link = DigitalStore.link(player.server, player.getUUID());
+        DigitalLink link = DigitalStore.link(player.level().getServer(), player.getUUID());
         return player.getUUID().equals(home.owner()) && link.bound() && ledger.storage(port).digital() && ledger.digital(port, home.owner()).on()
                 && !DigitalStore.reachable((ServerLevel) home.getLevel(), link);
     }
@@ -103,7 +103,7 @@ public final class StorageBoards {
     private static List<GlobalPos> heldPorts(StorageLedger ledger, ServerPlayer player) {
         List<GlobalPos> ports = new ArrayList<>();
         for (GlobalPos port : ledger.heldPorts()) {
-            WrightportBlockEntity home = ledger.held(port).isEmpty() ? null : home(player.server, port);
+            WrightportBlockEntity home = ledger.held(port).isEmpty() ? null : home(player.level().getServer(), port);
             if (home != null && player.getUUID().equals(home.owner())) {
                 ports.add(port);
             }
@@ -130,7 +130,7 @@ public final class StorageBoards {
      * @param auto  pick for the player: their nearest port with tagged chests, else the personal net
      */
     public static StoragePayloads.PageView view(ServerPlayer player, Optional<GlobalPos> asked, boolean auto, int page) {
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         UUID id = player.getUUID();
         if (!WrightsConfig.chestSorting() || !StorageEdits.unlocked(player)) {
             return new StoragePayloads.PageView(asked, false, List.of(), List.of(), 0, 0, List.of(), 0, 1, List.of());
@@ -227,7 +227,7 @@ public final class StorageBoards {
     public static Outcome takeHeld(ServerPlayer player, StoragePayloads.PageHeld ask) {
         Outcome outcome = player.isSpectator() ? Outcome.LOOK_ONLY : !WrightsConfig.chestSorting() ? Outcome.DISABLED
                 : !StorageEdits.unlocked(player) ? Outcome.NEEDS_RESEARCH : Outcome.OK;
-        ServerLevel level = player.server.getLevel(ask.port().dimension());
+        ServerLevel level = player.level().getServer().getLevel(ask.port().dimension());
         if (outcome == Outcome.OK && (level == null || !level.isLoaded(ask.port().pos()) || !(level.getBlockEntity(ask.port().pos()) instanceof WrightportBlockEntity))) {
             outcome = Outcome.NO_ACCESS;
         }
@@ -238,7 +238,7 @@ public final class StorageBoards {
             PacketDistributor.sendToPlayer(player, new BlueprintPayloads.Notice(StorageEdits.message(outcome), false, 0));
             return outcome;
         }
-        StorageLedger ledger = StorageLedger.get(player.server);
+        StorageLedger ledger = StorageLedger.get(player.level().getServer());
         boolean had = !ledger.held(ask.port()).isEmpty();
         int given = HeldCargo.give(ledger, ask.port(), player);
         if (had && given == 0) {
@@ -320,7 +320,7 @@ public final class StorageBoards {
      */
     static Result mine(ServerPlayer player, GlobalPos pos) {
         Result found = owned(player, pos);
-        ServerLevel level = found.ok() ? player.server.getLevel(pos.dimension()) : null;
+        ServerLevel level = found.ok() ? player.level().getServer().getLevel(pos.dimension()) : null;
         return level != null && level.isLoaded(pos.pos()) && !level.mayInteract(player, pos.pos()) ? Result.of(Outcome.NO_ACCESS) : found;
     }
 
@@ -336,7 +336,7 @@ public final class StorageBoards {
         if (!StorageEdits.unlocked(player)) {
             return Result.of(Outcome.NEEDS_RESEARCH);
         }
-        ChestTag tag = StorageLedger.get(player.server).tag(pos);
+        ChestTag tag = StorageLedger.get(player.level().getServer()).tag(pos);
         if (tag == null) {
             return Result.of(Outcome.NO_TAG);
         }
@@ -379,7 +379,7 @@ public final class StorageBoards {
             PacketDistributor.sendToPlayer(player, new BlueprintPayloads.Notice(StorageEdits.message(outcome), false, 0));
             return outcome;
         }
-        StorageLedger ledger = StorageLedger.get(player.server);
+        StorageLedger ledger = StorageLedger.get(player.level().getServer());
         UUID id = player.getUUID();
         java.util.function.UnaryOperator<DigitalMember> change;
         switch (ask.action()) {
@@ -394,8 +394,8 @@ public final class StorageBoards {
         }
         ledger.setDigital(id, change);
         // The nets may have something to do now.
-        HaulPlanner.wake(player.server, ask.port());
-        nets(ledger, player).forEach(port -> HaulPlanner.wake(player.server, port));
+        HaulPlanner.wake(player.level().getServer(), ask.port());
+        nets(ledger, player).forEach(port -> HaulPlanner.wake(player.level().getServer(), port));
         Watch watch = WATCHING.get(id);
         PacketDistributor.sendToPlayer(player, view(player, Optional.ofNullable(ask.port()), false, watch == null ? 0 : watch.page()));
         return Outcome.OK;
@@ -411,14 +411,14 @@ public final class StorageBoards {
         if (!StorageEdits.unlocked(player)) {
             return Outcome.NEEDS_RESEARCH;
         }
-        WrightportBlockEntity home = port == null ? null : home(player.server, port);
+        WrightportBlockEntity home = port == null ? null : home(player.level().getServer(), port);
         if (port != null && home == null) {
             return Outcome.NO_ACCESS;
         }
         if (home != null && !player.getUUID().equals(home.owner())) {
             return Outcome.NOT_YOURS;
         }
-        return DigitalStore.link(player.server, player.getUUID()).bound() ? Outcome.OK : Outcome.NO_NETWORK;
+        return DigitalStore.link(player.level().getServer(), player.getUUID()).bound() ? Outcome.OK : Outcome.NO_NETWORK;
     }
 
     public static Result rename(ServerPlayer player, StoragePayloads.PageRename ask) {
@@ -443,13 +443,13 @@ public final class StorageBoards {
             return done(player, found);
         }
         ChestTag tag = found.tag();
-        StorageLedger ledger = StorageLedger.get(player.server);
+        StorageLedger ledger = StorageLedger.get(player.level().getServer());
         switch (ask.action()) {
             case StoragePayloads.PageSet.PRIORITY -> {
                 return done(player, put(player, tag.withPriority(Math.clamp(ask.value(), -99, 99))));
             }
             case StoragePayloads.PageSet.REMOVE -> {
-                ServerLevel level = player.server.getLevel(tag.pos().dimension());
+                ServerLevel level = player.level().getServer().getLevel(tag.pos().dimension());
                 if (level != null && StorageNets.fixedRole(level, tag.pos().pos())) {
                     return done(player, Result.of(Outcome.ROLE_FIXED));
                 }
@@ -473,7 +473,7 @@ public final class StorageBoards {
                 };
                 Result put = put(player, tag.withFilter(next));
                 // A chest that remembers learns what is in it right away.
-                ChestTag seen = StorageIndex.look(player.server, ledger, tag.pos());
+                ChestTag seen = StorageIndex.look(player.level().getServer(), ledger, tag.pos());
                 return done(player, seen == null ? put : new Result(Outcome.OK, seen));
             }
             default -> {
@@ -484,7 +484,7 @@ public final class StorageBoards {
 
     /** Gives one of the player's tagged chests another role, by the same rules as with the controller. It stays in the net it is in. */
     private static Result role(ServerPlayer player, ChestTag tag, @javax.annotation.Nullable ChestRole role) {
-        ServerLevel level = player.server.getLevel(tag.pos().dimension());
+        ServerLevel level = player.level().getServer().getLevel(tag.pos().dimension());
         if (role == null || level == null || !level.isLoaded(tag.pos().pos())) {
             return Result.of(role == null ? Outcome.NO_ACCESS : Outcome.NOT_LOADED);
         }
@@ -508,12 +508,12 @@ public final class StorageBoards {
         }
         // What the chest was told under its old role is kept with it, unused, for when that role comes back.
         ChestTag.Settings kept = ChestTag.settings(tag, role, null);
-        StorageLedger ledger = StorageLedger.get(player.server);
+        StorageLedger ledger = StorageLedger.get(player.level().getServer());
         ledger.put(new ChestTag(tag.pos(), tag.other(), tag.owner(), tag.port(), role, kept.filter(), tag.priority(), tag.name(), false, tag.label(),
                 kept.restRules(), kept.restLines(), tag.fuel()).withOut(tag.out()));
         ledger.resume(tag.pos());
         // A remembering chest learns what is in it right away.
-        ChestTag seen = StorageIndex.look(player.server, ledger, tag.pos());
+        ChestTag seen = StorageIndex.look(player.level().getServer(), ledger, tag.pos());
         return new Result(Outcome.OK, seen == null ? ledger.tag(tag.pos()) : seen);
     }
 
@@ -719,7 +719,7 @@ public final class StorageBoards {
         if (ask.change()) {
             return done(player, put(player, tag.withLabel(tag.label().withSort(tag.label().sort().next()))));
         }
-        ServerLevel level = player.server.getLevel(tag.pos().dimension());
+        ServerLevel level = player.level().getServer().getLevel(tag.pos().dimension());
         ItemAccess access = level == null || !level.isLoaded(tag.pos().pos()) ? null : ItemAccess.at(level, tag.pos().pos());
         if (access == null) {
             return done(player, Result.of(Outcome.NOT_STORAGE));
@@ -727,7 +727,7 @@ public final class StorageBoards {
         if (!ChestSorter.sort(level, tag.pos().pos(), access, tag.label().sort())) {
             return done(player, Result.of(Outcome.NOT_SORTED));
         }
-        StorageIndex.look(player.server, StorageLedger.get(player.server), tag.pos());
+        StorageIndex.look(player.level().getServer(), StorageLedger.get(player.level().getServer()), tag.pos());
         return done(player, new Result(Outcome.OK, tag));
     }
 
@@ -747,7 +747,7 @@ public final class StorageBoards {
     }
 
     private static Result put(ServerPlayer player, ChestTag next) {
-        StorageLedger.get(player.server).put(next);
+        StorageLedger.get(player.level().getServer()).put(next);
         return new Result(Outcome.OK, next);
     }
 
@@ -762,7 +762,7 @@ public final class StorageBoards {
         PacketDistributor.sendToPlayer(player, view(player, port, false, watch == null ? 0 : watch.page()));
         StorageSync.push(player);
         // The plate on the chest's front, for everyone who sees it.
-        ChestPlates.changed(player.server, result.tag());
+        ChestPlates.changed(player.level().getServer(), result.tag());
         return result;
     }
 }

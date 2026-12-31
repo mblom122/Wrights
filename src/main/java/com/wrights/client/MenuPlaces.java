@@ -18,6 +18,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.crew.JobType;
+import com.wrights.platform.Ids;
 import com.wrights.research.ResearchNode;
 
 /**
@@ -133,7 +134,7 @@ final class MenuPlaces {
 
     /** A place after the other words of a page, or nothing. {@link #port(String[], int)} reads it. */
     static String at(@Nullable GlobalPos port) {
-        return port == null ? "" : " " + port.dimension().location() + " " + port.pos().getX() + " " + port.pos().getY() + " " + port.pos().getZ();
+        return port == null ? "" : " " + Ids.of(port.dimension()) + " " + port.pos().getX() + " " + port.pos().getY() + " " + port.pos().getZ();
     }
 
     static String at(@Nullable PortTabs.Chosen port) {
@@ -156,6 +157,6 @@ final class MenuPlaces {
 
     @Nullable
     private static PortTabs.Chosen chosen(@Nullable GlobalPos port) {
-        return port == null ? null : new PortTabs.Chosen(port.dimension().location().toString(), port.pos());
+        return port == null ? null : new PortTabs.Chosen(Ids.of(port.dimension()).toString(), port.pos());
     }
 }

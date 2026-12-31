@@ -38,6 +38,7 @@ import com.wrights.logistics.ItemAccess;
 import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.menu.RoleChestMenu;
+import com.wrights.platform.Stacks;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 
@@ -217,7 +218,7 @@ public final class WrightsGameTestsChestSpace {
         for (int slot = 0; slot < 27; slot++) {
             CompoundTag line = new CompoundTag();
             line.putByte("Slot", (byte) slot);
-            items.add(new ItemStack(slot % 2 == 0 ? Items.COBBLESTONE : Items.DIRT, slot + 1).save(level.registryAccess(), line));
+            items.add(Stacks.save(new ItemStack(slot % 2 == 0 ? Items.COBBLESTONE : Items.DIRT, slot + 1), level.registryAccess(), line));
         }
         old.put("Items", items);
         chest.loadWithComponents(old, level.registryAccess());

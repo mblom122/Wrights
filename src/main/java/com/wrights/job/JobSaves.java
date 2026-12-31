@@ -16,6 +16,7 @@ import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Nbt;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -262,7 +263,7 @@ public final class JobSaves {
             }
             lists.forEach((file, list) -> {
                 try {
-                    list.rest().accept(list.tag().getCompound("data"));
+                    list.rest().accept(Nbt.getCompound(list.tag(), "data"));
                     IOUtilities.writeNbtCompressed(list.tag(), file.toPath());
                 } catch (IOException | RuntimeException e) {
                     // Nothing may get out of here, or the game would never save such a file again.

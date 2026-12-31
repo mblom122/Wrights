@@ -13,6 +13,7 @@ import com.wrights.logistics.HaulRoute;
 import com.wrights.logistics.SideClicks;
 import com.wrights.logistics.SideTag;
 import com.wrights.network.LogisticsPayloads;
+import com.wrights.platform.Ids;
 
 /** The player's chests in the network, to choose the blocks on one end of a route from. A machine can be used by some of its sides only. */
 final class RouteChestPage implements MenuPage {
@@ -99,7 +100,7 @@ final class RouteChestPage implements MenuPage {
         Component role = Component.translatable(StorageTool.nameKey(chest.role()));
         Component block = Component.translatable(net.minecraft.Util.makeDescriptionId("block", chest.block()));
         Component name = chest.name().isBlank() ? block : Component.literal(chest.name());
-        Component under = world.place(at.pos(), at.dimension().location().toString());
+        Component under = world.place(at.pos(), Ids.of(at.dimension()).toString());
         Component sides = end == null || !end.chosen() ? null : names(at, end.sides());
         String spot = at.pos().toShortString();
         parts.add("chest/" + spot, new Area(VIEW.x(), y, VIEW.w() - (end == null ? 2 : 26), ROW - 2), (draw, box, hover) -> {

@@ -32,6 +32,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.ModItems;
 import com.wrights.network.BlueprintPayloads.JobControl;
+import com.wrights.platform.Ids;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.WorkLevels;
 import com.wrights.schematic.Schematic;
@@ -125,7 +126,7 @@ public final class WrightsGameTestsPace {
             supply();
             BlockPos max = min.offset(sx - 1, sy - 1, sz - 1);
             var schematic = new Schematic(UUID.randomUUID(), work.digs() ? "Mine - Quarry" : "Pace", sx, sy, sz, entries, min, max,
-                    level.dimension().location().toString(), 0, 0, 0, true);
+                    Ids.of(level.dimension()).toString(), 0, 0, 0, true);
             var library = SchematicLibrary.get(level.getServer());
             boolean ok = asOnline(() -> {
                 if (work.digs()) {

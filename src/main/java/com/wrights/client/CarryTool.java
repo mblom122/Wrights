@@ -17,6 +17,7 @@ import com.wrights.drone.carry.CarryActions;
 import com.wrights.drone.carry.CarryLook;
 import com.wrights.drone.carry.CarryRules;
 import com.wrights.network.CarryPayloads;
+import com.wrights.platform.Players;
 
 /** Carry on the controller: right-click lifts the aimed block, or sets the carried one down. Which of the two follows from what the wright has. */
 public final class CarryTool {
@@ -119,9 +120,9 @@ public final class CarryTool {
         aimedAt = Long.MIN_VALUE;
         Aim now = aim();
         if (now == null) {
-            player.displayClientMessage(Component.translatable("message.wrights.carry_look"), true);
+            Players.tell(player, Component.translatable("message.wrights.carry_look"), true);
         } else if (now.refusal() != null) {
-            player.displayClientMessage(now.refusal(), true);
+            Players.tell(player, now.refusal(), true);
         } else if (carrying()) {
             PacketDistributor.sendToServer(new CarryPayloads.Drop(now.click(), now.face(), turns));
         } else {

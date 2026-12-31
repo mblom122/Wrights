@@ -1,5 +1,6 @@
 package com.wrights.block;
 
+import com.wrights.platform.Nbt;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,7 +37,7 @@ final class OldLabCrystal {
 
     void load(CompoundTag tag, HolderLookup.Provider registries) {
         items = new ItemStackHandler();
-        items.deserializeNBT(registries, tag.getCompound(TAG).getCompound("Items"));
+        items.deserializeNBT(registries, Nbt.getCompound(Nbt.getCompound(tag, TAG), "Items"));
     }
 
     /** The way it came, each thing in its own slot. */

@@ -1,5 +1,6 @@
 package com.wrights.item;
 
+import com.wrights.platform.Nbt;
 import java.util.List;
 
 import net.minecraft.ChatFormatting;
@@ -32,10 +33,10 @@ public class BlueprintFolderItem extends Item {
     @Override
     public Component getName(ItemStack stack) {
         CompoundTag tag = data(stack);
-        if (tag == null || !tag.contains("name") || tag.getString("name").isBlank()) {
+        if (tag == null || !tag.contains("name") || Nbt.getString(tag, "name").isBlank()) {
             return Component.translatable("item.wrights.blueprint_folder");
         }
-        return Component.translatable("item.wrights.blueprint_folder.filled", tag.getString("name")).withColor(0x7EB6FF);
+        return Component.translatable("item.wrights.blueprint_folder.filled", Nbt.getString(tag, "name")).withColor(0x7EB6FF);
     }
 
     @Override
@@ -48,14 +49,14 @@ public class BlueprintFolderItem extends Item {
         int folders;
         int blueprints;
         if (tag.contains("gzip")) {
-            folders = tag.getInt("folders");
-            blueprints = tag.getInt("blueprints");
+            folders = Nbt.getInt(tag, "folders");
+            blueprints = Nbt.getInt(tag, "blueprints");
         } else {
             folders = 0;
             blueprints = 0;
-            ListTag entries = tag.getList("entries", Tag.TAG_COMPOUND);
+            ListTag entries = Nbt.getList(tag, "entries", Tag.TAG_COMPOUND);
             for (int i = 0; i < entries.size(); i++) {
-                if (entries.getCompound(i).getBoolean("folder")) {
+                if (Nbt.getBoolean(Nbt.getCompound(entries, i), "folder")) {
                     folders++;
                 } else {
                     blueprints++;
@@ -69,7 +70,7 @@ public class BlueprintFolderItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             com.wrights.client.BlueprintSlipScreens.openFolder(BlueprintItem.handSlot(player, hand), hasData(stack));
         }
         return InteractionResultHolder.success(stack);

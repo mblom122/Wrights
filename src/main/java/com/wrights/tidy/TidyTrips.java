@@ -1,5 +1,7 @@
 package com.wrights.tidy;
 
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -80,16 +82,16 @@ final class TidyTrips extends SavedData {
 
     static TidyTrips load(CompoundTag tag, HolderLookup.Provider registries) {
         TidyTrips book = new TidyTrips();
-        for (Tag each : tag.getList("trips", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "trips", Tag.TAG_COMPOUND)) {
             TidyTrip trip = TidyTrip.load((CompoundTag) each, registries);
             if (trip != null) {
                 book.trips.add(trip);
             }
         }
-        for (Tag each : tag.getList("piles", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "piles", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
-            for (Tag item : entry.hasUUID("id") ? entry.getList("items", Tag.TAG_COMPOUND) : new ListTag()) {
-                book.keep(entry.getUUID("id"), ItemStack.parseOptional(registries, (CompoundTag) item));
+            for (Tag item : Nbt.hasUUID(entry, "id") ? Nbt.getList(entry, "items", Tag.TAG_COMPOUND) : new ListTag()) {
+                book.keep(Nbt.getUUID(entry, "id"), Stacks.parseOptional(registries, (CompoundTag) item));
             }
         }
         book.setDirty(false);
@@ -116,11 +118,11 @@ final class TidyTrips extends SavedData {
             for (ItemStack stack : pile) {
                 // A pile may hold more of one item than the game saves as one stack.
                 for (int left = stack.getCount(); left > 0; left -= Item.ABSOLUTE_MAX_STACK_SIZE) {
-                    items.add(stack.copyWithCount(Math.min(left, Item.ABSOLUTE_MAX_STACK_SIZE)).save(registries));
+                    items.add(Stacks.save(stack.copyWithCount(Math.min(left, Item.ABSOLUTE_MAX_STACK_SIZE)), registries));
                 }
             }
             CompoundTag entry = new CompoundTag();
-            entry.putUUID("id", id);
+            Nbt.putUUID(entry, "id", id);
             entry.put("items", items);
             waiting.add(entry);
         });

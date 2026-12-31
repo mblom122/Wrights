@@ -1,5 +1,7 @@
 package com.wrights.power;
 
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import java.util.function.Predicate;
 
 import net.minecraft.core.HolderLookup;
@@ -44,12 +46,12 @@ public class MachineSlot extends ItemStackHandler {
 
     void save(CompoundTag tag, String key, HolderLookup.Provider registries) {
         if (!item().isEmpty()) {
-            tag.put(key, item().save(registries));
+            tag.put(key, Stacks.save(item(), registries));
         }
     }
 
     /** Empty when nothing was saved, as in a world from before there was such a slot. */
     void load(CompoundTag tag, String key, HolderLookup.Provider registries) {
-        put(ItemStack.parseOptional(registries, tag.getCompound(key)));
+        put(Stacks.parseOptional(registries, Nbt.getCompound(tag, key)));
     }
 }

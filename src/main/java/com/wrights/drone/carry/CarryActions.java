@@ -45,6 +45,7 @@ import com.wrights.item.ModItems;
 import com.wrights.job.BuildJob;
 import com.wrights.job.CellPlacement;
 import com.wrights.job.CrewRoster;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
@@ -90,7 +91,7 @@ public final class CarryActions {
     }
 
     public static Result pickUp(ServerPlayer player, BlockPos pos) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         MinecraftServer server = level.getServer();
         CarryLedger ledger = CarryLedger.get(server);
         if (!allowed(player)) {
@@ -164,7 +165,7 @@ public final class CarryActions {
      * @param turns quarter turns clockwise, for a block that has a facing
      */
     public static Result drop(ServerPlayer player, BlockPos against, Direction face, int turns) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         MinecraftServer server = level.getServer();
         CarryLedger ledger = CarryLedger.get(server);
         // Not held to the switches: a block that is carried can always be set down again.
@@ -276,9 +277,9 @@ public final class CarryActions {
     /** @param set whether one that is set to other work is left out */
     @Nullable
     private static UUID freeWright(ServerPlayer player, boolean set) {
-        var book = com.wrights.crew.CrewBook.get(player.getServer());
+        var book = com.wrights.crew.CrewBook.get(player.level().getServer());
         for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
-            if (able(unit) && !com.wrights.ore.SurveyFleet.out(player.getServer(), unit.id()) && CrewRoster.idle(player, unit.id())
+            if (able(unit) && !com.wrights.ore.SurveyFleet.out(player.level().getServer(), unit.id()) && CrewRoster.idle(player, unit.id())
                     && (!set || book.takes(player.getUUID(), unit.id(), com.wrights.crew.JobType.HAUL))) {
                 return unit.id();
             }

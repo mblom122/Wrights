@@ -1,5 +1,6 @@
 package com.wrights.research;
 
+import com.wrights.platform.Nbt;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -97,7 +98,7 @@ class OreResearchTest {
 
     private static CompoundTag old(List<String> done, String target, List<String> queue) {
         CompoundTag player = new CompoundTag();
-        player.putUUID("id", PLAYER);
+        Nbt.putUUID(player, "id", PLAYER);
         player.put("done", names(done));
         player.putInt("age", 2);
         player.putBoolean("digging", true);
@@ -189,7 +190,7 @@ class OreResearchTest {
     @Test
     void aBadNumberInTheFileDoesNoHarm() {
         var tag = old(List.of("mining"), "", List.of());
-        tag.getList("players", Tag.TAG_COMPOUND).getCompound(0).putInt("lens", 77);
+        Nbt.getCompound(Nbt.getList(tag, "players", Tag.TAG_COMPOUND), 0).putInt("lens", 77);
         assertEquals(4, ResearchLedger.load(tag, null).lens(PLAYER));
     }
 }

@@ -34,6 +34,8 @@ import com.wrights.drone.Wormholes;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightTier;
 import com.wrights.job.BuildJob;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.sound.ModSounds;
 import com.wrights.sound.WrightSounds;
@@ -712,7 +714,7 @@ public class DroneEntity extends Entity {
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (PORTAL_STAGE.equals(key) && this.level().isClientSide) {
+        if (PORTAL_STAGE.equals(key) && this.level().isClientSide()) {
             this.stageTicks = 0;
             if (portalStage().portal()) {
                 this.openedFor = portalStage();
@@ -723,7 +725,7 @@ public class DroneEntity extends Entity {
                 this.openedBehind = portalStage().pack() ? packOwner() : -1;
             }
         }
-        if (PACK_OWNER.equals(key) && this.level().isClientSide && packOwner() >= 0 && this.openedFor.pack()) {
+        if (PACK_OWNER.equals(key) && this.level().isClientSide() && packOwner() >= 0 && this.openedFor.pack()) {
             this.openedBehind = packOwner();
         }
     }
@@ -888,7 +890,7 @@ public class DroneEntity extends Entity {
             stayBehind(server, player);
             syncStage();
             this.returnLimit = returnBudget(dock);
-            if (this.unitId != null && !this.level().isClientSide) {
+            if (this.unitId != null && !this.level().isClientSide()) {
                 com.wrights.job.WrightFlights.holdReturn(this.unitId);
             }
             return;
@@ -905,7 +907,7 @@ public class DroneEntity extends Entity {
                 placeAt(above(port, 5.0D, slot, count), player.getYRot());
             }
             this.returnLimit = returnBudget(dock);
-            if (this.unitId != null && !this.level().isClientSide) {
+            if (this.unitId != null && !this.level().isClientSide()) {
                 com.wrights.job.WrightFlights.holdReturn(this.unitId);
             }
             return;
@@ -919,7 +921,7 @@ public class DroneEntity extends Entity {
             this.setYRot(player.getYRot());
         }
         this.returnLimit = returnBudget(dock);
-        if (this.unitId != null && !this.level().isClientSide) {
+        if (this.unitId != null && !this.level().isClientSide()) {
             com.wrights.job.WrightFlights.holdReturn(this.unitId);
         }
     }
@@ -1067,7 +1069,7 @@ public class DroneEntity extends Entity {
      * Ties go to the type picked most recently.
      */
     public void takeHaul(Iterable<ItemStack> stacks) {
-        if (this.level().isClientSide || stacks == null) {
+        if (this.level().isClientSide() || stacks == null) {
             return;
         }
         boolean changed = false;
@@ -1262,7 +1264,7 @@ public class DroneEntity extends Entity {
         this.noPhysics = true;
         this.setNoGravity(true);
         this.setDeltaMovement(Vec3.ZERO);
-        if (this.level().isClientSide) {
+        if (this.level().isClientSide()) {
             boolean carries = carrying();
             if (this.carried && !carries && displayCargo().isEmpty()) {
                 // Set down. The claw was open already, and a light would close on nothing.
@@ -1650,57 +1652,57 @@ public class DroneEntity extends Entity {
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
-        if (tag.hasUUID("JobId")) {
-            setJobId(tag.getUUID("JobId"));
+        if (Nbt.hasUUID(tag, "JobId")) {
+            setJobId(Nbt.getUUID(tag, "JobId"));
         }
         if (tag.contains("Parts")) {
             com.wrights.drone.Loadout.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, tag.get("Parts")).result().ifPresent(this::setParts);
         } else if (tag.contains("Tier")) {
-            setParts(com.wrights.drone.Loadout.legacy(tag.getInt("Tier"), tag.contains("Ops") ? tag.getInt("Ops") : tag.getInt("Tier"),
+            setParts(com.wrights.drone.Loadout.legacy(Nbt.getInt(tag, "Tier"), tag.contains("Ops") ? Nbt.getInt(tag, "Ops") : Nbt.getInt(tag, "Tier"),
                     com.wrights.drone.WrightTier.BASIC));
         }
-        setReturning(tag.getBoolean("Returning"));
-        if (tag.hasUUID("Owner")) {
-            this.ownerId = tag.getUUID("Owner");
+        setReturning(Nbt.getBoolean(tag, "Returning"));
+        if (Nbt.hasUUID(tag, "Owner")) {
+            this.ownerId = Nbt.getUUID(tag, "Owner");
         }
         if (tag.contains("HomePort")) {
-            this.homePort = NbtUtils.readBlockPos(tag, "HomePort").orElse(null);
+            this.homePort = Nbt.readBlockPos(tag, "HomePort").orElse(null);
         }
-        if (tag.hasUUID("WorksFor")) {
-            this.worksFor = tag.getUUID("WorksFor");
+        if (Nbt.hasUUID(tag, "WorksFor")) {
+            this.worksFor = Nbt.getUUID(tag, "WorksFor");
         }
-        this.cruises = tag.getBoolean("Cruises");
-        this.stranded = tag.getBoolean("Stranded");
-        if (tag.hasUUID("UnitId")) {
-            this.unitId = tag.getUUID("UnitId");
+        this.cruises = Nbt.getBoolean(tag, "Cruises");
+        this.stranded = Nbt.getBoolean(tag, "Stranded");
+        if (Nbt.hasUUID(tag, "UnitId")) {
+            this.unitId = Nbt.getUUID(tag, "UnitId");
         }
         if (returning() && this.unitId != null && this.level() instanceof ServerLevel) {
             com.wrights.job.WrightFlights.holdReturn(this.unitId);
         }
-        this.unitName = tag.getString("UnitName");
+        this.unitName = Nbt.getString(tag, "UnitName");
         this.unitExtra = com.wrights.drone.Swarm.readExtra(tag, "UnitExtra", this.registryAccess());
         if (tag.contains("Portal")) {
-            this.trip.load(tag.getCompound("Portal"));
+            this.trip.load(Nbt.getCompound(tag, "Portal"));
             syncStage();
         }
         if (tag.contains("Carried")) {
-            setCarried(ItemStack.parseOptional(this.registryAccess(), tag.getCompound("Carried")));
+            setCarried(Stacks.parseOptional(this.registryAccess(), Nbt.getCompound(tag, "Carried")));
         }
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
-        jobId().ifPresent(id -> tag.putUUID("JobId", id));
+        jobId().ifPresent(id -> Nbt.putUUID(tag, "JobId", id));
         com.wrights.drone.Loadout.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, parts()).result().ifPresent(parts -> tag.put("Parts", parts));
         tag.putBoolean("Returning", returning());
         if (this.ownerId != null) {
-            tag.putUUID("Owner", this.ownerId);
+            Nbt.putUUID(tag, "Owner", this.ownerId);
         }
         if (this.homePort != null) {
-            tag.put("HomePort", NbtUtils.writeBlockPos(this.homePort));
+            tag.put("HomePort", Nbt.writeBlockPos(this.homePort));
         }
         if (this.worksFor != null) {
-            tag.putUUID("WorksFor", this.worksFor);
+            Nbt.putUUID(tag, "WorksFor", this.worksFor);
         }
         if (this.cruises) {
             tag.putBoolean("Cruises", true);
@@ -1709,7 +1711,7 @@ public class DroneEntity extends Entity {
             tag.putBoolean("Stranded", true);
         }
         if (this.unitId != null) {
-            tag.putUUID("UnitId", this.unitId);
+            Nbt.putUUID(tag, "UnitId", this.unitId);
         }
         if (this.unitName != null && !this.unitName.isBlank()) {
             tag.putString("UnitName", this.unitName);
@@ -1720,7 +1722,7 @@ public class DroneEntity extends Entity {
             tag.put("Portal", portal);
         }
         if (!carried().isEmpty()) {
-            tag.put("Carried", carried().save(this.registryAccess()));
+            tag.put("Carried", Stacks.save(carried(), this.registryAccess()));
         }
     }
 

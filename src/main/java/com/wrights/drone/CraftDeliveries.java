@@ -21,6 +21,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.PersonalWrightportItem;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.util.Messages;
 
 /** The hangar that is being edited, and putting wrights in one from afar. Also tells a player what their network will make. */
@@ -76,7 +78,7 @@ public final class CraftDeliveries {
 
     @Nullable
     private static WrightportBlockEntity portAt(ServerPlayer player, Hangar hangar) {
-        ServerLevel level = player.getServer().getLevel(hangar.dimension);
+        ServerLevel level = player.level().getServer().getLevel(hangar.dimension);
         return level != null && level.isLoaded(hangar.pos) && level.getBlockEntity(hangar.pos) instanceof WrightportBlockEntity port
                 && java.util.Objects.equals(hangar.owner, port.owner()) ? port : null;
     }
@@ -97,7 +99,7 @@ public final class CraftDeliveries {
             WrightportBlockEntity port = portAt(player, hangar);
             if (port != null) {
                 port.setSwarm(swarm);
-                PlacedPortManage.swarm(player, hangar.dimension.location().toString(), hangar.pos);
+                PlacedPortManage.swarm(player, Ids.of(hangar.dimension).toString(), hangar.pos);
             }
         } else {
             WrightportPlaces.write(player, hangar.kind, hangar.index, swarm);
@@ -110,7 +112,7 @@ public final class CraftDeliveries {
         if (portRoom <= 0) {
             return 0;
         }
-        int capRoom = WrightLedger.room(player.serverLevel().getServer(), owner);
+        int capRoom = WrightLedger.room(Players.level(player).getServer(), owner);
         if (capRoom <= 0) {
             return 0;
         }

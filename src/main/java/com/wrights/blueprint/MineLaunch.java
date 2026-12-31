@@ -15,6 +15,8 @@ import com.wrights.item.ControllerItem;
 import com.wrights.job.BuildJob;
 import com.wrights.job.JobManager;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
@@ -97,7 +99,7 @@ public final class MineLaunch {
             Messages.actionBar(player, "message.wrights.place_out_of_range");
             return;
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         if (dig && digBacklog(player) >= DIG_BACKLOG) {
             // Walking faster than the wrights dig. The client asks again, so the tunnel catches up on its own.
             return;
@@ -159,7 +161,7 @@ public final class MineLaunch {
             Messages.actionBar(player, "message.wrights.mine_too_big", cap);
             return;
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         int[] box = MineBoxes.bounds(columns);
         List<Claim> claims = claims(player, level, box);
         List<BlockPos> cells = new ArrayList<>();
@@ -201,7 +203,7 @@ public final class MineLaunch {
                 || OreScan.look(player) == null && Research.refuse(player, ResearchNode.ORE_PING)) {
             return;
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         List<BlockPos> marks = OreScan.live(player, level);
         if (marks.isEmpty()) {
             Messages.actionBar(player, "message.wrights.ores_no_scan");
@@ -321,7 +323,7 @@ public final class MineLaunch {
         if (player == null || !ControllerItem.isCarried(player)) {
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         int stopped = 0;
         for (BuildJob job : new ArrayList<>(library.jobsFor(player.getUUID()))) {
             if (!job.finished() && oresTitle(job.blueprintName())) {
@@ -407,7 +409,7 @@ public final class MineLaunch {
                 entries,
                 min,
                 max,
-                level.dimension().location().toString(),
+                Ids.of(level.dimension()).toString(),
                 0,
                 0,
                 0,
@@ -418,7 +420,7 @@ public final class MineLaunch {
     /** Unfinished Dig with me stretches this player already has waiting or running. */
     private static int digBacklog(ServerPlayer player) {
         int count = 0;
-        for (BuildJob job : SchematicLibrary.get(player.getServer()).jobsFor(player.getUUID())) {
+        for (BuildJob job : SchematicLibrary.get(player.level().getServer()).jobsFor(player.getUUID())) {
             if (!job.finished() && job.mining() && digTitle(job.blueprintName())) {
                 count++;
             }
@@ -428,7 +430,7 @@ public final class MineLaunch {
 
     /** This player's unfinished mining jobs that reach into the box, so a block is never handed out twice. */
     private static List<Claim> claims(ServerPlayer player, ServerLevel level, int[] box) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         List<Claim> claims = new ArrayList<>();
         for (BuildJob job : library.jobsFor(player.getUUID())) {
             // What waits for a better wright is for whoever comes first, also to void.

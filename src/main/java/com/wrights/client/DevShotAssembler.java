@@ -11,6 +11,7 @@ import com.wrights.drone.PartSlot;
 import com.wrights.drone.Swarm;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 
 import net.minecraft.client.Minecraft;
@@ -62,7 +63,7 @@ final class DevShotAssembler {
     }
 
     private static com.wrights.block.BasicAssemblerBlockEntity makes(ServerPlayer player, BlockPos at, net.minecraft.world.item.Item item, int sets) {
-        var level = player.serverLevel();
+        var level = Players.level(player);
         level.removeBlockEntity(at);
         level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(at, ModBlocks.BASIC_ASSEMBLER.get().defaultBlockState());
@@ -126,7 +127,7 @@ final class DevShotAssembler {
             order(3);
             DevShots.burst(60, 8, shot -> {
                 if (shot == 40) {
-                    DevShots.server((player, pos) -> stock((AdvancedAssemblerBlockEntity) player.serverLevel().getBlockEntity(at(player)), PartSlot.CORE, 3, 1));
+                    DevShots.server((player, pos) -> stock((AdvancedAssemblerBlockEntity) Players.level(player).getBlockEntity(at(player)), PartSlot.CORE, 3, 1));
                 }
             });
         }));
@@ -155,8 +156,8 @@ final class DevShotAssembler {
         }));
         steps.put("wright_port", new Step((player, pos) -> build(player, at(player), 3, true, 6000L), NOTHING, () -> {
             DevShots.server((player, pos) -> {
-                if (player.serverLevel().getBlockEntity(at(player)) instanceof AdvancedAssemblerBlockEntity bench) {
-                    var home = com.wrights.drone.CraftDeliveries.Hangar.placed(player.getUUID(), player.serverLevel().dimension(), at(player).offset(-2, 0, 0));
+                if (Players.level(player).getBlockEntity(at(player)) instanceof AdvancedAssemblerBlockEntity bench) {
+                    var home = com.wrights.drone.CraftDeliveries.Hangar.placed(player.getUUID(), Players.level(player).dimension(), at(player).offset(-2, 0, 0));
                     bench.add(new com.wrights.drone.AssemblyQueue.Order(java.util.UUID.randomUUID(), bench.wrights().extractItem(0, 1, false), home, 3));
                 }
             });
@@ -177,15 +178,15 @@ final class DevShotAssembler {
         steps.put("make_run", new Step((player, pos) -> {
             var at = at(player);
             for (BlockPos floor : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, -1, 3))) {
-                player.serverLevel().setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
+                Players.level(player).setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
             }
             DevShotSteps.research(player, true, ResearchNode.values());
             makes(player, at, PartSlot.ROTOR.item(3), 1);
-            player.serverLevel().setDayTime(6000L);
+            Players.level(player).setDayTime(6000L);
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-            player.teleportTo(player.serverLevel(), at.getX() + 0.85D, at.getY(), at.getZ() + 1.6D, 168.0F, 40.0F);
+            player.teleportTo(Players.level(player), at.getX() + 0.85D, at.getY(), at.getZ() + 1.6D, 168.0F, 40.0F);
         }, NOTHING, () -> {
-            DevShots.server((player, pos) -> ((com.wrights.block.BasicAssemblerBlockEntity) player.serverLevel().getBlockEntity(at(player))).make(player));
+            DevShots.server((player, pos) -> ((com.wrights.block.BasicAssemblerBlockEntity) Players.level(player).getBlockEntity(at(player))).make(player));
             DevShots.burst(20, 6);
         }));
         for (int i = 0; i < COMPONENTS.size(); i++) {
@@ -193,7 +194,7 @@ final class DevShotAssembler {
             steps.put("component_menu_" + index, componentMenu(index, (player, at) -> supply(at, 64)));
             steps.put("component_run_" + index, new Step((player, pos) -> supply(build(player, at(player), 1, false, 6000L), 64), NOTHING, () -> {
                 DevShots.server((player, pos) -> {
-                    if (player.serverLevel().getBlockEntity(at(player)) instanceof AdvancedAssemblerBlockEntity bench) {
+                    if (Players.level(player).getBlockEntity(at(player)) instanceof AdvancedAssemblerBlockEntity bench) {
                         bench.order(recipe(player.level(), COMPONENTS.get(index).get()), 1);
                     }
                 });
@@ -345,7 +346,7 @@ final class DevShotAssembler {
                 var bench = build(player, at(player).offset(i % 5 * 2 - 4, 0, -i / 5 * 2), 1 + i % 5, i > 4, 6000L);
                 bench.order(1 + i % 5, 1);
             }
-            player.teleportTo(player.serverLevel(), at(player).getX() + 0.5D, at(player).getY() + 1, at(player).getZ() + 4.5D, 180.0F, 30.0F);
+            player.teleportTo(Players.level(player), at(player).getX() + 0.5D, at(player).getY() + 1, at(player).getZ() + 4.5D, 180.0F, 30.0F);
         }, NOTHING, () -> DevShots.burst(6, 20)));
         for (boolean unlocked : new boolean[] {false, true}) {
             String end = unlocked ? "_open" : "_locked";
@@ -387,9 +388,9 @@ final class DevShotAssembler {
             // Away from the networks and assemblers of the other pictures.
             BlockPos pos = beside(player);
             for (BlockPos floor : BlockPos.betweenClosed(pos.offset(-5, -1, -4), pos.offset(4, -1, 5))) {
-                player.serverLevel().setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
+                Players.level(player).setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
             }
-            player.teleportTo(player.serverLevel(), pos.getX() + 0.5D, pos.getY(), pos.getZ() - 1.5D, 0.0F, 30.0F);
+            player.teleportTo(Players.level(player), pos.getX() + 0.5D, pos.getY(), pos.getZ() - 1.5D, 0.0F, 30.0F);
             place(player, pos, 3, false, 6000L, Direction.NORTH);
             network(player, pos, 3);
         }, NOTHING, NOTHING));
@@ -400,7 +401,7 @@ final class DevShotAssembler {
             build(player, at(player), 4, false, 6000L);
             network(player, at(player), 4);
         }, () -> DevShots.server((player, pos) -> fill(player, at(player), 4, PartSlot.values().length, 4)), () -> {
-            DevShots.server((player, pos) -> ((AdvancedAssemblerBlockEntity) player.serverLevel().getBlockEntity(at(player))).order(4, 1));
+            DevShots.server((player, pos) -> ((AdvancedAssemblerBlockEntity) Players.level(player).getBlockEntity(at(player))).order(4, 1));
             DevShots.burst(40, 4);
         }));
         // Someone else's: it can be looked at, but not used.
@@ -408,16 +409,16 @@ final class DevShotAssembler {
         // An access point that touches no network, in the assembler's screen and when the controller is put in it.
         java.util.function.BiConsumer<ServerPlayer, AdvancedAssemblerBlockEntity> alone = (player, bench) -> {
             BlockPos point = bench.getBlockPos().offset(-2, 0, 1);
-            com.wrights.job.WrightsGameTestsAe2Network.accessPoint(player.serverLevel(), point);
-            com.wrights.storage.DigitalBinder.bindLinked(player, net.minecraft.core.GlobalPos.of(player.serverLevel().dimension(), point));
+            com.wrights.job.WrightsGameTestsAe2Network.accessPoint(Players.level(player), point);
+            com.wrights.storage.DigitalBinder.bindLinked(player, net.minecraft.core.GlobalPos.of(Players.level(player).dimension(), point));
             bench.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(PartSlot.CORE, 3), ItemStack.EMPTY);
         };
         steps.put("advanced_menu_unwired", menu(3, false, alone));
         steps.put("bind_unwired", new Step((player, pos) -> build(player, at(player), 3, false, 6000L), NOTHING,
-                () -> DevShots.server((player, pos) -> alone.accept(player, (AdvancedAssemblerBlockEntity) player.serverLevel().getBlockEntity(at(player))))));
+                () -> DevShots.server((player, pos) -> alone.accept(player, (AdvancedAssemblerBlockEntity) Players.level(player).getBlockEntity(at(player))))));
         steps.put("advanced_menu_unpowered", menu(3, false, (player, bench) -> {
             network(player, bench.getBlockPos(), 3);
-            player.serverLevel().setBlockAndUpdate(bench.getBlockPos().offset(-3, 0, 4), Blocks.AIR.defaultBlockState());
+            Players.level(player).setBlockAndUpdate(bench.getBlockPos().offset(-3, 0, 4), Blocks.AIR.defaultBlockState());
         }));
         // The storage page of the menu with that access point.
         steps.put("info_unwired", new Step((player, pos) -> {
@@ -447,7 +448,7 @@ final class DevShotAssembler {
                 bench.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(part, 1), new ItemStack(part.item(1), 4 * part.perWright()));
             }
             DevShotSteps.hangar(player, pos);
-            ((com.wrights.block.WrightportBlockEntity) player.serverLevel().getBlockEntity(pos)).setSwarm(Swarm.EMPTY.addUnit(new Loadout(2, 2, 2, 2), "Berta"));
+            ((com.wrights.block.WrightportBlockEntity) Players.level(player).getBlockEntity(pos)).setSwarm(Swarm.EMPTY.addUnit(new Loadout(2, 2, 2, 2), "Berta"));
             DevShotSteps.research(player, true, ResearchNode.values());
         }, DevShots::use, () -> {
             if (DevShotPlay.area("send") != null) {
@@ -470,10 +471,10 @@ final class DevShotAssembler {
             steps.put(personal ? "upgrade_personal" : "upgrade_hangar", new Step((player, pos) -> {
                 fill(player, beside(player), 3, PartSlot.CHASSIS.ordinal(), 1);
                 // The port takes the place in front of the player, so the only assembler goes to one side, with an empty stock.
-                for (var place : com.wrights.drone.AssemblerPlaces.get(player.getServer()).of(player.getUUID())) {
-                    player.serverLevel().removeBlockEntity(place.pos());
-                    player.serverLevel().setBlockAndUpdate(place.pos(), Blocks.AIR.defaultBlockState());
-                    com.wrights.drone.AssemblerPlaces.get(player.getServer()).forget(place);
+                for (var place : com.wrights.drone.AssemblerPlaces.get(player.level().getServer()).of(player.getUUID())) {
+                    Players.level(player).removeBlockEntity(place.pos());
+                    Players.level(player).setBlockAndUpdate(place.pos(), Blocks.AIR.defaultBlockState());
+                    com.wrights.drone.AssemblerPlaces.get(player.level().getServer()).forget(place);
                 }
                 var stock = place(player, beside(player).east(3), 3, false, 6000L, Direction.NORTH).stock();
                 for (int slot = 0; slot < stock.getSlots(); slot++) {
@@ -485,7 +486,7 @@ final class DevShotAssembler {
                     Swarm.write(player.getMainHandItem(), crew);
                 } else {
                     DevShotSteps.hangar(player, pos);
-                    ((com.wrights.block.WrightportBlockEntity) player.serverLevel().getBlockEntity(pos)).setSwarm(crew);
+                    ((com.wrights.block.WrightportBlockEntity) Players.level(player).getBlockEntity(pos)).setSwarm(crew);
                 }
                 DevShotSteps.research(player, true, ResearchNode.values());
             }, personal ? DevShotSteps::openPersonal : DevShots::use, () -> {
@@ -500,7 +501,7 @@ final class DevShotAssembler {
         // From a port in view to the assembler and back.
         steps.put("send_round", new Step((player, pos) -> {
             BlockPos at = at(player);
-            var level = player.serverLevel();
+            var level = Players.level(player);
             // Only one assembler may be left, or the wright goes to another.
             for (BlockPos each : BlockPos.betweenClosed(at.offset(-12, -2, -12), at.offset(12, 4, 12))) {
                 if (level.getBlockEntity(each) instanceof AdvancedAssemblerBlockEntity) {
@@ -518,13 +519,13 @@ final class DevShotAssembler {
             }
             player.teleportTo(level, at.getX() - 0.5D, at.getY(), at.getZ() + 2.6D, 180.0F, 30.0F);
         }, () -> DevShots.server((player, pos) -> com.wrights.drone.AssemblyTransfers.sendBay(player,
-                com.wrights.drone.CraftDeliveries.Hangar.placed(player.getUUID(), player.serverLevel().dimension(), at(player).offset(-2, 0, 0)), 0)),
+                com.wrights.drone.CraftDeliveries.Hangar.placed(player.getUUID(), Players.level(player).dimension(), at(player).offset(-2, 0, 0)), 0)),
                 () -> DevShots.burst(50, 4)));
     }
 
     private static void order(int tier) {
         DevShots.server((player, pos) -> {
-            if (player.serverLevel().getBlockEntity(at(player)) instanceof AdvancedAssemblerBlockEntity bench) {
+            if (Players.level(player).getBlockEntity(at(player)) instanceof AdvancedAssemblerBlockEntity bench) {
                 bench.order(tier, 1);
             }
         });
@@ -601,7 +602,7 @@ final class DevShotAssembler {
     private static Step linked(@org.jetbrains.annotations.Nullable java.util.function.Function<AdvancedAssemblerBlockEntity, com.wrights.storage.DigitalLink> to) {
         return pointed(menu(5, false, (player, at) -> {
             var link = to == null ? com.wrights.storage.DigitalLink.NONE : to.apply(at);
-            com.wrights.schematic.SchematicLibrary.get(player.getServer()).setDigital(player.getUUID(), link);
+            com.wrights.schematic.SchematicLibrary.get(player.level().getServer()).setDigital(player.getUUID(), link);
             com.wrights.blueprint.BlueprintSessions.get(player).setDigitalLink(link);
             stock(at, PartSlot.ROTOR, 5, 1);
         }), AdvancedAssemblerScreen::digital);
@@ -657,16 +658,16 @@ final class DevShotAssembler {
 
     private static com.wrights.storage.DigitalLink link(ServerPlayer player, BlockPos assembler) {
         return new com.wrights.storage.DigitalLink(com.wrights.storage.DigitalLink.Kind.AE2,
-                net.minecraft.core.GlobalPos.of(player.serverLevel().dimension(), assembler.offset(-3, 0, 3)));
+                net.minecraft.core.GlobalPos.of(Players.level(player).dimension(), assembler.offset(-3, 0, 3)));
     }
 
     /** Links the player to a new AE2 network that makes rotors of that tier, and empties the assembler's stock. */
     private static void network(ServerPlayer player, BlockPos assembler, int tier) {
-        com.wrights.job.WrightsGameTestsAe2Network.build(player.serverLevel(), assembler.offset(-3, 0, 3), new ItemStack(net.minecraft.world.item.Items.STONE),
+        com.wrights.job.WrightsGameTestsAe2Network.build(Players.level(player), assembler.offset(-3, 0, 3), new ItemStack(net.minecraft.world.item.Items.STONE),
                 new ItemStack(PartSlot.ROTOR.item(tier)));
-        com.wrights.schematic.SchematicLibrary.get(player.getServer()).setDigital(player.getUUID(), link(player, assembler));
+        com.wrights.schematic.SchematicLibrary.get(player.level().getServer()).setDigital(player.getUUID(), link(player, assembler));
         com.wrights.blueprint.BlueprintSessions.get(player).setDigitalLink(link(player, assembler));
-        var stock = ((AdvancedAssemblerBlockEntity) player.serverLevel().getBlockEntity(assembler)).stock();
+        var stock = ((AdvancedAssemblerBlockEntity) Players.level(player).getBlockEntity(assembler)).stock();
         for (int slot = 0; slot < stock.getSlots(); slot++) {
             stock.setStackInSlot(slot, ItemStack.EMPTY);
         }
@@ -674,13 +675,13 @@ final class DevShotAssembler {
 
     private static void fill(ServerPlayer player, BlockPos assembler, int tier, int none, int rotors) {
         for (PartSlot part : PartSlot.values()) {
-            com.wrights.storage.DigitalNetworks.extract(player, player.serverLevel(), link(player, assembler), part.item(tier), 10_000);
+            com.wrights.storage.DigitalNetworks.extract(player, Players.level(player), link(player, assembler), part.item(tier), 10_000);
             if (part.ordinal() != none) {
-                com.wrights.storage.DigitalNetworks.insert(player, player.serverLevel(), link(player, assembler),
+                com.wrights.storage.DigitalNetworks.insert(player, Players.level(player), link(player, assembler),
                         new ItemStack(part.item(tier), part == PartSlot.ROTOR ? rotors : 2));
             }
         }
-        com.wrights.storage.DigitalNetworks.insert(player, player.serverLevel(), link(player, assembler), new ItemStack(net.minecraft.world.item.Items.STONE, 64));
+        com.wrights.storage.DigitalNetworks.insert(player, Players.level(player), link(player, assembler), new ItemStack(net.minecraft.world.item.Items.STONE, 64));
     }
 
     /** Where the assembler of ae2_network stands. */
@@ -689,30 +690,30 @@ final class DevShotAssembler {
     }
 
     private static BlockPos at(ServerPlayer player) {
-        return player.serverLevel().getSharedSpawnPos().offset(-24, 0, 12).atY(262);
+        return Players.level(player).getSharedSpawnPos().offset(-24, 0, 12).atY(262);
     }
 
     /** An Advanced Assembler with full power, every part and the wright that tier begins with, the player in front of it. */
     private static AdvancedAssemblerBlockEntity build(ServerPlayer player, BlockPos at, int tier, boolean hyper, long time) {
         for (BlockPos floor : BlockPos.betweenClosed(at.offset(-3, -1, -2), at.offset(2, -1, 5))) {
-            player.serverLevel().setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
+            Players.level(player).setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
         }
         var bench = place(player, at, tier, hyper, time, Direction.SOUTH);
-        player.teleportTo(player.serverLevel(), at.getX() + 0.85D, at.getY(), at.getZ() + 1.9D, 168.0F, 32.0F);
+        player.teleportTo(Players.level(player), at.getX() + 0.85D, at.getY(), at.getZ() + 1.9D, 168.0F, 32.0F);
         return bench;
     }
 
     /** Takes away the player's assemblers from earlier pictures, with the wrights in them. */
     static void forget(ServerPlayer player) {
-        for (var place : com.wrights.drone.AssemblerPlaces.get(player.getServer()).of(player.getUUID())) {
-            player.serverLevel().removeBlockEntity(place.pos());
-            player.serverLevel().setBlockAndUpdate(place.pos(), Blocks.AIR.defaultBlockState());
-            com.wrights.drone.AssemblerPlaces.get(player.getServer()).forget(place);
+        for (var place : com.wrights.drone.AssemblerPlaces.get(player.level().getServer()).of(player.getUUID())) {
+            Players.level(player).removeBlockEntity(place.pos());
+            Players.level(player).setBlockAndUpdate(place.pos(), Blocks.AIR.defaultBlockState());
+            com.wrights.drone.AssemblerPlaces.get(player.level().getServer()).forget(place);
         }
     }
 
     static AdvancedAssemblerBlockEntity place(ServerPlayer player, BlockPos at, int tier, boolean hyper, long time, Direction facing) {
-        var level = player.serverLevel();
+        var level = Players.level(player);
         player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
         ResearchNode[] nodes = java.util.Arrays.stream(ResearchNode.values()).filter(node -> hyper || node != ResearchNode.ASSEMBLER_HYPER).toArray(ResearchNode[]::new);
         DevShotSteps.research(player, true, nodes);

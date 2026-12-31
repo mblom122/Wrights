@@ -1,5 +1,6 @@
 package com.wrights.compat.create;
 
+import com.wrights.platform.Nbt;
 import java.util.function.Consumer;
 
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -23,7 +24,7 @@ public final class CopycatExtras {
         if (state == null || nbt == null || nbt.isEmpty() || out == null) {
             return;
         }
-        if (!nbt.contains("Material", Tag.TAG_COMPOUND) && !nbt.contains("material", Tag.TAG_COMPOUND)) {
+        if (!Nbt.contains(nbt, "Material", Tag.TAG_COMPOUND) && !Nbt.contains(nbt, "material", Tag.TAG_COMPOUND)) {
             return;
         }
         ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
@@ -35,9 +36,9 @@ public final class CopycatExtras {
             out.accept(fromStack);
             return;
         }
-        CompoundTag materialTag = nbt.contains("Material", Tag.TAG_COMPOUND)
-                ? nbt.getCompound("Material")
-                : nbt.getCompound("material");
+        CompoundTag materialTag = Nbt.contains(nbt, "Material", Tag.TAG_COMPOUND)
+                ? Nbt.getCompound(nbt, "Material")
+                : Nbt.getCompound(nbt, "material");
         BlockState material = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), materialTag);
         if (material == null || material.isAir() || isCopycatBase(material)) {
             return;
@@ -64,14 +65,14 @@ public final class CopycatExtras {
     }
 
     private static Item itemFromConsumed(CompoundTag nbt) {
-        if (!nbt.contains("Item", Tag.TAG_COMPOUND) && !nbt.contains("item", Tag.TAG_COMPOUND)) {
+        if (!Nbt.contains(nbt, "Item", Tag.TAG_COMPOUND) && !Nbt.contains(nbt, "item", Tag.TAG_COMPOUND)) {
             return null;
         }
-        CompoundTag itemTag = nbt.contains("Item", Tag.TAG_COMPOUND) ? nbt.getCompound("Item") : nbt.getCompound("item");
-        if (itemTag.isEmpty() || !itemTag.contains("id", Tag.TAG_STRING)) {
+        CompoundTag itemTag = Nbt.contains(nbt, "Item", Tag.TAG_COMPOUND) ? Nbt.getCompound(nbt, "Item") : Nbt.getCompound(nbt, "item");
+        if (itemTag.isEmpty() || !Nbt.contains(itemTag, "id", Tag.TAG_STRING)) {
             return null;
         }
-        ResourceLocation id = ResourceLocation.tryParse(itemTag.getString("id"));
+        ResourceLocation id = ResourceLocation.tryParse(Nbt.getString(itemTag, "id"));
         if (id == null) {
             return null;
         }

@@ -27,6 +27,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.block.ModBlockEntities;
 import com.wrights.item.PortItems;
 import com.wrights.menu.CoalGeneratorMenu;
+import com.wrights.platform.Nbt;
 
 /** A Coal Generator: one fuel slot, the fuel that burns now, a slot to charge an item in, what it holds, and the player whose research it burns with. */
 public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvider, PowerSource {
@@ -207,7 +208,7 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         if (owner != null) {
-            tag.putUUID(OWNER, owner);
+            Nbt.putUUID(tag, OWNER, owner);
         }
         tag.putInt(ENERGY, buffer.getEnergyStored());
         tag.put(FUEL, fuel.serializeNBT(registries));
@@ -219,13 +220,13 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        owner = tag.hasUUID(OWNER) ? tag.getUUID(OWNER) : null;
-        buffer.set(tag.getInt(ENERGY));
+        owner = Nbt.hasUUID(tag, OWNER) ? Nbt.getUUID(tag, OWNER) : null;
+        buffer.set(Nbt.getInt(tag, ENERGY));
         if (tag.contains(FUEL)) {
-            fuel.deserializeNBT(registries, tag.getCompound(FUEL));
+            fuel.deserializeNBT(registries, Nbt.getCompound(tag, FUEL));
         }
-        burnLeft = Math.max(0, tag.getInt(BURN_LEFT));
-        burnTotal = Math.max(burnLeft, tag.getInt(BURN_TOTAL));
+        burnLeft = Math.max(0, Nbt.getInt(tag, BURN_LEFT));
+        burnTotal = Math.max(burnLeft, Nbt.getInt(tag, BURN_TOTAL));
         charging.load(tag, ChargeSlot.KEY, registries);
         level = -1;
     }

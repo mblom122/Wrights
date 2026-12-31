@@ -31,6 +31,7 @@ import com.wrights.entity.DroneEntity;
 import com.wrights.entity.ModEntities;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.network.CarryPayloads;
+import com.wrights.platform.Players;
 import com.wrights.sound.ModSounds;
 import com.wrights.sound.WrightSounds;
 import com.wrights.util.Messages;
@@ -103,7 +104,7 @@ public final class CarryFollow {
     }
 
     public static void tick(ServerPlayer player) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         CarryLedger ledger = CarryLedger.get(server);
         CarryEntry entry = ledger.of(player.getUUID()).orElse(null);
         tellHeld(player, entry);
@@ -189,7 +190,7 @@ public final class CarryFollow {
     }
 
     private static void appear(ServerPlayer player, Shown shown, CarryEntry entry, Swarm.Unit unit, Vec3 at) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         DroneEntity drone = new DroneEntity(ModEntities.DRONE.get(), level);
         drone.setParts(unit.parts());
         drone.carry(player.getUUID(), unit.id(), CarryLook.of(entry, level.registryAccess()));
@@ -310,7 +311,7 @@ public final class CarryFollow {
     /** False for one that was left behind, which then goes away by itself. */
     public static boolean keeps(DroneEntity drone) {
         Shown shown = drone.ownerId() == null ? null : SHOWN.get(drone.ownerId());
-        return shown != null && shown.drone == drone && drone.getServer().getTickCount() - shown.seen <= GONE;
+        return shown != null && shown.drone == drone && drone.level().getServer().getTickCount() - shown.seen <= GONE;
     }
 
     /** Takes the wright away. The block stays in the list. */

@@ -23,6 +23,7 @@ import com.wrights.drone.WrightHomes;
 import com.wrights.drone.Swarm;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.ControllerItem;
+import com.wrights.platform.Ids;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.Messages;
@@ -43,7 +44,7 @@ public final class CrewRoster {
                 }
                 continue;
             }
-            ServerLevel jobLevel = player.getServer().getLevel(job.dimension());
+            ServerLevel jobLevel = player.level().getServer().getLevel(job.dimension());
             List<UUID> current = new ArrayList<>();
             List<UUID> crew = job.crewUnits();
             for (int i = 0; i < crew.size(); i++) {
@@ -182,7 +183,7 @@ public final class CrewRoster {
             }
         }
         if (flying) {
-            DroneFleet.discardDrone(player.getServer(), job);
+            DroneFleet.discardDrone(player.level().getServer(), job);
             changed = true;
         }
         if (!job.crewUnits().isEmpty()) {
@@ -223,7 +224,7 @@ public final class CrewRoster {
             Messages.actionBar(player, "message.wrights.need_controller_carried");
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         bindCrewIds(player, library);
         BuildJob job = library.job(id).orElse(null);
         if (job == null || !job.owner().equals(player.getUUID()) || !usesDrones(job) || job.finished()) {
@@ -269,7 +270,7 @@ public final class CrewRoster {
             Messages.actionBar(player, "message.wrights.need_controller_carried");
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         bindCrewIds(player, library);
         BuildJob job = library.job(id).orElse(null);
         if (job == null || !job.owner().equals(player.getUUID()) || !usesDrones(job)) {
@@ -329,7 +330,7 @@ public final class CrewRoster {
             Messages.actionBar(player, "message.wrights.need_controller_carried");
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         bindCrewIds(player, library);
         boolean free = targetId == null || (targetId.getMostSignificantBits() == 0L && targetId.getLeastSignificantBits() == 0L);
         BuildJob target = null;
@@ -405,7 +406,7 @@ public final class CrewRoster {
 
     static void placeCrew(ServerPlayer player, SchematicLibrary library, BuildJob job, List<UUID> ids) {
         if (ids.isEmpty()) {
-            DroneFleet.sendHome(player.getServer(), player, job);
+            DroneFleet.sendHome(player.level().getServer(), player, job);
             job.setCrewQuota(0);
             job.clearAssigned();
             // The player took the last one off it, so it does not call another.
@@ -520,10 +521,10 @@ public final class CrewRoster {
 
     /** Whether it is out looking for ore, carrying between chests or on its way from a far port. No job takes it from that, but the player may by hand. */
     static boolean atOtherWork(ServerPlayer player, UUID unitId) {
-        return com.wrights.ore.SurveyFleet.out(player.getServer(), unitId)
-                || com.wrights.logistics.Reservation.flying(com.wrights.logistics.StorageLedger.get(player.getServer()).trips(), unitId)
-                || com.wrights.tidy.TidyFleet.out(player.getServer(), unitId)
-                || FarWrights.travels(player.getServer(), unitId);
+        return com.wrights.ore.SurveyFleet.out(player.level().getServer(), unitId)
+                || com.wrights.logistics.Reservation.flying(com.wrights.logistics.StorageLedger.get(player.level().getServer()).trips(), unitId)
+                || com.wrights.tidy.TidyFleet.out(player.level().getServer(), unitId)
+                || FarWrights.travels(player.level().getServer(), unitId);
     }
 
     /**
@@ -531,15 +532,15 @@ public final class CrewRoster {
      * home instead of on to the next, so that a long survey does not keep it from a job.
      */
     public static boolean wanted(@org.jetbrains.annotations.Nullable ServerPlayer player, UUID unitId, @org.jetbrains.annotations.Nullable BlockPos home) {
-        if (player == null || player.getServer() == null || JobManager.instant(player)) {
+        if (player == null || player.level().getServer() == null || JobManager.instant(player)) {
             return false;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         for (BuildJob job : library.jobsFor(player.getUUID())) {
             if (!usesDrones(job) || !job.queued() || job.paused() || job.resting() || job.undoing() || holdsWrights(job) || job.crewQuota() <= 0) {
                 continue;
             }
-            ServerLevel level = player.getServer().getLevel(job.dimension());
+            ServerLevel level = player.level().getServer().getLevel(job.dimension());
             if (level != null && !HardWait.rests(level, job) && !atWorkingCap(player, library, job) && !JobManager.areaBlocksStart(library, job)
                     && !handOver(player, library, job, List.of(unitId), java.util.Collections.singletonList(home), owedFor(library, level, job), job.crewQuota()).isEmpty()) {
                 return true;
@@ -550,12 +551,12 @@ public final class CrewRoster {
 
     /** At home with nothing to do. The player may be looking at the port it sits in. */
     public static boolean free(ServerPlayer player, UUID unitId) {
-        return !claimedByOther(player, SchematicLibrary.get(player.getServer()), null, unitId);
+        return !claimedByOther(player, SchematicLibrary.get(player.level().getServer()), null, unitId);
     }
 
     /** At home with nothing to do and nobody working on it. */
     public static boolean idle(ServerPlayer player, UUID unitId) {
-        return !claimedByOther(player, SchematicLibrary.get(player.getServer()), null, unitId) && !com.wrights.drone.ManageLock.blocks(player, unitId);
+        return !claimedByOther(player, SchematicLibrary.get(player.level().getServer()), null, unitId) && !com.wrights.drone.ManageLock.blocks(player, unitId);
     }
 
     /** True when another unfinished job has this wright on its crew, or it carries a block for its player. */
@@ -575,14 +576,14 @@ public final class CrewRoster {
 
     static boolean unitIsOut(ServerPlayer player, BuildJob job, UUID unitId) {
         int index = job.crewUnits().indexOf(unitId);
-        if (index < 0 || index >= job.hands().size() || player.getServer() == null) {
+        if (index < 0 || index >= job.hands().size() || player.level().getServer() == null) {
             return false;
         }
         UUID entityId = job.hands().get(index).entityId;
         if (entityId == null) {
             return false;
         }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         return level != null && level.getEntity(entityId) instanceof DroneEntity drone && drone.isAlive();
     }
 
@@ -609,18 +610,18 @@ public final class CrewRoster {
     }
 
     static boolean carries(ServerPlayer player, UUID unitId) {
-        return player.getServer() != null && com.wrights.drone.carry.CarryLedger.get(player.getServer()).carries(unitId);
+        return player.level().getServer() != null && com.wrights.drone.carry.CarryLedger.get(player.level().getServer()).carries(unitId);
     }
 
     /** True when this wright has a live flyer on any unfinished job (on site or heading home), whoever the job's owner is, carries a block, or is out to tidy. */
     public static boolean isOutOnJob(ServerPlayer player, UUID unitId) {
-        if (player == null || unitId == null || player.getServer() == null) {
+        if (player == null || unitId == null || player.level().getServer() == null) {
             return false;
         }
-        if (carries(player, unitId) || com.wrights.tidy.TidyFleet.out(player.getServer(), unitId)) {
+        if (carries(player, unitId) || com.wrights.tidy.TidyFleet.out(player.level().getServer(), unitId)) {
             return true;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         for (BuildJob job : library.jobs()) {
             if (!job.finished() && unitIsOut(player, job, unitId)) {
                 return true;
@@ -635,7 +636,7 @@ public final class CrewRoster {
         if (home == null) {
             return WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);
         }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         return level != null && com.wrights.drone.PortMoves.covers(level, player.getUUID(), home, box[0], box[1]);
     }
 
@@ -707,7 +708,7 @@ public final class CrewRoster {
         if (job.paused() || !job.queued() || job.resting()) {
             return;
         }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (level != null && HardWait.rests(level, job)) {
             return;
         }
@@ -751,7 +752,7 @@ public final class CrewRoster {
                 }
                 owed.look();
                 if (owed.idle() && ids.isEmpty()) {
-                    JobManager.finishPaste(player.getServer(), library, player, job);
+                    JobManager.finishPaste(player.level().getServer(), library, player, job);
                     return;
                 }
             }
@@ -793,7 +794,7 @@ public final class CrewRoster {
         boolean enough = !ids.isEmpty() && (ids.size() >= quota || !job.crewFixed() && !someoneCouldHelp(player, library, job, ids));
         if (ids.isEmpty()) {
             if (job.hasCrew() || !job.crewUnits().isEmpty()) {
-                DroneFleet.sendHome(player.getServer(), player, job);
+                DroneFleet.sendHome(player.level().getServer(), player, job);
                 job.clearAssigned();
                 job.setQueued(true);
                 job.setPaused(false);
@@ -856,7 +857,7 @@ public final class CrewRoster {
     }
 
     private static List<WrightHomes.FreeWright> freeUnits(ServerPlayer player, SchematicLibrary library, BuildJob job, com.wrights.crew.CrewChoice choice, int limit) {
-        Predicate<WrightHomes.FreeWright> power = powered(player, job, new CrewHomes(player, player.getServer().getLevel(job.dimension()), job));
+        Predicate<WrightHomes.FreeWright> power = powered(player, job, new CrewHomes(player, player.level().getServer().getLevel(job.dimension()), job));
         return atHome(player, library, job, choice).stream().filter(power).limit(limit).toList();
     }
 
@@ -865,7 +866,7 @@ public final class CrewRoster {
      * has not is as little free as one with a job. Taking back costs nothing.
      */
     private static Predicate<WrightHomes.FreeWright> powered(ServerPlayer player, BuildJob job, CrewHomes homes) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (level == null || JobManager.instant(player)) {
             return unit -> true;
         }
@@ -896,7 +897,7 @@ public final class CrewRoster {
     }
 
     private static List<WrightHomes.FreeWright> atHome(ServerPlayer player, SchematicLibrary library, BuildJob job, com.wrights.crew.CrewChoice choice) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (level == null) {
             return List.of();
         }
@@ -982,7 +983,7 @@ public final class CrewRoster {
 
     /** Which of those that just finished another job fly on to this one. */
     static List<UUID> handOver(ServerPlayer player, SchematicLibrary library, BuildJob next, List<UUID> units, List<BlockPos> homes, Owed owed, int quota) {
-        ServerLevel level = player.getServer().getLevel(next.dimension());
+        ServerLevel level = player.level().getServer().getLevel(next.dimension());
         List<UUID> on = next.crewUnits();
         List<WrightHomes.FreeWright> can = new ArrayList<>();
         CrewHomes ports = new CrewHomes(player, level, next);
@@ -1006,7 +1007,7 @@ public final class CrewRoster {
 
     /** Whether somebody who is away or busy now would make it end sooner. Until then the ones on it are enough. */
     private static boolean someoneCouldHelp(ServerPlayer player, SchematicLibrary library, BuildJob job, List<UUID> on) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         BlockPos[] box = JobManager.jobBox(job);
         com.wrights.crew.CrewChoice choice = choiceFor(player, library, job);
         List<WrightHomes.FreeWright> all = level == null ? List.of() : WrightHomes.freeFor(player, level, box[0], box[1],
@@ -1017,14 +1018,14 @@ public final class CrewRoster {
     /** A free wright joins a job that already runs, when that makes it end sooner. Nobody is sent home for it. */
     static void joinRunning(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         if (job.queued() || job.paused() || job.undoing() || job.crewFixed() || !job.hasCrew() || job.awaitingDrones() || job.waitKind() != BuildJob.WAIT_NONE || JobManager.instant(player)
-                || (player.getServer().getTickCount() + job.id().hashCode()) % JOIN_TICKS != 0) {
+                || (player.level().getServer().getTickCount() + job.id().hashCode()) % JOIN_TICKS != 0) {
             return;
         }
         List<UUID> ids = new ArrayList<>(job.crewUnits());
         if (ids.size() != job.hands().size() || job.crewLimit() > 0 && ids.size() >= job.crewLimit()) {
             return;
         }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         List<WrightHomes.FreeWright> free = freeUnits(player, library, job, Integer.MAX_VALUE).stream().filter(unit -> !ids.contains(unit.unit().id())).toList();
         if (level == null || free.isEmpty() || pick(player, library, job, ids, free, job.crewLimit()).isEmpty()) {
             return;
@@ -1047,10 +1048,10 @@ public final class CrewRoster {
 
     /** When every wright of a job is without power or room, others that may go and have both take over, by the same rule as for a new job. */
     static boolean relieveDry(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        if (job.paused() || (player.getServer().getTickCount() + job.id().hashCode()) % JOIN_TICKS != 0) {
+        if (job.paused() || (player.level().getServer().getTickCount() + job.id().hashCode()) % JOIN_TICKS != 0) {
             return false;
         }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         List<UUID> dry = job.crewUnits();
         Owed owed = owedFor(library, level, job);
         CrewHomes homes = new CrewHomes(player, level, job);
@@ -1058,7 +1059,7 @@ public final class CrewRoster {
             return false;
         }
         int quota = Math.max(1, Math.max(job.crewQuota(), dry.size()));
-        DroneFleet.sendHome(player.getServer(), player, job);
+        DroneFleet.sendHome(player.level().getServer(), player, job);
         job.clearAssigned();
         job.setCrewQuota(quota);
         job.clearHold();
@@ -1069,7 +1070,7 @@ public final class CrewRoster {
     /** That some of its wrights went home because their port no longer reaches it. Null when none did, and when the port does again. */
     @org.jetbrains.annotations.Nullable
     static Component cutOff(ServerPlayer player, BuildJob job) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (job.cutOff > 0 && (level == null || !level.isLoaded(job.cutOffPort) || !com.wrights.block.WrightportBlock.isPort(level, job.cutOffPort) || coversJob(player, job, job.cutOffPort))) {
             job.cutOff = 0;
         }
@@ -1110,7 +1111,7 @@ public final class CrewRoster {
      */
     @org.jetbrains.annotations.Nullable
     public static Component note(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (level == null || job.finished() || job.undoing() || job.resting() || !usesDrones(job) || JobManager.instant(player)) {
             return null;
         }
@@ -1134,7 +1135,7 @@ public final class CrewRoster {
         if (gear != null || on.isEmpty() || job.queued() || job.crewFixed() || on.size() < can && someoneCouldHelp(player, library, job, on)) {
             return gear;
         }
-        String first = com.wrights.crew.CrewBook.get(player.getServer()).called(player.getUUID(), on.get(0));
+        String first = com.wrights.crew.CrewBook.get(player.level().getServer()).called(player.getUUID(), on.get(0));
         return first.isEmpty() ? null : com.wrights.crew.CrewNeed.enough(Component.literal(first), on.size(), can);
     }
 
@@ -1163,7 +1164,7 @@ public final class CrewRoster {
     /** What to tell when none of the wrights that may go, free or not, gets anything out of a single block of it. Else null. */
     @org.jetbrains.annotations.Nullable
     static Component nobodyCan(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         HardBlocks blocks = level == null || JobManager.instant(player) ? null : hardBlocks(library, job);
         if (blocks == null || blocks.left(WrightTier.SCOUT) == 0) {
             return null;
@@ -1190,7 +1191,7 @@ public final class CrewRoster {
     /** What it needs in the digging slot, when not everyone near has that. */
     @org.jetbrains.annotations.Nullable
     static Component gear(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         return level == null ? null : gear(player, library, job, mayGo(player, library, job, level));
     }
 
@@ -1220,12 +1221,12 @@ public final class CrewRoster {
 
     /** Those the player wants on it, but that are set to other work. One picked by name for this very job goes on it all the same. */
     static Set<UUID> setToOther(ServerPlayer player, SchematicLibrary library, BuildJob job, com.wrights.crew.CrewChoice wish) {
-        Set<UUID> others = com.wrights.crew.CrewBook.get(player.getServer()).setToOther(player.getUUID(), typeOf(library, job));
+        Set<UUID> others = com.wrights.crew.CrewBook.get(player.level().getServer()).setToOther(player.getUUID(), typeOf(library, job));
         if (others.isEmpty()) {
             return others;
         }
         // A standing order picks from its own network by itself.
-        boolean byHand = job.crewChoice() != null && !com.wrights.ore.OreOrders.fills(player.getServer(), job.id());
+        boolean byHand = job.crewChoice() != null && !com.wrights.ore.OreOrders.fills(player.level().getServer(), job.id());
         return others.stream().filter(wright -> wish.allows(wright) && !job.picked().contains(wright) && !(byHand && job.crewChoice().first(wright)))
                 .collect(java.util.stream.Collectors.toSet());
     }
@@ -1242,9 +1243,9 @@ public final class CrewRoster {
         if (!kinds.isEmpty() && !owns(player, wright)) {
             return;
         }
-        com.wrights.crew.CrewBook book = com.wrights.crew.CrewBook.get(player.getServer());
+        com.wrights.crew.CrewBook book = com.wrights.crew.CrewBook.get(player.level().getServer());
         book.work(player.getUUID(), wright, kinds);
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         for (BuildJob job : library.jobsFor(player.getUUID())) {
             // A harvest never ends, so there it is the round it is on.
             if (usesDrones(job) && !job.harvests() && job.crewUnits().contains(wright) && !book.takes(player.getUUID(), wright, typeOf(library, job)) && job.picked().add(wright)) {
@@ -1264,7 +1265,7 @@ public final class CrewRoster {
         if (job.undoing()) {
             return com.wrights.crew.CrewChoice.EVERYONE;
         }
-        return job.crewChoice() != null ? job.crewChoice() : com.wrights.crew.CrewBook.get(player.getServer()).choice(player.getUUID(), typeOf(library, job));
+        return job.crewChoice() != null ? job.crewChoice() : com.wrights.crew.CrewBook.get(player.level().getServer()).choice(player.getUUID(), typeOf(library, job));
     }
 
     /**
@@ -1273,14 +1274,14 @@ public final class CrewRoster {
      * because somebody has to come from a port that sleeps.
      */
     static boolean settleChoice(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        com.wrights.crew.CrewChoice answer = com.wrights.crew.CrewBook.get(player.getServer()).takeAnswer(player, typeOf(library, job));
+        com.wrights.crew.CrewChoice answer = com.wrights.crew.CrewBook.get(player.level().getServer()).takeAnswer(player, typeOf(library, job));
         if (answer != null) {
             job.setCrewChoice(answer);
         }
         BlockPos[] box = JobManager.jobBox(job);
         return !JobManager.instant(player) && freeUnits(player, library, job, 1).isEmpty()
                 && (choiceFor(player, library, job).works() == com.wrights.crew.CrewChoice.Mode.ONLY || !atHome(player, library, job).isEmpty()
-                        || FarWrights.any(player, player.getServer().getLevel(job.dimension()), box[0], box[1]));
+                        || FarWrights.any(player, player.level().getServer().getLevel(job.dimension()), box[0], box[1]));
     }
 
     /** Why nobody comes, and what the player can do. Null when someone is on it or can go now, and when the job itself says what it lacks. */
@@ -1296,7 +1297,7 @@ public final class CrewRoster {
         CrewWhy.Why why = CrewWhy.of(player, library, job);
         if (why == null && job.waitKind() == BuildJob.WAIT_ITEMS && !job.hands().isEmpty()) {
             // The blocks may be there, and the storage they lie in cannot be used.
-            ServerLevel level = player.getServer().getLevel(job.dimension());
+            ServerLevel level = player.level().getServer().getLevel(job.dimension());
             List<Component> storage = level == null ? List.of() : job.hands().stream().map(hand -> JobSupply.portProblem(level, player, hand.homePort)).toList();
             return storage.stream().anyMatch(java.util.Objects::isNull) ? null : storage.isEmpty() ? null : storage.getFirst();
         }
@@ -1310,7 +1311,7 @@ public final class CrewRoster {
             Messages.actionBar(player, "message.wrights.need_controller_carried");
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         bindCrewIds(player, library);
         BuildJob job = library.job(id).orElse(null);
         if (job == null || !job.owner().equals(player.getUUID()) || !usesDrones(job)) {
@@ -1347,7 +1348,7 @@ public final class CrewRoster {
         }
         boolean paused = job.paused();
         if (stay.isEmpty()) {
-            DroneFleet.sendHome(player.getServer(), player, job);
+            DroneFleet.sendHome(player.level().getServer(), player, job);
             job.clearAssigned();
         } else if (stay.size() < job.crewUnits().size()) {
             List<UUID> crew = new ArrayList<>(job.crewUnits());
@@ -1387,7 +1388,7 @@ public final class CrewRoster {
 
     /** Whether the player's wrights that can reach the build, busy or not, all lack what the job digs with. */
     private static boolean gearMissing(ServerPlayer player, BuildJob job) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (!needsGear(job) || level == null) {
             return false;
         }
@@ -1399,7 +1400,7 @@ public final class CrewRoster {
 
     /** Who goes on with a paused job: its own wrights that are there, and in the places of the others the ones a new job would get. */
     private static List<UUID> pickResume(ServerPlayer player, SchematicLibrary library, BuildJob job, int wanted) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (level == null) {
             return List.of();
         }
@@ -1431,7 +1432,7 @@ public final class CrewRoster {
         if (tellSetToOther(player, job, false)) {
             return;
         }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         boolean fromBlock = false;
         BlockPos origin = null;
         for (BuildJob.Hand hand : job.hands()) {
@@ -1465,7 +1466,7 @@ public final class CrewRoster {
 
     /** Whole wrights near the player that have power and are not out on a job. Home wrights waiting on items count as free. */
     public static int freeWrightCount(ServerPlayer player) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Set<UUID> unpowered = WrightHomes.nearby(player).unpowered();
         return WrightHomes.countUnits(player, unit -> unit.parts().complete() && !unpowered.contains(unit.id()) && !claimedByOther(player, library, null, unit.id()));
     }
@@ -1490,7 +1491,7 @@ public final class CrewRoster {
         List<UUID> kept = new ArrayList<>();
         List<BlockPos> homes = new ArrayList<>();
         int bestFabricator = WrightTier.BASIC;
-        ServerLevel jobLevel = player.getServer().getLevel(job.dimension());
+        ServerLevel jobLevel = player.level().getServer().getLevel(job.dimension());
         for (UUID unitId : ids) {
             DroneFleet.releaseHomeWaiter(player, library, unitId, job.id());
             WrightHomes.FreeWright found = WrightHomes.locate(jobLevel, player, unitId, JobManager.jobBox(job));
@@ -1530,7 +1531,7 @@ public final class CrewRoster {
             }
         }
         if (kept.isEmpty()) {
-            DroneFleet.discardDrone(player.getServer(), job);
+            DroneFleet.discardDrone(player.level().getServer(), job);
             boolean stayQueued = job.queued();
             job.clearAssigned();
             if (stayQueued) {
@@ -1543,7 +1544,7 @@ public final class CrewRoster {
             return;
         }
         if (!job.hasCrew() && job.droneId() != null) {
-            DroneFleet.discardId(player.getServer().getLevel(job.dimension()), job.droneId());
+            DroneFleet.discardId(player.level().getServer().getLevel(job.dimension()), job.droneId());
             job.setDroneId(null);
         }
         List<UUID> dropped = new ArrayList<>();
@@ -1603,7 +1604,7 @@ public final class CrewRoster {
                 HandSlices.evenOut(job, schematic);
             }
         }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         int slot = 0;
         for (UUID droppedId : dropped) {
             DroneFleet.recall(level, player, droppedId, slot++, dropped.size());
@@ -1624,7 +1625,7 @@ public final class CrewRoster {
         if (crewStillThere(player, job)) {
             return false;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         return job.awaitingDrones() || freeUnits(player, library, job, 1).isEmpty();
     }
 
@@ -1637,7 +1638,7 @@ public final class CrewRoster {
                 return true;
             }
         }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         for (UUID unit : job.crewUnits()) {
             if (WrightHomes.stillThere(level, player, homeOfCrew(job, unit), unit)) {
                 return true;
@@ -1696,7 +1697,7 @@ public final class CrewRoster {
             return false;
         }
         if (!job.undoing()) {
-            DroneFleet.sendHome(player.getServer(), player, job);
+            DroneFleet.sendHome(player.level().getServer(), player, job);
             job.clearAssigned();
         }
         if (waitForWrights(job)) {
@@ -1704,7 +1705,7 @@ public final class CrewRoster {
             tellNoCrew(player, job, false);
             CrewGap gap = crewGap(player, job);
             if (gap != CrewGap.NONE_AVAILABLE && gap != CrewGap.NO_GEAR) {
-                glowClosestPort(player, player.getServer().getLevel(job.dimension()), job.min());
+                glowClosestPort(player, player.level().getServer().getLevel(job.dimension()), job.min());
             }
             BlueprintNetwork.syncJobs(player);
         }
@@ -1722,7 +1723,7 @@ public final class CrewRoster {
 
     /** Tells the player when it is what their wrights are set to that keeps them all. @param back it is about taking back what the job did */
     private static boolean tellSetToOther(ServerPlayer player, BuildJob job, boolean back) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         if (!freeAreSetToOther(player, library, job, back ? com.wrights.crew.CrewChoice.EVERYONE : wishFor(player, library, job))) {
             return false;
         }
@@ -1731,13 +1732,13 @@ public final class CrewRoster {
     }
 
     static void tellNoCrew(ServerPlayer player, BuildJob job, boolean paused) {
-        Component waiting = waitingText(player, SchematicLibrary.get(player.getServer()), job);
+        Component waiting = waitingText(player, SchematicLibrary.get(player.level().getServer()), job);
         if (waiting != null) {
             Messages.actionBar(player, waiting);
             return;
         }
         if (crewGap(player, job) == CrewGap.PORT_EMPTY) {
-            ServerLevel level = player.getServer().getLevel(job.dimension());
+            ServerLevel level = player.level().getServer().getLevel(job.dimension());
             tellEmptyPort(player, level, job.min(), paused);
             return;
         }
@@ -1770,10 +1771,10 @@ public final class CrewRoster {
         if (level != null && level.getBlockEntity(pos) instanceof WrightportBlockEntity port && !port.label().isBlank()) {
             return port.label();
         }
-        if (player.getServer() == null || level == null) {
+        if (player.level().getServer() == null || level == null) {
             return "";
         }
-        return com.wrights.drone.WrightLedger.get(player.getServer()).label(level.dimension().location().toString(), pos);
+        return com.wrights.drone.WrightLedger.get(player.level().getServer()).label(Ids.of(level.dimension()).toString(), pos);
     }
 
     private static String noCrewMessage(ServerPlayer player, BuildJob job, boolean paused) {
@@ -1786,8 +1787,8 @@ public final class CrewRoster {
     }
 
     static CrewGap crewGap(ServerPlayer player, BuildJob job) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         BlockPos[] box = JobManager.jobBox(job);
         boolean near = WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);
         WrightHomes.Reach reach = WrightHomes.reach(player, level, box[0], box[1], near, id -> !claimedByOther(player, library, job.id(), id));
@@ -1813,11 +1814,11 @@ public final class CrewRoster {
      * one can, so the plain queue message stands. A personal wrightport counts only in its Curios slot.
      */
     static String queueBlocker(ServerPlayer player, BuildJob job) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (level == null) {
             return null;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         if (atWorkingCap(player, library, job)) {
             return "message.wrights.queued_working_limit";
         }
@@ -1867,7 +1868,7 @@ public final class CrewRoster {
     /** The same for a job that waits in the queue. */
     @org.jetbrains.annotations.Nullable
     static Component storageProblem(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         return level == null ? null : storageProblem(player, level, freeUnits(player, library, job, Integer.MAX_VALUE).stream().map(WrightHomes.FreeWright::homePort).toList());
     }
 
@@ -1887,7 +1888,7 @@ public final class CrewRoster {
         BlockPos covered = WrightHomes.closestPort(level, site, player.getUUID(), true);
         if (covered != null) {
             PacketDistributor.sendToPlayer(player, new com.wrights.network.BlueprintPayloads.PortGlow(
-                    level.dimension().location().toString(), covered, true, site));
+                    Ids.of(level.dimension()).toString(), covered, true, site));
             return;
         }
         BlockPos near = WrightHomes.closestPort(level, site, player.getUUID(), false);
@@ -1895,7 +1896,7 @@ public final class CrewRoster {
             return;
         }
         PacketDistributor.sendToPlayer(player, new com.wrights.network.BlueprintPayloads.PortGlow(
-                level.dimension().location().toString(), near, false, BlockPos.ZERO));
+                Ids.of(level.dimension()).toString(), near, false, BlockPos.ZERO));
     }
 
     static boolean assignCrew(ServerPlayer player, BuildJob job, Schematic schematic, int requested) {
@@ -1907,7 +1908,7 @@ public final class CrewRoster {
             sizeY = Math.min(sizeY, job.clipY());
             sizeZ = Math.min(sizeZ, job.clipZ());
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         bindCrewIds(player, library);
         if (refuseAtWorkingCap(player, library, job)) {
             return false;
@@ -1918,7 +1919,7 @@ public final class CrewRoster {
             return false;
         }
         job.setCrewLimit(requested);
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         // Those from a port without storage are left out before counting how many go, so that they take nobody's place.
         List<WrightHomes.FreeWright> free = freeUnits(player, library, job, Integer.MAX_VALUE);
         java.util.Map<BlockPos, Boolean> ready = new java.util.HashMap<>();

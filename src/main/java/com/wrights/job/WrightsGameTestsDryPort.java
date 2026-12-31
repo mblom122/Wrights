@@ -38,6 +38,7 @@ import com.wrights.drone.WrightTier;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
+import com.wrights.platform.Ids;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -151,7 +152,7 @@ public final class WrightsGameTestsDryPort {
                     entries.add(new Schematic.Entry((short) (i % 10), (short) (i / 10), (short) 0, Blocks.STONE.defaultBlockState(), false));
                 }
                 var wall = new Schematic(UUID.randomUUID(), work == Work.DIG ? "Mine - Quarry" : "Wall", 10, 3, 1, entries, cell(0), cell(BLOCKS - 1),
-                        level.dimension().location().toString(), 0, 0, 0, true);
+                        Ids.of(level.dimension()).toString(), 0, 0, 0, true);
                 if (work == Work.DIG) {
                     JobManager.startMine(player, wall, cell(0), true, DigMode.KEEP, "Mine - Quarry", crew, false);
                 } else {

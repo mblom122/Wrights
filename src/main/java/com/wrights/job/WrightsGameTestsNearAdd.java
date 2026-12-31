@@ -27,6 +27,7 @@ import com.wrights.entity.DroneEntity;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.WrightportMenu;
+import com.wrights.platform.Ids;
 
 import static com.wrights.job.WrightsGameTestsAssembler.*;
 
@@ -76,7 +77,7 @@ public final class WrightsGameTestsNearAdd {
         online(helper, player -> {
             WrightportBlockEntity port = port(helper, player);
             BlockPos pos = port.getBlockPos();
-            String dimension = helper.getLevel().dimension().location().toString();
+            String dimension = Ids.of(helper.getLevel().dimension()).toString();
             Hangar home = Hangar.placed(player.getUUID(), helper.getLevel().dimension(), pos);
             // Eight and a half blocks is about as far as the screen stays open; the far one is well past the limit.
             for (double away : new double[] {1.0D, 8.5D, HangarDock.CLOSE_BLOCKS + 8.0D}) {
@@ -145,7 +146,7 @@ public final class WrightsGameTestsNearAdd {
         online(helper, player -> {
             WrightportBlockEntity port = port(helper, player);
             BlockPos pos = port.getBlockPos();
-            String dimension = helper.getLevel().dimension().location().toString();
+            String dimension = Ids.of(helper.getLevel().dimension()).toString();
             standBy(player, pos, 1.0D);
             fill(player);
             while (port.swarm().room() > 2) {
@@ -174,10 +175,10 @@ public final class WrightsGameTestsNearAdd {
             var chest = WrightsGameTestsStorage.barrel(helper, new BlockPos(2, 1, 0), WrightItem.stack(Loadout.SCOUT, "", 3));
             var at = net.minecraft.core.GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(new BlockPos(2, 1, 0)));
             com.wrights.blueprint.BlueprintSessions.get(player).setSupply(at.pos(), at.dimension());
-            com.wrights.schematic.SchematicLibrary.get(player.server).setSupply(player.getUUID(), at);
+            com.wrights.schematic.SchematicLibrary.get(player.level().getServer()).setSupply(player.getUUID(), at);
             player.getInventory().clearContent();
             player.getInventory().setItem(0, WrightItem.stack(Loadout.SCOUT, "", 1));
-            PlacedPortManage.batch(player, helper.getLevel().dimension().location().toString(), pos, HangarOps.ADD_STOCK, 3, new int[0]);
+            PlacedPortManage.batch(player, Ids.of(helper.getLevel().dimension()).toString(), pos, HangarOps.ADD_STOCK, 3, new int[0]);
             helper.assertTrue(port.swarm().units().size() == 3 && chest.countItem(ModItems.WRIGHT.get()) == 1 && inBag(player) == 0, port.swarm().units().size() + " in the port");
             helper.assertTrue(flying(helper, player, pos) == 2, flying(helper, player, pos) + " are seen to come, not the 2 from the chest");
             land(helper, player, pos);

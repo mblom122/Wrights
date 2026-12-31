@@ -52,6 +52,7 @@ import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
+import com.wrights.platform.Nbt;
 
 /** The storage tag of a carried chest: it goes along, and a stop at any moment neither loses it nor leaves a copy. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -137,7 +138,7 @@ public final class WrightsGameTestsCarryMarks {
         ServerPlayer player = start(helper);
         up(helper, player, AT);
         none(helper, AT);
-        helper.assertTrue(entry(ledger(helper), player).mark().getInt("v") == 1, "the tag is with the block");
+        helper.assertTrue(Nbt.getInt(entry(ledger(helper), player).mark(), "v") == 1, "the tag is with the block");
         helper.assertTrue(drop(helper, player, FLOOR).note() == null, "nothing to say");
         whole(helper, tag(helper, TO), player.getUUID(), at(helper, PORT));
         none(helper, AT);
@@ -340,8 +341,8 @@ public final class WrightsGameTestsCarryMarks {
     private static CarryEntry stop(GameTestHelper helper, ServerPlayer player, CompoundTag saved, boolean chunkWritten) {
         ServerLevel level = helper.getLevel();
         ListTag mine = new ListTag();
-        for (Tag tag : saved.getList("blocks", Tag.TAG_COMPOUND)) {
-            if (((CompoundTag) tag).getUUID("owner").equals(player.getUUID())) {
+        for (Tag tag : Nbt.getList(saved, "blocks", Tag.TAG_COMPOUND)) {
+            if (Nbt.getUUID(((CompoundTag) tag), "owner").equals(player.getUUID())) {
                 mine.add(tag);
             }
         }

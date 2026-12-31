@@ -29,6 +29,8 @@ import com.wrights.block.ModBlockEntities;
 import com.wrights.block.ModParticles;
 import com.wrights.item.ModItems;
 import com.wrights.menu.CrystalGeneratorMenu;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
@@ -226,7 +228,7 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         }
         fitted = now;
         overdriveLevel = -1;
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide()) {
             return;
         }
         // At once, so its window and its next tick agree.
@@ -276,7 +278,7 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
 
     /** Tells the clients what stands on its pedestal now. */
     private void show() {
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
@@ -456,7 +458,7 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         if (owner != null) {
-            tag.putUUID(OWNER, owner);
+            Nbt.putUUID(tag, OWNER, owner);
         }
         tag.putInt(ENERGY, buffer.getEnergyStored());
         tag.put(FUEL, fuel.serializeNBT(registries));
@@ -475,34 +477,34 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        owner = tag.hasUUID(OWNER) ? tag.getUUID(OWNER) : null;
+        owner = Nbt.hasUUID(tag, OWNER) ? Nbt.getUUID(tag, OWNER) : null;
         if (tag.contains(FUEL)) {
-            fuel.deserializeNBT(registries, tag.getCompound(FUEL));
+            fuel.deserializeNBT(registries, Nbt.getCompound(tag, FUEL));
         }
         if (tag.contains(SHOWN)) {
             // What a client is told: only what it draws.
-            shown = CrystalFuel.Kind.byNumber(tag.getInt(SHOWN));
+            shown = CrystalFuel.Kind.byNumber(Nbt.getInt(tag, SHOWN));
             loadCore(tag, registries);
             return;
         }
         // Written as ints before there were Resonance Crystals to burn; a number of either size is read here.
-        burnLeft = Math.max(0L, tag.getLong(BURN_LEFT));
-        burnTotal = Math.max(burnLeft, tag.getLong(BURN_TOTAL));
+        burnLeft = Math.max(0L, Nbt.getLong(tag, BURN_LEFT));
+        burnTotal = Math.max(burnLeft, Nbt.getLong(tag, BURN_TOTAL));
         // A piece that burnt before the fuels had names was amethyst.
-        burning = burnLeft <= 0 ? null : tag.contains(BURNING) ? CrystalFuel.Kind.byId(tag.getString(BURNING)) : CrystalFuel.Kind.SHARD;
+        burning = burnLeft <= 0 ? null : tag.contains(BURNING) ? CrystalFuel.Kind.byId(Nbt.getString(tag, BURNING)) : CrystalFuel.Kind.SHARD;
         if (burnLeft > 0 && burning == null) {
             burning = CrystalFuel.Kind.SHARD;
         }
         loadCore(tag, registries);
         charging.load(tag, ChargeSlot.KEY, registries);
-        buffer.set(tag.getInt(ENERGY));
+        buffer.set(Nbt.getInt(tag, ENERGY));
         overdriveLevel = -1;
     }
 
     /** A generator saved before the core had a slot says only that it has one: then a new core lies in the slot. */
     private void loadCore(CompoundTag tag, HolderLookup.Provider registries) {
-        fitted = tag.getBoolean(CORE);
-        ItemStack saved = fitted ? ItemStack.parseOptional(registries, tag.getCompound(CORE_ITEM)) : ItemStack.EMPTY;
+        fitted = Nbt.getBoolean(tag, CORE);
+        ItemStack saved = fitted ? Stacks.parseOptional(registries, Nbt.getCompound(tag, CORE_ITEM)) : ItemStack.EMPTY;
         coreSlot.put(fitted && !isCore(saved) ? new ItemStack(ModItems.OVERDRIVE_CORE.get()) : saved);
     }
 
@@ -510,7 +512,7 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        CrystalFuel.Kind there = level != null && !level.isClientSide && shown == null ? (burning != null ? burning : CrystalFuel.kind(fuel.getStackInSlot(0))) : shown;
+        CrystalFuel.Kind there = level != null && !level.isClientSide() && shown == null ? (burning != null ? burning : CrystalFuel.kind(fuel.getStackInSlot(0))) : shown;
         tag.putInt(SHOWN, CrystalFuel.Kind.number(there));
         tag.putBoolean(CORE, core());
         return tag;

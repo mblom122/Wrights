@@ -19,6 +19,8 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.Wrightports;
 import com.wrights.item.ModItems;
 import com.wrights.logistics.OwnStorage;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.tidy.InventoryTidy.Plan;
 import com.wrights.tidy.InventoryTidy.Result;
 import com.wrights.tidy.InventoryTidy.Stay;
@@ -58,7 +60,7 @@ public final class WrightsGameTestsTidyRush {
     }
 
     private static void finish(ServerPlayer player, TidyRules rules, TidyTrip trip, TidyReport report) {
-        TidyWork work = new TidyWork(player, rules, trip, report, stack -> TidyTrips.get(player.server).keep(player.getUUID(), stack));
+        TidyWork work = new TidyWork(player, rules, trip, report, stack -> TidyTrips.get(player.level().getServer()).keep(player.getUUID(), stack));
         for (int i = 0; trip.step() != TidyTrip.Step.DONE; i++) {
             if (i > 1000) {
                 throw new IllegalStateException("It never ends: " + trip.step());
@@ -78,11 +80,11 @@ public final class WrightsGameTestsTidyRush {
 
     /** Ends the flights that are on their way as if they had come there, with every load they would go on to. */
     public static void land(ServerPlayer player) {
-        TidyTrips book = TidyTrips.get(player.server);
+        TidyTrips book = TidyTrips.get(player.level().getServer());
         for (TidyTrip trip : book.of(player.getUUID())) {
             Plan next;
             do {
-                finish(player, TidyBook.get(player.server).open(player), trip, TidyPort.report(player, trip.asked));
+                finish(player, TidyBook.get(player.level().getServer()).open(player), trip, TidyPort.report(player, trip.asked));
                 next = TidyPort.next(player, trip, carry(player, trip));
                 if (next != null) {
                     trip.load(next);
@@ -94,7 +96,7 @@ public final class WrightsGameTestsTidyRush {
     }
 
     private static int carry(ServerPlayer player, TidyTrip trip) {
-        WrightportBlockEntity port = trip.home == null ? null : PortMoves.port(player.serverLevel(), trip.owner, trip.home);
+        WrightportBlockEntity port = trip.home == null ? null : PortMoves.port(Players.level(player), trip.owner, trip.home);
         Swarm swarm = port == null ? Wrightports.swarm(player) : port.swarm();
         return swarm.units().stream().filter(unit -> unit.id().equals(trip.unit)).mapToInt(unit -> WrightsConfig.haulCarry(unit.fabricator())).findFirst().orElse(1);
     }
@@ -113,28 +115,28 @@ public final class WrightsGameTestsTidyRush {
     }
 
     public static int trips(ServerPlayer player) {
-        return TidyTrips.get(player.server).of(player.getUUID()).size();
+        return TidyTrips.get(player.level().getServer()).of(player.getUUID()).size();
     }
 
     /** The placed port the first of the wrights came from, or null for the worn one. */
     public static BlockPos home(ServerPlayer player) {
-        return TidyTrips.get(player.server).of(player.getUUID()).getFirst().home;
+        return TidyTrips.get(player.level().getServer()).of(player.getUUID()).getFirst().home;
     }
 
     /** How many of that item the wrights hold now. */
     public static int held(ServerPlayer player, Item item) {
-        return TidyTrips.get(player.server).of(player.getUUID()).stream().flatMap(trip -> java.util.stream.Stream.of(trip.away, trip.got, trip.back)).flatMap(List::stream)
+        return TidyTrips.get(player.level().getServer()).of(player.getUUID()).stream().flatMap(trip -> java.util.stream.Stream.of(trip.away, trip.got, trip.back)).flatMap(List::stream)
                 .filter(load -> load.stack().is(item)).mapToInt(load -> load.stack().getCount()).sum();
     }
 
     /** The same for what waits until the player has room. */
     public static int piled(ServerPlayer player, Item item) {
-        return TidyTrips.get(player.server).pile(player.getUUID()).stream().filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum();
+        return TidyTrips.get(player.level().getServer()).pile(player.getUUID()).stream().filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum();
     }
 
     /** Lays this on the player's pile. */
     public static void pile(ServerPlayer player, ItemStack stack) {
-        TidyTrips.get(player.server).keep(player.getUUID(), stack);
+        TidyTrips.get(player.level().getServer()).keep(player.getUUID(), stack);
     }
 
     public static List<TidyPort.Way> ways(ServerPlayer player) {
@@ -153,19 +155,19 @@ public final class WrightsGameTestsTidyRush {
     /** Writes the flights and piles of the world down and reads them again. True when what comes back is the same. */
     public static boolean savedWhole(ServerPlayer player) {
         var registries = player.registryAccess();
-        CompoundTag saved = TidyTrips.get(player.server).save(new CompoundTag(), registries);
-        return !saved.getList("trips", 10).isEmpty() && saved.equals(TidyTrips.load(saved.copy(), registries).save(new CompoundTag(), registries));
+        CompoundTag saved = TidyTrips.get(player.level().getServer()).save(new CompoundTag(), registries);
+        return !Nbt.getList(saved, "trips", 10).isEmpty() && saved.equals(TidyTrips.load(saved.copy(), registries).save(new CompoundTag(), registries));
     }
 
     /** What the first of the player's wrights does next, or an empty text when none is out. */
     public static String step(ServerPlayer player) {
-        List<TidyTrip> trips = TidyTrips.get(player.server).of(player.getUUID());
+        List<TidyTrip> trips = TidyTrips.get(player.level().getServer()).of(player.getUUID());
         return trips.isEmpty() ? "" : trips.getFirst().step().name();
     }
 
     /** How many of exactly this the wrights hold or the player's pile has. */
     public static int with(ServerPlayer player, ItemStack like) {
-        TidyTrips book = TidyTrips.get(player.server);
+        TidyTrips book = TidyTrips.get(player.level().getServer());
         return java.util.stream.Stream.concat(book.of(player.getUUID()).stream().flatMap(trip -> java.util.stream.Stream.of(trip.away, trip.got, trip.back)).flatMap(List::stream).map(TidyTrip.Load::stack),
                 book.pile(player.getUUID()).stream()).filter(stack -> ItemStack.isSameItemSameComponents(stack, like)).mapToInt(ItemStack::getCount).sum();
     }
@@ -173,9 +175,9 @@ public final class WrightsGameTestsTidyRush {
     /** The world's book of flights as it is after the server went down now and came up again. */
     public static void reload(ServerPlayer player) {
         var registries = player.registryAccess();
-        TidyTrips back = TidyTrips.load(TidyTrips.get(player.server).save(new CompoundTag(), registries), registries);
+        TidyTrips back = TidyTrips.load(TidyTrips.get(player.level().getServer()).save(new CompoundTag(), registries), registries);
         back.setDirty();
-        player.server.overworld().getDataStorage().set(TidyTrips.DATA_ID, back);
+        player.level().getServer().overworld().getDataStorage().set(TidyTrips.DATA_ID, back);
     }
 
     /** What happens to this player's flights when the server is stopped. */

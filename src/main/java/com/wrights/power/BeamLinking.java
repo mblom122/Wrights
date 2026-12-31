@@ -24,6 +24,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.network.BeamPayloads;
+import com.wrights.platform.Players;
 
 /**
  * Joining Beam Links by hand. The first right-click picks the link the power comes from, and the second the link it goes to, whether
@@ -182,6 +183,6 @@ public final class BeamLinking {
     }
 
     private static void say(ServerPlayer player, Component text) {
-        player.displayClientMessage(text, true);
+        Players.tell(player, text, true);
     }
 }

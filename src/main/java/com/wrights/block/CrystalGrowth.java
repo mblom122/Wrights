@@ -18,6 +18,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 
 import com.wrights.WrightsConfig;
 import com.wrights.item.ModItems;
+import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchCrafting;
 
 /**
@@ -275,11 +276,11 @@ public final class CrystalGrowth {
         if (!tag.contains(TAG)) {
             return;
         }
-        CompoundTag own = tag.getCompound(TAG);
+        CompoundTag own = Nbt.getCompound(tag, TAG);
         ItemStackHandler saved = new ItemStackHandler();
-        saved.deserializeNBT(registries, own.getCompound("Items"));
+        saved.deserializeNBT(registries, Nbt.getCompound(own, "Items"));
         items.deserializeNBT(registries, sorted(saved).serializeNBT(registries));
-        grown = stocked() ? Math.clamp(own.getInt("Grown"), 0, WrightsConfig.crystalGrowTicks() - 1) : 0;
+        grown = stocked() ? Math.clamp(Nbt.getInt(own, "Grown"), 0, WrightsConfig.crystalGrowTicks() - 1) : 0;
     }
 
     /** Everything in the slot it belongs in now: a saved one may be from when crystals took other things. */
@@ -310,10 +311,10 @@ public final class CrystalGrowth {
         if (!tag.contains(TAG)) {
             return;
         }
-        CompoundTag own = tag.getCompound(TAG);
+        CompoundTag own = Nbt.getCompound(tag, TAG);
         State[] states = State.values();
-        CrystalDisplay next = new CrystalDisplay(states[Math.clamp(own.getInt("State"), 0, states.length - 1)], own.getBoolean("Finished"),
-                own.getInt("Grown"), own.getInt("Total"), own.getInt("Missing"));
+        CrystalDisplay next = new CrystalDisplay(states[Math.clamp(Nbt.getInt(own, "State"), 0, states.length - 1)], Nbt.getBoolean(own, "Finished"),
+                Nbt.getInt(own, "Grown"), Nbt.getInt(own, "Total"), Nbt.getInt(own, "Missing"));
         if (received && working(shown) != working(next)) {
             workedAt = now;
         }

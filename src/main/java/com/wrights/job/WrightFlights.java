@@ -16,6 +16,7 @@ import net.minecraft.world.level.Level;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.drone.WrightHomes;
 import com.wrights.entity.DroneEntity;
+import com.wrights.platform.Ids;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.Messages;
 
@@ -41,7 +42,7 @@ public final class WrightFlights {
     }
 
     public static void noteFlyer(UUID unitId, DroneEntity drone) {
-        if (unitId == null || drone == null || drone.level().isClientSide) {
+        if (unitId == null || drone == null || drone.level().isClientSide()) {
             return;
         }
         Flyer flyer = FLYERS.computeIfAbsent(unitId, id -> new Flyer());
@@ -68,23 +69,23 @@ public final class WrightFlights {
 
     public static List<BlueprintPayloads.WrightSpot> wrightSpots(ServerPlayer player) {
         List<BlueprintPayloads.WrightSpot> spots = new ArrayList<>();
-        if (player == null || player.getServer() == null) {
+        if (player == null || player.level().getServer() == null) {
             return spots;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Set<UUID> seen = new HashSet<>();
         DroneEntity carrier = com.wrights.drone.carry.CarryFollow.wright(player.getUUID());
         if (carrier != null && seen.add(carrier.unitId())) {
-            spots.add(new BlueprintPayloads.WrightSpot(carrier.unitId(), carrier.level().dimension().location().toString(), carrier.blockPosition(), 0));
+            spots.add(new BlueprintPayloads.WrightSpot(carrier.unitId(), Ids.of(carrier.level().dimension()).toString(), carrier.blockPosition(), 0));
         }
-        for (DroneEntity surveyor : com.wrights.ore.SurveyFleet.flyers(player.getServer(), player.getUUID())) {
+        for (DroneEntity surveyor : com.wrights.ore.SurveyFleet.flyers(player.level().getServer(), player.getUUID())) {
             if (seen.add(surveyor.unitId())) {
-                spots.add(new BlueprintPayloads.WrightSpot(surveyor.unitId(), surveyor.level().dimension().location().toString(), surveyor.blockPosition(), BlueprintPayloads.WrightSpot.SURVEYING));
+                spots.add(new BlueprintPayloads.WrightSpot(surveyor.unitId(), Ids.of(surveyor.level().dimension()).toString(), surveyor.blockPosition(), BlueprintPayloads.WrightSpot.SURVEYING));
             }
         }
-        for (DroneEntity carrying : com.wrights.tidy.TidyFleet.flyers(player.getServer(), player.getUUID())) {
+        for (DroneEntity carrying : com.wrights.tidy.TidyFleet.flyers(player.level().getServer(), player.getUUID())) {
             if (seen.add(carrying.unitId())) {
-                spots.add(new BlueprintPayloads.WrightSpot(carrying.unitId(), carrying.level().dimension().location().toString(), carrying.blockPosition(), BlueprintPayloads.WrightSpot.TIDYING));
+                spots.add(new BlueprintPayloads.WrightSpot(carrying.unitId(), Ids.of(carrying.level().dimension()).toString(), carrying.blockPosition(), BlueprintPayloads.WrightSpot.TIDYING));
             }
         }
         int now = returnClock;
@@ -92,7 +93,7 @@ public final class WrightFlights {
             if (job.finished()) {
                 continue;
             }
-            ServerLevel level = player.getServer().getLevel(job.dimension());
+            ServerLevel level = player.level().getServer().getLevel(job.dimension());
             List<UUID> crew = job.crewUnits();
             for (int i = 0; i < crew.size(); i++) {
                 UUID unit = crew.get(i);
@@ -100,7 +101,7 @@ public final class WrightFlights {
                     continue;
                 }
                 BuildJob.Hand hand = i < job.hands().size() ? job.hands().get(i) : null;
-                spots.add(spotFor(player.getServer(), job, hand, unit, level, now));
+                spots.add(spotFor(player.level().getServer(), job, hand, unit, level, now));
             }
         }
         return spots;
@@ -125,13 +126,13 @@ public final class WrightFlights {
                 break;
             }
         }
-        if (spot == null || player.getServer() == null) {
+        if (spot == null || player.level().getServer() == null) {
             Messages.actionBar(player, "message.wrights.visit_wright_missing");
             return;
         }
         ServerLevel level = null;
-        for (ServerLevel candidate : player.getServer().getAllLevels()) {
-            if (candidate.dimension().location().toString().equals(spot.dimension())) {
+        for (ServerLevel candidate : player.level().getServer().getAllLevels()) {
+            if (Ids.of(candidate.dimension()).toString().equals(spot.dimension())) {
                 level = candidate;
                 break;
             }
@@ -163,7 +164,7 @@ public final class WrightFlights {
         if (WrightHomes.findUnit(player, unit) != null) {
             return true;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         for (BuildJob job : library.jobsFor(player.getUUID())) {
             if (job.crewUnits().contains(unit)) {
                 return true;
@@ -175,13 +176,13 @@ public final class WrightFlights {
     private static BlueprintPayloads.WrightSpot spotFor(MinecraftServer server, BuildJob job, BuildJob.Hand hand, UUID unit, ServerLevel level, int now) {
         DroneEntity drone = livingFlyer(server, level, hand, unit, now);
         if (drone != null && drone.level() instanceof ServerLevel) {
-            return new BlueprintPayloads.WrightSpot(unit, drone.level().dimension().location().toString(), drone.blockPosition(), drone.returning() ? 1 : 0);
+            return new BlueprintPayloads.WrightSpot(unit, Ids.of(drone.level().dimension()).toString(), drone.blockPosition(), drone.returning() ? 1 : 0);
         }
         Flyer flyer = FLYERS.get(unit);
         BlockPos pos = flyer == null ? null : flyer.pos;
-        String dimension = job.dimension().location().toString();
+        String dimension = Ids.of(job.dimension()).toString();
         if (flyer != null && flyer.dimension != null) {
-            dimension = flyer.dimension.location().toString();
+            dimension = Ids.of(flyer.dimension).toString();
         }
         if (pos == null && hand != null && hand.lastPos != null) {
             pos = hand.lastPos;

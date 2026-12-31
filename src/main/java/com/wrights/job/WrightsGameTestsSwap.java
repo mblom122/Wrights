@@ -57,6 +57,8 @@ import com.wrights.item.ModDataComponents;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.WrightportMenu;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
 import com.wrights.recipe.AssemblerRecipe;
 
 import static com.wrights.job.WrightsGameTestsAssembler.*;
@@ -86,7 +88,7 @@ public final class WrightsGameTestsSwap {
     private static List<Way> ways(GameTestHelper helper, ServerPlayer player) {
         var port = port(helper, player);
         BlockPos pos = port.getBlockPos();
-        String dimension = helper.getLevel().dimension().location().toString();
+        String dimension = Ids.of(helper.getLevel().dimension()).toString();
         player.getInventory().setItem(8, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
         var spot = WrightportPlaces.list(player).getFirst();
         return List.of(
@@ -490,7 +492,7 @@ public final class WrightsGameTestsSwap {
         drone.strand(unit.id(), unit.name(), unit.extra());
         var saved = new CompoundTag();
         drone.saveWithoutId(saved);
-        saved.putUUID("Owner", owner.getUUID());
+        Nbt.putUUID(saved, "Owner", owner.getUUID());
         var back = new DroneEntity(ModEntities.DRONE.get(), level);
         back.load(saved);
         var port = port(helper, owner);

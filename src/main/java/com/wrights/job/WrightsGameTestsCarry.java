@@ -54,6 +54,7 @@ import com.wrights.energy.PortEnergy;
 import com.wrights.item.ModItems;
 import com.wrights.item.PortItems;
 import com.wrights.item.PortUpgrades;
+import com.wrights.platform.Nbt;
 import com.wrights.schematic.SchematicLibrary;
 
 /** Carry: what can be lifted, and a block picked up and set down. The list over a stop: WrightsGameTestsCarryLedger. */
@@ -239,7 +240,7 @@ public final class WrightsGameTestsCarry {
         var data = helper.getBlockEntity(TO).saveWithFullMetadata(helper.getLevel().registryAccess());
         helper.assertTrue(data.toString().contains("minecraft:blaze"), "still a blaze: " + data);
         BlockPos to = helper.absolutePos(TO);
-        helper.assertTrue(data.getInt("x") == to.getX() && data.getInt("y") == to.getY() && data.getInt("z") == to.getZ(), "its own place");
+        helper.assertTrue(Nbt.getInt(data, "x") == to.getX() && Nbt.getInt(data, "y") == to.getY() && Nbt.getInt(data, "z") == to.getZ(), "its own place");
         helper.succeed();
     }
 
@@ -273,13 +274,13 @@ public final class WrightsGameTestsCarry {
         furnace.setItem(0, new ItemStack(Items.RAW_IRON, 3));
         furnace.setItem(1, new ItemStack(Items.COAL, 2));
         helper.runAfterDelay(50, () -> {
-            int before = data(helper, AT).getInt("CookTime");
+            int before = Nbt.getInt(data(helper, AT), "CookTime");
             helper.assertTrue(before > 0, "it smelts");
             move(helper, player);
-            helper.assertTrue(data(helper, TO).getInt("CookTime") == before, "as far as it was");
+            helper.assertTrue(Nbt.getInt(data(helper, TO), "CookTime") == before, "as far as it was");
             helper.assertTrue(helper.getBlockState(TO).getValue(BlockStateProperties.LIT), "still lit");
             helper.runAfterDelay(20, () -> {
-                helper.assertTrue(data(helper, TO).getInt("CookTime") > before, "and goes on");
+                helper.assertTrue(Nbt.getInt(data(helper, TO), "CookTime") > before, "and goes on");
                 helper.succeed();
             });
         });
@@ -351,7 +352,7 @@ public final class WrightsGameTestsCarry {
             refused(helper, "need_controller", up(helper, player, AT));
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, controller);
             refused(helper, "carry_too_far", CarryActions.pickUp(player, helper.absolutePos(AT).above(200)));
-            var book = com.wrights.crew.CrewBook.get(player.getServer());
+            var book = com.wrights.crew.CrewBook.get(player.level().getServer());
             var worn = Wrightports.swarm(player).units();
             worn.forEach(unit -> book.work(player.getUUID(), unit.id(), java.util.Set.of(com.wrights.crew.JobType.QUARRY)));
             refused(helper, "carry_other_work", up(helper, player, AT));

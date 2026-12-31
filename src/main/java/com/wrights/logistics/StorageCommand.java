@@ -25,6 +25,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Players;
 
 /**
  * {@code /wrights storage tag|want|priority|untag|list} for operators: tag chests for the wrights until the
@@ -135,7 +136,7 @@ public final class StorageCommand {
     private static int tag(CommandContext<CommandSourceStack> context, ChestRole role, ChestFilter filter) throws CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
         BlockPos pos = BlockPosArgument.getBlockPos(context, "pos");
-        StorageNets.Result result = StorageNets.tag(player, player.serverLevel(), pos, role, filter);
+        StorageNets.Result result = StorageNets.tag(player, Players.level(player), pos, role, filter);
         if (!result.ok()) {
             return fail(context, result);
         }
@@ -148,7 +149,7 @@ public final class StorageCommand {
     private static int want(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
         int count = IntegerArgumentType.getInteger(context, "count");
-        StorageNets.Result result = StorageNets.want(player, player.serverLevel(), BlockPosArgument.getBlockPos(context, "pos"),
+        StorageNets.Result result = StorageNets.want(player, Players.level(player), BlockPosArgument.getBlockPos(context, "pos"),
                 item(context), count, true);
         if (!result.ok()) {
             return fail(context, result);
@@ -161,7 +162,7 @@ public final class StorageCommand {
     private static int priority(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
         int priority = IntegerArgumentType.getInteger(context, "priority");
-        StorageNets.Result result = StorageNets.setPriority(player, player.serverLevel(), BlockPosArgument.getBlockPos(context, "pos"), priority, true);
+        StorageNets.Result result = StorageNets.setPriority(player, Players.level(player), BlockPosArgument.getBlockPos(context, "pos"), priority, true);
         if (!result.ok()) {
             return fail(context, result);
         }
@@ -171,7 +172,7 @@ public final class StorageCommand {
 
     private static int untag(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
-        StorageNets.Result result = StorageNets.untag(player, player.serverLevel(), BlockPosArgument.getBlockPos(context, "pos"), true);
+        StorageNets.Result result = StorageNets.untag(player, Players.level(player), BlockPosArgument.getBlockPos(context, "pos"), true);
         if (!result.ok()) {
             return fail(context, result);
         }
@@ -181,7 +182,7 @@ public final class StorageCommand {
 
     private static int list(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
-        List<ChestTag> tags = StorageNets.list(player.getServer(), player.getUUID());
+        List<ChestTag> tags = StorageNets.list(player.level().getServer(), player.getUUID());
         if (tags.isEmpty()) {
             context.getSource().sendSuccess(() -> Component.translatable("commands.wrights.storage.list_none"), false);
             return 0;

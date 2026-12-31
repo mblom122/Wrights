@@ -46,6 +46,8 @@ import com.wrights.item.PortUpgrades;
 import com.wrights.item.WrightItem;
 import com.wrights.logistics.ItemAccess;
 import com.wrights.menu.BasicAssemblerMenu;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
@@ -574,7 +576,7 @@ public final class WrightsGameTests {
             var job = BuildJob.shape(id == 5 ? other : owner, UUID.randomUUID(), level.dimension(), pos, pos);
             job.setQueued(true);
             var saved = job.save(registries);
-            saved.putUUID("id", new UUID(0L, id));
+            Nbt.putUUID(saved, "id", new UUID(0L, id));
             library.addJob(BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), registries));
         }
         var restored = SchematicLibrary.load(library.save(new CompoundTag(), registries), registries);
@@ -1001,7 +1003,7 @@ public final class WrightsGameTests {
             run(bench, 160);
             wright = bench.items().extractItem(BasicAssemblerBlockEntity.RESULT, 1, false);
             helper.assertTrue(WrightItem.parts(wright).equals(new Loadout(tier, tier, tier, tier)) && "Berta".equals(WrightItem.nameOf(wright)), "Not Berta of tier " + tier);
-            helper.assertTrue(wright.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag().getInt("energy") == 1234, "What she carried was lost");
+            helper.assertTrue(Nbt.getInt(wright.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag(), "energy") == 1234, "What she carried was lost");
             for (var slot : PartSlot.values()) {
                 helper.assertTrue(returned(bench, slot.item(tier - 1)) == slot.perWright(), "Old " + slot + " of tier " + (tier - 1) + " did not come back once");
             }
@@ -1017,7 +1019,7 @@ public final class WrightsGameTests {
         var tag = new net.minecraft.nbt.CompoundTag();
         tag.putString("id", "wrights:chassis_mk2");
         tag.putInt("count", 3);
-        var kits = ItemStack.parseOptional(helper.getLevel().registryAccess(), tag);
+        var kits = Stacks.parseOptional(helper.getLevel().registryAccess(), tag);
         helper.assertTrue(kits.getCount() == 3 && kits.is(PartSlot.CHASSIS.item(2)), "An old Ranger Chassis did not load");
         var bench = bench(helper);
         var player = benchPlayer(helper);

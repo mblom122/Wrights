@@ -67,7 +67,7 @@ public final class WrightsGameTestsCrystalGenerator {
 
     /** Gives them the first level of Stronger Overdrive too, and not the second. */
     private static ServerPlayer stronger(ServerPlayer player) {
-        ResearchLedger.get(player.getServer()).finish(player.getUUID(), ResearchNode.STRONGER_OVERDRIVE, 1);
+        ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), ResearchNode.STRONGER_OVERDRIVE, 1);
         return player;
     }
 

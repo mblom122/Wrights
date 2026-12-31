@@ -23,6 +23,7 @@ import com.wrights.WrightsMod;
 import com.wrights.drone.carry.CarryEntry.Phase;
 import com.wrights.drone.carry.CarryLedger.Change;
 import com.wrights.drone.carry.CarryTrail.Spot;
+import com.wrights.platform.Nbt;
 
 /**
  * The carry list over a stop, with lists of their own. The stop: the list is saved and read again, and the chunk
@@ -105,7 +106,7 @@ public final class WrightsGameTestsCarryLedger {
         try {
             CompoundTag read = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
             java.nio.file.Files.delete(file);
-            return CarryLedger.load(read.getCompound("data"), registries);
+            return CarryLedger.load(Nbt.getCompound(read, "data"), registries);
         } catch (java.io.IOException failed) {
             throw new java.io.UncheckedIOException(failed);
         }
@@ -169,7 +170,7 @@ public final class WrightsGameTestsCarryLedger {
         helper.setBlock(A, Blocks.SPAWNER);
         ((net.minecraft.world.level.block.entity.SpawnerBlockEntity) helper.getBlockEntity(A)).setEntityId(net.minecraft.world.entity.EntityType.BLAZE, helper.getLevel().random);
         everyPhaseThroughDisk(helper, Blocks.SPAWNER, null, data ->
-                helper.assertTrue(data.getCompound("SpawnData").getCompound("entity").getString("id").equals("minecraft:blaze"), "not a blaze: " + data));
+                helper.assertTrue(Nbt.getString(Nbt.getCompound(Nbt.getCompound(data, "SpawnData"), "entity"), "id").equals("minecraft:blaze"), "not a blaze: " + data));
         helper.succeed();
     }
 
@@ -179,7 +180,7 @@ public final class WrightsGameTestsCarryLedger {
         lift(helper, ledger, A, Blocks.CHEST);
         var registries = helper.getLevel().registryAccess();
         CompoundTag saved = ledger.save(new CompoundTag(), registries);
-        helper.assertFalse(saved.getList("blocks", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0).contains("mark"), "without a tag the entry is as it was before");
+        helper.assertFalse(Nbt.getCompound(Nbt.getList(saved, "blocks", net.minecraft.nbt.Tag.TAG_COMPOUND), 0).contains("mark"), "without a tag the entry is as it was before");
         helper.assertTrue(CarryLedger.load(saved, registries).entries().equals(ledger.entries()), "an old entry loads");
         helper.succeed();
     }

@@ -16,6 +16,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.ChunkPos;
 
 import com.wrights.crew.CrewChoice;
+import com.wrights.platform.Nbt;
 
 /**
  * The chunks round a port, and round those it works with, that their wrights still have to look over. Those in the air are not saved: their chunks count as
@@ -143,7 +144,7 @@ public final class SurveyJob {
     CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.put("port", GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, port).getOrThrow());
-        tag.putUUID("owner", owner);
+        Nbt.putUUID(tag, "owner", owner);
         tag.putInt("count", count);
         if (choice != null) {
             tag.put("choice", choice.save());
@@ -159,15 +160,15 @@ public final class SurveyJob {
     @Nullable
     static SurveyJob load(CompoundTag tag) {
         GlobalPos port = GlobalPos.CODEC.parse(NbtOps.INSTANCE, tag.get("port") == null ? new CompoundTag() : tag.get("port")).result().orElse(null);
-        if (port == null || !tag.hasUUID("owner")) {
+        if (port == null || !Nbt.hasUUID(tag, "owner")) {
             return null;
         }
         List<ChunkPos> chunks = new ArrayList<>();
-        for (long chunk : tag.getLongArray("left")) {
+        for (long chunk : Nbt.getLongArray(tag, "left")) {
             chunks.add(new ChunkPos(chunk));
         }
-        SurveyJob job = new SurveyJob(port, tag.getUUID("owner"), tag.contains("choice", Tag.TAG_COMPOUND) ? CrewChoice.load(tag.getCompound("choice")) : null, chunks);
-        job.count = tag.getInt("count");
+        SurveyJob job = new SurveyJob(port, Nbt.getUUID(tag, "owner"), Nbt.contains(tag, "choice", Tag.TAG_COMPOUND) ? CrewChoice.load(Nbt.getCompound(tag, "choice")) : null, chunks);
+        job.count = Nbt.getInt(tag, "count");
         return job;
     }
 }

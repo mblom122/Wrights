@@ -40,6 +40,8 @@ import com.wrights.item.FreeWork;
 import com.wrights.item.ModItems;
 import com.wrights.item.ResearchSampleItem;
 import com.wrights.menu.ResearchLabMenu;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import com.wrights.research.Ages;
 import com.wrights.research.LabTeam;
 import com.wrights.research.LabWork;
@@ -545,7 +547,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     @Override
     public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
         if (tag.contains("Display")) {
-            show(LabDisplay.unpack(tag.getInt("Display")));
+            show(LabDisplay.unpack(Nbt.getInt(tag, "Display")));
         }
     }
 
@@ -602,7 +604,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         saveStacks(tag, registries);
         oldCrystal.save(tag, registries);
         if (owner != null) {
-            tag.putUUID("Owner", owner);
+            Nbt.putUUID(tag, "Owner", owner);
         }
         tag.putString("OwnerName", ownerName);
         tag.putInt("Started", work.started());
@@ -627,7 +629,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         }
         ListTag list = new ListTag();
         for (ItemStack stack : noSlot) {
-            list.add(stack.save(registries));
+            list.add(Stacks.save(stack, registries));
         }
         tag.put("NoSlot", list);
     }
@@ -637,12 +639,12 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         super.loadAdditional(tag, registries);
         loadSamples(tag, registries);
         oldCrystal.load(tag, registries);
-        owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
-        ownerName = tag.getString("OwnerName");
-        power.load(tag.getInt("Energy"));
+        owner = Nbt.hasUUID(tag, "Owner") ? Nbt.getUUID(tag, "Owner") : null;
+        ownerName = Nbt.getString(tag, "OwnerName");
+        power.load(Nbt.getInt(tag, "Energy"));
         oldQueue.clear();
-        addOld(tag.getString("Target"));
-        for (Tag node : tag.getList("Queue", Tag.TAG_STRING)) {
+        addOld(Nbt.getString(tag, "Target"));
+        for (Tag node : Nbt.getList(tag, "Queue", Tag.TAG_STRING)) {
             addOld(node.getAsString());
         }
     }
@@ -657,11 +659,11 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     /** Puts each sample in the slot of its age. A lab from before it had one for each age has them all in one. */
     private void loadSamples(CompoundTag tag, HolderLookup.Provider registries) {
         noSlot.clear();
-        for (Tag stack : tag.getList("NoSlot", Tag.TAG_COMPOUND)) {
-            noSlot.add(ItemStack.parseOptional(registries, (CompoundTag) stack));
+        for (Tag stack : Nbt.getList(tag, "NoSlot", Tag.TAG_COMPOUND)) {
+            noSlot.add(Stacks.parseOptional(registries, (CompoundTag) stack));
         }
         ItemStackHandler saved = new ItemStackHandler();
-        saved.deserializeNBT(registries, tag.getCompound("Samples"));
+        saved.deserializeNBT(registries, Nbt.getCompound(tag, "Samples"));
         for (int slot = 0; slot < samples.getSlots(); slot++) {
             samples.setStackInSlot(slot, ItemStack.EMPTY);
         }
@@ -677,12 +679,12 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         }
         double[] spent = new double[Ages.LAST + 1];
         // It used to work on the sample in its slot, and took it out when that was done.
-        spent[first] = tag.getInt("Cycle");
-        ListTag ticks = tag.getList("Spent", Tag.TAG_DOUBLE);
+        spent[first] = Nbt.getInt(tag, "Cycle");
+        ListTag ticks = Nbt.getList(tag, "Spent", Tag.TAG_DOUBLE);
         for (int age = 0; age < Math.min(spent.length, ticks.size()); age++) {
-            spent[age] = ticks.getDouble(age);
+            spent[age] = Nbt.getDouble(ticks, age);
         }
-        work.restore(tag.getInt("Started"), spent);
+        work.restore(Nbt.getInt(tag, "Started"), spent);
     }
 
     @Override

@@ -47,6 +47,7 @@ import com.wrights.ore.OreOrder.State;
 import com.wrights.ore.OreOrders;
 import com.wrights.ore.OreStock;
 import com.wrights.ore.OreSurvey;
+import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
@@ -75,7 +76,7 @@ public final class WrightsGameTestsOrders {
         ServerPlayer player = WrightsGameTestsCarryPlayer.join(helper, new GameProfile(UUID.randomUUID(), "Orders" + number));
         player.setGameMode(GameType.SURVIVAL);
         Camp camp = new Camp(helper, 40 + number, wrights, player);
-        var ledger = ResearchLedger.get(player.getServer());
+        var ledger = ResearchLedger.get(player.level().getServer());
         for (ResearchNode node : List.of(ResearchNode.STANDING_ORDER, ResearchNode.KEEP_BLOCKS)) {
             ledger.finish(camp.id, node);
         }
@@ -700,11 +701,11 @@ public final class WrightsGameTestsOrders {
         start(camp, 5);
         var book = OreOrders.get(camp.level.getServer());
         CompoundTag saved = book.save(new CompoundTag(), camp.level.registryAccess());
-        for (var each : saved.getList("orders", 10)) {
+        for (var each : Nbt.getList(saved, "orders", 10)) {
             CompoundTag gone = new CompoundTag();
             gone.putString("kind", "gonemod:odd_ore");
             gone.putInt("count", 9);
-            ((CompoundTag) each).getList("wants", 10).add(gone);
+            Nbt.getList(((CompoundTag) each), "wants", 10).add(gone);
         }
         book.restore(saved, camp.at);
         camp.check(order(camp).wants().size() == 2, "Not in the order");

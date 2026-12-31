@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.block.ModBlockEntities;
 import com.wrights.menu.SolarPanelMenu;
+import com.wrights.platform.Nbt;
 import com.wrights.power.SolarMath.Sun;
 
 /** A Solar Panel: what the sky gives it now, a slot to charge an item in, and the little power it holds until a neighbour takes it. */
@@ -108,7 +109,7 @@ public class SolarPanelBlockEntity extends BlockEntity implements MenuProvider, 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        buffer.set(tag.getInt(ENERGY));
+        buffer.set(Nbt.getInt(tag, ENERGY));
         charging.load(tag, ChargeSlot.KEY, registries);
         sun = null;
     }

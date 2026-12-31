@@ -1,5 +1,7 @@
 package com.wrights.logistics;
 
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
 import java.util.UUID;
 
 import javax.annotation.Nullable;
@@ -231,9 +233,9 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         CompoundTag tag = new CompoundTag();
         writePos(tag, "", pos);
         if (other != null) {
-            tag.put("other", NbtUtils.writeBlockPos(other));
+            tag.put("other", Nbt.writeBlockPos(other));
         }
-        tag.putUUID("owner", owner);
+        Nbt.putUUID(tag, "owner", owner);
         if (port != null) {
             writePos(tag, "port", port);
         }
@@ -269,29 +271,29 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
     /** Null when the entry is damaged or from a version with a role this one does not know. */
     public static ChestTag load(CompoundTag tag) {
         GlobalPos pos = readPos(tag, "");
-        ChestRole role = ChestRole.byId(tag.getString("role"));
+        ChestRole role = ChestRole.byId(Nbt.getString(tag, "role"));
         if (pos == null || role == null) {
             return null;
         }
         return new ChestTag(pos,
-                tag.contains("other") ? NbtUtils.readBlockPos(tag, "other").orElse(null) : null,
-                tag.hasUUID("owner") ? tag.getUUID("owner") : NOBODY,
+                tag.contains("other") ? Nbt.readBlockPos(tag, "other").orElse(null) : null,
+                Nbt.hasUUID(tag, "owner") ? Nbt.getUUID(tag, "owner") : NOBODY,
                 readPos(tag, "port"),
                 role,
-                ChestFilter.load(tag.getCompound("filter")),
-                tag.getInt("priority"),
-                tag.getString("name"),
-                tag.getBoolean("bound"),
+                ChestFilter.load(Nbt.getCompound(tag, "filter")),
+                Nbt.getInt(tag, "priority"),
+                Nbt.getString(tag, "name"),
+                Nbt.getBoolean(tag, "bound"),
                 ChestLabel.load(tag),
-                tag.contains("rest_rules") ? ChestFilter.load(tag.getCompound("rest_rules")) : null,
-                tag.contains("rest_lines") ? ChestFilter.load(tag.getCompound("rest_lines")) : null,
+                tag.contains("rest_rules") ? ChestFilter.load(Nbt.getCompound(tag, "rest_rules")) : null,
+                tag.contains("rest_lines") ? ChestFilter.load(Nbt.getCompound(tag, "rest_lines")) : null,
                 loadFuel(tag), loadParts(tag), loadOut(tag));
     }
 
     /** What a whole Dump or Supply chest gives, or null in data from before it could be chosen: then all of it. */
     @Nullable
     static ChestFilter loadOut(CompoundTag tag) {
-        return tag.contains("out", net.minecraft.nbt.Tag.TAG_COMPOUND) ? ChestFilter.load(tag.getCompound("out")) : null;
+        return Nbt.contains(tag, "out", net.minecraft.nbt.Tag.TAG_COMPOUND) ? ChestFilter.load(Nbt.getCompound(tag, "out")) : null;
     }
 
     static net.minecraft.nbt.ListTag saveParts(java.util.List<SideTag> parts) {
@@ -303,7 +305,7 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
     /** The tags for the block's sides in this data. None in data from before there were any. */
     static java.util.List<SideTag> loadParts(CompoundTag tag) {
         java.util.List<SideTag> parts = new java.util.ArrayList<>();
-        for (net.minecraft.nbt.Tag entry : tag.getList("parts", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+        for (net.minecraft.nbt.Tag entry : Nbt.getList(tag, "parts", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
             SideTag part = SideTag.load((CompoundTag) entry);
             if (part != null && parts.stream().noneMatch(other -> other.id() == part.id())) {
                 parts.add(part);
@@ -321,11 +323,11 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
     /** The fuel list in this data, or null when it holds none: then the usual fuels are used. */
     @Nullable
     static java.util.List<ResourceLocation> loadFuel(CompoundTag tag) {
-        if (!tag.contains("fuel", net.minecraft.nbt.Tag.TAG_LIST)) {
+        if (!Nbt.contains(tag, "fuel", net.minecraft.nbt.Tag.TAG_LIST)) {
             return null;
         }
         java.util.List<ResourceLocation> fuel = new java.util.ArrayList<>();
-        for (net.minecraft.nbt.Tag entry : tag.getList("fuel", net.minecraft.nbt.Tag.TAG_STRING)) {
+        for (net.minecraft.nbt.Tag entry : Nbt.getList(tag, "fuel", net.minecraft.nbt.Tag.TAG_STRING)) {
             ResourceLocation id = ResourceLocation.tryParse(entry.getAsString());
             if (id != null && !fuel.contains(id)) {
                 fuel.add(id);
@@ -335,16 +337,16 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
     }
 
     static void writePos(CompoundTag tag, String prefix, GlobalPos pos) {
-        tag.putString(prefix + "dim", pos.dimension().location().toString());
-        tag.put(prefix + "pos", NbtUtils.writeBlockPos(pos.pos()));
+        tag.putString(prefix + "dim", Ids.of(pos.dimension()).toString());
+        tag.put(prefix + "pos", Nbt.writeBlockPos(pos.pos()));
     }
 
     static GlobalPos readPos(CompoundTag tag, String prefix) {
         if (!tag.contains(prefix + "pos")) {
             return null;
         }
-        BlockPos pos = NbtUtils.readBlockPos(tag, prefix + "pos").orElse(null);
-        ResourceLocation dimension = ResourceLocation.tryParse(tag.getString(prefix + "dim"));
+        BlockPos pos = Nbt.readBlockPos(tag, prefix + "pos").orElse(null);
+        ResourceLocation dimension = ResourceLocation.tryParse(Nbt.getString(tag, prefix + "dim"));
         if (pos == null || dimension == null) {
             return null;
         }

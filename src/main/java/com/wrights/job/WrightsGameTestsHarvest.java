@@ -35,6 +35,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Ids;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
@@ -112,7 +113,7 @@ public final class WrightsGameTestsHarvest {
 
         /** An empty blueprint for a job that is made by hand. */
         UUID blank() {
-            Schematic none = new Schematic(UUID.randomUUID(), MineLaunch.TITLE_HARVEST, 3, 3, 3, List.of(), bud, bud.offset(2, 2, 2), level.dimension().location().toString(), 0, 0, 0, true);
+            Schematic none = new Schematic(UUID.randomUUID(), MineLaunch.TITLE_HARVEST, 3, 3, 3, List.of(), bud, bud.offset(2, 2, 2), Ids.of(level.dimension()).toString(), 0, 0, 0, true);
             library.putSchematic(none);
             return none.id();
         }
@@ -266,7 +267,7 @@ public final class WrightsGameTestsHarvest {
             site.check(after[0].resting() && after[0].harvested() == 1 && after[0].harvestCrew() == 1 && after[0].digMode() == DigMode.KEEP, "It is not the same");
             site.library.removeJob(before);
             site.library.putSchematic(new Schematic(before.schematicId(), MineLaunch.TITLE_HARVEST, 5, 5, 5, List.of(), before.min(), before.min().offset(4, 4, 4),
-                    site.level.dimension().location().toString(), 0, 0, 0, true));
+                    Ids.of(site.level.dimension()).toString(), 0, 0, 0, true));
             site.library.addJob(after[0]);
             site.grow(Direction.SOUTH, Blocks.AMETHYST_CLUSTER);
         }), when(() -> after[0].hasCrew()), then(() -> {

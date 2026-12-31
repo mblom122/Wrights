@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import com.wrights.blueprint.BlueprintActions;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Nbt;
 import com.wrights.schematic.BlueprintShelf;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
@@ -29,7 +30,7 @@ public final class BlueprintFolders {
     }
 
     public static void sendList(ServerPlayer player) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         List<String> folderNames = folderNames(library);
         List<BlueprintPayloads.FolderItemLine> lines = new ArrayList<>();
         for (int slot : slots(player.getInventory())) {
@@ -53,7 +54,7 @@ public final class BlueprintFolders {
     }
 
     public static void write(ServerPlayer player, int slot, UUID folderId) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         BlueprintShelf.Folder folder = library.shelf().folder(folderId);
         if (folder == null) {
             Messages.actionBar(player, "message.wrights.slip_folder_missing");
@@ -99,7 +100,7 @@ public final class BlueprintFolders {
         if (stored == null) {
             return null;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Match match = match(library, stored);
         String next = BlueprintActions.uniqueName(stored.name, folderNames(library));
         return new Preview(stored.name, countFolders(stored), countBlueprints(stored), match.kind, next, match.libraryBlueprints);
@@ -132,7 +133,7 @@ public final class BlueprintFolders {
     }
 
     private static void apply(ServerPlayer player, Node stored, int mode, String requestedName) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Match match = match(library, stored);
         if (mode == BlueprintSlips.REPLACE) {
             if (match.replaceId == null) {
@@ -384,22 +385,22 @@ public final class BlueprintFolders {
             if (tag == null) {
                 return null;
             }
-            ListTag entries = tag.getList("entries", Tag.TAG_COMPOUND);
+            ListTag entries = Nbt.getList(tag, "entries", Tag.TAG_COMPOUND);
             if (entries.isEmpty()) {
                 return null;
             }
             List<Node> nodes = new ArrayList<>();
             int[] parents = new int[entries.size()];
             for (int i = 0; i < entries.size(); i++) {
-                CompoundTag entry = entries.getCompound(i);
+                CompoundTag entry = Nbt.getCompound(entries, i);
                 Schematic schematic = null;
-                if (!entry.getBoolean("folder") && entry.contains("data")) {
-                    schematic = Schematic.load(entry.getCompound("data"), Schematic.lookup(player.registryAccess()));
+                if (!Nbt.getBoolean(entry, "folder") && entry.contains("data")) {
+                    schematic = Schematic.load(Nbt.getCompound(entry, "data"), Schematic.lookup(player.registryAccess()));
                 }
-                String name = entry.getString("name");
-                boolean folder = entry.getBoolean("folder");
+                String name = Nbt.getString(entry, "name");
+                boolean folder = Nbt.getBoolean(entry, "folder");
                 nodes.add(new Node(name == null || name.isBlank() ? "Folder" : name, folder ? null : schematic, folder));
-                parents[i] = entry.getInt("parent");
+                parents[i] = Nbt.getInt(entry, "parent");
             }
             for (int i = 0; i < nodes.size(); i++) {
                 int parent = parents[i];
@@ -408,8 +409,8 @@ public final class BlueprintFolders {
                 }
             }
             Node root = nodes.get(0);
-            if (tag.contains("name") && !tag.getString("name").isBlank()) {
-                root.name = tag.getString("name");
+            if (tag.contains("name") && !Nbt.getString(tag, "name").isBlank()) {
+                root.name = Nbt.getString(tag, "name");
             }
             return root.folder() ? root : null;
         } catch (RuntimeException ignored) {
@@ -484,7 +485,7 @@ public final class BlueprintFolders {
             return null;
         }
         CompoundTag packed = new CompoundTag();
-        packed.putString("name", logical.getString("name"));
+        packed.putString("name", Nbt.getString(logical, "name"));
         packed.putInt("folders", folders);
         packed.putInt("blueprints", blueprints);
         packed.putByteArray("gzip", gzip);
@@ -495,7 +496,7 @@ public final class BlueprintFolders {
         if (tag == null || !tag.contains("gzip")) {
             return tag;
         }
-        return ClipboardExchange.decode(tag.getByteArray("gzip"));
+        return ClipboardExchange.decode(Nbt.getByteArray(tag, "gzip"));
     }
 
     private static final class Node {

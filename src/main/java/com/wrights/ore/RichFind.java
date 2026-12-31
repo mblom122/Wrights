@@ -30,7 +30,7 @@ public final class RichFind {
     /** What the player looks for: the kinds they have picked, and those of the standing order of that port. */
     public static Set<String> wanted(ServerPlayer player, GlobalPos port) {
         Set<String> wanted = new HashSet<>(OreSight.picked(player));
-        OreOrder order = OreOrders.get(player.getServer()).at(port);
+        OreOrder order = OreOrders.get(player.level().getServer()).at(port);
         if (order != null && order.owner().equals(player.getUUID())) {
             wanted.addAll(order.wants().keySet());
         }
@@ -42,7 +42,7 @@ public final class RichFind {
         if (player == null) {
             return;
         }
-        OreLedger ledger = OreLedger.get(player.getServer());
+        OreLedger ledger = OreLedger.get(player.level().getServer());
         OreChunk ores = ledger.map(player.getUUID()).get(place);
         if (ores != null) {
             in(ores.seen(kind -> OreSight.names(player, kind)), wanted(player, port)).filter(vein -> ledger.tell(player.getUUID(), place))

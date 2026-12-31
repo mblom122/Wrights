@@ -1,5 +1,6 @@
 package com.wrights.logistics;
 
+import com.wrights.platform.Nbt;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -75,8 +76,8 @@ class SideTagTest {
     void aDamagedTagIsLeftOutAndTheOthersStay() {
         ChestTag tag = whole(ChestRole.MACHINE, ChestFilter.rules(List.of())).withParts(smelter());
         CompoundTag saved = tag.save();
-        saved.getList("parts", 10).getCompound(0).putString("role", "storage");
-        saved.getList("parts", 10).getCompound(1).putInt("sides", 0);
+        Nbt.getCompound(Nbt.getList(saved, "parts", 10), 0).putString("role", "storage");
+        Nbt.getCompound(Nbt.getList(saved, "parts", 10), 1).putInt("sides", 0);
         assertEquals(List.of(smelter().get(2)), ChestTag.load(saved).parts());
     }
 

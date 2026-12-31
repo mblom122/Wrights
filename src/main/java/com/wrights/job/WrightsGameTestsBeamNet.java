@@ -26,6 +26,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.block.ModBlocks;
+import com.wrights.platform.Nbt;
 import com.wrights.power.BeamLinkBlock;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamMode;
@@ -58,7 +59,7 @@ public final class WrightsGameTestsBeamNet {
 
     /** Gives them the first level of Stronger Beams too, and not the second. */
     static ServerPlayer stronger(ServerPlayer player) {
-        ResearchLedger.get(player.getServer()).finish(player.getUUID(), ResearchNode.STRONGER_BEAMS, 1);
+        ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), ResearchNode.STRONGER_BEAMS, 1);
         return player;
     }
 
@@ -659,7 +660,7 @@ public final class WrightsGameTestsBeamNet {
     /** A Send link from an older world, as it was saved then: only where its beams go. */
     private static void older(BeamLinkBlockEntity link, ServerPlayer owner, BlockPos... targets) {
         CompoundTag old = new CompoundTag();
-        old.putUUID("Owner", owner.getUUID());
+        Nbt.putUUID(old, "Owner", owner.getUUID());
         old.putLongArray("Targets", java.util.Arrays.stream(targets).mapToLong(BlockPos::asLong).toArray());
         link.loadWithComponents(old, link.getLevel().registryAccess());
     }
@@ -786,7 +787,7 @@ public final class WrightsGameTestsBeamNet {
                 }
             }
             CompoundTag old = new CompoundTag();
-            old.putUUID("Owner", owner.getUUID());
+            Nbt.putUUID(old, "Owner", owner.getUUID());
             old.putLongArray("Targets", joined.stream().mapToLong(BlockPos::asLong).toArray());
             send.loadWithComponents(old, helper.getLevel().registryAccess());
             helper.assertTrue(send.targets().equals(joined) && owner.getUUID().equals(send.owner()) && send.carry() == 0, "It loaded " + send.targets().size() + " links");

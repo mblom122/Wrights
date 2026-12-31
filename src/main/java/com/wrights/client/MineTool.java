@@ -23,6 +23,7 @@ import com.wrights.crew.CrewChoice;
 import com.wrights.crew.JobType;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
@@ -331,18 +332,18 @@ public final class MineTool {
             if (aim != null && minecraft.level != null && SelectionRenderer.isSupplyContainer(minecraft.level, aim)) {
                 bindAim = false;
                 WrightsClientState.finishSupplyBind(aim);
-                player.displayClientMessage(Component.translatable("message.wrights.mine_chest_bound", aim.getX(), aim.getY(), aim.getZ()), true);
+                Players.tell(player, Component.translatable("message.wrights.mine_chest_bound", aim.getX(), aim.getY(), aim.getZ()), true);
             } else {
-                player.displayClientMessage(Component.translatable("message.wrights.supply_not_container"), true);
+                Players.tell(player, Component.translatable("message.wrights.supply_not_container"), true);
             }
             return;
         }
         if (!WrightsConfig.allowMining()) {
-            player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
+            Players.tell(player, Component.translatable("message.wrights.feature_off"), true);
             return;
         }
         if (!Research.has(player, ResearchNode.MINING)) {
-            player.displayClientMessage(Research.needs(ResearchNode.MINING).copy().withStyle(ChatFormatting.RED), true);
+            Players.tell(player, Research.needs(ResearchNode.MINING).copy().withStyle(ChatFormatting.RED), true);
             return;
         }
         switch (style()) {
@@ -358,16 +359,16 @@ public final class MineTool {
 
     private static void clickMineOres(Player player) {
         if (OreMap.count() == 0) {
-            player.displayClientMessage(Component.translatable("message.wrights.ores_scan_first"), true);
+            Players.tell(player, Component.translatable("message.wrights.ores_scan_first"), true);
             return;
         }
         long[] vein = OreMap.targetCells();
         if (vein.length == 0) {
-            player.displayClientMessage(Component.translatable("message.wrights.ores_out_of_reach"), true);
+            Players.tell(player, Component.translatable("message.wrights.ores_out_of_reach"), true);
             return;
         }
         if (OreMap.targetMining()) {
-            player.displayClientMessage(Component.translatable("message.wrights.ores_already"), true);
+            Players.tell(player, Component.translatable("message.wrights.ores_already"), true);
             return;
         }
         CrewAsk.send(JobType.ORES, false, new BlueprintPayloads.MineOres(
@@ -397,7 +398,7 @@ public final class MineTool {
         SENT.clear();
         Component state = Component.translatable(digActive ? "hud.wrights.mine_dig_state_on" : "hud.wrights.mine_dig_state_off")
                 .withStyle(digActive ? ChatFormatting.GREEN : ChatFormatting.RED);
-        player.displayClientMessage(
+        Players.tell(player, 
                 Component.translatable("message.wrights.mine_dig_toggle", state, WrightsClientConfig.digAhead()),
                 true);
     }
@@ -405,7 +406,7 @@ public final class MineTool {
     private static void clickStairs(Player player) {
         int cap = WrightsConfig.maxMineBlocks();
         if (previewCells(player) > cap) {
-            player.displayClientMessage(Component.translatable("message.wrights.mine_too_big", cap), true);
+            Players.tell(player, Component.translatable("message.wrights.mine_too_big", cap), true);
             return;
         }
         Direction forward = player.getDirection();
@@ -429,7 +430,7 @@ public final class MineTool {
         }
         int[] box = harvestBox(player);
         if (box == null) {
-            player.displayClientMessage(Component.translatable("message.wrights.mine_look"), true);
+            Players.tell(player, Component.translatable("message.wrights.mine_look"), true);
             return;
         }
         CrewAsk.send(JobType.HARVEST, false, new BlueprintPayloads.HarvestArea(
@@ -443,12 +444,12 @@ public final class MineTool {
     private static void clickQuarry(Player player) {
         int[] box = quarryBox(player);
         if (box == null) {
-            player.displayClientMessage(Component.translatable("message.wrights.mine_look"), true);
+            Players.tell(player, Component.translatable("message.wrights.mine_look"), true);
             return;
         }
         int cap = WrightsConfig.maxMineBlocks();
         if (!MineBoxes.fits(box, WrightsConfig.MAX_MINE_AXIS, cap)) {
-            player.displayClientMessage(Component.translatable("message.wrights.mine_too_big", cap), true);
+            Players.tell(player, Component.translatable("message.wrights.mine_too_big", cap), true);
             return;
         }
         CrewAsk.send(JobType.QUARRY, false, area(box, QUARRY));

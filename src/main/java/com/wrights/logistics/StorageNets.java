@@ -19,6 +19,8 @@ import net.minecraft.world.phys.Vec3;
 import com.wrights.WrightsConfig;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.drone.WrightHomes;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 
 /**
@@ -272,7 +274,7 @@ public final class StorageNets {
         data.put("filter", tag.filter().save());
         data.putInt("priority", tag.priority());
         data.putString("name", tag.name());
-        data.putUUID("owner", tag.owner());
+        Nbt.putUUID(data, "owner", tag.owner());
         if (StorageLedger.get(server).routes().uses(tag.pos())) {
             // The player's own routes that end here follow the chest to where it is put down.
             ChestTag.writePos(data, "route", tag.pos());
@@ -310,11 +312,11 @@ public final class StorageNets {
      *         loaded or holds no items, the chest already has a tag, or the tag had no owner and no port covers the place
      */
     public static boolean putTag(ServerLevel level, BlockPos pos, CompoundTag data) {
-        if (level == null || pos == null || data == null || data.isEmpty() || data.getInt("v") < 1 || data.getInt("v") > CARRIED_VERSION
-                || !data.hasUUID("owner")) {
+        if (level == null || pos == null || data == null || data.isEmpty() || Nbt.getInt(data, "v") < 1 || Nbt.getInt(data, "v") > CARRIED_VERSION
+                || !Nbt.hasUUID(data, "owner")) {
             return false;
         }
-        ChestRole role = ChestRole.byId(data.getString("role"));
+        ChestRole role = ChestRole.byId(Nbt.getString(data, "role"));
         // A chest set down where it cannot be opened is tagged all the same, and is out of reach until it is freed.
         if (role == null || !level.isLoaded(pos) || ItemAccess.anySide(level, pos) == null && !ChestSpots.blocked(level, pos)) {
             return false;
@@ -329,16 +331,16 @@ public final class StorageNets {
         if (ledger.tag(spot) != null) {
             return false;
         }
-        UUID owner = data.getUUID("owner");
+        UUID owner = Nbt.getUUID(data, "owner");
         BlockPos home = WrightHomes.closestPort(level, pos, owner, true);
         if (home == null && owner.equals(ChestTag.NOBODY)) {
             // Nobody's chest belongs to a port without an owner, and has no personal net to fall back on.
             return false;
         }
         ledger.put(new ChestTag(spot, ChestSpots.partnerOf(level, pos, spot.pos()), owner, home == null ? null : GlobalPos.of(level.dimension(), home.immutable()),
-                role, ChestFilter.load(data.getCompound("filter")), data.getInt("priority"), data.getString("name"), false, ChestLabel.load(data),
-                data.contains("rest_rules") ? ChestFilter.load(data.getCompound("rest_rules")) : null,
-                data.contains("rest_lines") ? ChestFilter.load(data.getCompound("rest_lines")) : null, ChestTag.loadFuel(data), ChestTag.loadParts(data), ChestTag.loadOut(data)));
+                role, ChestFilter.load(Nbt.getCompound(data, "filter")), Nbt.getInt(data, "priority"), Nbt.getString(data, "name"), false, ChestLabel.load(data),
+                data.contains("rest_rules") ? ChestFilter.load(Nbt.getCompound(data, "rest_rules")) : null,
+                data.contains("rest_lines") ? ChestFilter.load(Nbt.getCompound(data, "rest_lines")) : null, ChestTag.loadFuel(data), ChestTag.loadParts(data), ChestTag.loadOut(data)));
         GlobalPos before = ChestTag.readPos(data, "route");
         if (before != null && ledger.tag(before) == null) {
             ledger.routes().chestMoved(owner, before, spot);
@@ -560,7 +562,7 @@ public final class StorageNets {
 
     /** Turns the player's bound chest into a storage tag in their personal net, once per player. */
     public static void adoptPlayer(ServerPlayer player) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return;
         }
@@ -600,7 +602,7 @@ public final class StorageNets {
      * @return false, with nothing changed, when the port is not theirs or not there
      */
     public static boolean pickStorage(ServerPlayer player, BlockPos at, PortStorage.Choice picked) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         if (!level.isLoaded(at) || !(level.getBlockEntity(at) instanceof WrightportBlockEntity port)
                 || port.owner() != null && !port.owner().equals(player.getUUID())) {
             return false;
@@ -614,13 +616,13 @@ public final class StorageNets {
 
     /** The player ticks one place on or off for a port, and the other places stay as they are. As {@link #pickStorage}. */
     public static boolean tickStorage(ServerPlayer player, BlockPos at, PortStorage.Place place, boolean on) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         return level.isLoaded(at) && level.getBlockEntity(at) instanceof WrightportBlockEntity port && pickStorage(player, at, port.storage().with(place, on));
     }
 
     /** The player's bound chest changed. */
     public static void playerChestBound(ServerPlayer player, @Nullable GlobalPos chest) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return;
         }

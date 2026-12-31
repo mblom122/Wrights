@@ -1,5 +1,7 @@
 package com.wrights.storage;
 
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
@@ -33,19 +35,19 @@ public record DigitalLink(Kind kind, GlobalPos pos) {
         CompoundTag tag = new CompoundTag();
         tag.putByte("kind", (byte) kind.ordinal());
         if (pos != null) {
-            tag.putString("dim", pos.dimension().location().toString());
-            tag.put("pos", NbtUtils.writeBlockPos(pos.pos()));
+            tag.putString("dim", Ids.of(pos.dimension()).toString());
+            tag.put("pos", Nbt.writeBlockPos(pos.pos()));
         }
         return tag;
     }
 
     public static DigitalLink load(CompoundTag tag) {
-        Kind kind = Kind.byId(tag.getByte("kind"));
+        Kind kind = Kind.byId(Nbt.getByte(tag, "kind"));
         if (kind == Kind.NONE || !tag.contains("pos") || !tag.contains("dim")) {
             return NONE;
         }
-        ResourceLocation dimension = ResourceLocation.tryParse(tag.getString("dim"));
-        var block = NbtUtils.readBlockPos(tag, "pos").orElse(null);
+        ResourceLocation dimension = ResourceLocation.tryParse(Nbt.getString(tag, "dim"));
+        var block = Nbt.readBlockPos(tag, "pos").orElse(null);
         if (dimension == null || block == null) {
             return NONE;
         }

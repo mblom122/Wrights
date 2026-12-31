@@ -28,6 +28,7 @@ import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageNets.Outcome;
 import com.wrights.network.StoragePayloads;
 import com.wrights.network.StoragePayloads.PageSet;
+import com.wrights.platform.Nbt;
 
 /** The Storage page: what the server sends of a net, and what it does with each change the page may ask for. Uses live Minecraft registries. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -278,7 +279,7 @@ public final class WrightsGameTestsBoard {
         ledger.addTrip(other);
 
         var data = StorageNets.takeTag(level, old.pos());
-        helper.assertTrue(data.getInt("v") == 1 && ledger.tag(old) == null, "Taking gave " + data + " and left " + ledger.tag(old));
+        helper.assertTrue(Nbt.getInt(data, "v") == 1 && ledger.tag(old) == null, "Taking gave " + data + " and left " + ledger.tag(old));
         helper.assertTrue(ledger.trip(fetching.id()) == null && ledger.trip(bringing.id()) == null && ledger.trip(other.id()) != null, "Hauls left: " + ledger.trips().size());
         ledger.removeTrip(other.id());
         helper.assertTrue(StorageNets.takeTag(level, old.pos()).isEmpty(), "A chest without a tag gave one");

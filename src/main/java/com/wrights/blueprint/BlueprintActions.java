@@ -214,7 +214,7 @@ public final class BlueprintActions {
             if (WrightsConfig.refuse(player, WrightsConfig.allowCapture()) || Research.refuse(player, ResearchNode.BLUEPRINTS)) {
                 return;
             }
-            session.startCapture(player.level().dimension(), suggestName(blueprintNames(SchematicLibrary.get(player.getServer()), null)));
+            session.startCapture(player.level().dimension(), suggestName(blueprintNames(SchematicLibrary.get(player.level().getServer()), null)));
             BlueprintNetwork.syncCapture(player);
         }
     }
@@ -584,7 +584,7 @@ public final class BlueprintActions {
         Schematic fallback = null;
         if (saved && id != null) {
             if (session.libraryGlobal()) {
-                fallback = SchematicLibrary.get(player.getServer()).moveCaptureToGlobal(id, GlobalBlueprintStore.get()).orElse(null);
+                fallback = SchematicLibrary.get(player.level().getServer()).moveCaptureToGlobal(id, GlobalBlueprintStore.get()).orElse(null);
                 if (fallback != null) {
                     session.setLibraryGlobal(false);
                     id = fallback.id();
@@ -618,7 +618,7 @@ public final class BlueprintActions {
             BlueprintNetwork.syncLibrary(player);
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Schematic schematic = library.schematic(id).orElse(null);
         if (schematic == null) {
             Messages.actionBar(player, "message.wrights.blueprint_missing");
@@ -657,7 +657,7 @@ public final class BlueprintActions {
             BlueprintNetwork.syncLibrary(player);
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Schematic schematic = library.schematic(id).orElse(null);
         if (schematic == null) {
             Messages.actionBar(player, "message.wrights.blueprint_missing");
@@ -684,7 +684,7 @@ public final class BlueprintActions {
             duplicateGlobal(player, id, copyId);
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         BlueprintShelf shelf = library.shelf();
         if (shelf.isFolder(copyId) || library.schematic(copyId).isPresent()) {
             return;
@@ -757,7 +757,7 @@ public final class BlueprintActions {
             return;
         }
         if (toGlobal) {
-            SchematicLibrary library = SchematicLibrary.get(player.getServer());
+            SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
             Schematic schematic = library.schematic(id).orElse(null);
             if (schematic == null || schematic.ephemeral()) {
                 Messages.actionBar(player, "message.wrights.blueprint_missing");
@@ -784,7 +784,7 @@ public final class BlueprintActions {
             Messages.actionBar(player, "message.wrights.blueprint_missing");
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         UUID newId = UUID.randomUUID();
         String name = uniqueName(schematic.name(), blueprintNames(library, null));
         Schematic copy = schematic.duplicate(newId, name);
@@ -925,7 +925,7 @@ public final class BlueprintActions {
             Messages.actionBar(player, "message.wrights.blueprint_changed");
             return false;
         }
-        if (SchematicLibrary.get(player.getServer()).isInUse(current.id())) {
+        if (SchematicLibrary.get(player.level().getServer()).isInUse(current.id())) {
             Messages.actionBar(player, "message.wrights.blueprint_in_use");
             return false;
         }
@@ -1221,7 +1221,7 @@ public final class BlueprintActions {
             BlueprintNetwork.syncCapture(player);
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Schematic schematic = library.schematic(id).orElse(null);
         boolean fromGlobal = false;
         if (schematic == null && WrightsConfig.allowGlobal()) {
@@ -1299,7 +1299,7 @@ public final class BlueprintActions {
             Messages.actionBar(player, "message.wrights.blueprint_missing");
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Schematic schematic = session.draft() != null ? session.draft() : library.schematic(id).orElse(null);
         if (schematic == null) {
             Messages.actionBar(player, "message.wrights.blueprint_missing");
@@ -1368,7 +1368,7 @@ public final class BlueprintActions {
         if (global(player)) {
             return globalSummaries(player);
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         List<Schematic> schematics = new ArrayList<>(library.schematics());
         schematics.sort(Comparator.comparing(Schematic::name, String.CASE_INSENSITIVE_ORDER).thenComparing(Schematic::id));
         List<BlueprintPayloads.Summary> summaries = new ArrayList<>(schematics.size());
@@ -1425,9 +1425,9 @@ public final class BlueprintActions {
     }
 
     public static List<BlueprintPayloads.FolderLine> folders(ServerPlayer player) {
-        BlueprintShelf shelf = global(player) ? GlobalBlueprintStore.get().shelf() : SchematicLibrary.get(player.getServer()).shelf();
+        BlueprintShelf shelf = global(player) ? GlobalBlueprintStore.get().shelf() : SchematicLibrary.get(player.level().getServer()).shelf();
         if (!global(player) && shelf.dropFolderFavorites()) {
-            SchematicLibrary.get(player.getServer()).setDirty();
+            SchematicLibrary.get(player.level().getServer()).setDirty();
         }
         List<BlueprintPayloads.FolderLine> lines = new ArrayList<>();
         for (BlueprintShelf.Folder folder : shelf.folders()) {
@@ -1442,7 +1442,7 @@ public final class BlueprintActions {
     }
 
     public static List<UUID> openFolders(ServerPlayer player) {
-        BlueprintShelf shelf = global(player) ? GlobalBlueprintStore.get().shelf() : SchematicLibrary.get(player.getServer()).shelf();
+        BlueprintShelf shelf = global(player) ? GlobalBlueprintStore.get().shelf() : SchematicLibrary.get(player.level().getServer()).shelf();
         return new ArrayList<>(shelf.openFolders(player.getUUID()));
     }
 
@@ -1451,7 +1451,7 @@ public final class BlueprintActions {
             shelfGlobal(player, edit);
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         BlueprintShelf shelf = library.shelf();
         Map<UUID, String> names = schematicNames(library);
         UUID parent = edit.parent() == null || edit.parent().equals(Util.NIL_UUID) ? null : edit.parent();
@@ -1546,7 +1546,7 @@ public final class BlueprintActions {
     }
 
     public static boolean busy(ServerPlayer player) {
-        return SchematicLibrary.get(player.getServer()).jobFor(player.getUUID()).isPresent();
+        return SchematicLibrary.get(player.level().getServer()).jobFor(player.getUUID()).isPresent();
     }
 
     public static BlueprintPayloads.Preview previewOf(Schematic schematic, boolean forBuild, boolean openEditor) {
@@ -1621,7 +1621,7 @@ public final class BlueprintActions {
         if (id == null) {
             return null;
         }
-        Schematic world = SchematicLibrary.get(player.getServer()).schematic(id).orElse(null);
+        Schematic world = SchematicLibrary.get(player.level().getServer()).schematic(id).orElse(null);
         if (world != null) {
             return world;
         }
@@ -1665,7 +1665,7 @@ public final class BlueprintActions {
         if (working != null && working.id().equals(id)) {
             return working;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Schematic schematic = stored(player, id);
         if (schematic == null) {
             Messages.actionBar(player, "message.wrights.blueprint_missing");
@@ -1683,7 +1683,7 @@ public final class BlueprintActions {
         if (global(player)) {
             return globalBlueprintNames(GlobalBlueprintStore.get(), except);
         }
-        return blueprintNames(SchematicLibrary.get(player.getServer()), except);
+        return blueprintNames(SchematicLibrary.get(player.level().getServer()), except);
     }
 
     private static Schematic held(ServerPlayer player, UUID id) {
@@ -1692,7 +1692,7 @@ public final class BlueprintActions {
 
     /** Writes a blueprint back to the library that already holds it. */
     private static void storeSaved(ServerPlayer player, Schematic schematic) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         if (library.schematic(schematic.id()).isPresent()) {
             library.putSchematic(schematic);
             return;

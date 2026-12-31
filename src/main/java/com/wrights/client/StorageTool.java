@@ -19,6 +19,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.FilterSummary;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Players;
 import com.wrights.sound.ModSounds;
 
 /**
@@ -462,7 +463,7 @@ public final class StorageTool {
 
     private static void say(Minecraft minecraft, Component text) {
         if (minecraft.player != null) {
-            minecraft.player.displayClientMessage(text, true);
+            Players.tell(minecraft.player, text, true);
         }
     }
 

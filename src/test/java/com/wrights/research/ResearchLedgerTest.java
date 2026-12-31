@@ -1,5 +1,6 @@
 package com.wrights.research;
 
+import com.wrights.platform.Nbt;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,7 +34,7 @@ class ResearchLedgerTest {
     /** A world as the version before this one saved it. */
     private static CompoundTag world(ListTag done, String target, ListTag queue) {
         CompoundTag player = new CompoundTag();
-        player.putUUID("id", PLAYER);
+        Nbt.putUUID(player, "id", PLAYER);
         player.put("done", done);
         CompoundTag points = new CompoundTag();
         points.putInt("exchange", 3);
@@ -51,7 +52,7 @@ class ResearchLedgerTest {
     }
 
     private static CompoundTag saved(ResearchLedger ledger) {
-        return ledger.save(new CompoundTag(), null).getList("players", Tag.TAG_COMPOUND).getCompound(0);
+        return Nbt.getCompound(Nbt.getList(ledger.save(new CompoundTag(), null), "players", Tag.TAG_COMPOUND), 0);
     }
 
     /** Quarries gave their blocks before that was a project. A world saved since then has to find it. */
@@ -95,7 +96,7 @@ class ResearchLedgerTest {
                 String[] done = java.util.Arrays.copyOf(old[i], had);
                 var ledger = ResearchLedger.load(world(names(done), "", names()), null);
                 assertEquals(had, ledger.level(PLAYER, now[i]), now[i] + " after " + had);
-                var again = names(saved(ledger).getList("done", Tag.TAG_STRING));
+                var again = names(Nbt.getList(saved(ledger), "done", Tag.TAG_STRING));
                 assertTrue(again.containsAll(List.of(done)), again.toString());
                 assertEquals(ledger.mask(PLAYER), ResearchLedger.load(ledger.save(new CompoundTag(), null), null).mask(PLAYER));
             }
@@ -106,12 +107,12 @@ class ResearchLedgerTest {
     @Test
     void anOldHeadBoostHalfDoneAndQueuedGoesOnWhereItWas() {
         CompoundTag world = world(names("fabricator_apex", "work_apex_1"), "work_apex_2", names("work_apex_3", "mining", "beam_links_2", "beam_links_3", "work_ranger_1"));
-        CompoundTag player = world.getList("players", Tag.TAG_COMPOUND).getCompound(0);
-        player.getList("done", Tag.TAG_STRING).add(StringTag.valueOf("beam_links"));
-        player.getList("done", Tag.TAG_STRING).add(StringTag.valueOf("fabricator_ranger"));
+        CompoundTag player = Nbt.getCompound(Nbt.getList(world, "players", Tag.TAG_COMPOUND), 0);
+        Nbt.getList(player, "done", Tag.TAG_STRING).add(StringTag.valueOf("beam_links"));
+        Nbt.getList(player, "done", Tag.TAG_STRING).add(StringTag.valueOf("fabricator_ranger"));
         player.putInt("age", 5);
-        player.getCompound("points").putInt("work_apex_2", 17);
-        player.getCompound("points").putInt("beam_links_2", 5);
+        Nbt.getCompound(player, "points").putInt("work_apex_2", 17);
+        Nbt.getCompound(player, "points").putInt("beam_links_2", 5);
         var ledger = ResearchLedger.load(world, null);
         for (int pass = 0; pass < 2; pass++) {
             var progress = ledger.of(PLAYER);
@@ -120,8 +121,8 @@ class ResearchLedgerTest {
             assertEquals(5, ledger.points(PLAYER, ResearchNode.STRONGER_BEAMS, 32));
             assertEquals(ResearchNode.WORK_APEX, progress.line().target());
             assertEquals(List.of(ResearchNode.WORK_APEX, ResearchNode.MINING, ResearchNode.STRONGER_BEAMS, ResearchNode.STRONGER_BEAMS, ResearchNode.WORK_RANGER), progress.line().waiting());
-            assertEquals("work_apex_2", saved(ledger).getString("target"));
-            assertEquals(List.of("work_apex_3", "mining", "beam_links_2", "beam_links_3", "work_ranger_1"), names(saved(ledger).getList("queue", Tag.TAG_STRING)));
+            assertEquals("work_apex_2", Nbt.getString(saved(ledger), "target"));
+            assertEquals(List.of("work_apex_3", "mining", "beam_links_2", "beam_links_3", "work_ranger_1"), names(Nbt.getList(saved(ledger), "queue", Tag.TAG_STRING)));
             ledger = ResearchLedger.load(ledger.save(new CompoundTag(), null), null);
         }
         // The labs finish the second and go on with the third, which was queued.
@@ -137,9 +138,9 @@ class ResearchLedgerTest {
     @Test
     void anOldResonanceOverdriveInTheLabIsTheFirstLevel() {
         CompoundTag world = world(names("crystal_generator", "resonance_overdrive_1"), "resonance_overdrive", names("resonance_overdrive_3", "core_apex"));
-        CompoundTag player = world.getList("players", Tag.TAG_COMPOUND).getCompound(0);
+        CompoundTag player = Nbt.getCompound(Nbt.getList(world, "players", Tag.TAG_COMPOUND), 0);
         player.putInt("age", 5);
-        player.getCompound("points").putInt("resonance_overdrive", 39);
+        Nbt.getCompound(player, "points").putInt("resonance_overdrive", 39);
         var ledger = ResearchLedger.load(world, null);
         assertEquals(ResearchNode.STRONGER_OVERDRIVE, ledger.of(PLAYER).line().target());
         assertEquals(39, ledger.points(PLAYER, ResearchNode.STRONGER_OVERDRIVE, 40));
@@ -201,21 +202,21 @@ class ResearchLedgerTest {
     @Test
     void projectsOfANewerVersionAreKept() {
         var tag = world(names("shape", "from_a_later_version_2", "research_lab"), "exchange", names("solar", "from_a_later_version_1", "mining", "from_a_later_version_3"));
-        tag.getList("players", Tag.TAG_COMPOUND).getCompound(0).getCompound("points").putInt("from_a_later_version_3", 7);
+        Nbt.getCompound(Nbt.getCompound(Nbt.getList(tag, "players", Tag.TAG_COMPOUND), 0), "points").putInt("from_a_later_version_3", 7);
         var ledger = ResearchLedger.load(tag, null);
         assertEquals(ResearchSet.of(ResearchNode.SHAPE, ResearchNode.RESEARCH_LAB), ledger.mask(PLAYER));
         assertEquals(List.of(ResearchNode.SOLAR, ResearchNode.MINING), ledger.of(PLAYER).line().waiting());
         var saved = saved(ledger);
-        assertTrue(names(saved.getList("done", Tag.TAG_STRING)).contains("from_a_later_version_2"));
-        assertEquals(7, saved.getCompound("points").getInt("from_a_later_version_3"));
-        assertEquals(List.of("solar", "from_a_later_version_1", "mining", "from_a_later_version_3"), names(saved.getList("queue", Tag.TAG_STRING)));
+        assertTrue(names(Nbt.getList(saved, "done", Tag.TAG_STRING)).contains("from_a_later_version_2"));
+        assertEquals(7, Nbt.getInt(Nbt.getCompound(saved, "points"), "from_a_later_version_3"));
+        assertEquals(List.of("solar", "from_a_later_version_1", "mining", "from_a_later_version_3"), names(Nbt.getList(saved, "queue", Tag.TAG_STRING)));
         assertEquals(saved, saved(ResearchLedger.load(ledger.save(new CompoundTag(), null), null)));
 
         // Play goes on: what was first is done, and the unknown ones keep their turn.
         ledger.finish(PLAYER, ResearchNode.EXCHANGE);
         ledger.of(PLAYER).line().settle(ledger.mask(PLAYER), 3);
         assertEquals(ResearchNode.SOLAR, ledger.of(PLAYER).line().target());
-        assertTrue(names(saved(ledger).getList("queue", Tag.TAG_STRING)).containsAll(List.of("from_a_later_version_1", "mining", "from_a_later_version_3")));
+        assertTrue(names(Nbt.getList(saved(ledger), "queue", Tag.TAG_STRING)).containsAll(List.of("from_a_later_version_1", "mining", "from_a_later_version_3")));
     }
 
     @Test
@@ -223,14 +224,14 @@ class ResearchLedgerTest {
         var ledger = ResearchLedger.load(world(names(), "from_a_later_version_2", names("mining")), null);
         ledger.of(PLAYER).line().settle(ledger.mask(PLAYER), 3);
         assertEquals(ResearchNode.MINING, ledger.of(PLAYER).line().target());
-        assertEquals(List.of("from_a_later_version_2"), names(saved(ledger).getList("queue", Tag.TAG_STRING)));
+        assertEquals(List.of("from_a_later_version_2"), names(Nbt.getList(saved(ledger), "queue", Tag.TAG_STRING)));
     }
 
     /** What an older version called a project counts as what replaced it, and the old name goes away. */
     @Test
     void retiredNamesAreNotKept() {
         var saved = saved(ResearchLedger.load(world(names("port_mk2"), "exchange", names()), null));
-        var done = names(saved.getList("done", Tag.TAG_STRING));
+        var done = names(Nbt.getList(saved, "done", Tag.TAG_STRING));
         assertTrue(done.contains("energy_upgrade_1") && done.contains("bay_upgrade_1") && !done.contains("port_mk2"));
     }
 
@@ -242,19 +243,19 @@ class ResearchLedgerTest {
     }
 
     private static ListTag saved0(ResearchLedger ledger) {
-        var players = ledger.save(new CompoundTag(), null).getList("players", Tag.TAG_COMPOUND);
-        return players.isEmpty() ? new ListTag() : players.getCompound(0).getList("done", Tag.TAG_STRING);
+        var players = Nbt.getList(ledger.save(new CompoundTag(), null), "players", Tag.TAG_COMPOUND);
+        return players.isEmpty() ? new ListTag() : Nbt.getList(Nbt.getCompound(players, 0), "done", Tag.TAG_STRING);
     }
 
     @Test
     void aPlayerWithOnlyUnknownResearchIsSaved() {
         var tag = world(names("from_a_later_version_2"), "", names());
-        var player = tag.getList("players", Tag.TAG_COMPOUND).getCompound(0);
+        var player = Nbt.getCompound(Nbt.getList(tag, "players", Tag.TAG_COMPOUND), 0);
         player.putInt("age", 1);
         player.putInt("built", 0);
         player.putBoolean("flown", false);
         player.put("points", new CompoundTag());
-        assertEquals(List.of("from_a_later_version_2"), names(saved(ResearchLedger.load(tag, null)).getList("done", Tag.TAG_STRING)));
+        assertEquals(List.of("from_a_later_version_2"), names(Nbt.getList(saved(ResearchLedger.load(tag, null)), "done", Tag.TAG_STRING)));
     }
 
     /**
@@ -265,7 +266,7 @@ class ResearchLedgerTest {
     void aWorldThatHadLeftTheVectorAgeBeforeMachineFeedingStaysWhereItWas() {
         CompoundTag world = world(names("chest_tags", "research_lab", "chassis_vector", "rotor_vector", "fabricator_vector", "core_vector", "energy_upgrade_2",
                 "bay_upgrade_2", "assembler_fast_2", "hotter_burn_2", "vector_solar_panel", "chest_space_1"), "", names());
-        world.getList("players", Tag.TAG_COMPOUND).getCompound(0).putInt("age", 4);
+        Nbt.getCompound(Nbt.getList(world, "players", Tag.TAG_COMPOUND), 0).putInt("age", 4);
         var ledger = ResearchLedger.load(world, null);
         assertEquals(10, Ages.found(3, ledger.mask(PLAYER)));
         assertTrue(Ages.found(3, ledger.mask(PLAYER)) < Ages.needed(3, 75), "It would not leave the age today");

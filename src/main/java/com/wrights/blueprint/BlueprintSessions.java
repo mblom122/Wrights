@@ -59,7 +59,7 @@ public final class BlueprintSessions {
         if (event.getEntity() instanceof ServerPlayer player) {
             remove(player.getUUID());
             com.wrights.item.ControllerItem.quietLegacy(player);
-            com.wrights.schematic.SchematicLibrary library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
+            com.wrights.schematic.SchematicLibrary library = com.wrights.schematic.SchematicLibrary.get(player.level().getServer());
             net.minecraft.core.GlobalPos supply = library.supply(player.getUUID());
             if (supply != null) {
                 get(player).setSupply(supply.pos(), supply.dimension());

@@ -19,6 +19,7 @@ import com.wrights.drone.WrightportOps;
 import com.wrights.hangar.HangarLayout;
 import com.wrights.item.WrightItem;
 import com.wrights.network.PortEnergySync;
+import com.wrights.platform.Players;
 
 public class WrightportMenu extends AbstractContainerMenu {
     /** Hidden swarm-data slot, then the generator modules, fuel and upgrades; player inventory starts after those. */
@@ -223,12 +224,12 @@ public class WrightportMenu extends AbstractContainerMenu {
             }
             if (chestAsked-- <= 0) {
                 chestAsked = 10;
-                chest = com.wrights.network.PortChestSync.tell(server, containerId, chest, com.wrights.logistics.BoundChest.ofPort(server.serverLevel(), at));
+                chest = com.wrights.network.PortChestSync.tell(server, containerId, chest, com.wrights.logistics.BoundChest.ofPort(Players.level(server), at));
                 store = com.wrights.network.PortStorePayloads.Sync.tell(server, containerId, store, com.wrights.logistics.PortStorage.look(server, at));
             }
             if (hintAsked-- <= 0) {
                 hintAsked = 40;
-                hint = com.wrights.network.PortHintSync.tell(server, containerId, hint, com.wrights.job.PortHints.of(server, server.serverLevel(), at));
+                hint = com.wrights.network.PortHintSync.tell(server, containerId, hint, com.wrights.job.PortHints.of(server, Players.level(server), at));
             }
             int stored = port.energyStored();
             int capacity = port.energyCapacity();

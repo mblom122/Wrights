@@ -14,6 +14,7 @@ import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.network.RoutinePayloads;
 import com.wrights.network.RoutinePayloads.OrderLine;
 import com.wrights.network.RoutinePayloads.OrdersControl;
+import com.wrights.platform.Ids;
 
 /** The ore orders of all the player's ports, a row for each. The server is asked while the page is open. */
 public final class OreOrdersPage implements MenuPage {
@@ -73,7 +74,7 @@ public final class OreOrdersPage implements MenuPage {
     }
 
     private static String dimension(GlobalPos port) {
-        return port.dimension().location().toString();
+        return Ids.of(port.dimension()).toString();
     }
 
     private static Component name(OrderLine order) {

@@ -43,7 +43,7 @@ public class ControllerModuleItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             stack.shrink(1);
             for (ItemStack each : materials()) {
                 player.getInventory().placeItemBackInInventory(each);
@@ -51,7 +51,7 @@ public class ControllerModuleItem extends Item {
             player.playNotifySound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, player.getSoundSource(), 0.8F, 1.2F);
         }
         // What is in the hand now: the game empties the hand after the last one, and an item given back may lie there.
-        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
+        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
     }
 
     @Override

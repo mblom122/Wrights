@@ -1,5 +1,6 @@
 package com.wrights.drone;
 
+import com.wrights.platform.Nbt;
 import java.util.List;
 import java.util.UUID;
 
@@ -46,7 +47,7 @@ class WrightLedgerTest {
         assertEquals(2, back.networks(ME, Level.OVERWORLD).networks().size());
         assertTrue(back.listed(ME).stream().allMatch(port -> port.bays() == 6));
         assertEquals(List.of(false), back.listed(ME).stream().filter(port -> port.pos().equals(B)).map(WrightLedger.Placed::joins).toList());
-        saved.getList("ports", Tag.TAG_COMPOUND).forEach(entry -> {
+        Nbt.getList(saved, "ports", Tag.TAG_COMPOUND).forEach(entry -> {
             ((CompoundTag) entry).remove("alone");
             ((CompoundTag) entry).remove("bays");
         });

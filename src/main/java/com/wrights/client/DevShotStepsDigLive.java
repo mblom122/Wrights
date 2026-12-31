@@ -27,6 +27,8 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightModules;
 import com.wrights.item.ModItems;
 import com.wrights.job.JobManager;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
 
@@ -64,7 +66,7 @@ final class DevShotStepsDigLive {
         player.getInventory().clearContent();
         player.setGameMode(GameType.SURVIVAL);
         DevShotSteps.research(player, true, ResearchNode.values());
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         BlockPos at = player.blockPosition();
         List<BlockPos> cells = new ArrayList<>();
         for (int y = 2; y >= 0; y--) {
@@ -92,20 +94,20 @@ final class DevShotStepsDigLive {
     }
 
     private static void start(ServerPlayer player, DigMode mode, String name) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         BlockPos low = wall.stream().reduce((a, b) -> new BlockPos(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()))).orElseThrow();
         List<Schematic.Entry> entries = new ArrayList<>();
         for (BlockPos cell : wall) {
             entries.add(new Schematic.Entry((short) (cell.getX() - low.getX()), (short) (cell.getY() - low.getY()), (short) (cell.getZ() - low.getZ()), level.getBlockState(cell), false));
         }
-        Schematic schematic = new Schematic(UUID.randomUUID(), "Mine - Quarry", 5, 3, 2, entries, low, low.offset(4, 2, 1), level.dimension().location().toString(), 0, 0, 0, true);
+        Schematic schematic = new Schematic(UUID.randomUUID(), "Mine - Quarry", 5, 3, 2, entries, low, low.offset(4, 2, 1), Ids.of(level.dimension()).toString(), 0, 0, 0, true);
         began = level.getGameTime();
         WrightsMod.LOGGER.info("QA: {} started: {}", name, JobManager.startMine(player, schematic, low, true, mode, "Mine - Quarry", 0));
     }
 
     private static void note(ServerPlayer player, String name, int shot) {
-        DevShots.burstHolds = com.wrights.schematic.SchematicLibrary.get(player.getServer()).jobsFor(player.getUUID()).stream().anyMatch(job -> job.mining() && !job.finished());
-        ServerLevel level = player.serverLevel();
+        DevShots.burstHolds = com.wrights.schematic.SchematicLibrary.get(player.level().getServer()).jobsFor(player.getUUID()).stream().anyMatch(job -> job.mining() && !job.finished());
+        ServerLevel level = Players.level(player);
         long left = wall.stream().filter(cell -> !level.getBlockState(cell).isAir()).count();
         String got = "no chest";
         if (level.getBlockEntity(chestAt) instanceof ChestBlockEntity chest) {

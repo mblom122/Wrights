@@ -16,6 +16,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.blueprint.OreVeins;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.ore.OreKind;
+import com.wrights.platform.Ids;
 
 /**
  * The ores the last scan pulse found, as the client shows them. A temporary map: the marks time
@@ -128,7 +129,7 @@ public final class OreMap {
             mineShown = target;
             return;
         }
-        String here = level.dimension().location().toString();
+        String here = Ids.of(level.dimension()).toString();
         java.util.Set<BlockPos> jobCells = new java.util.HashSet<>();
         for (WrightsClientState.ActiveBuild build : WrightsClientState.activeBuilds.values()) {
             if (!build.mine() || (!build.dimension().isEmpty() && !build.dimension().equals(here))) {
@@ -311,6 +312,6 @@ public final class OreMap {
     }
 
     private static boolean here(Level level) {
-        return dimension.equals(level.dimension().location().toString());
+        return dimension.equals(Ids.of(level.dimension()).toString());
     }
 }

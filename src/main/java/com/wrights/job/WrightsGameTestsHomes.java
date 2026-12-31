@@ -38,6 +38,7 @@ import com.wrights.item.WrightItem;
 import com.wrights.job.WrightsGameTestsDryPort.Check;
 import com.wrights.job.WrightsGameTestsDryPort.Work;
 import com.wrights.job.WrightsGameTestsDryPort.Yard;
+import com.wrights.platform.Nbt;
 import com.wrights.schematic.SchematicLibrary;
 
 import static com.wrights.job.WrightsGameTestsDryPort.FULL;
@@ -194,7 +195,7 @@ public final class WrightsGameTestsHomes {
             wants.add(want);
             CompoundTag order = new CompoundTag();
             order.put("port", net.minecraft.core.GlobalPos.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, at).getOrThrow());
-            order.putUUID("owner", yard.player.getUUID());
+            Nbt.putUUID(order, "owner", yard.player.getUUID());
             order.put("wants", wants);
             var orders = new net.minecraft.nbt.ListTag();
             orders.add(order);
@@ -353,9 +354,9 @@ public final class WrightsGameTestsHomes {
     private static Swarm saved(ServerLevel level, BlockPos port) {
         HolderLookup.Provider registries = level.registryAccess();
         CompoundTag chunk = level.getChunkSource().chunkMap.read(new ChunkPos(port)).join().orElseGet(CompoundTag::new);
-        for (Tag each : chunk.getList("block_entities", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(chunk, "block_entities", Tag.TAG_COMPOUND)) {
             CompoundTag tag = (CompoundTag) each;
-            if (tag.getInt("x") == port.getX() && tag.getInt("y") == port.getY() && tag.getInt("z") == port.getZ()) {
+            if (Nbt.getInt(tag, "x") == port.getX() && Nbt.getInt(tag, "y") == port.getY() && Nbt.getInt(tag, "z") == port.getZ()) {
                 var read = new WrightportBlockEntity(port, ModBlocks.WRIGHTPORT.get().defaultBlockState());
                 read.loadWithComponents(tag, registries);
                 return read.swarm();

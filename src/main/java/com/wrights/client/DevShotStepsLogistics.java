@@ -116,7 +116,7 @@ final class DevShotStepsLogistics {
 
     /** The scene of the Storage walk, without the routes of the walk before. */
     static void scene(ServerPlayer player, BlockPos pos) {
-        var book = com.wrights.logistics.StorageLedger.get(player.getServer()).routes();
+        var book = com.wrights.logistics.StorageLedger.get(player.level().getServer()).routes();
         List.copyOf(book.routes(player.getUUID())).forEach(old -> book.remove(player.getUUID(), old.id()));
         DevShotStepsStorage.scene(player, pos);
     }

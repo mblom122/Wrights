@@ -23,6 +23,7 @@ import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.CrewPayloads;
 import com.wrights.network.PortPayloads;
 import com.wrights.network.PortPayloads.Spot;
+import com.wrights.platform.Ids;
 
 /** The map of the player's placed ports, and what there is to know and to set about the one they click on. */
 final class PortMapPage implements MenuPage {
@@ -343,7 +344,7 @@ final class PortMapPage implements MenuPage {
         @Override
         public String dimension() {
             var level = Minecraft.getInstance().level;
-            return level == null ? "" : level.dimension().location().toString();
+            return level == null ? "" : Ids.of(level.dimension()).toString();
         }
 
         @Override

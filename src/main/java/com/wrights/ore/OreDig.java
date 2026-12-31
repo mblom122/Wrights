@@ -120,7 +120,7 @@ public final class OreDig {
      * @param launched gets each job as soon as it is there, long before the last one
      */
     static boolean start(ServerPlayer player, GlobalPos port, Wish wish, Collection<ChunkPos> chunks, Consumer<UUID> launched, Consumer<Outcome> done) {
-        ServerLevel level = player.getServer().getLevel(port.dimension());
+        ServerLevel level = player.level().getServer().getLevel(port.dimension());
         return level != null && REQUESTS.putIfAbsent(port, new Request(player, level, wish, chunks, launched, done)) == null;
     }
 
@@ -133,7 +133,7 @@ public final class OreDig {
         MinecraftServer server = event.getServer();
         for (var entry : List.copyOf(REQUESTS.entrySet())) {
             Request request = entry.getValue();
-            Outcome outcome = request.player.hasDisconnected() || request.player.getServer() != server ? new Outcome(request.jobs, request.blocks, request.away, false, false) : step(entry.getKey(), request);
+            Outcome outcome = request.player.hasDisconnected() || request.player.level().getServer() != server ? new Outcome(request.jobs, request.blocks, request.away, false, false) : step(entry.getKey(), request);
             if (outcome != null) {
                 REQUESTS.remove(entry.getKey(), request);
                 request.done.accept(outcome);
@@ -179,7 +179,7 @@ public final class OreDig {
             Set<UUID> before = jobs(request.player);
             if (request.wish.crew != null) {
                 // Each of the jobs asks who goes, and gets the same answer.
-                CrewBook.get(request.player.getServer()).answer(request.player, JobType.ORES, request.wish.crew);
+                CrewBook.get(request.player.level().getServer()).answer(request.player, JobType.ORES, request.wish.crew);
             }
             IntSupplier launch = () -> MineLaunch.chunk(request.player, request.level, ores, request.wish.mode, request.wish.drones, request.wish.most - request.blocks);
             int taken;
@@ -204,6 +204,6 @@ public final class OreDig {
     }
 
     private static Set<UUID> jobs(ServerPlayer player) {
-        return SchematicLibrary.get(player.getServer()).jobsFor(player.getUUID()).stream().map(BuildJob::id).collect(Collectors.toCollection(LinkedHashSet::new));
+        return SchematicLibrary.get(player.level().getServer()).jobsFor(player.getUUID()).stream().map(BuildJob::id).collect(Collectors.toCollection(LinkedHashSet::new));
     }
 }

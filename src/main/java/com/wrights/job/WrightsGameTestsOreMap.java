@@ -61,7 +61,7 @@ public final class WrightsGameTestsOreMap {
     }
 
     private static void ready(ServerPlayer player, int lens) {
-        var ledger = ResearchLedger.get(player.getServer());
+        var ledger = ResearchLedger.get(player.level().getServer());
         ledger.finish(player.getUUID(), ResearchNode.SURVEY);
         ledger.finish(player.getUUID(), ResearchNode.KEEP_BLOCKS);
         ledger.takeLenses(player.getUUID());

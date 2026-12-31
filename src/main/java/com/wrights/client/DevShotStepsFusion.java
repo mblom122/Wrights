@@ -7,6 +7,7 @@ import com.wrights.drone.Wrightports;
 import com.wrights.energy.PortEnergy;
 import com.wrights.item.ModItems;
 import com.wrights.item.PortItems;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 
 import net.minecraft.client.CameraType;
@@ -50,7 +51,7 @@ final class DevShotStepsFusion {
             wear(player, pos, true, null, false);
             BlockPos at = player.blockPosition();
             for (BlockPos over : BlockPos.betweenClosed(at.offset(-1, 1, -1), at.offset(1, 1, 1))) {
-                player.serverLevel().setBlockAndUpdate(over, Blocks.BARRIER.defaultBlockState());
+                Players.level(player).setBlockAndUpdate(over, Blocks.BARRIER.defaultBlockState());
             }
         }, () -> stand(false), () -> around(0.2D)));
         steps.put("fusion_screen_wait", new Step((player, pos) -> screen(player, pos, 8, false), DevShotSteps::openPersonal, NOTHING));
@@ -80,8 +81,8 @@ final class DevShotStepsFusion {
     /** Fills a world with what is needed to try the core by hand: a port that holds a little less than the core needs, the core, an assembler that can make more, and something to build with. */
     private static void world(ServerPlayer player, BlockPos pos) {
         ready();
-        BlockPos at = player.serverLevel().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
-                player.serverLevel().getSharedSpawnPos().offset(24, 0, 24));
+        BlockPos at = Players.level(player).getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+                Players.level(player).getSharedSpawnPos().offset(24, 0, 24));
         // Facing the player, with stock for all it makes.
         DevShotAssembler.supply(DevShotAssembler.place(player, at.north(4), 5, false, 1000L, net.minecraft.core.Direction.SOUTH), 64);
         ItemStack port = port(player, pos, 9, false).copy();
@@ -98,9 +99,9 @@ final class DevShotStepsFusion {
                 new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(ModItems.SOLAR_MODULE.get())}) {
             player.getInventory().setItem(slot++, stack);
         }
-        player.teleportTo(player.serverLevel(), at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, 180.0F, 10.0F);
-        player.serverLevel().setDayTime(1000L);
-        player.getServer().saveEverything(true, true, true);
+        player.teleportTo(Players.level(player), at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, 180.0F, 10.0F);
+        Players.level(player).setDayTime(1000L);
+        player.level().getServer().saveEverything(true, true, true);
     }
 
     private static Step worn(boolean lit, Item chest, boolean sneak, boolean night) {
@@ -133,7 +134,7 @@ final class DevShotStepsFusion {
         player.getInventory().clearContent();
         CuriosApi.getCuriosInventory(player).ifPresent(handler -> handler.setEquippedCurio(Wrightports.SLOT, 0, port));
         player.setItemSlot(EquipmentSlot.CHEST, chest == null ? ItemStack.EMPTY : new ItemStack(chest));
-        player.serverLevel().setDayTime(night ? 18000L : 6000L);
+        Players.level(player).setDayTime(night ? 18000L : 6000L);
         ready();
     }
 

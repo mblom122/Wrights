@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.Ids;
 import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
@@ -66,7 +67,7 @@ interface RoutineWorld {
             @Override
             public boolean here(String dimension) {
                 Minecraft game = Minecraft.getInstance();
-                return game.level != null && game.level.dimension().location().toString().equals(dimension);
+                return game.level != null && Ids.of(game.level.dimension()).toString().equals(dimension);
             }
 
             @Override

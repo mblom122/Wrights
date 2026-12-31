@@ -23,7 +23,7 @@ public final class ItemSource {
         if (live != null && live.bound()) {
             return live;
         }
-        return SchematicLibrary.get(player.getServer()).digital(player.getUUID());
+        return SchematicLibrary.get(player.level().getServer()).digital(player.getUUID());
     }
 
     public static GlobalPos chestOf(ServerPlayer player) {
@@ -31,7 +31,7 @@ public final class ItemSource {
         if (session.supplyPos() != null && session.supplyDimension() != null) {
             return GlobalPos.of(session.supplyDimension(), session.supplyPos());
         }
-        return SchematicLibrary.get(player.getServer()).supply(player.getUUID());
+        return SchematicLibrary.get(player.level().getServer()).supply(player.getUUID());
     }
 
     public static int chestCount(ServerPlayer player, Item item) {
@@ -70,7 +70,7 @@ public final class ItemSource {
         if (chest == null) {
             return null;
         }
-        ServerLevel level = player.server.getLevel(chest.dimension());
+        ServerLevel level = player.level().getServer().getLevel(chest.dimension());
         if (level == null || !level.mayInteract(player, chest.pos())) {
             return null;
         }

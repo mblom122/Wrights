@@ -1,5 +1,6 @@
 package com.wrights.ore;
 
+import com.wrights.platform.Nbt;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -150,7 +151,7 @@ public final class OreLedger extends SavedData {
     }
 
     private static List<String> strings(CompoundTag tag, String key) {
-        return tag.getList(key, Tag.TAG_STRING).stream().map(Tag::getAsString).toList();
+        return Nbt.getList(tag, key, Tag.TAG_STRING).stream().map(Tag::getAsString).toList();
     }
 
     @Override
@@ -163,7 +164,7 @@ public final class OreLedger extends SavedData {
                 return;
             }
             CompoundTag saved = new CompoundTag();
-            saved.putUUID("id", id);
+            Nbt.putUUID(saved, "id", id);
             saved.put("picks", strings(prospect.picks));
             ListTag chunks = new ListTag();
             prospect.chunks.forEach((place, chunk) -> {
@@ -200,8 +201,8 @@ public final class OreLedger extends SavedData {
 
     /** Null when the file does not say where it is. */
     private static OrePlace place(CompoundTag tag, List<String> dimensions) {
-        int at = tag.contains("dimension", Tag.TAG_INT) ? tag.getInt("dimension") : -1;
-        return at < 0 || at >= dimensions.size() || !tag.contains("chunk", Tag.TAG_LONG) ? null : new OrePlace(dimensions.get(at), tag.getLong("chunk"));
+        int at = Nbt.contains(tag, "dimension", Tag.TAG_INT) ? Nbt.getInt(tag, "dimension") : -1;
+        return at < 0 || at >= dimensions.size() || !Nbt.contains(tag, "chunk", Tag.TAG_LONG) ? null : new OrePlace(dimensions.get(at), Nbt.getLong(tag, "chunk"));
     }
 
     /** @param exists whether that kind of ore is in the game. One whose mod is gone is left out. */
@@ -209,33 +210,33 @@ public final class OreLedger extends SavedData {
         OreLedger ledger = new OreLedger();
         List<String> kinds = strings(tag, "kinds");
         List<String> dimensions = strings(tag, "dimensions");
-        ListTag list = tag.getList("players", Tag.TAG_COMPOUND);
+        ListTag list = Nbt.getList(tag, "players", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag saved = list.getCompound(i);
-            if (!saved.hasUUID("id")) {
+            CompoundTag saved = Nbt.getCompound(list, i);
+            if (!Nbt.hasUUID(saved, "id")) {
                 continue;
             }
-            UUID id = saved.getUUID("id");
+            UUID id = Nbt.getUUID(saved, "id");
             ledger.setPicks(id, strings(saved, "picks").stream().filter(exists).distinct().toList());
-            ListTag chunks = saved.getList("chunks", Tag.TAG_COMPOUND);
+            ListTag chunks = Nbt.getList(saved, "chunks", Tag.TAG_COMPOUND);
             for (int n = 0; n < chunks.size(); n++) {
-                OrePlace place = place(chunks.getCompound(n), dimensions);
+                OrePlace place = place(Nbt.getCompound(chunks, n), dimensions);
                 if (place != null) {
-                    ledger.surveyed(id, place, chunk(chunks.getCompound(n), kinds).without(exists.negate()), Integer.MAX_VALUE);
+                    ledger.surveyed(id, place, chunk(Nbt.getCompound(chunks, n), kinds).without(exists.negate()), Integer.MAX_VALUE);
                 }
             }
         }
         for (int i = 0; i < list.size(); i++) {
-            for (Tag told : list.getCompound(i).getList("told", Tag.TAG_COMPOUND)) {
+            for (Tag told : Nbt.getList(Nbt.getCompound(list, i), "told", Tag.TAG_COMPOUND)) {
                 OrePlace place = place((CompoundTag) told, dimensions);
-                if (place != null && list.getCompound(i).hasUUID("id")) {
-                    ledger.tell(list.getCompound(i).getUUID("id"), place);
+                if (place != null && Nbt.hasUUID(Nbt.getCompound(list, i), "id")) {
+                    ledger.tell(Nbt.getUUID(Nbt.getCompound(list, i), "id"), place);
                 }
             }
         }
-        ListTag old = tag.getList("stale", Tag.TAG_COMPOUND);
+        ListTag old = Nbt.getList(tag, "stale", Tag.TAG_COMPOUND);
         for (int i = 0; i < old.size(); i++) {
-            OrePlace place = place(old.getCompound(i), dimensions);
+            OrePlace place = place(Nbt.getCompound(old, i), dimensions);
             if (place != null) {
                 ledger.stale(place);
             }
@@ -245,16 +246,16 @@ public final class OreLedger extends SavedData {
     }
 
     private static OreChunk chunk(CompoundTag tag, List<String> names) {
-        int[] kinds = tag.getIntArray("kinds");
-        Map<String, Integer> counts = numbers(kinds, tag.getIntArray("counts"), names);
+        int[] kinds = Nbt.getIntArray(tag, "kinds");
+        Map<String, Integer> counts = numbers(kinds, Nbt.getIntArray(tag, "counts"), names);
         List<OreChunk.Dot> dots = new ArrayList<>();
-        for (int dot : tag.getIntArray("dots")) {
+        for (int dot : Nbt.getIntArray(tag, "dots")) {
             int kind = dot >> 8;
             if (kind >= 0 && kind < names.size() && dots.size() < OreChunk.MOST_DOTS) {
                 dots.add(new OreChunk.Dot(dot & 15, dot >> 4 & 15, names.get(kind)));
             }
         }
-        return new OreChunk(tag.getLong("time"), counts, numbers(kinds, tag.getIntArray("veins"), names), numbers(kinds, tag.getIntArray("rich"), names), dots);
+        return new OreChunk(Nbt.getLong(tag, "time"), counts, numbers(kinds, Nbt.getIntArray(tag, "veins"), names), numbers(kinds, Nbt.getIntArray(tag, "rich"), names), dots);
     }
 
     private static Map<String, Integer> numbers(int[] kinds, int[] numbers, List<String> names) {

@@ -7,6 +7,8 @@ import net.minecraft.network.chat.Component;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 
 /**
  * One rule for the clicks of all tools: a right-click does the next thing, a left-click lets go of the last one, and
@@ -144,7 +146,7 @@ final class ToolClicks {
                     return;
                 }
                 WrightsClientState.stopChoosing();
-                minecraft.player.displayClientMessage(Component.translatable("message.wrights.port_chest_cancel"), true);
+                Players.tell(minecraft.player, Component.translatable("message.wrights.port_chest_cancel"), true);
             }
             case BEAM -> {
                 WrightsClientState.beamPicked = false;
@@ -155,7 +157,7 @@ final class ToolClicks {
             case ANCHOR -> {
                 WrightsClientConfig.setShapeUseAnchor(false);
                 WrightsClientState.clearShapeLookSnap();
-                minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_look_mode"), true);
+                Players.tell(minecraft.player, Component.translatable("message.wrights.shape_look_mode"), true);
             }
             case PIN -> WrightsClientState.follow = true;
             case CORNER -> HarvestZone.back();
@@ -187,7 +189,7 @@ final class ToolClicks {
         boolean swap = WrightsClientState.exchangeToolActive();
         if (swap || WrightsClientState.shapeToolActive()) {
             if (WrightsConfig.allowShapeAnchor() && WrightsClientConfig.SHAPE_USE_ANCHOR.get()
-                    && (minecraft.level == null || !WrightsClientConfig.shapePlaced(minecraft.level.dimension().location().toString()))) {
+                    && (minecraft.level == null || !WrightsClientConfig.shapePlaced(Ids.of(minecraft.level.dimension()).toString()))) {
                 return Use.SET_SPOT;
             }
             return swap ? Use.SWAP : WrightsClientConfig.SHAPE_LOOK_LOCK.get() && !WrightsClientConfig.SHAPE_USE_ANCHOR.get() && !WrightsClientState.shapeLookSnapActive()

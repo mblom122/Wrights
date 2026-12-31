@@ -221,8 +221,8 @@ public final class JobSupply {
             chestPos = ItemSource.chestOf(player);
             chest = ItemSource.access(player, chestPos);
         }
-        StorageNet net = StorageNets.netOfPlayer(player.server, player.getUUID());
-        ItemAccess stock = NetStock.forBuild(player.server, net, chest, chestPos);
+        StorageNet net = StorageNets.netOfPlayer(player.level().getServer(), player.getUUID());
+        ItemAccess stock = NetStock.forBuild(player.level().getServer(), net, chest, chestPos);
         // Null keeps the old path, where ShapeSupply looks the player's chest up for each item.
         return stock == chest ? supply(level, player, job) : stock;
     }
@@ -235,7 +235,7 @@ public final class JobSupply {
         ItemAccess chest = supply(level, player, job);
         ChestTag tag = chest == null ? null : StorageNets.tagAt(supplyLevel(level, player, job), job.supplyPos());
         // A bound chest with a tag is one of the net's chests: its tag says what it takes.
-        return new PortStorage.Stores(StorageNets.storesOfPlayer(player.server, player.getUUID(), tag), tag != null && WrightsConfig.chestSorting() ? null : chest);
+        return new PortStorage.Stores(StorageNets.storesOfPlayer(player.level().getServer(), player.getUUID(), tag), tag != null && WrightsConfig.chestSorting() ? null : chest);
     }
 
     /** The chest bound to this port, when the port may use it and it is still inside that port's chunk square. */
@@ -272,7 +272,7 @@ public final class JobSupply {
     static void giveOrDrop(ServerPlayer player, ItemStack stack) {
         if (!player.isAlive()) {
             // Their bag is thrown away when they come back to life.
-            com.wrights.schematic.SchematicLibrary.get(player.server).keepFor(player.getUUID(), stack);
+            com.wrights.schematic.SchematicLibrary.get(player.level().getServer()).keepFor(player.getUUID(), stack);
             return;
         }
         // The game throws away what does not fit in the bag of a player in Creative.
@@ -288,13 +288,13 @@ public final class JobSupply {
 
     /** Whether it has to wait for a chest that comes first and sleeps. */
     static boolean waitsForChest(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, List<ItemStack> stacks) {
-        return NetStock.waits(player.server, player.getUUID(), storesOf(level, player, job, hand).net(), stacks);
+        return NetStock.waits(player.level().getServer(), player.getUUID(), storesOf(level, player, job, hand).net(), stacks);
     }
 
     /** Takes off {@code need} what the chests have room for that {@link #storeReturns} fills. Nothing is put in them. */
     static void pourIntoChests(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, List<ItemStack> need) {
         PortStorage.Stores stores = storesOf(level, player, job, hand);
-        NetStock.pour(player.server, stores.net(), need);
+        NetStock.pour(player.level().getServer(), stores.net(), need);
         if (stores.plain() != null) {
             NetStock.pour(stores.plain(), stack -> true, need);
         }
@@ -313,7 +313,7 @@ public final class JobSupply {
             if (stack == null || stack.isEmpty()) {
                 continue;
             }
-            ItemStack left = NetStock.sortIn(player.server, stores.net(), stack.copy());
+            ItemStack left = NetStock.sortIn(player.level().getServer(), stores.net(), stack.copy());
             if (chest != null && !left.isEmpty()) {
                 left = chest.insert(left);
                 chest.changed();
@@ -385,7 +385,7 @@ public final class JobSupply {
         net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(raw);
         // Only old jobs with no dimension use the current level. A missing modded
         // dimension must never redirect a job into another chest at the same coordinates.
-        return id == null ? null : player.server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
+        return id == null ? null : player.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, id));
     }
 
     /** Fills matching stacks, then empty slots. Returns what did not fit. */

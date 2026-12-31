@@ -47,6 +47,8 @@ import com.wrights.job.JobManager;
 import com.wrights.job.JobSupply;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.ore.OreOrder.State;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
@@ -195,7 +197,7 @@ public final class OreOrders extends SavedData {
 
     /** Looks at one order and does the next thing for it. */
     public void step(ServerPlayer owner, OreOrder order) {
-        MinecraftServer server = owner.getServer();
+        MinecraftServer server = owner.level().getServer();
         BlockPos at = order.port().pos();
         ServerLevel level = server.getLevel(order.port().dimension());
         if (level == null || !level.isLoaded(at) || !level.isPositionEntityTicking(at)) {
@@ -222,14 +224,14 @@ public final class OreOrders extends SavedData {
             order.say(State.NO_RESEARCH);
             return;
         }
-        int now = owner.getServer().getTickCount();
+        int now = owner.level().getServer().getTickCount();
         if (com.wrights.logistics.PortStorage.of(level, at).digital() && JobSupply.networkOff(level, owner)) {
             order.settled = now + SETTLE_TICKS;
         }
         if (order.settled > now && order.settled <= now + SETTLE_TICKS) {
             // What is in stock cannot be counted, and it would dig what is there already.
             if (!order.jobs.isEmpty()) {
-                SchematicLibrary library = SchematicLibrary.get(owner.getServer());
+                SchematicLibrary library = SchematicLibrary.get(owner.level().getServer());
                 // One that holds something it dug keeps it until there is room.
                 order.jobs.keySet().removeIf(id -> {
                     BuildJob job = library.job(id).orElse(null);
@@ -271,7 +273,7 @@ public final class OreOrders extends SavedData {
 
     /** Ends the jobs of what there is enough of or no room for, and says what the others do. False when there are none. */
     private boolean watch(ServerPlayer owner, ServerLevel level, WrightportBlockEntity port, OreOrder order, Set<String> lacking) {
-        SchematicLibrary library = SchematicLibrary.get(owner.getServer());
+        SchematicLibrary library = SchematicLibrary.get(owner.level().getServer());
         List<BuildJob> jobs = new ArrayList<>();
         for (var each : List.copyOf(order.jobs.entrySet())) {
             BuildJob job = library.job(each.getKey()).orElse(null);
@@ -338,14 +340,14 @@ public final class OreOrders extends SavedData {
         if (crew.isEmpty() || FreeWork.of(owner) || crew.stream().anyMatch(digger -> digger.port.energyStorage().canPay(digger.cost(order.mode())))) {
             return true;
         }
-        CrewBook book = CrewBook.get(owner.getServer());
+        CrewBook book = CrewBook.get(owner.level().getServer());
         List<WrightportBlockEntity> open = PortMoves.awake((ServerLevel) port.getLevel(), owner.getUUID(), port.getBlockPos()).stream().filter(other -> other.swarm().room() > 0).toList();
         return crew.stream().anyMatch(digger -> !book.stays(owner.getUUID(), digger.unit.id())
                 && open.stream().anyMatch(other -> other.energyStorage().canPay(digger.cost(order.mode()) * MOVE_BLOCKS)));
     }
 
     private void next(ServerPlayer owner, ServerLevel level, WrightportBlockEntity port, OreOrder order, Set<String> lacking) {
-        MinecraftServer server = owner.getServer();
+        MinecraftServer server = owner.level().getServer();
         if (!OreStock.has(owner, level, port.getBlockPos())) {
             order.sayStorage(OreStock.refusal(owner, level, port.getBlockPos(), lacking.iterator().next(), order.mode()));
             return;
@@ -439,20 +441,20 @@ public final class OreOrders extends SavedData {
 
     private void mine(ServerPlayer owner, WrightportBlockEntity port, OreOrder order, String kind, List<ChunkPos> chunks, List<Digger> crew) {
         if (crew.isEmpty()) {
-            CrewChoice going = CrewBook.get(owner.getServer()).going(owner.getUUID(), JobType.ORES, null);
+            CrewChoice going = CrewBook.get(owner.level().getServer()).going(owner.getUUID(), JobType.ORES, null);
             var far = FarWrights.forPort(owner, (ServerLevel) port.getLevel(), "order", port.getBlockPos(), unit -> going.allows(unit.id()),
                     unit -> new Digger(port, unit).cost(order.mode()) * MOVE_BLOCKS);
             if (far != null) {
                 order.sayJob(far);
                 return;
             }
-            order.say(crew(owner, port, CrewBook.get(owner.getServer()).choice(owner.getUUID(), JobType.ORES)).isEmpty() ? State.BUSY : State.OTHER_WORK);
+            order.say(crew(owner, port, CrewBook.get(owner.level().getServer()).choice(owner.getUUID(), JobType.ORES)).isEmpty() ? State.BUSY : State.OTHER_WORK);
             return;
         }
         long had = order.stock(kind);
         long missing = Math.max(1, order.wants().get(kind) - had);
         // Some ores give several for each block. The stock is counted again before the next job, so a few too few is fine.
-        int most = OreStock.blocks(owner.serverLevel(), kind, order.mode(), best(crew, order), missing);
+        int most = OreStock.blocks(Players.level(owner), kind, order.mode(), best(crew, order), missing);
         order.dug.remove(kind);
         order.gained.remove(kind);
         var wish = new OreDig.Wish(List.of(kind), order.mode(), 0, most, only(crew), true);
@@ -467,7 +469,7 @@ public final class OreOrders extends SavedData {
             }
             setDirty();
             if (outcome.jobs() == 0) {
-                order.rests.put(kind, owner.getServer().getTickCount() + REST_TICKS);
+                order.rests.put(kind, owner.level().getServer().getTickCount() + REST_TICKS);
                 if (outcome.full()) {
                     order.say(State.BUSY);
                 } else if (outcome.away() > 0) {
@@ -510,11 +512,11 @@ public final class OreOrders extends SavedData {
 
     /** The wrights that may mine ores for that port: its own, and those that the ports it works with can lend. */
     private static List<Digger> crew(ServerPlayer owner, WrightportBlockEntity port) {
-        return crew(owner, port, CrewBook.get(owner.getServer()).going(owner.getUUID(), JobType.ORES, null));
+        return crew(owner, port, CrewBook.get(owner.level().getServer()).going(owner.getUUID(), JobType.ORES, null));
     }
 
     private static List<Digger> crew(ServerPlayer owner, WrightportBlockEntity port, CrewChoice wish) {
-        CrewBook book = CrewBook.get(owner.getServer());
+        CrewBook book = CrewBook.get(owner.level().getServer());
         List<Digger> crew = new ArrayList<>();
         for (WrightportBlockEntity each : PortMoves.awake((ServerLevel) port.getLevel(), owner.getUUID(), port.getBlockPos())) {
             for (Swarm.Unit unit : each.swarm().units()) {
@@ -534,7 +536,7 @@ public final class OreOrders extends SavedData {
 
     /** Nothing on the map can be mined now, so somebody looks for more. */
     private static void look(ServerPlayer owner, WrightportBlockEntity port, OreOrder order, String kind) {
-        MinecraftServer server = owner.getServer();
+        MinecraftServer server = owner.level().getServer();
         if (SurveyFleet.at(server, order.port()) == null) {
             var map = OreLedger.get(server).map(owner.getUUID());
             boolean all = SurveyFleet.reach(owner, order.port()).stream().allMatch(chunk -> map.containsKey(OrePlace.of(order.port().dimension(), chunk.toLong())));
@@ -586,7 +588,7 @@ public final class OreOrders extends SavedData {
 
     static OreOrders load(CompoundTag tag, HolderLookup.Provider registries) {
         OreOrders book = new OreOrders();
-        for (Tag each : tag.getList("orders", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "orders", Tag.TAG_COMPOUND)) {
             OreOrder order = OreOrder.load((CompoundTag) each);
             if (order != null) {
                 book.orders.put(order.port(), order);

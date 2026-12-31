@@ -36,7 +36,7 @@ public final class StorageSync {
         List<StoragePayloads.WaitView> waits = new ArrayList<>();
         StorageWaits.of(player).forEach((pos, wait) -> waits.add(new StoragePayloads.WaitView(pos, wait.reason(),
                 java.util.Optional.ofNullable(wait.item()).map(net.minecraft.core.registries.BuiltInRegistries.ITEM::getKey), wait.minutes())));
-        StorageLedger ledger = StorageLedger.get(player.server);
+        StorageLedger ledger = StorageLedger.get(player.level().getServer());
         for (net.minecraft.core.GlobalPos machine : ledger.stopped()) {
             ChestTag tag = ledger.tag(machine);
             if (waits.size() < StorageWaits.MAX_SENT && tag != null && tag.ownedBy(player.getUUID()) && machine.dimension().equals(player.level().dimension())) {
@@ -110,7 +110,7 @@ public final class StorageSync {
         }
         BlockPos at = player.blockPosition();
         List<ChestTag> found = new ArrayList<>();
-        for (ChestTag chest : StorageLedger.get(player.server).ownedBy(player.getUUID())) {
+        for (ChestTag chest : StorageLedger.get(player.level().getServer()).ownedBy(player.getUUID())) {
             if (chest.pos().dimension().equals(player.level().dimension()) && chest.pos().pos().closerThan(at, RANGE)) {
                 found.add(chest);
             }

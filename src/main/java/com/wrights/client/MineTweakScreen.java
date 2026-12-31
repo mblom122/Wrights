@@ -12,6 +12,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.dig.DigMode;
 import com.wrights.energy.PortEnergy;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Players;
 
 /**
  * Shift+right-click in Mining: quick settings for the mode you are in. Pick a Dig or Ores mode, set its
@@ -128,7 +129,7 @@ public class MineTweakScreen extends QuickEditScreen {
         MineTool.bindAim = true;
         this.minecraft.setScreen(null);
         if (this.minecraft.player != null) {
-            this.minecraft.player.displayClientMessage(Component.translatable("hud.wrights.mine_bind_aim"), true);
+            Players.tell(this.minecraft.player, Component.translatable("hud.wrights.mine_bind_aim"), true);
         }
     }
 

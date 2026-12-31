@@ -28,6 +28,7 @@ import com.wrights.item.PortBurn;
 import com.wrights.item.PortItems;
 import com.wrights.item.PortModuleItem;
 import com.wrights.item.PortUpgrades;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 
 /**
@@ -134,7 +135,7 @@ public final class PortGenerators {
     }
 
     private static int solar(ServerPlayer player, int room) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         if (room <= 0 || !level.dimensionType().hasSkyLight()) {
             return 0;
         }

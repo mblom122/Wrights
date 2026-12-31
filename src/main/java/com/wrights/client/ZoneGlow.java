@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.Ids;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +62,7 @@ final class ZoneGlow {
         }
         long now = now();
         ZONES.values().removeIf(zone -> now >= zone.until());
-        String here = game.level.dimension().location().toString();
+        String here = Ids.of(game.level.dimension()).toString();
         List<Zone> zones = ZONES.values().stream().filter(zone -> zone.dimension().equals(here))
                 .sorted(java.util.Comparator.comparingDouble(zone -> zone.whole().getCenter().distanceToSqr(camera))).toList();
         if (zones.isEmpty()) {

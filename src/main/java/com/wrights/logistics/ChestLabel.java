@@ -1,5 +1,6 @@
 package com.wrights.logistics;
 
+import com.wrights.platform.Nbt;
 import javax.annotation.Nullable;
 
 import net.minecraft.nbt.CompoundTag;
@@ -65,8 +66,8 @@ public record ChestLabel(boolean glow, int color, @Nullable ResourceLocation ico
 
     /** Reads what {@link #save} wrote. Data from before there were labels gives the default. */
     public static ChestLabel load(CompoundTag tag) {
-        return new ChestLabel(!tag.contains("glow") || tag.getBoolean("glow"), tag.contains("color") ? tag.getInt("color") : ROLE_COLOR,
-                tag.contains("icon") ? ResourceLocation.tryParse(tag.getString("icon")) : null, ChestSort.byId(tag.getString("sort")));
+        return new ChestLabel(!tag.contains("glow") || Nbt.getBoolean(tag, "glow"), tag.contains("color") ? Nbt.getInt(tag, "color") : ROLE_COLOR,
+                tag.contains("icon") ? ResourceLocation.tryParse(Nbt.getString(tag, "icon")) : null, ChestSort.byId(Nbt.getString(tag, "sort")));
     }
 
     /** The colour the text is drawn in, with the dark dyes lifted until they read on the dark plate. Opaque. */

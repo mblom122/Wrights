@@ -31,6 +31,8 @@ import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
 import com.wrights.item.WrightPartItem;
 import com.wrights.menu.BasicAssemblerMenu;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchCrafting;
@@ -307,7 +309,7 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
 
     /** Starts a run with that player's research. False when something is missing. */
     public boolean start(Player player) {
-        if (level == null || level.isClientSide || running() || reason(items, player) != null) {
+        if (level == null || level.isClientSide() || running() || reason(items, player) != null) {
             return false;
         }
         target = targetOf(items);
@@ -329,7 +331,7 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
     /** Starts making the chosen part or material, batch after batch, with that player's research. False when something is missing. */
     public boolean make(Player player) {
         AssemblerRecipe recipe = make.chosen();
-        if (level == null || level.isClientSide || running() || recipe == null || make.enough(recipe) < 1 || !make.fits(recipe)
+        if (level == null || level.isClientSide() || running() || recipe == null || make.enough(recipe) < 1 || !make.fits(recipe)
                 || ResearchCrafting.missing(recipe.makes().getItem(), node -> Research.has(player, node)) != null) {
             return false;
         }
@@ -495,7 +497,7 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
     /** Saves, and sends clients what is on the bench. */
     private void changed() {
         setChanged();
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             BlockState state = getBlockState();
             if (state.hasProperty(BasicAssemblerBlock.WORKING) && state.getValue(BasicAssemblerBlock.WORKING) != working()) {
                 level.setBlock(worldPosition, state.setValue(BasicAssemblerBlock.WORKING, working()), Block.UPDATE_CLIENTS);
@@ -525,25 +527,25 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
         tag.putInt("Made", made);
         tag.putInt("Waiting", waiting);
         if (starter != null) {
-            tag.putUUID("Starter", starter);
+            Nbt.putUUID(tag, "Starter", starter);
         }
         if (!started.isEmpty()) {
-            tag.put("Started", started.save(registries));
+            tag.put("Started", Stacks.save(started, registries));
         }
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        items.deserializeNBT(registries, tag.getCompound("Items"));
-        make.load(tag.getCompound("Make"), registries);
-        target = Math.clamp(tag.getInt("Target"), 0, AssemblyPlan.BASIC_TOP);
-        ticks = Math.max(1, tag.getInt("Ticks"));
-        progress = Math.clamp(tag.getInt("Progress"), 0, ticks);
-        made = Math.max(0, tag.getInt("Made"));
-        waiting = Math.clamp(tag.getInt("Waiting"), 0, ROOM_MADE);
-        starter = tag.hasUUID("Starter") ? tag.getUUID("Starter") : null;
-        started = tag.contains("Started") ? ItemStack.parseOptional(registries, tag.getCompound("Started")) : ItemStack.EMPTY;
+        items.deserializeNBT(registries, Nbt.getCompound(tag, "Items"));
+        make.load(Nbt.getCompound(tag, "Make"), registries);
+        target = Math.clamp(Nbt.getInt(tag, "Target"), 0, AssemblyPlan.BASIC_TOP);
+        ticks = Math.max(1, Nbt.getInt(tag, "Ticks"));
+        progress = Math.clamp(Nbt.getInt(tag, "Progress"), 0, ticks);
+        made = Math.max(0, Nbt.getInt(tag, "Made"));
+        waiting = Math.clamp(Nbt.getInt(tag, "Waiting"), 0, ROOM_MADE);
+        starter = Nbt.hasUUID(tag, "Starter") ? Nbt.getUUID(tag, "Starter") : null;
+        started = tag.contains("Started") ? Stacks.parseOptional(registries, Nbt.getCompound(tag, "Started")) : ItemStack.EMPTY;
     }
 
     @Override

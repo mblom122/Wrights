@@ -1,5 +1,6 @@
 package com.wrights.ore;
 
+import com.wrights.platform.Nbt;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -64,7 +65,7 @@ public final class SurveyBook extends SavedData {
 
     static SurveyBook load(CompoundTag tag, HolderLookup.Provider registries) {
         SurveyBook book = new SurveyBook();
-        for (Tag each : tag.getList("jobs", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "jobs", Tag.TAG_COMPOUND)) {
             SurveyJob job = SurveyJob.load((CompoundTag) each);
             if (job != null) {
                 book.jobs.put(job.port(), job);

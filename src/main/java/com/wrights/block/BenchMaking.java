@@ -1,5 +1,7 @@
 package com.wrights.block;
 
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -234,24 +236,24 @@ public final class BenchMaking {
     }
 
     void load(CompoundTag tag, HolderLookup.Provider registries) {
-        ResourceLocation id = ResourceLocation.tryParse(tag.getString("Chosen"));
+        ResourceLocation id = ResourceLocation.tryParse(Nbt.getString(tag, "Chosen"));
         chosen = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
         making = tag.contains("Making")
                 ? AssemblerRecipe.CODEC.codec().parse(registries.createSerializationContext(NbtOps.INSTANCE), tag.get("Making")).result().orElse(null) : null;
-        load(materials, tag.getList("Materials", Tag.TAG_COMPOUND), registries);
-        load(finished, tag.getList("Finished", Tag.TAG_COMPOUND), registries);
+        load(materials, Nbt.getList(tag, "Materials", Tag.TAG_COMPOUND), registries);
+        load(finished, Nbt.getList(tag, "Finished", Tag.TAG_COMPOUND), registries);
     }
 
     private static ListTag save(Map<Item, ItemStack> from, HolderLookup.Provider registries) {
         ListTag out = new ListTag();
-        from.values().forEach(stack -> out.add(stack.save(registries)));
+        from.values().forEach(stack -> out.add(Stacks.save(stack, registries)));
         return out;
     }
 
     private static void load(Map<Item, ItemStack> into, ListTag from, HolderLookup.Provider registries) {
         into.clear();
         for (Tag each : from) {
-            ItemStack stack = ItemStack.parseOptional(registries, (CompoundTag) each);
+            ItemStack stack = Stacks.parseOptional(registries, (CompoundTag) each);
             put(into, stack.getItem(), stack);
         }
     }

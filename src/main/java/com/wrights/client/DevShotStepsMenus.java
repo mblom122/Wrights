@@ -22,6 +22,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.Wrightports;
 import com.wrights.item.ModItems;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 
 /** The pictures of the Shift menu, the quick settings, the editor for a copy, and Ports nearby. */
@@ -116,7 +117,7 @@ final class DevShotStepsMenus {
             Swarm.write(worn, Swarm.EMPTY);
             BlockPos at = player.blockPosition().south(2);
             DevShotSteps.hangar(player, at);
-            if (player.serverLevel().getBlockEntity(at) instanceof WrightportBlockEntity port) {
+            if (Players.level(player).getBlockEntity(at) instanceof WrightportBlockEntity port) {
                 port.setSwarm(DevShotStepsDig.crew());
             }
             DevShotSteps.research(player, true, ResearchNode.values());
@@ -166,11 +167,11 @@ final class DevShotStepsMenus {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
         BlockPos at = player.blockPosition().offset(0, 1, 2);
         BlockState state = block.defaultBlockState();
-        player.serverLevel().setBlockAndUpdate(at.below(), Blocks.STONE.defaultBlockState());
+        Players.level(player).setBlockAndUpdate(at.below(), Blocks.STONE.defaultBlockState());
         if (block instanceof BedBlock) {
             state = state.setValue(BedBlock.FACING, Direction.EAST);
-            player.serverLevel().setBlock(at.east(), state.setValue(BedBlock.PART, BedPart.HEAD), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            Players.level(player).setBlock(at.east(), state.setValue(BedBlock.PART, BedPart.HEAD), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
-        player.serverLevel().setBlock(at, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        Players.level(player).setBlock(at, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 }

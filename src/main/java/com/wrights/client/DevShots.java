@@ -22,6 +22,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Players;
 
 /**
  * Development only, and off unless the environment variable {@code WRIGHTS_QA} is set: opens the
@@ -195,6 +196,6 @@ public final class DevShots {
     }
 
     static ServerLevel level(ServerPlayer player) {
-        return player.serverLevel();
+        return Players.level(player);
     }
 }

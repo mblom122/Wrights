@@ -22,6 +22,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import com.wrights.logistics.OwnStorage;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 
 /** One wright that carries things between a player's inventory and their storage. What it holds is saved with the world. */
 final class TidyTrip {
@@ -112,12 +115,12 @@ final class TidyTrip {
 
     CompoundTag save(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        tag.putUUID("owner", owner);
-        tag.putUUID("unit", unit);
+        Nbt.putUUID(tag, "owner", owner);
+        Nbt.putUUID(tag, "unit", unit);
         if (home != null) {
-            tag.put("home", NbtUtils.writeBlockPos(home));
+            tag.put("home", Nbt.writeBlockPos(home));
         }
-        tag.putString("dimension", dimension.location().toString());
+        tag.putString("dimension", Ids.of(dimension).toString());
         tag.putBoolean("asked", asked);
         tag.put("takes", save(takes, registries));
         tag.put("away", save(away, registries));
@@ -135,7 +138,7 @@ final class TidyTrip {
                 CompoundTag one = new CompoundTag();
                 one.putInt("slot", load.slot);
                 one.putBoolean("picked", load.picked);
-                one.put("item", load.stack.copyWithCount(Math.min(left, Item.ABSOLUTE_MAX_STACK_SIZE)).save(registries));
+                one.put("item", Stacks.save(load.stack.copyWithCount(Math.min(left, Item.ABSOLUTE_MAX_STACK_SIZE)), registries));
                 list.add(one);
             }
         }
@@ -145,25 +148,25 @@ final class TidyTrip {
     /** Null when it is not whole. */
     @Nullable
     static TidyTrip load(CompoundTag tag, HolderLookup.Provider registries) {
-        ResourceLocation level = ResourceLocation.tryParse(tag.getString("dimension"));
-        if (!tag.hasUUID("owner") || !tag.hasUUID("unit") || level == null) {
+        ResourceLocation level = ResourceLocation.tryParse(Nbt.getString(tag, "dimension"));
+        if (!Nbt.hasUUID(tag, "owner") || !Nbt.hasUUID(tag, "unit") || level == null) {
             return null;
         }
-        TidyTrip trip = new TidyTrip(tag.getUUID("owner"), tag.getUUID("unit"), NbtUtils.readBlockPos(tag, "home").orElse(null), ResourceKey.create(Registries.DIMENSION, level), tag.getBoolean("asked"));
-        load(trip.takes, tag.getList("takes", Tag.TAG_COMPOUND), registries);
-        load(trip.away, tag.getList("away", Tag.TAG_COMPOUND), registries);
-        load(trip.brings, tag.getList("brings", Tag.TAG_COMPOUND), registries);
-        load(trip.got, tag.getList("got", Tag.TAG_COMPOUND), registries);
-        load(trip.back, tag.getList("back", Tag.TAG_COMPOUND), registries);
+        TidyTrip trip = new TidyTrip(Nbt.getUUID(tag, "owner"), Nbt.getUUID(tag, "unit"), Nbt.readBlockPos(tag, "home").orElse(null), ResourceKey.create(Registries.DIMENSION, level), Nbt.getBoolean(tag, "asked"));
+        load(trip.takes, Nbt.getList(tag, "takes", Tag.TAG_COMPOUND), registries);
+        load(trip.away, Nbt.getList(tag, "away", Tag.TAG_COMPOUND), registries);
+        load(trip.brings, Nbt.getList(tag, "brings", Tag.TAG_COMPOUND), registries);
+        load(trip.got, Nbt.getList(tag, "got", Tag.TAG_COMPOUND), registries);
+        load(trip.back, Nbt.getList(tag, "back", Tag.TAG_COMPOUND), registries);
         return trip;
     }
 
     private static void load(List<Load> loads, ListTag list, HolderLookup.Provider registries) {
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag one = list.getCompound(i);
-            ItemStack stack = ItemStack.parseOptional(registries, one.getCompound("item"));
+            CompoundTag one = Nbt.getCompound(list, i);
+            ItemStack stack = Stacks.parseOptional(registries, Nbt.getCompound(one, "item"));
             if (!stack.isEmpty()) {
-                loads.add(new Load(Math.clamp(one.getInt("slot"), 0, TidyRules.PLACES - 1), stack, one.getBoolean("picked")));
+                loads.add(new Load(Math.clamp(Nbt.getInt(one, "slot"), 0, TidyRules.PLACES - 1), stack, Nbt.getBoolean(one, "picked")));
             }
         }
     }

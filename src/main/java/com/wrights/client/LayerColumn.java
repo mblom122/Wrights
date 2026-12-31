@@ -19,6 +19,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.blueprint.LayerAxis;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Players;
 
 /**
  * Left column shared by the build editor and the blueprint editor: layer grid,
@@ -495,7 +496,7 @@ public final class LayerColumn {
         if (number < 1 || number > max) {
             Minecraft minecraft = screen.getMinecraft();
             if (minecraft.player != null) {
-                minecraft.player.displayClientMessage(Component.translatable("message.wrights.layer_range", max), true);
+                Players.tell(minecraft.player, Component.translatable("message.wrights.layer_range", max), true);
             }
             return;
         }

@@ -22,6 +22,7 @@ import com.wrights.block.ModBlocks;
 import com.wrights.drone.PartSlot;
 import com.wrights.learn.Lesson;
 import com.wrights.learn.Lessons;
+import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 
@@ -70,13 +71,13 @@ public final class WrightsGameTestsLearn {
     public static void allLessonsTogetherDoNotPayForTheNextAge(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         for (ResearchNode node : new ResearchNode[] {ResearchNode.SHAPE, ResearchNode.BLUEPRINTS, ResearchNode.MINING}) {
-            ResearchLedger.get(player.getServer()).finish(player.getUUID(), node);
+            ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), node);
         }
         take(player, Lesson.WAKE);
         helper.assertTrue(player.experienceLevel == 1, "The first lesson gave level " + player.experienceLevel);
         for (Lesson lesson : Lesson.values()) {
             take(player, lesson);
-            helper.assertTrue(Lessons.get(player.getServer()).done(player.getUUID(), lesson), lesson + " did not end");
+            helper.assertTrue(Lessons.get(player.level().getServer()).done(player.getUUID(), lesson), lesson + " did not end");
         }
         helper.assertTrue(player.experienceLevel == WrightsConfig.ageLevels(1) - 1, "All of them gave level " + player.experienceLevel);
         helper.succeed();
@@ -105,7 +106,7 @@ public final class WrightsGameTestsLearn {
         CompoundTag old = new CompoundTag();
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         CompoundTag entry = new CompoundTag();
-        entry.putUUID("id", player.getUUID());
+        Nbt.putUUID(entry, "id", player.getUUID());
         entry.putInt("done", 1);
         entry.putInt("owed", 0);
         entry.putInt("active", -1);
@@ -127,7 +128,7 @@ public final class WrightsGameTestsLearn {
         int seen = seen(helper, player);
         int dig = 1 << Lesson.DIG.ordinal();
         helper.assertTrue((seen & 1) != 0 && (seen & dig) == 0, "Seen " + seen);
-        ResearchLedger.get(player.getServer()).finish(player.getUUID(), ResearchNode.MINING);
+        ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), ResearchNode.MINING);
         helper.assertTrue((seen(helper, player) & dig) == 0, "Seen without a look");
         Lessons.see(player);
         helper.assertTrue((seen(helper, player) & dig) != 0, "Still new after a look");
@@ -136,9 +137,9 @@ public final class WrightsGameTestsLearn {
 
     /** As it is written to the save. */
     private static int seen(GameTestHelper helper, ServerPlayer player) {
-        for (net.minecraft.nbt.Tag tag : Lessons.get(player.getServer()).save(new CompoundTag(), helper.getLevel().registryAccess()).getList("players", 10)) {
-            if (tag instanceof CompoundTag entry && entry.getUUID("id").equals(player.getUUID())) {
-                return entry.getInt("seen");
+        for (net.minecraft.nbt.Tag tag : Nbt.getList(Lessons.get(player.level().getServer()).save(new CompoundTag(), helper.getLevel().registryAccess()), "players", 10)) {
+            if (tag instanceof CompoundTag entry && Nbt.getUUID(entry, "id").equals(player.getUUID())) {
+                return Nbt.getInt(entry, "seen");
             }
         }
         return 0;
@@ -173,11 +174,11 @@ public final class WrightsGameTestsLearn {
         ServerPlayer player = player(helper);
         Lessons.start(player, Lesson.DIG);
         Lessons.did(player, Lesson.DIG);
-        helper.assertTrue(!Lessons.get(player.getServer()).done(player.getUUID(), Lesson.DIG), "A lesson started without its research");
-        ResearchLedger.get(player.getServer()).finish(player.getUUID(), ResearchNode.MINING);
+        helper.assertTrue(!Lessons.get(player.level().getServer()).done(player.getUUID(), Lesson.DIG), "A lesson started without its research");
+        ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), ResearchNode.MINING);
         Lessons.start(player, Lesson.DIG);
         Lessons.did(player, Lesson.DIG);
-        helper.assertTrue(Lessons.get(player.getServer()).done(player.getUUID(), Lesson.DIG), "The lesson did not end");
+        helper.assertTrue(Lessons.get(player.level().getServer()).done(player.getUUID(), Lesson.DIG), "The lesson did not end");
         helper.succeed();
     }
 
@@ -195,7 +196,7 @@ public final class WrightsGameTestsLearn {
         helper.assertTrue(bench.start(player), "The assembler did not start");
         CompoundTag saved = bench.saveWithoutMetadata(helper.getLevel().registryAccess());
         bench.loadWithComponents(saved, helper.getLevel().registryAccess());
-        Lessons lessons = Lessons.get(player.getServer());
+        Lessons lessons = Lessons.get(player.level().getServer());
         helper.assertTrue(!lessons.done(player.getUUID(), Lesson.PARTS), "The lesson ended before anything was made");
         for (int i = 0; i < 2_000 && bench.items().getStackInSlot(BasicAssemblerBlockEntity.RESULT).isEmpty(); i++) {
             BasicAssemblerBlockEntity.serverTick(helper.getLevel(), helper.absolutePos(pos), bench.getBlockState(), bench);

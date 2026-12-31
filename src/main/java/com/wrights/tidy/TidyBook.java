@@ -1,5 +1,6 @@
 package com.wrights.tidy;
 
+import com.wrights.platform.Nbt;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -48,10 +49,10 @@ public final class TidyBook extends SavedData {
 
     public static TidyBook load(CompoundTag tag, HolderLookup.Provider registries) {
         TidyBook book = new TidyBook();
-        for (Tag each : tag.getList("players", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "players", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
-            if (entry.hasUUID("id")) {
-                book.rules.put(entry.getUUID("id"), TidyRules.load(entry, registries));
+            if (Nbt.hasUUID(entry, "id")) {
+                book.rules.put(Nbt.getUUID(entry, "id"), TidyRules.load(entry, registries));
             }
         }
         return book;
@@ -62,7 +63,7 @@ public final class TidyBook extends SavedData {
         ListTag players = new ListTag();
         rules.forEach((id, one) -> {
             CompoundTag entry = one.save(registries);
-            entry.putUUID("id", id);
+            Nbt.putUUID(entry, "id", id);
             players.add(entry);
         });
         tag.put("players", players);

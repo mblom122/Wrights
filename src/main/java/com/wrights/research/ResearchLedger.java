@@ -1,5 +1,6 @@
 package com.wrights.research;
 
+import com.wrights.platform.Nbt;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -31,17 +32,17 @@ public final class ResearchLedger extends SavedData {
 
     public static ResearchLedger load(CompoundTag tag, HolderLookup.Provider registries) {
         ResearchLedger ledger = new ResearchLedger();
-        ListTag list = tag.getList("players", Tag.TAG_COMPOUND);
+        ListTag list = Nbt.getList(tag, "players", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            if (!entry.hasUUID("id")) {
+            CompoundTag entry = Nbt.getCompound(list, i);
+            if (!Nbt.hasUUID(entry, "id")) {
                 continue;
             }
             ResearchProgress progress = new ResearchProgress();
-            ListTag done = entry.getList("done", Tag.TAG_STRING);
+            ListTag done = Nbt.getList(entry, "done", Tag.TAG_STRING);
             for (int n = 0; n < done.size(); n++) {
                 // A retired one counts as what replaced it. One this version does not know is kept for the version that does.
-                String id = done.getString(n);
+                String id = Nbt.getString(done, n);
                 ResearchNode.Level saved = ResearchNode.byName(id);
                 if (saved != null) {
                     progress.finish(saved.node(), saved.level());
@@ -51,43 +52,43 @@ public final class ResearchLedger extends SavedData {
                     ResearchNode.retired(id).forEach(progress::finish);
                 }
             }
-            CompoundTag points = entry.getCompound("points");
-            for (String key : points.getAllKeys()) {
+            CompoundTag points = Nbt.getCompound(entry, "points");
+            for (String key : Nbt.keys(points)) {
                 ResearchNode.Level saved = ResearchNode.byName(key);
                 if (saved != null) {
-                    progress.restore(saved.node(), saved.level(), points.getInt(key));
+                    progress.restore(saved.node(), saved.level(), Nbt.getInt(points, key));
                 } else if (ResearchNode.retired(key).isEmpty()) {
-                    progress.keepPoints(key, points.getInt(key));
+                    progress.keepPoints(key, Nbt.getInt(points, key));
                 }
             }
             // A world from before there were ages: nothing is lost, and the player starts in the age of their best part.
-            progress.setAge(entry.contains("age") ? entry.getInt("age") : progress.impliedAge());
+            progress.setAge(entry.contains("age") ? Nbt.getInt(entry, "age") : progress.impliedAge());
             // The Research Lab was free before it was a project, and a later age is not reached without it.
             if (progress.age() > Ages.BASIC_LAB || !entry.contains("age") && !progress.mask().isEmpty()) {
                 progress.finish(ResearchNode.RESEARCH_LAB);
             }
             // Quarries gave their blocks before that was a project of its own.
-            if (!entry.getBoolean("digging") && ResearchNode.MINING.done(progress.mask())) {
+            if (!Nbt.getBoolean(entry, "digging") && ResearchNode.MINING.done(progress.mask())) {
                 progress.finish(ResearchNode.KEEP_BLOCKS);
             }
             // Resonance Overdrive was one project before it was three. The first of them opens the Resonance Cable.
-            if (!entry.getBoolean("overdrive") && progress.level(ResearchNode.STRONGER_OVERDRIVE) > 0) {
+            if (!Nbt.getBoolean(entry, "overdrive") && progress.level(ResearchNode.STRONGER_OVERDRIVE) > 0) {
                 progress.finish(ResearchNode.RESONANCE_OVERDRIVE_1);
             }
             // Scanning found every ore by itself before there was Ore Ping, and its marks had their colours.
-            boolean before = !entry.getBoolean("prospecting");
+            boolean before = !Nbt.getBoolean(entry, "prospecting");
             if (before && ResearchNode.SCANNING.done(progress.mask())) {
                 progress.finish(ResearchNode.ORE_PING);
                 progress.finish(ResearchNode.METALS_LENS);
                 progress.fitLens(1);
             }
-            progress.fitLens(Math.min(entry.getInt("lens"), com.wrights.ore.OreLens.values().length));
-            progress.restoreBuilt(entry.getInt("built"), entry.getBoolean("flown"));
-            progress.line().restore(entry.getString("target"), entry.getList("queue", Tag.TAG_STRING).stream().map(Tag::getAsString).toList(), progress.mask());
+            progress.fitLens(Math.min(Nbt.getInt(entry, "lens"), com.wrights.ore.OreLens.values().length));
+            progress.restoreBuilt(Nbt.getInt(entry, "built"), Nbt.getBoolean(entry, "flown"));
+            progress.line().restore(Nbt.getString(entry, "target"), Nbt.getList(entry, "queue", Tag.TAG_STRING).stream().map(Tag::getAsString).toList(), progress.mask());
             if (before) {
                 progress.line().putBefore(ResearchNode.ORE_PING, ResearchNode.SCANNING);
             }
-            ledger.players.put(entry.getUUID("id"), progress);
+            ledger.players.put(Nbt.getUUID(entry, "id"), progress);
         }
         return ledger;
     }
@@ -101,7 +102,7 @@ public final class ResearchLedger extends SavedData {
                 continue;
             }
             CompoundTag saved = new CompoundTag();
-            saved.putUUID("id", entry.getKey());
+            Nbt.putUUID(saved, "id", entry.getKey());
             ListTag done = new ListTag();
             CompoundTag points = new CompoundTag();
             for (int i = 0; i < ResearchNode.count(); i++) {

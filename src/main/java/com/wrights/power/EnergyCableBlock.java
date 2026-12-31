@@ -139,7 +139,7 @@ public class EnergyCableBlock extends Block {
 
     /** The runs here and beside it are found again the next time power comes. */
     private static void forget(Level level, BlockPos pos) {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             return;
         }
         CableNets.changed(level, pos);
@@ -166,7 +166,7 @@ public class EnergyCableBlock extends Block {
     /** A machine was put down or taken away beside it. */
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
-        if (!level.isClientSide && !(neighborBlock instanceof EnergyCableBlock)) {
+        if (!level.isClientSide() && !(neighborBlock instanceof EnergyCableBlock)) {
             CableNets.changed(level, pos);
         }
     }

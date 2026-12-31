@@ -146,7 +146,7 @@ public class ResearchLabBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, entityType(), ResearchLabBlockEntity::serverTick);
+        return level.isClientSide() ? null : createTickerHelper(type, entityType(), ResearchLabBlockEntity::serverTick);
     }
 
     @Override
@@ -170,7 +170,7 @@ public class ResearchLabBlock extends BaseEntityBlock {
                 giveOldCrystal(lab, server);
             }
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     /** Labs grew crystals once. The owner gets back what was in this one; what they have no room for lands at their feet. */

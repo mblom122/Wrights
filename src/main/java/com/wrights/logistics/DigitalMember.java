@@ -1,5 +1,6 @@
 package com.wrights.logistics;
 
+import com.wrights.platform.Nbt;
 import java.util.UUID;
 
 import javax.annotation.Nullable;
@@ -53,7 +54,7 @@ public record DigitalMember(@Nullable UUID owner, boolean on, ChestFilter filter
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         if (owner != null) {
-            tag.putUUID("owner", owner);
+            Nbt.putUUID(tag, "owner", owner);
         }
         tag.putBoolean("on", on);
         tag.put("filter", filter.save());
@@ -62,7 +63,7 @@ public record DigitalMember(@Nullable UUID owner, boolean on, ChestFilter filter
     }
 
     public static DigitalMember load(CompoundTag tag) {
-        return new DigitalMember(tag.hasUUID("owner") ? tag.getUUID("owner") : null, tag.getBoolean("on"),
-                ChestFilter.load(tag.getCompound("filter")), tag.contains("priority") ? tag.getInt("priority") : LOWEST);
+        return new DigitalMember(Nbt.hasUUID(tag, "owner") ? Nbt.getUUID(tag, "owner") : null, Nbt.getBoolean(tag, "on"),
+                ChestFilter.load(Nbt.getCompound(tag, "filter")), tag.contains("priority") ? Nbt.getInt(tag, "priority") : LOWEST);
     }
 }

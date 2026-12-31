@@ -1,5 +1,6 @@
 package com.wrights.logistics;
 
+import com.wrights.platform.Nbt;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -144,13 +145,13 @@ public record SideTag(int id, int sides, ChestRole role, ChestFilter filter, @Nu
     /** Null when the entry is damaged or has a role that is not for sides. */
     @Nullable
     static SideTag load(CompoundTag tag) {
-        ChestRole role = ChestRole.byId(tag.getString("role"));
-        int sides = tag.getInt("sides") & ALL;
-        if (role == null || role == ChestRole.STORAGE || sides == 0 || tag.getInt("id") <= 0) {
+        ChestRole role = ChestRole.byId(Nbt.getString(tag, "role"));
+        int sides = Nbt.getInt(tag, "sides") & ALL;
+        if (role == null || role == ChestRole.STORAGE || sides == 0 || Nbt.getInt(tag, "id") <= 0) {
             return null;
         }
         // An empty list of lines is saved as an empty picked filter, which is what it is.
-        return new SideTag(tag.getInt("id"), sides, role, ChestFilter.load(tag.getCompound("filter")), tag.contains("rest_rules") ? ChestFilter.load(tag.getCompound("rest_rules")) : null,
-                tag.contains("rest_lines") ? ChestFilter.load(tag.getCompound("rest_lines")) : null, ChestTag.loadFuel(tag));
+        return new SideTag(Nbt.getInt(tag, "id"), sides, role, ChestFilter.load(Nbt.getCompound(tag, "filter")), tag.contains("rest_rules") ? ChestFilter.load(Nbt.getCompound(tag, "rest_rules")) : null,
+                tag.contains("rest_lines") ? ChestFilter.load(Nbt.getCompound(tag, "rest_lines")) : null, ChestTag.loadFuel(tag));
     }
 }

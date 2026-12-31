@@ -25,6 +25,7 @@ import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.BoxEdits;
 import com.wrights.blueprint.Shapes;
+import com.wrights.platform.Ids;
 
 import net.minecraft.core.Direction;
 
@@ -666,14 +667,14 @@ public final class WrightsHud {
                     && WrightsConfig.allowShapeAnchor()
                     && WrightsClientConfig.SHAPE_USE_ANCHOR.get()
                     && minecraft.level != null
-                    && !WrightsClientConfig.shapePlaced(minecraft.level.dimension().location().toString())) {
+                    && !WrightsClientConfig.shapePlaced(Ids.of(minecraft.level.dimension()).toString())) {
                 missing.add(Component.translatable("hud.wrights.need_shape_anchor"));
             }
             return missing;
         }
         if (WrightsClientState.mirrorToolActive()) {
             if (minecraft.level == null
-                    || !WrightsClientConfig.mirrorPlaced(minecraft.level.dimension().location().toString())) {
+                    || !WrightsClientConfig.mirrorPlaced(Ids.of(minecraft.level.dimension()).toString())) {
                 missing.add(Component.translatable("hud.wrights.need_mirror_anchor"));
             } else if (!WrightsClientConfig.mirrorBlocks() && WrightsClientState.buildId == null) {
                 missing.add(Component.translatable("hud.wrights.need_blueprint"));
@@ -957,7 +958,7 @@ public final class WrightsHud {
         if (!WrightsClientState.mirrorToolActive() || minecraft.level == null || minecraft.player == null) {
             return null;
         }
-        if (!WrightsClientConfig.mirrorPlaced(minecraft.level.dimension().location().toString())) {
+        if (!WrightsClientConfig.mirrorPlaced(Ids.of(minecraft.level.dimension()).toString())) {
             return null;
         }
         if (!(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {

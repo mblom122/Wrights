@@ -280,7 +280,7 @@ public class RoleChestMenu extends AbstractContainerMenu {
     /** Nothing in hand may be more than a stack. It never should be; if it is, the rest goes back into the chest. */
     private void settle(Player player) {
         ItemStack carried = getCarried();
-        if (player.level().isClientSide || carried.getCount() <= carried.getMaxStackSize()) {
+        if (player.level().isClientSide() || carried.getCount() <= carried.getMaxStackSize()) {
             return;
         }
         WrightsMod.LOGGER.error("A click left {} in hand, more than a stack; the rest goes back into the chest", carried);

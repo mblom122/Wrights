@@ -48,6 +48,8 @@ import com.wrights.drone.WrightportPlaces;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.item.WrightPartItem;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchCrafting;
@@ -524,9 +526,9 @@ public final class WrightsGameTestsAssembler {
             helper.assertTrue(AssemblyTransfers.refusal(Loadout.SCOUT, false, node -> node != ResearchNode.CORE_RANGER) == Send.NOT_RESEARCHED,
                     "Not refused without the Ranger Core");
             var far = GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(AT).offset(100_000, 0, 0));
-            AssemblerPlaces.get(player.getServer()).remember(player.getUUID(), far);
+            AssemblerPlaces.get(player.level().getServer()).remember(player.getUUID(), far);
             helper.assertTrue(AssemblyTransfers.sendBay(player, home, 0) == Send.NOT_LOADED, "Sent to a place that is not loaded");
-            AssemblerPlaces.get(player.getServer()).forget(far);
+            AssemblerPlaces.get(player.level().getServer()).forget(far);
             var assembler = assembler(helper, player);
             for (int i = 0; i < AssemblyQueue.MAX; i++) {
                 assembler.order(1, 1);
@@ -547,9 +549,9 @@ public final class WrightsGameTestsAssembler {
             var none = AssemblyTransfers.check(player, Loadout.SCOUT);
             helper.assertTrue(none.refusal() == Send.NO_ASSEMBLER && none.target() == 2 && lacks(none.missing(), 4, 1, 1, 1), "With no assembler: " + none);
             var far = GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(AT).offset(100_000, 0, 0));
-            AssemblerPlaces.get(player.getServer()).remember(player.getUUID(), far);
+            AssemblerPlaces.get(player.level().getServer()).remember(player.getUUID(), far);
             helper.assertTrue(AssemblyTransfers.check(player, Loadout.SCOUT).refusal() == Send.NOT_LOADED, "It does not say the assembler is not loaded");
-            AssemblerPlaces.get(player.getServer()).forget(far);
+            AssemblerPlaces.get(player.level().getServer()).forget(far);
             var assembler = assembler(helper, player);
             hand(assembler, PartSlot.ROTOR, 2, 3);
             hand(assembler, PartSlot.CORE, 2, 1);
@@ -613,7 +615,7 @@ public final class WrightsGameTestsAssembler {
         BlockPos pos = helper.absolutePos(new BlockPos(5, 1, 5));
         network.accept(pos);
         var link = new DigitalLink(kind, GlobalPos.of(helper.getLevel().dimension(), pos));
-        SchematicLibrary.get(player.getServer()).setDigital(player.getUUID(), link);
+        SchematicLibrary.get(player.level().getServer()).setDigital(player.getUUID(), link);
         hand(assembler, PartSlot.ROTOR, 2, 1);
         helper.runAfterDelay(60, () -> {
             into(player, link, new ItemStack(PartSlot.ROTOR.item(2)));
@@ -729,7 +731,7 @@ public final class WrightsGameTestsAssembler {
             com.wrights.drone.WrightportOps.apply(player, menu, com.wrights.drone.HangarOps.SEND, 0);
             player.containerMenu = player.inventoryMenu;
             helper.assertTrue(assembler.orders().size() == 1 && "Berta".equals(port.swarm().units().getFirst().name()), "The hangar did not send Ann");
-            String dimension = helper.getLevel().dimension().location().toString();
+            String dimension = Ids.of(helper.getLevel().dimension()).toString();
             com.wrights.drone.PlacedPortManage.edit(player, dimension, port.getBlockPos(), com.wrights.drone.HangarOps.SEND, 0);
             helper.assertTrue(assembler.orders().size() == 2 && port.swarm().units().isEmpty(), "The list of ports did not send Berta");
             ItemStack personal = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
@@ -965,7 +967,7 @@ public final class WrightsGameTestsAssembler {
     }
 
     static void into(ServerPlayer player, DigitalLink link, ItemStack stack) {
-        DigitalNetworks.insert(player, player.serverLevel(), link, stack);
+        DigitalNetworks.insert(player, Players.level(player), link, stack);
     }
 
     private static void hand(AdvancedAssemblerBlockEntity assembler, PartSlot part, int tier, int count) {
@@ -1501,7 +1503,7 @@ public final class WrightsGameTestsAssembler {
         try {
             var field = net.minecraft.server.players.PlayerList.class.getDeclaredField("playersByUUID");
             field.setAccessible(true);
-            return (Map<UUID, ServerPlayer>) field.get(player.getServer().getPlayerList());
+            return (Map<UUID, ServerPlayer>) field.get(player.level().getServer().getPlayerList());
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

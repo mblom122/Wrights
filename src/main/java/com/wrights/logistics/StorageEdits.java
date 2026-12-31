@@ -17,6 +17,7 @@ import com.wrights.item.ControllerItem;
 import com.wrights.logistics.StorageNets.Outcome;
 import com.wrights.logistics.StorageNets.Result;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
@@ -63,7 +64,7 @@ public final class StorageEdits {
         if (!ControllerItem.isHeld(player) && !ChestPlates.atHand(player, pos)) {
             return Outcome.NO_ACCESS;
         }
-        if (StorageNets.fixedRole(player.serverLevel(), pos) && !chestsUnlocked(player)) {
+        if (StorageNets.fixedRole(Players.level(player), pos) && !chestsUnlocked(player)) {
             return Outcome.NEEDS_CHESTS;
         }
         if (player.distanceToSqr(Vec3.atCenterOf(pos)) > REACH * REACH) {
@@ -73,7 +74,7 @@ public final class StorageEdits {
     }
 
     public static Result setRole(ServerPlayer player, StoragePayloads.SetRole ask) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         Outcome refused = refused(player, ask.pos());
         if (refused != null) {
             return done(player, Result.of(refused));
@@ -95,14 +96,14 @@ public final class StorageEdits {
         }
         if (result.outcome() == Outcome.ROLE_FIXED) {
             // Named, so that it does not read as something still to unlock.
-            player.displayClientMessage(Component.translatable("commands.wrights.storage.role_fixed_named", level.getBlockState(ask.pos()).getBlock().getName()), true);
+            Players.tell(player, Component.translatable("commands.wrights.storage.role_fixed_named", level.getBlockState(ask.pos()).getBlock().getName()), true);
             return result;
         }
         done(player, result);
         // Every click gets an answer the player can see, also one that worked.
         Component answer = result.ok() ? answer(old == null ? null : old.role(), ask.role()) : null;
         if (answer != null) {
-            player.displayClientMessage(answer, true);
+            Players.tell(player, answer, true);
         }
         return result;
     }
@@ -126,7 +127,7 @@ public final class StorageEdits {
 
     /** One change to the tags of a block with sides. What was done is told in the action bar, as every click is answered. */
     public static Result side(ServerPlayer player, StoragePayloads.SideEdit ask) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         Outcome refused = refused(player, ask.pos());
         ChestTag old = refused != null ? null : StorageNets.tagAt(level, ask.pos());
         if (refused == null && ask.role() == ChestRole.MACHINE && !Research.has(player, MACHINES)) {
@@ -198,7 +199,7 @@ public final class StorageEdits {
         done(player, result);
         if (result.ok()) {
             Component role = Component.translatable("hud.wrights.storage_role_" + (part == null ? next : part).role().id());
-            player.displayClientMessage(next.sides() == 0 ? Component.translatable("commands.wrights.storage.side_gone", role, number)
+            Players.tell(player, next.sides() == 0 ? Component.translatable("commands.wrights.storage.side_gone", role, number)
                     : Component.translatable(part == null ? "commands.wrights.storage.side_new" : "commands.wrights.storage.side_now",
                             Component.translatable("hud.wrights.storage_role_" + next.role().id()), sideNames(level.getBlockState(ask.pos()), next.sides()), number), true);
         }
@@ -238,7 +239,7 @@ public final class StorageEdits {
     }
 
     public static Result setFilter(ServerPlayer player, StoragePayloads.SetFilter ask) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         Outcome refused = refused(player, ask.pos());
         ChestTag old = StorageNets.tagAt(level, ask.pos());
         if (refused == null && (old == null || old.role() != ChestRole.STORAGE)) {
@@ -278,7 +279,7 @@ public final class StorageEdits {
         if (refused != null) {
             return done(player, Result.of(refused));
         }
-        return done(player, StorageNets.want(player, player.serverLevel(), ask.pos(), ask.part(), ask.item(), ask.count(), false));
+        return done(player, StorageNets.want(player, Players.level(player), ask.pos(), ask.part(), ask.item(), ask.count(), false));
     }
 
     public static Result setPriority(ServerPlayer player, StoragePayloads.SetPriority ask) {
@@ -286,7 +287,7 @@ public final class StorageEdits {
         if (refused != null) {
             return done(player, Result.of(refused));
         }
-        return done(player, StorageNets.setPriority(player, player.serverLevel(), ask.pos(), Math.clamp(ask.priority(), -99, 99), false));
+        return done(player, StorageNets.setPriority(player, Players.level(player), ask.pos(), Math.clamp(ask.priority(), -99, 99), false));
     }
 
     /** Whether every one of these is an item tag the game has, with something in it. */
@@ -315,7 +316,7 @@ public final class StorageEdits {
         if (result.ok()) {
             StorageSync.push(player);
         } else {
-            player.displayClientMessage(message(result.outcome()), true);
+            Players.tell(player, message(result.outcome()), true);
         }
         return result;
     }

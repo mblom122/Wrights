@@ -40,6 +40,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.AdvancedAssemblerMenu;
+import com.wrights.platform.Nbt;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchLedger;
@@ -451,8 +452,8 @@ public final class WrightsGameTestsChain {
             assembler.order(2, 2, player);
             run(assembler, 50);
             var old = reload(helper, assembler, tag -> {
-                tag.getCompound("Job").remove("Goal");
-                tag.getList("Queue", Tag.TAG_COMPOUND).forEach(each -> ((CompoundTag) each).remove("Goal"));
+                Nbt.getCompound(tag, "Job").remove("Goal");
+                Nbt.getList(tag, "Queue", Tag.TAG_COMPOUND).forEach(each -> ((CompoundTag) each).remove("Goal"));
                 var items = new net.neoforged.neoforge.items.ItemStackHandler(6);
                 items.setStackInSlot(0, WrightItem.tierStack(1));
                 items.setStackInSlot(1, new ItemStack(ModItems.CARRY_MODULE.get(), 2));

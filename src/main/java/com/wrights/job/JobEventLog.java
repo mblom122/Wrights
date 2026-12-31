@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 import com.wrights.WrightsConfig;
 import com.wrights.network.BlueprintNetwork;
+import com.wrights.platform.Nbt;
 
 /**
  * Per-player info log for History: completed jobs, returns, stalls, pauses, and similar events.
@@ -72,16 +73,16 @@ public final class JobEventLog {
 
         public static Event load(CompoundTag tag) {
             return new Event(
-                    tag.getInt("kind"),
-                    tag.getString("name"),
-                    tag.getString("detail"),
-                    tag.contains("loc") ? tag.getString("loc") : "",
-                    tag.getLong("time"),
-                    tag.contains("sx") ? tag.getInt("sx") : 0,
-                    tag.contains("sy") ? tag.getInt("sy") : 0,
-                    tag.contains("sz") ? tag.getInt("sz") : 0,
-                    tag.contains("blocks") ? tag.getInt("blocks") : 0,
-                    tag.contains("took") ? tag.getInt("took") : 0);
+                    Nbt.getInt(tag, "kind"),
+                    Nbt.getString(tag, "name"),
+                    Nbt.getString(tag, "detail"),
+                    tag.contains("loc") ? Nbt.getString(tag, "loc") : "",
+                    Nbt.getLong(tag, "time"),
+                    tag.contains("sx") ? Nbt.getInt(tag, "sx") : 0,
+                    tag.contains("sy") ? Nbt.getInt(tag, "sy") : 0,
+                    tag.contains("sz") ? Nbt.getInt(tag, "sz") : 0,
+                    tag.contains("blocks") ? Nbt.getInt(tag, "blocks") : 0,
+                    tag.contains("took") ? Nbt.getInt(tag, "took") : 0);
         }
     }
 
@@ -140,21 +141,21 @@ public final class JobEventLog {
 
     public void load(CompoundTag tag) {
         byPlayer.clear();
-        if (tag == null || !tag.contains("players", Tag.TAG_LIST)) {
+        if (tag == null || !Nbt.contains(tag, "players", Tag.TAG_LIST)) {
             return;
         }
-        ListTag players = tag.getList("players", Tag.TAG_COMPOUND);
+        ListTag players = Nbt.getList(tag, "players", Tag.TAG_COMPOUND);
         for (int i = 0; i < players.size(); i++) {
-            CompoundTag entry = players.getCompound(i);
-            if (!entry.hasUUID("player")) {
+            CompoundTag entry = Nbt.getCompound(players, i);
+            if (!Nbt.hasUUID(entry, "player")) {
                 continue;
             }
-            ListTag events = entry.getList("events", Tag.TAG_COMPOUND);
+            ListTag events = Nbt.getList(entry, "events", Tag.TAG_COMPOUND);
             List<Event> list = new ArrayList<>(events.size());
             for (int e = 0; e < events.size(); e++) {
-                list.add(Event.load(events.getCompound(e)));
+                list.add(Event.load(Nbt.getCompound(events, e)));
             }
-            byPlayer.put(entry.getUUID("player"), list);
+            byPlayer.put(Nbt.getUUID(entry, "player"), list);
         }
     }
 
@@ -163,7 +164,7 @@ public final class JobEventLog {
         ListTag players = new ListTag();
         for (Map.Entry<UUID, List<Event>> entry : byPlayer.entrySet()) {
             CompoundTag row = new CompoundTag();
-            row.putUUID("player", entry.getKey());
+            Nbt.putUUID(row, "player", entry.getKey());
             ListTag events = new ListTag();
             for (Event event : entry.getValue()) {
                 events.add(event.save());

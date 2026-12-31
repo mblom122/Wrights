@@ -28,6 +28,8 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 import com.wrights.WrightsConfig;
 import com.wrights.job.BuildJob;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
 import com.wrights.storage.DigitalLink;
 
 public final class SchematicLibrary extends SavedData {
@@ -61,53 +63,53 @@ public final class SchematicLibrary extends SavedData {
     public static SchematicLibrary load(CompoundTag tag, HolderLookup.Provider registries) {
         SchematicLibrary library = new SchematicLibrary();
         var blocks = Schematic.lookup(registries);
-        ListTag schematics = tag.getList("schematics", Tag.TAG_COMPOUND);
+        ListTag schematics = Nbt.getList(tag, "schematics", Tag.TAG_COMPOUND);
         for (int i = 0; i < schematics.size(); i++) {
-            Schematic schematic = Schematic.load(schematics.getCompound(i), blocks);
+            Schematic schematic = Schematic.load(Nbt.getCompound(schematics, i), blocks);
             library.schematics.put(schematic.id(), schematic);
         }
-        library.heldBack.read(tag.getList("heldBack", Tag.TAG_COMPOUND), registries);
-        ListTag jobs = tag.getList("jobs", Tag.TAG_COMPOUND);
+        library.heldBack.read(Nbt.getList(tag, "heldBack", Tag.TAG_COMPOUND), registries);
+        ListTag jobs = Nbt.getList(tag, "jobs", Tag.TAG_COMPOUND);
         for (int i = 0; i < jobs.size(); i++) {
-            BuildJob job = BuildJob.load(jobs.getCompound(i), blocks, registries);
+            BuildJob job = BuildJob.load(Nbt.getCompound(jobs, i), blocks, registries);
             library.jobs.put(job.id(), job);
             library.jobsByPlayer.computeIfAbsent(job.owner(), id -> new ArrayList<>()).add(job.id());
         }
         com.wrights.job.HarvestJobs.nameOld(library.jobs.values());
-        library.historyClock = tag.getInt("historyClock");
-        if (tag.contains("shelf", Tag.TAG_COMPOUND)) {
-            library.shelf.load(tag.getCompound("shelf"));
+        library.historyClock = Nbt.getInt(tag, "historyClock");
+        if (Nbt.contains(tag, "shelf", Tag.TAG_COMPOUND)) {
+            library.shelf.load(Nbt.getCompound(tag, "shelf"));
         }
-        if (tag.contains("supplies", Tag.TAG_LIST)) {
-            ListTag supplies = tag.getList("supplies", Tag.TAG_COMPOUND);
+        if (Nbt.contains(tag, "supplies", Tag.TAG_LIST)) {
+            ListTag supplies = Nbt.getList(tag, "supplies", Tag.TAG_COMPOUND);
             for (int i = 0; i < supplies.size(); i++) {
-                CompoundTag supply = supplies.getCompound(i);
-                if (!supply.hasUUID("player")) {
+                CompoundTag supply = Nbt.getCompound(supplies, i);
+                if (!Nbt.hasUUID(supply, "player")) {
                     continue;
                 }
-                BlockPos pos = NbtUtils.readBlockPos(supply, "pos").orElse(null);
-                ResourceLocation dimension = ResourceLocation.tryParse(supply.getString("dim"));
+                BlockPos pos = Nbt.readBlockPos(supply, "pos").orElse(null);
+                ResourceLocation dimension = ResourceLocation.tryParse(Nbt.getString(supply, "dim"));
                 if (pos == null || dimension == null) {
                     continue;
                 }
-                library.supplies.put(supply.getUUID("player"), GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dimension), pos));
+                library.supplies.put(Nbt.getUUID(supply, "player"), GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dimension), pos));
             }
         }
-        if (tag.contains("digitalLinks", Tag.TAG_LIST)) {
-            ListTag links = tag.getList("digitalLinks", Tag.TAG_COMPOUND);
+        if (Nbt.contains(tag, "digitalLinks", Tag.TAG_LIST)) {
+            ListTag links = Nbt.getList(tag, "digitalLinks", Tag.TAG_COMPOUND);
             for (int i = 0; i < links.size(); i++) {
-                CompoundTag entry = links.getCompound(i);
-                if (!entry.hasUUID("player") || !entry.contains("link", Tag.TAG_COMPOUND)) {
+                CompoundTag entry = Nbt.getCompound(links, i);
+                if (!Nbt.hasUUID(entry, "player") || !Nbt.contains(entry, "link", Tag.TAG_COMPOUND)) {
                     continue;
                 }
-                DigitalLink link = DigitalLink.load(entry.getCompound("link"));
+                DigitalLink link = DigitalLink.load(Nbt.getCompound(entry, "link"));
                 if (link.bound()) {
-                    library.digitalLinks.put(entry.getUUID("player"), link);
+                    library.digitalLinks.put(Nbt.getUUID(entry, "player"), link);
                 }
             }
         }
-        if (tag.contains("eventLog", Tag.TAG_COMPOUND)) {
-            library.eventLog.load(tag.getCompound("eventLog"));
+        if (Nbt.contains(tag, "eventLog", Tag.TAG_COMPOUND)) {
+            library.eventLog.load(Nbt.getCompound(tag, "eventLog"));
         }
         library.pruneAllHistory();
         return library;
@@ -154,9 +156,9 @@ public final class SchematicLibrary extends SavedData {
         ListTag supplies = new ListTag();
         for (Map.Entry<UUID, GlobalPos> entry : this.supplies.entrySet()) {
             CompoundTag supply = new CompoundTag();
-            supply.putUUID("player", entry.getKey());
-            supply.putString("dim", entry.getValue().dimension().location().toString());
-            supply.put("pos", NbtUtils.writeBlockPos(entry.getValue().pos()));
+            Nbt.putUUID(supply, "player", entry.getKey());
+            supply.putString("dim", Ids.of(entry.getValue().dimension()).toString());
+            supply.put("pos", Nbt.writeBlockPos(entry.getValue().pos()));
             supplies.add(supply);
         }
         tag.put("supplies", supplies);
@@ -166,7 +168,7 @@ public final class SchematicLibrary extends SavedData {
                 continue;
             }
             CompoundTag link = new CompoundTag();
-            link.putUUID("player", entry.getKey());
+            Nbt.putUUID(link, "player", entry.getKey());
             link.put("link", entry.getValue().save());
             digitalLinks.add(link);
         }
@@ -174,11 +176,11 @@ public final class SchematicLibrary extends SavedData {
         tag.put("eventLog", eventLog.save());
         tag.put("heldBack", heldBack.save(registries));
         return saved -> {
-            ListTag savedSchematics = saved.getList("schematics", Tag.TAG_COMPOUND);
+            ListTag savedSchematics = Nbt.getList(saved, "schematics", Tag.TAG_COMPOUND);
             plain.forEach(schematic -> savedSchematics.add(schematic.save()));
-            ListTag savedJobs = saved.getList("jobs", Tag.TAG_COMPOUND);
+            ListTag savedJobs = Nbt.getList(saved, "jobs", Tag.TAG_COMPOUND);
             for (int i = 0; i < refunds.size(); i++) {
-                savedJobs.getCompound(i).put("refunds", BuildJob.saveRefunds(refunds.get(i)));
+                Nbt.getCompound(savedJobs, i).put("refunds", BuildJob.saveRefunds(refunds.get(i)));
             }
         };
     }

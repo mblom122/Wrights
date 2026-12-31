@@ -71,7 +71,7 @@ public final class WrightsGameTestsTidyFly {
             chest = WrightsGameTestsStorage.barrel(helper, CHEST, stacks);
             GlobalPos at = GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(CHEST));
             BlueprintSessions.get(player).setSupply(at.pos(), at.dimension());
-            SchematicLibrary.get(player.server).setSupply(player.getUUID(), at);
+            SchematicLibrary.get(player.level().getServer()).setSupply(player.getUUID(), at);
             StorageNets.playerChestBound(player, at);
         }
 
@@ -80,7 +80,7 @@ public final class WrightsGameTestsTidyFly {
         }
 
         void rules(TidyRules rules) {
-            TidyBook.get(player.server).put(player.getUUID(), rules);
+            TidyBook.get(player.level().getServer()).put(player.getUUID(), rules);
         }
 
         /** Opens the worn port, whose page has the button. */
@@ -177,10 +177,10 @@ public final class WrightsGameTestsTidyFly {
         Trip trip = gravel(helper);
         var unit = Wrightports.swarm(trip.player).units().getFirst().id();
         trip.check(WrightsGameTestsTidyRush.held(trip.player, Items.GRAVEL) == 8 && trip.chest.isEmpty(), "It is not with the wright");
-        trip.check(TidyFleet.flyers(trip.player.server, trip.player.getUUID()).size() == 1 && TidyFleet.out(trip.player.server, unit), "No wright is seen");
+        trip.check(TidyFleet.flyers(trip.player.level().getServer(), trip.player.getUUID()).size() == 1 && TidyFleet.out(trip.player.level().getServer(), unit), "No wright is seen");
         trip.check(CrewRoster.isOutOnJob(trip.player, unit) && !CrewRoster.idle(trip.player, unit), "A job could take it, or its parts be changed");
         trip.once(() -> trip.chest.countItem(Items.GRAVEL) == 8, () -> {
-            DroneEntity drone = TidyFleet.flyers(trip.player.server, trip.player.getUUID()).getFirst();
+            DroneEntity drone = TidyFleet.flyers(trip.player.level().getServer(), trip.player.getUUID()).getFirst();
             trip.check(drone.distanceToSqr(Vec3.atCenterOf(helper.absolutePos(CHEST))) < 9, "The wright is " + drone.position() + " and not at the chest");
         });
         helper.succeedWhen(() -> {
@@ -221,7 +221,7 @@ public final class WrightsGameTestsTidyFly {
         trip.player.closeContainer();
         trip.player.moveTo(away.x, away.y, away.z, 0F, 0F);
         trip.once(() -> trip.player.getInventory().countItem(Items.TORCH) == 16, () -> {
-            DroneEntity drone = TidyFleet.flyers(trip.player.server, trip.player.getUUID()).getFirst();
+            DroneEntity drone = TidyFleet.flyers(trip.player.level().getServer(), trip.player.getUUID()).getFirst();
             Vec3 from = drone.position().subtract(trip.player.getEyePosition());
             trip.check(from.z > 0.3 && Math.abs(from.x) <= from.z * 1.3 && Math.abs(from.y) < 1.7 && from.length() < 4, "It is at " + from + " from the eyes of a player who looks south");
             trip.end();
@@ -239,7 +239,7 @@ public final class WrightsGameTestsTidyFly {
         trip.player.closeContainer();
         trip.player.moveTo(away.x, away.y, away.z, 180F, 0F);
         trip.once(() -> trip.player.getInventory().countItem(Items.TORCH) == 16, () -> {
-            DroneEntity drone = TidyFleet.flyers(trip.player.server, trip.player.getUUID()).getFirst();
+            DroneEntity drone = TidyFleet.flyers(trip.player.level().getServer(), trip.player.getUUID()).getFirst();
             trip.check(trip.player.hasLineOfSight(drone), "It is behind the wall, at " + drone.position().subtract(trip.player.getEyePosition()) + " from the eyes");
             trip.end();
         });
@@ -354,7 +354,7 @@ public final class WrightsGameTestsTidyFly {
         Trip trip = gravel(helper);
         helper.runAfterDelay(10, () -> {
             trip.check(trip.holds(), "It is not on its way");
-            var nether = trip.player.server.getLevel(Level.NETHER);
+            var nether = trip.player.level().getServer().getLevel(Level.NETHER);
             trip.player.changeDimension(new DimensionTransition(nether, new Vec3(8, 70, 8), Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING));
         });
         trip.once(() -> trip.player.level().dimension() == Level.NETHER && trip.idle(), () -> {
@@ -431,8 +431,8 @@ public final class WrightsGameTestsTidyFly {
     public static void aFlightGoesOnAfterItsWrightIsGoneFromTheWorld(GameTestHelper helper) {
         Trip trip = gravel(helper);
         trip.check(WrightsGameTestsTidyRush.savedWhole(trip.player), "It is not saved as it is");
-        helper.runAfterDelay(10, () -> TidyFleet.flyers(trip.player.server, trip.player.getUUID()).forEach(DroneEntity::discard));
-        helper.runAfterDelay(15, () -> trip.check(trip.holds() && TidyFleet.flyers(trip.player.server, trip.player.getUUID()).size() == 1, "No new wright went"));
+        helper.runAfterDelay(10, () -> TidyFleet.flyers(trip.player.level().getServer(), trip.player.getUUID()).forEach(DroneEntity::discard));
+        helper.runAfterDelay(15, () -> trip.check(trip.holds() && TidyFleet.flyers(trip.player.level().getServer(), trip.player.getUUID()).size() == 1, "No new wright went"));
         trip.once(trip::idle, () -> {
             trip.check(trip.chest.countItem(Items.GRAVEL) == 8, "In the chest: " + trip.chest.countItem(Items.GRAVEL));
             trip.end();

@@ -1,5 +1,7 @@
 package com.wrights.drone;
 
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -55,12 +57,12 @@ public final class AssemblerPlaces extends SavedData {
 
     private static AssemblerPlaces load(CompoundTag tag, HolderLookup.Provider registries) {
         AssemblerPlaces out = new AssemblerPlaces();
-        for (Tag each : tag.getList("places", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "places", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
-            BlockPos pos = NbtUtils.readBlockPos(entry, "pos").orElse(null);
-            ResourceLocation dimension = ResourceLocation.tryParse(entry.getString("dim"));
-            if (pos != null && dimension != null && entry.hasUUID("owner")) {
-                out.places.computeIfAbsent(entry.getUUID("owner"), id -> new HashSet<>())
+            BlockPos pos = Nbt.readBlockPos(entry, "pos").orElse(null);
+            ResourceLocation dimension = ResourceLocation.tryParse(Nbt.getString(entry, "dim"));
+            if (pos != null && dimension != null && Nbt.hasUUID(entry, "owner")) {
+                out.places.computeIfAbsent(Nbt.getUUID(entry, "owner"), id -> new HashSet<>())
                         .add(GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dimension), pos));
             }
         }
@@ -72,9 +74,9 @@ public final class AssemblerPlaces extends SavedData {
         ListTag list = new ListTag();
         places.forEach((owner, owned) -> owned.forEach(place -> {
             CompoundTag entry = new CompoundTag();
-            entry.putUUID("owner", owner);
-            entry.putString("dim", place.dimension().location().toString());
-            entry.put("pos", NbtUtils.writeBlockPos(place.pos()));
+            Nbt.putUUID(entry, "owner", owner);
+            entry.putString("dim", Ids.of(place.dimension()).toString());
+            entry.put("pos", Nbt.writeBlockPos(place.pos()));
             list.add(entry);
         }));
         tag.put("places", list);

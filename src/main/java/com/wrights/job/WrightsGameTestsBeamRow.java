@@ -29,6 +29,7 @@ import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.block.WrightportBlock;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.job.WrightsGameTestsBeamNet.Column;
+import com.wrights.platform.Nbt;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamLinking;
 import com.wrights.power.BeamLinking.Result;
@@ -322,7 +323,7 @@ public final class WrightsGameTestsBeamRow {
             // It remembers who beams to it. That one is somewhere far away now.
             var registries = helper.getLevel().registryAccess();
             var saved = middle.saveWithFullMetadata(registries);
-            helper.assertTrue(Arrays.equals(saved.getLongArray("From"), new long[] {send.getBlockPos().asLong()}), "It is saved with " + Arrays.toString(saved.getLongArray("From")));
+            helper.assertTrue(Arrays.equals(Nbt.getLongArray(saved, "From"), new long[] {send.getBlockPos().asLong()}), "It is saved with " + Arrays.toString(Nbt.getLongArray(saved, "From")));
             send.disconnect(middle.getBlockPos());
             BlockPos away = send.getBlockPos().offset(20_000, 0, 20_000);
             helper.assertTrue(!helper.getLevel().isLoaded(away), "The place far away is loaded");

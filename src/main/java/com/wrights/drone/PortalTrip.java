@@ -1,5 +1,6 @@
 package com.wrights.drone;
 
+import com.wrights.platform.Nbt;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -605,7 +606,7 @@ public final class PortalTrip {
         if (kind != Kind.PORT) {
             tag.putString("Kind", kind.name());
         }
-        tag.put("Port", NbtUtils.writeBlockPos(port));
+        tag.put("Port", Nbt.writeBlockPos(port));
         if (far != null) {
             tag.putDouble("X", far.x);
             tag.putDouble("Y", far.y);
@@ -616,27 +617,27 @@ public final class PortalTrip {
 
     public void load(CompoundTag tag) {
         clear();
-        port = NbtUtils.readBlockPos(tag, "Port").orElse(null);
-        far = tag.contains("X") ? new Vec3(tag.getDouble("X"), tag.getDouble("Y"), tag.getDouble("Z")) : null;
-        home = tag.getBoolean("Home");
+        port = Nbt.readBlockPos(tag, "Port").orElse(null);
+        far = tag.contains("X") ? new Vec3(Nbt.getDouble(tag, "X"), Nbt.getDouble(tag, "Y"), Nbt.getDouble(tag, "Z")) : null;
+        home = Nbt.getBoolean(tag, "Home");
         for (Stage one : Stage.values()) {
-            if (port != null && (home || far != null) && one.name().equals(tag.getString("Stage"))) {
+            if (port != null && (home || far != null) && one.name().equals(Nbt.getString(tag, "Stage"))) {
                 stage = one;
             }
         }
-        left = Math.clamp(tag.getInt("Left"), 0, LONGEST);
-        kind = !on() ? Kind.PORT : switch (tag.getString("Kind")) {
+        left = Math.clamp(Nbt.getInt(tag, "Left"), 0, LONGEST);
+        kind = !on() ? Kind.PORT : switch (Nbt.getString(tag, "Kind")) {
             case "SLIP" -> Kind.SLIP;
             case "SKIP" -> Kind.SKIP;
             case "CROSS" -> Kind.CROSS;
             default -> Kind.PORT;
         };
         kind = home && kind != Kind.CROSS ? Kind.PORT : kind;
-        away = Math.clamp(tag.getInt("Away"), kind == Kind.SLIP ? 1 : AWAY, LONGEST);
-        pack = on() && (kind == Kind.PORT || kind == Kind.CROSS) && tag.getBoolean("Pack");
-        packFar = kind == Kind.CROSS && tag.getBoolean("PackFar");
-        atPort = on() && tag.getBoolean("AtPort");
-        hops = atPort && tag.getBoolean("Hops");
+        away = Math.clamp(Nbt.getInt(tag, "Away"), kind == Kind.SLIP ? 1 : AWAY, LONGEST);
+        pack = on() && (kind == Kind.PORT || kind == Kind.CROSS) && Nbt.getBoolean(tag, "Pack");
+        packFar = kind == Kind.CROSS && Nbt.getBoolean(tag, "PackFar");
+        atPort = on() && Nbt.getBoolean(tag, "AtPort");
+        hops = atPort && Nbt.getBoolean(tag, "Hops");
         if (hops && !home && kind == Kind.PORT) {
             // An older version opened a portal between two places of work. It goes on without one.
             kind = Kind.SKIP;

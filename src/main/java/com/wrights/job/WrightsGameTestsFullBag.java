@@ -43,6 +43,7 @@ import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.StorageNets;
 import com.wrights.menu.PersonalHangarMenu;
+import com.wrights.platform.Ids;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -158,7 +159,7 @@ public final class WrightsGameTestsFullBag {
             var port = port(helper, player);
             port.setSwarm(two());
             fill(player, free);
-            PlacedPortManage.edit(player, helper.getLevel().dimension().location().toString(), port.getBlockPos(), HangarOps.EXTRACT, HangarOps.ALL);
+            PlacedPortManage.edit(player, Ids.of(helper.getLevel().dimension()).toString(), port.getBlockPos(), HangarOps.EXTRACT, HangarOps.ALL);
             int out = bag(player, stack -> stack.getItem() instanceof WrightItem);
             helper.assertTrue(out == free && port.swarm().units().size() == 2 - free, where(player, free) + out + " in the bag, " + port.swarm().units().size() + " in the port");
         });
@@ -205,10 +206,10 @@ public final class WrightsGameTestsFullBag {
     @GameTest(template = "test_empty")
     public static void aWrittenBlueprintWithNoRoomFallsAtTheFeet(GameTestHelper helper) {
         bags(helper, (player, free) -> {
-            var library = SchematicLibrary.get(player.server);
+            var library = SchematicLibrary.get(player.level().getServer());
             BlockPos at = helper.absolutePos(AT);
             Schematic schematic = new Schematic(UUID.randomUUID(), "Bag " + UUID.randomUUID().toString().substring(0, 8), 1, 1, 1,
-                    List.of(new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false)), at, at, helper.getLevel().dimension().location().toString());
+                    List.of(new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false)), at, at, Ids.of(helper.getLevel().dimension()).toString());
             library.putSchematic(schematic);
             player.getInventory().setItem(0, new ItemStack(ModItems.BLUEPRINT.get(), 5));
             fill(player, free);
@@ -221,7 +222,7 @@ public final class WrightsGameTestsFullBag {
     @GameTest(template = "test_empty")
     public static void aWrittenFolderWithNoRoomFallsAtTheFeet(GameTestHelper helper) {
         bags(helper, (player, free) -> {
-            var shelf = SchematicLibrary.get(player.server).shelf();
+            var shelf = SchematicLibrary.get(player.level().getServer()).shelf();
             UUID folder = UUID.randomUUID();
             shelf.createFolder(folder, null, "Bag " + folder.toString().substring(0, 8), Map.of());
             player.getInventory().setItem(0, new ItemStack(ModItems.BLUEPRINT_FOLDER.get(), 5));

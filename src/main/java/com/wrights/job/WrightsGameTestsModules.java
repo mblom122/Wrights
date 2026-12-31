@@ -34,6 +34,7 @@ import com.wrights.drone.Wrightports;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.WrightportMenu;
+import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -390,7 +391,7 @@ public final class WrightsGameTestsModules {
     public static void aModuleThatCannotBeReadLeavesTheOthers(GameTestHelper helper) {
         var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         var saved = (CompoundTag) WrightModules.CODEC.encodeStart(ops, WrightModules.of(fitted(1)).with(ModuleSlot.TOOL, new ItemStack(Items.IRON_PICKAXE))).getOrThrow();
-        saved.getCompound("tool").putString("id", "gone:pickaxe");
+        Nbt.getCompound(saved, "tool").putString("id", "gone:pickaxe");
         var loaded = WrightModules.CODEC.parse(ops, saved).getOrThrow();
         helper.assertTrue(loaded.has(ModItems.CARRY_MODULE.get()) && !loaded.has(ModuleSlot.TOOL), "Loaded " + loaded + " from " + saved);
         helper.succeed();

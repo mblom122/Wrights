@@ -34,7 +34,7 @@ public final class BlueprintSlips {
     }
 
     public static void sendList(ServerPlayer player) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Inventory inventory = player.getInventory();
         List<BlueprintPayloads.BlueprintItemLine> lines = new ArrayList<>();
         for (int slot : slots(inventory)) {
@@ -62,7 +62,7 @@ public final class BlueprintSlips {
     }
 
     public static void write(ServerPlayer player, int slot, UUID schematicId) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Schematic schematic = library.schematic(schematicId).orElse(null);
         if (schematic == null || schematic.ephemeral()) {
             Messages.actionBar(player, "message.wrights.blueprint_missing");
@@ -105,7 +105,7 @@ public final class BlueprintSlips {
     }
 
     public static void accept(ServerPlayer player, Schematic stored, int mode, String requestedName) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         List<String> taken = BlueprintActions.takenBlueprintNames(library);
         Schematic match = named(library, stored.name());
         boolean exact = match != null && match.sameBlocks(stored);
@@ -149,7 +149,7 @@ public final class BlueprintSlips {
     }
 
     public static Preview preview(ServerPlayer player, Schematic stored) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Schematic match = named(library, stored.name());
         int kind = match == null ? NEW : match.sameBlocks(stored) ? EXACT : DIFFERENT;
         String next = BlueprintActions.uniqueName(stored.name(), BlueprintActions.takenBlueprintNames(library));

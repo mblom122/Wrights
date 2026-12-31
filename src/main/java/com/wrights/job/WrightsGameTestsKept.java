@@ -42,6 +42,7 @@ import com.wrights.blueprint.ShapeLaunch;
 import com.wrights.item.ControllerModules;
 import com.wrights.item.ModItems;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Nbt;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.BlockFilters;
@@ -886,7 +887,7 @@ public final class WrightsGameTestsKept {
         for (boolean full : new boolean[] {true, false}) {
             BuildJob job = site.build(0, Blocks.CHEST.defaultBlockState(), full ? nbt : null, true, true);
             CompoundTag saved = job.save(site.level.registryAccess());
-            saved.getList("refunds", CompoundTag.TAG_COMPOUND).forEach(tag -> ((CompoundTag) tag).remove("data"));
+            Nbt.getList(saved, "refunds", CompoundTag.TAG_COMPOUND).forEach(tag -> ((CompoundTag) tag).remove("data"));
             job = reload(site, saved);
             site.undo(job, 0);
             site.check(site.is(0, full ? Blocks.CHEST : Blocks.AIR), full ? "The full chest is gone" : "The empty chest stayed");

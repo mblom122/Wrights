@@ -32,6 +32,7 @@ import com.wrights.drone.PartSlot;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightPartItem;
 import com.wrights.menu.BasicAssemblerMenu;
+import com.wrights.platform.Nbt;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.ResearchNode;
 
@@ -370,7 +371,7 @@ public final class WrightsGameTestsMake {
         AdvancedAssemblerBlockEntity assembler = helper.getBlockEntity(AT);
         assembler.supplies().setStackInSlot(17, new ItemStack(Items.DIAMOND, 7));
         var tag = assembler.saveWithoutMetadata(level.registryAccess());
-        tag.getCompound("Supplies").putInt("Size", 18);
+        Nbt.getCompound(tag, "Supplies").putInt("Size", 18);
         assembler.supplies().setStackInSlot(17, ItemStack.EMPTY);
         assembler.loadWithComponents(tag, level.registryAccess());
         helper.assertTrue(assembler.supplies().getSlots() == AdvancedAssemblerBlockEntity.SUPPLIES, "It still has " + assembler.supplies().getSlots());

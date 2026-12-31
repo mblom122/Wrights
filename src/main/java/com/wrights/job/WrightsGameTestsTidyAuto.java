@@ -76,7 +76,7 @@ public final class WrightsGameTestsTidyAuto {
     private static void bind(GameTestHelper helper, ServerPlayer player) {
         GlobalPos at = GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(CHEST));
         BlueprintSessions.get(player).setSupply(at.pos(), at.dimension());
-        SchematicLibrary.get(player.server).setSupply(player.getUUID(), at);
+        SchematicLibrary.get(player.level().getServer()).setSupply(player.getUUID(), at);
         StorageNets.playerChestBound(player, at);
     }
 
@@ -92,7 +92,7 @@ public final class WrightsGameTestsTidyAuto {
         Container chest = WrightsGameTestsStorage.barrel(helper, CHEST, new ItemStack(Items.TORCH, 64));
         bind(helper, guest.player());
         guest.player().getInventory().setItem(20, new ItemStack(Items.GRAVEL, 8));
-        TidyBook.get(guest.player().server).put(guest.player().getUUID(), auto().with(12, torches()));
+        TidyBook.get(guest.player().level().getServer()).put(guest.player().getUUID(), auto().with(12, torches()));
         if (again) {
             var profile = guest.player().getGameProfile();
             guest.leave();
@@ -126,7 +126,7 @@ public final class WrightsGameTestsTidyAuto {
         WrightsGameTestsStorage.researched(helper, guest.player());
         equip(guest.player());
         Container chest = WrightsGameTestsDigital.tagged(helper, guest.player(), CHEST, ChestRole.STORAGE, null);
-        TidyBook.get(guest.player().server).put(guest.player().getUUID(), auto().with(12, torches()));
+        TidyBook.get(guest.player().level().getServer()).put(guest.player().getUUID(), auto().with(12, torches()));
         helper.runAfterDelay(SOON, () -> chest.setItem(0, new ItemStack(Items.TORCH, 64)));
         after(helper, guest, SOON * 2, player -> has(helper, player, 12, 64));
     }
@@ -140,7 +140,7 @@ public final class WrightsGameTestsTidyAuto {
         Container chest = WrightsGameTestsStorage.barrel(helper, CHEST, new ItemStack(Items.TORCH, 64));
         bind(helper, guest.player());
         guest.player().getInventory().setItem(0, new ItemStack(Items.TORCH, 10));
-        TidyBook.get(guest.player().server).put(guest.player().getUUID(), auto().with(0, torches()));
+        TidyBook.get(guest.player().level().getServer()).put(guest.player().getUUID(), auto().with(0, torches()));
         after(helper, guest, SOON, player -> {
             has(helper, player, 0, 64);
             helper.assertTrue(chest.countItem(Items.TORCH) == 10, "The chest has " + chest.countItem(Items.TORCH));
@@ -155,7 +155,7 @@ public final class WrightsGameTestsTidyAuto {
         equip(guest.player());
         WrightsGameTestsStorage.barrel(helper, CHEST, new ItemStack(Items.TORCH, 64));
         bind(helper, guest.player());
-        TidyBook.get(guest.player().server).put(guest.player().getUUID(), auto().with(0, torches()));
+        TidyBook.get(guest.player().level().getServer()).put(guest.player().getUUID(), auto().with(0, torches()));
         after(helper, guest, SOON, player -> has(helper, player, 0, 64));
     }
 
@@ -169,7 +169,7 @@ public final class WrightsGameTestsTidyAuto {
             equip(player);
             Container chest = WrightsGameTestsStorage.barrel(helper, CHEST, new ItemStack(Items.TORCH, 64));
             bind(helper, player);
-            var book = TidyBook.get(player.server);
+            var book = TidyBook.get(player.level().getServer());
             Place[] places = {torches(), Place.keep(new ItemStack(Items.DIRT), 4), Place.FREE};
             for (Place place : places) {
                 player.getInventory().setItem(0, new ItemStack(Items.DIRT, 30));
@@ -195,7 +195,7 @@ public final class WrightsGameTestsTidyAuto {
             Container chest = WrightsGameTestsStorage.barrel(helper, CHEST, new ItemStack(Items.TORCH, 64));
             bind(helper, player);
             var bag = player.getInventory();
-            var book = TidyBook.get(player.server);
+            var book = TidyBook.get(player.level().getServer());
             TidyRules both = auto().with(12, torches()).with(13, torches());
             bag.setItem(13, new ItemStack(Items.DIRT, 5));
             bag.setItem(20, new ItemStack(Items.GRAVEL, 8));

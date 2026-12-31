@@ -19,6 +19,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.Wrightports;
 import com.wrights.job.CrewRoster;
+import com.wrights.platform.Players;
 
 /**
  * Who may go to tidy a player's inventory: a free wright of the port they wear, or else one of a placed port around them. It is work of the
@@ -41,7 +42,7 @@ final class TidyCrew {
     /** @param spare those that a job waits for are left alone */
     static TidyCrew of(ServerPlayer player, boolean spare) {
         TidyCrew crew = new TidyCrew();
-        CrewChoice choice = CrewBook.get(player.server).going(player.getUUID(), JobType.HAUL, null);
+        CrewChoice choice = CrewBook.get(player.level().getServer()).going(player.getUUID(), JobType.HAUL, null);
         crew.look(player, Wrightports.swarm(player), null, choice, spare);
         for (WrightportBlockEntity port : PortMoves.around(player)) {
             crew.look(player, port.swarm(), port, choice, spare);
@@ -64,7 +65,7 @@ final class TidyCrew {
         List<Swarm.Unit> may = choice.order(idle.stream().sorted(Comparator.comparingInt((Swarm.Unit unit) -> WrightsConfig.haulCarry(unit.fabricator())).reversed()).toList(), Swarm.Unit::id);
         if (may.isEmpty()) {
             say(TidyWait.OTHER_WORK);
-        } else if (home != null && !WrightHomes.canLaunch(player.serverLevel(), home)) {
+        } else if (home != null && !WrightHomes.canLaunch(Players.level(player), home)) {
             say(TidyWait.BLOCKED);
         } else {
             may.forEach(unit -> free.add(new Wright(unit, home)));

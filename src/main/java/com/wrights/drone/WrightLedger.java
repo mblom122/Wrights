@@ -32,6 +32,8 @@ import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.WrightportBlockItem;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
 
 /**
  * Wrights a player has stored. Personal ports are counted from what they carry.
@@ -88,7 +90,7 @@ public final class WrightLedger extends SavedData {
         if (owner == null || dimension == null) {
             return PortNetworks.NONE;
         }
-        return networks.computeIfAbsent(new Realm(owner, dimension.location().toString()), realm -> {
+        return networks.computeIfAbsent(new Realm(owner, Ids.of(dimension).toString()), realm -> {
             List<PortNetworks.Port> mine = new ArrayList<>();
             ports.forEach((chunk, entries) -> {
                 if (chunk.dimension.equals(realm.dimension)) {
@@ -109,19 +111,19 @@ public final class WrightLedger extends SavedData {
 
     /** Whether a port stands there, also when its chunk is not loaded. */
     public boolean knows(ResourceKey<Level> dimension, BlockPos pos) {
-        return get(dimension.location().toString(), pos) != null;
+        return get(Ids.of(dimension).toString(), pos) != null;
     }
 
     /** How many wrights live in that port, also when its chunk is not loaded. */
     public int units(ResourceKey<Level> dimension, BlockPos pos) {
-        Port port = get(dimension.location().toString(), pos);
+        Port port = get(Ids.of(dimension).toString(), pos);
         return port == null ? 0 : port.units;
     }
 
     /** Whose port stands there, also when its chunk is not loaded. Null when there is none, or it is nobody's. */
     @javax.annotation.Nullable
     public UUID owner(ResourceKey<Level> dimension, BlockPos pos) {
-        Port port = get(dimension.location().toString(), pos);
+        Port port = get(Ids.of(dimension).toString(), pos);
         return port == null ? null : port.owner;
     }
 
@@ -150,17 +152,17 @@ public final class WrightLedger extends SavedData {
 
     public static WrightLedger load(CompoundTag tag, HolderLookup.Provider registries) {
         WrightLedger ledger = new WrightLedger();
-        ListTag list = tag.getList("ports", Tag.TAG_COMPOUND);
+        ListTag list = Nbt.getList(tag, "ports", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            BlockPos pos = NbtUtils.readBlockPos(entry, "pos").orElse(null);
-            ResourceLocation dimension = ResourceLocation.tryParse(entry.getString("dim"));
+            CompoundTag entry = Nbt.getCompound(list, i);
+            BlockPos pos = Nbt.readBlockPos(entry, "pos").orElse(null);
+            ResourceLocation dimension = ResourceLocation.tryParse(Nbt.getString(entry, "dim"));
             if (pos == null || dimension == null) {
                 continue;
             }
-            UUID owner = entry.hasUUID("owner") ? entry.getUUID("owner") : null;
-            String name = entry.contains("name") ? WrightportBlockEntity.cleanLabel(entry.getString("name")) : "";
-            ledger.put(dimension.toString(), pos, new Port(owner, Math.max(0, entry.getInt("units")), name, Math.max(0, entry.getInt("bays")), !entry.getBoolean("alone")));
+            UUID owner = Nbt.hasUUID(entry, "owner") ? Nbt.getUUID(entry, "owner") : null;
+            String name = entry.contains("name") ? WrightportBlockEntity.cleanLabel(Nbt.getString(entry, "name")) : "";
+            ledger.put(dimension.toString(), pos, new Port(owner, Math.max(0, Nbt.getInt(entry, "units")), name, Math.max(0, Nbt.getInt(entry, "bays")), !Nbt.getBoolean(entry, "alone")));
         }
         return ledger;
     }
@@ -191,7 +193,7 @@ public final class WrightLedger extends SavedData {
             return;
         }
         Port next = new Port(owner, Math.max(0, units), name == null ? "" : name, bays, joins);
-        Port previous = put(dimension.location().toString(), pos, next);
+        Port previous = put(Ids.of(dimension).toString(), pos, next);
         if (!next.equals(previous)) {
             setDirty();
         }
@@ -201,7 +203,7 @@ public final class WrightLedger extends SavedData {
         if (dimension == null || pos == null) {
             return;
         }
-        PortChunk key = PortChunk.at(dimension.location().toString(), pos);
+        PortChunk key = PortChunk.at(Ids.of(dimension).toString(), pos);
         Map<Long, Port> chunk = ports.get(key);
         Port gone = chunk == null ? null : chunk.remove(pos.asLong());
         if (gone != null) {
@@ -253,7 +255,7 @@ public final class WrightLedger extends SavedData {
 
     /** Replace just the loaded chunk's records. Unloaded chunks still count towards the cap. */
     public void reconcile(ResourceKey<Level> dimension, LevelChunk chunk) {
-        var key = new PortChunk(dimension.location().toString(), chunk.getPos().x, chunk.getPos().z);
+        var key = new PortChunk(Ids.of(dimension).toString(), chunk.getPos().x, chunk.getPos().z);
         Map<Long, Port> live = null;
         for (BlockEntity entity : chunk.getBlockEntities().values()) {
             if (entity instanceof WrightportBlockEntity port && !port.isRemoved()) {
@@ -294,10 +296,10 @@ public final class WrightLedger extends SavedData {
         ports.forEach((chunk, entries) -> entries.forEach((pos, port) -> {
             CompoundTag saved = new CompoundTag();
             if (port.owner != null) {
-                saved.putUUID("owner", port.owner);
+                Nbt.putUUID(saved, "owner", port.owner);
             }
             saved.putString("dim", chunk.dimension);
-            saved.put("pos", NbtUtils.writeBlockPos(BlockPos.of(pos)));
+            saved.put("pos", Nbt.writeBlockPos(BlockPos.of(pos)));
             saved.putInt("units", port.units);
             if (!port.name.isBlank()) {
                 saved.putString("name", port.name);

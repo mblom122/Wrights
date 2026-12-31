@@ -1,5 +1,6 @@
 package com.wrights.logistics;
 
+import com.wrights.platform.Nbt;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -191,7 +192,7 @@ class ChestFilterTest {
         assertEquals(ChestFilter.Match.NONE, match(loaded, GOLD));
         // A rule whose id is broken is skipped and the rest still loads.
         net.minecraft.nbt.CompoundTag broken = filter.save();
-        broken.getList("rules", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(1).putString("id", "Not An Id");
+        Nbt.getCompound(Nbt.getList(broken, "rules", net.minecraft.nbt.Tag.TAG_COMPOUND), 1).putString("id", "Not An Id");
         assertEquals(3, ChestFilter.load(broken).rules().size());
         // The lines of a request chest are not rules.
         assertTrue(ChestFilter.request(Map.of(STONE, 64)).rules().isEmpty() && !ChestFilter.request(Map.of(STONE, 64)).ruled());

@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Players;
 
 public final class Messages {
     /** Only the server thread sends messages. */
@@ -47,7 +48,7 @@ public final class Messages {
         if (quiet || player == null || text == null) {
             return;
         }
-        player.displayClientMessage(text, true);
+        Players.tell(player, text, true);
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.Notice(text, false, color));
     }
 

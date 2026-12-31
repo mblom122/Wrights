@@ -35,7 +35,7 @@ public final class PortHints {
         if (units.isEmpty()) {
             return Optional.empty();
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         int looks = 0;
         for (BuildJob job : library.jobsFor(player.getUUID())) {
             if (!waits(job) || !level.dimension().equals(job.dimension())) {
@@ -74,7 +74,7 @@ public final class PortHints {
         }
         JobType kind = CrewRoster.typeOf(library, job);
         // One that only its own work keeps home is easiest to change: that is done right there.
-        CrewBook book = CrewBook.get(player.getServer());
+        CrewBook book = CrewBook.get(player.level().getServer());
         List<UUID> going = units.stream().map(Swarm.Unit::id).filter(could::contains).toList();
         return going.stream().filter(others::contains).findFirst().map(wright -> new WorkHint(kind, wright, false))
                 .or(() -> going.stream().filter(wright -> book.takes(player.getUUID(), wright, kind)).findFirst().or(() -> going.stream().findFirst()).map(wright -> new WorkHint(kind, wright, true)));

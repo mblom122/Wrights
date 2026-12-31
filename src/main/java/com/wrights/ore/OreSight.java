@@ -28,7 +28,7 @@ public final class OreSight {
     /** The player's lens level, 0 to 4. All of them in creative, with a Creative Controller and while research is off. */
     public static int level(ServerPlayer player) {
         return !WrightsConfig.research() || FreeWork.of(player) ? OreLens.values().length
-                : ResearchLedger.get(player.getServer()).lens(player.getUUID());
+                : ResearchLedger.get(player.level().getServer()).lens(player.getUUID());
     }
 
     /** How many kinds the player may pick at once. */
@@ -49,7 +49,7 @@ public final class OreSight {
     /** The kinds the player's scanner looks for. Empty for all of them. */
     public static List<String> picked(ServerPlayer player) {
         int level = level(player);
-        return OreFilter.counting(OreLedger.get(player.getServer()).picks(player.getUUID()), kind -> names(level, kind), WrightsConfig.orePicks(level));
+        return OreFilter.counting(OreLedger.get(player.level().getServer()).picks(player.getUUID()), kind -> names(level, kind), WrightsConfig.orePicks(level));
     }
 
     /** Looks for that kind too, or no more. False for one the player cannot tell apart: the client may ask for anything. */
@@ -57,13 +57,13 @@ public final class OreSight {
         if (!names(player, kind) || picks(player) == 0) {
             return false;
         }
-        OreLedger.get(player.getServer()).setPicks(player.getUUID(), OreFilter.toggle(picked(player), kind, picks(player)));
+        OreLedger.get(player.level().getServer()).setPicks(player.getUUID(), OreFilter.toggle(picked(player), kind, picks(player)));
         sync(player);
         return true;
     }
 
     public static void pickAll(ServerPlayer player) {
-        OreLedger.get(player.getServer()).setPicks(player.getUUID(), List.of());
+        OreLedger.get(player.level().getServer()).setPicks(player.getUUID(), List.of());
         sync(player);
     }
 
@@ -71,7 +71,7 @@ public final class OreSight {
     public static Map<OrePlace, OreChunk> map(ServerPlayer player) {
         int level = level(player);
         Map<OrePlace, OreChunk> seen = new java.util.LinkedHashMap<>();
-        OreLedger.get(player.getServer()).map(player.getUUID()).forEach((place, chunk) -> seen.put(place, chunk.seen(kind -> names(level, kind))));
+        OreLedger.get(player.level().getServer()).map(player.getUUID()).forEach((place, chunk) -> seen.put(place, chunk.seen(kind -> names(level, kind))));
         return seen;
     }
 

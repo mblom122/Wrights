@@ -12,6 +12,8 @@ import com.wrights.block.ModBlocks;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.client.DevShotSteps.Step;
 import com.wrights.drone.WrightLedger;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 
 /** Pictures of the map of the placed ports, and of holding one. Development only, see {@link DevShots}. */
 final class DevShotStepsPortMap {
@@ -33,7 +35,7 @@ final class DevShotStepsPortMap {
         steps.put("ports_link_twice", new Step((player, pos) -> {
             DevShotSteps.menuPlayer(player, pos);
             for (int x = 0; x < 2; x++) {
-                player.serverLevel().setBlockAndUpdate(pos.offset(x, 0, 0), net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+                Players.level(player).setBlockAndUpdate(pos.offset(x, 0, 0), net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
             }
         }, () -> {
             Minecraft.getInstance().setScreen(MainMenu.front());
@@ -64,7 +66,7 @@ final class DevShotStepsPortMap {
         Step hold = hold(0);
         steps.put("ports_hold_air", new Step((player, pos) -> {
             hold.setup().accept(player, pos);
-            player.teleportTo(player.serverLevel(), player.getX(), player.getY() + 12, player.getZ(), -50.0F, 8.0F);
+            player.teleportTo(Players.level(player), player.getX(), player.getY() + 12, player.getZ(), -50.0F, 8.0F);
         }, hold.open(), hold.after()));
     }
 
@@ -109,12 +111,12 @@ final class DevShotStepsPortMap {
     /** Two ports that stand there, and some of which only the list knows, as their chunks are not loaded. */
     private static void ports(ServerPlayer player, BlockPos pos) {
         // The world of the pictures has ports of other steps.
-        var ledger = WrightLedger.get(player.server);
+        var ledger = WrightLedger.get(player.level().getServer());
         for (WrightLedger.Placed old : ledger.listed(player.getUUID())) {
-            if (old.dimension().equals(player.level().dimension().location().toString())) {
+            if (old.dimension().equals(Ids.of(player.level().dimension()).toString())) {
                 // One far away stays: loading its land would hold up the pictures.
-                if (player.serverLevel().isLoaded(old.pos())) {
-                    player.serverLevel().removeBlock(old.pos(), false);
+                if (Players.level(player).isLoaded(old.pos())) {
+                    Players.level(player).removeBlock(old.pos(), false);
                 }
                 ledger.forget(player.level().dimension(), old.pos());
             }
@@ -132,13 +134,13 @@ final class DevShotStepsPortMap {
     }
 
     private static void name(ServerPlayer player, BlockPos pos, String name) {
-        if (player.serverLevel().getBlockEntity(pos) instanceof WrightportBlockEntity port) {
+        if (Players.level(player).getBlockEntity(pos) instanceof WrightportBlockEntity port) {
             port.setLabel(name);
         }
     }
 
     private static void far(ServerPlayer player, BlockPos pos, String name, boolean joins) {
-        WrightLedger.get(player.server).remember(player.getUUID(), player.level().dimension(), pos, 4, name, 6, joins);
+        WrightLedger.get(player.level().getServer()).remember(player.getUUID(), player.level().dimension(), pos, 4, name, 6, joins);
     }
 
     /** A port in the hand, that many blocks from the others, with the ground in sight. */
@@ -152,7 +154,7 @@ final class DevShotStepsPortMap {
             player.getAbilities().flying = true;
             player.onUpdateAbilities();
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModBlocks.WRIGHTPORT.get()));
-            var level = player.serverLevel();
+            var level = Players.level(player);
             BlockPos ground = player.blockPosition().offset(0, 0, -away - 24);
             for (BlockPos floor : BlockPos.betweenClosed(ground.offset(-4, -1, -6), ground.offset(4, -1, 2))) {
                 level.setBlockAndUpdate(floor, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());

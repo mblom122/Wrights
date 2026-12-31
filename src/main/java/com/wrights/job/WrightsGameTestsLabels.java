@@ -32,6 +32,7 @@ import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageNets.Outcome;
 import com.wrights.network.StoragePayloads;
 import com.wrights.network.StoragePayloads.LabelSet;
+import com.wrights.platform.Nbt;
 
 /** The name plate on a tagged chest's front and the label bar over the open chest, as the server keeps and sends them. Uses live Minecraft registries. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -275,7 +276,7 @@ public final class WrightsGameTestsLabels {
         ChestLabel label = kept(helper, from).label();
 
         var data = StorageNets.takeTag(level, from.pos());
-        helper.assertTrue(kept(helper, from) == null && data.getInt("v") == 1, "Taken off, the tag is " + kept(helper, from) + " and the data is version " + data.getInt("v"));
+        helper.assertTrue(kept(helper, from) == null && Nbt.getInt(data, "v") == 1, "Taken off, the tag is " + kept(helper, from) + " and the data is version " + Nbt.getInt(data, "v"));
         helper.assertTrue(StorageNets.putTag(level, to.pos(), data), "The tag was refused on the new chest");
         helper.assertTrue(kept(helper, to).label().equals(label) && kept(helper, to).name().equals("Moved"), "Set down, the tag is " + kept(helper, to));
 

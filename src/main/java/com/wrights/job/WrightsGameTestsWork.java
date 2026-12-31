@@ -30,6 +30,7 @@ import com.wrights.item.ModItems;
 import com.wrights.job.WrightsGameTestsCrew.Site;
 import com.wrights.job.WrightsGameTestsSurvey.Camp;
 import com.wrights.ore.SurveyFleet;
+import com.wrights.platform.Ids;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -206,7 +207,7 @@ public final class WrightsGameTestsWork {
             camp.level.setBlockAndUpdate(from.east(i), Blocks.STONE.defaultBlockState());
             entries.add(new Schematic.Entry((short) i, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false));
         }
-        var row = new Schematic(UUID.randomUUID(), MineLaunch.TITLE_QUARRY, 12, 1, 1, entries, from, from.east(11), camp.level.dimension().location().toString(), 0, 0, 0, true);
+        var row = new Schematic(UUID.randomUUID(), MineLaunch.TITLE_QUARRY, 12, 1, 1, entries, from, from.east(11), Ids.of(camp.level.dimension()).toString(), 0, 0, 0, true);
         JobManager.startMine(camp.player, row, from, true, DigMode.VOID, MineLaunch.TITLE_QUARRY, 0, true);
         return SchematicLibrary.get(camp.level.getServer()).jobsFor(camp.id).stream().filter(job -> row.id().equals(job.schematicId())).findFirst().orElse(null);
     }

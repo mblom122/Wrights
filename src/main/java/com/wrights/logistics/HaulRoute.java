@@ -16,6 +16,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.crew.CrewChoice;
+import com.wrights.platform.Nbt;
 
 /**
  * One order the player wrote: carry this from here to there. Both ends are tagged chests, and what their own rules say
@@ -189,10 +190,10 @@ public record HaulRoute(UUID id, UUID owner, String name, List<End> sources, Lis
     /** The ends in this data. From before a route could have several there is one, with all its sides. */
     private static List<End> load(CompoundTag tag, String many, String one) {
         List<End> ends = new ArrayList<>();
-        for (net.minecraft.nbt.Tag each : tag.getList(many, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+        for (net.minecraft.nbt.Tag each : Nbt.getList(tag, many, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
             GlobalPos pos = ChestTag.readPos((CompoundTag) each, "");
             if (pos != null) {
-                ends.add(new End(pos, ((CompoundTag) each).getInt("sides")));
+                ends.add(new End(pos, Nbt.getInt(((CompoundTag) each), "sides")));
             }
         }
         GlobalPos single = ends.isEmpty() ? ChestTag.readPos(tag, one) : null;
@@ -201,8 +202,8 @@ public record HaulRoute(UUID id, UUID owner, String name, List<End> sources, Lis
 
     CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        tag.putUUID("id", id);
-        tag.putUUID("owner", owner);
+        Nbt.putUUID(tag, "id", id);
+        Nbt.putUUID(tag, "owner", owner);
         tag.putString("name", name);
         // The first of each as it always was, and all of them only where that does not say everything.
         if (from() != null) {
@@ -230,15 +231,15 @@ public record HaulRoute(UUID id, UUID owner, String name, List<End> sources, Lis
     static HaulRoute load(CompoundTag tag) {
         List<End> targets = load(tag, "targets", "to");
         GlobalPos home = ChestTag.readPos(tag, "home");
-        if (!tag.hasUUID("id") || !tag.hasUUID("owner") || targets.isEmpty() || home == null) {
+        if (!Nbt.hasUUID(tag, "id") || !Nbt.hasUUID(tag, "owner") || targets.isEmpty() || home == null) {
             return null;
         }
         Much much = Much.KEEP;
         for (Much each : Much.values()) {
-            much = each.id().equals(tag.getString("much")) ? each : much;
+            much = each.id().equals(Nbt.getString(tag, "much")) ? each : much;
         }
-        return new HaulRoute(tag.getUUID("id"), tag.getUUID("owner"), tag.getString("name"), load(tag, "sources", "from"), targets,
-                new ArrayList<>(ChestFilter.load(tag.getCompound("what")).rules()), much, tag.getInt("count"), CrewChoice.load(tag.getCompound("who")),
-                tag.getInt("most"), tag.getBoolean("paused"), home);
+        return new HaulRoute(Nbt.getUUID(tag, "id"), Nbt.getUUID(tag, "owner"), Nbt.getString(tag, "name"), load(tag, "sources", "from"), targets,
+                new ArrayList<>(ChestFilter.load(Nbt.getCompound(tag, "what")).rules()), much, Nbt.getInt(tag, "count"), CrewChoice.load(Nbt.getCompound(tag, "who")),
+                Nbt.getInt(tag, "most"), Nbt.getBoolean(tag, "paused"), home);
     }
 }

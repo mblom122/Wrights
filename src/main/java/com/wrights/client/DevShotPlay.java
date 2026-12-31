@@ -34,6 +34,7 @@ import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.learn.Lesson;
 import com.wrights.learn.Lessons;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 
 /**
@@ -50,7 +51,7 @@ final class DevShotPlay {
     static void add(Map<String, Step> steps) {
         play(steps, "play_port", (player, pos) -> {
             DevShotSteps.hangar(player, pos);
-            ((WrightportBlockEntity) player.serverLevel().getBlockEntity(pos)).setSwarm(crew());
+            ((WrightportBlockEntity) Players.level(player).getBlockEntity(pos)).setSwarm(crew());
             ready(player);
             DevShotAssembler.forget(player);
             DevShotAssembler.place(player, pos.offset(3, 0, 0), 3, false, 6000L, Direction.NORTH);
@@ -66,12 +67,12 @@ final class DevShotPlay {
         }, DevShotSteps::openPersonal, port(false));
         play(steps, "play_research", (player, pos) -> {
             DevShotSteps.hangar(player, pos);
-            ((WrightportBlockEntity) player.serverLevel().getBlockEntity(pos)).setSwarm(crew());
+            ((WrightportBlockEntity) Players.level(player).getBlockEntity(pos)).setSwarm(crew());
             DevShotSteps.research(player, true, Arrays.stream(ResearchNode.values()).filter(node -> node != ResearchNode.CHASSIS_VECTOR).toArray(ResearchNode[]::new));
         }, DevShots::use, List.of(new Act("the research link opens the map", () -> click("research"), () -> screen() instanceof MenuFrame frame && frame.page() instanceof ResearchPage)));
         play(steps, "play_spectator", (player, pos) -> {
             DevShotSteps.hangar(player, pos);
-            ((WrightportBlockEntity) player.serverLevel().getBlockEntity(pos)).setSwarm(crew());
+            ((WrightportBlockEntity) Players.level(player).getBlockEntity(pos)).setSwarm(crew());
             player.setGameMode(GameType.SPECTATOR);
         }, DevShots::use, List.of(
                 new Act("a spectator sees the port", () -> {
@@ -80,8 +81,8 @@ final class DevShotPlay {
                 new Act("the lab is put there", () -> {
                     Minecraft.getInstance().player.closeContainer();
                     DevShots.server((player, pos) -> {
-                        player.serverLevel().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-                        player.serverLevel().setBlockAndUpdate(pos, ModBlocks.RESEARCH_LAB.get().defaultBlockState());
+                        Players.level(player).setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                        Players.level(player).setBlockAndUpdate(pos, ModBlocks.RESEARCH_LAB.get().defaultBlockState());
                     });
                 }, () -> screen() == null),
                 new Act("a spectator sees the lab", DevShots::use, () -> screen() instanceof ResearchLabScreen),
@@ -102,7 +103,7 @@ final class DevShotPlay {
             DevShotSteps.wear(player, pos);
             DevShotSteps.research(player, true, ResearchNode.MINING, ResearchNode.SCANNING);
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
-            player.serverLevel().setBlockAndUpdate(pos.below(2), Blocks.DIAMOND_ORE.defaultBlockState());
+            Players.level(player).setBlockAndUpdate(pos.below(2), Blocks.DIAMOND_ORE.defaultBlockState());
         }, () -> {
         }, List.of(new Act("a scan finds ore without a module", () -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.ScanOres()),
                 () -> OreMap.count() > 0)));
@@ -186,7 +187,7 @@ final class DevShotPlay {
                 new Act("a finished lesson gives experience", () -> {
                     Minecraft.getInstance().setScreen(null);
                     DevShots.server((player, pos) -> {
-                        Lesson next = Arrays.stream(Lesson.values()).filter(lesson -> lesson.lock(player) == null && !Lessons.get(player.getServer()).done(player.getUUID(), lesson)).findFirst().orElseThrow();
+                        Lesson next = Arrays.stream(Lesson.values()).filter(lesson -> lesson.lock(player) == null && !Lessons.get(player.level().getServer()).done(player.getUUID(), lesson)).findFirst().orElseThrow();
                         Lessons.start(player, next);
                         Lessons.did(player, next);
                     });

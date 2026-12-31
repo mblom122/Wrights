@@ -14,6 +14,8 @@ import com.wrights.logistics.StackUpgrades;
 import com.wrights.logistics.StorageNets;
 import com.wrights.menu.ChestSlots;
 import com.wrights.menu.RoleChestMenu;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import com.wrights.research.Research;
 
 import net.minecraft.core.BlockPos;
@@ -312,35 +314,35 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
         super.loadAdditional(tag, registries);
         ItemStack[] loaded = new ItemStack[SLOTS];
         java.util.Arrays.fill(unreadable, null);
-        if (tag.contains(STORED, Tag.TAG_LIST)) {
-            ListTag list = tag.getList(STORED, Tag.TAG_COMPOUND);
+        if (Nbt.contains(tag, STORED, Tag.TAG_LIST)) {
+            ListTag list = Nbt.getList(tag, STORED, Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
-                CompoundTag entry = list.getCompound(i);
-                int slot = entry.getByte(SLOT) & 255;
-                int count = entry.getInt(COUNT);
+                CompoundTag entry = Nbt.getCompound(list, i);
+                int slot = Nbt.getByte(entry, SLOT) & 255;
+                int count = Nbt.getInt(entry, COUNT);
                 if (slot < SLOTS && count > 0) {
-                    ItemStack item = ItemStack.parse(registries, entry.getCompound(ITEM)).orElse(ItemStack.EMPTY);
+                    ItemStack item = Stacks.parse(registries, Nbt.getCompound(entry, ITEM)).orElse(ItemStack.EMPTY);
                     if (!item.isEmpty()) {
                         item.setCount(count);
                         loaded[slot] = item;
-                    } else if (loaded[slot] == null && !entry.getCompound(ITEM).isEmpty()) {
+                    } else if (loaded[slot] == null && !Nbt.getCompound(entry, ITEM).isEmpty()) {
                         unreadable[slot] = entry.copy();
                     }
                 }
             }
         } else {
             // A chest from before Stack Upgrades: the game's own list, with a count of at most a stack in each.
-            ListTag list = tag.getList(OLD_ITEMS, Tag.TAG_COMPOUND);
+            ListTag list = Nbt.getList(tag, OLD_ITEMS, Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
-                CompoundTag entry = list.getCompound(i);
-                int slot = entry.getByte(SLOT) & 255;
+                CompoundTag entry = Nbt.getCompound(list, i);
+                int slot = Nbt.getByte(entry, SLOT) & 255;
                 if (slot < SLOTS) {
-                    loaded[slot] = ItemStack.parse(registries, entry).orElse(ItemStack.EMPTY);
-                    if (loaded[slot].isEmpty() && entry.contains("id", Tag.TAG_STRING)) {
+                    loaded[slot] = Stacks.parse(registries, entry).orElse(ItemStack.EMPTY);
+                    if (loaded[slot].isEmpty() && Nbt.contains(entry, "id", Tag.TAG_STRING)) {
                         // Kept in the form the chest saves now: the item as it was, and its count beside it.
                         CompoundTag kept = new CompoundTag();
                         kept.putByte(SLOT, (byte) slot);
-                        kept.putInt(COUNT, Math.max(1, entry.getInt("count")));
+                        kept.putInt(COUNT, Math.max(1, Nbt.getInt(entry, "count")));
                         CompoundTag item = entry.copy();
                         item.remove(SLOT);
                         kept.put(ITEM, item);
@@ -350,11 +352,11 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
             }
         }
         // Set without telling anyone: loading is no change.
-        upgrades.getItems().set(0, tag.contains(UPGRADE, Tag.TAG_COMPOUND) ? ItemStack.parse(registries, tag.getCompound(UPGRADE)).orElse(ItemStack.EMPTY) : ItemStack.EMPTY);
+        upgrades.getItems().set(0, Nbt.contains(tag, UPGRADE, Tag.TAG_COMPOUND) ? Stacks.parse(registries, Nbt.getCompound(tag, UPGRADE)).orElse(ItemStack.EMPTY) : ItemStack.EMPTY);
         slots.load(loaded);
         changes++;
-        placer = tag.hasUUID(PLACER) ? tag.getUUID(PLACER) : null;
-        name = tag.contains(NAME, Tag.TAG_STRING) ? parseCustomNameSafe(tag.getString(NAME), registries) : null;
+        placer = Nbt.hasUUID(tag, PLACER) ? Nbt.getUUID(tag, PLACER) : null;
+        name = Nbt.contains(tag, NAME, Tag.TAG_STRING) ? parseCustomNameSafe(Nbt.getString(tag, NAME), registries) : null;
         openAt = Long.MIN_VALUE;
     }
 
@@ -369,7 +371,7 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
                 CompoundTag entry = new CompoundTag();
                 entry.putByte(SLOT, (byte) slot);
                 entry.putInt(COUNT, stack.getCount());
-                entry.put(ITEM, stack.copyWithCount(1).save(registries));
+                entry.put(ITEM, Stacks.save(stack.copyWithCount(1), registries));
                 list.add(entry);
             } else if (unreadable[slot] != null) {
                 list.add(unreadable[slot].copy());
@@ -377,10 +379,10 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
         }
         tag.put(STORED, list);
         if (!upgrades.getItem(0).isEmpty()) {
-            tag.put(UPGRADE, upgrades.getItem(0).save(registries));
+            tag.put(UPGRADE, Stacks.save(upgrades.getItem(0), registries));
         }
         if (placer != null) {
-            tag.putUUID(PLACER, placer);
+            Nbt.putUUID(tag, PLACER, placer);
         }
         if (name != null) {
             tag.putString(NAME, Component.Serializer.toJson(name, registries));

@@ -9,6 +9,7 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.WrightTier;
 import com.wrights.entity.DroneEntity;
 import com.wrights.entity.ModEntities;
+import com.wrights.platform.Players;
 
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -74,9 +75,9 @@ final class DevShotStepsHeld {
 
     private static Step step(int time, int degrees, double away, double up, double down, double apart, float yaw, int[] tiers, ItemLike... held) {
         return new Step((player, pos) -> {
-            player.serverLevel().setDayTime(time);
+            Players.level(player).setDayTime(time);
             for (BlockPos clear : BlockPos.betweenClosed(player.blockPosition().offset(-2, 0, 1), player.blockPosition().offset(2, 3, 3))) {
-                player.serverLevel().setBlockAndUpdate(clear, Blocks.AIR.defaultBlockState());
+                Players.level(player).setBlockAndUpdate(clear, Blocks.AIR.defaultBlockState());
             }
         }, () -> {
             Minecraft minecraft = Minecraft.getInstance();

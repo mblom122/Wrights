@@ -54,6 +54,7 @@ import com.wrights.drone.carry.CarryFollow;
 import com.wrights.drone.carry.CarryLook;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.ModItems;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 
 /** Carry: the wright that shows the block stays with its player, whatever happens to either. */
@@ -108,7 +109,7 @@ public final class WrightsGameTestsCarryFollow {
     /** Every wright in any dimension that shows a block of this player. */
     static List<DroneEntity> shown(ServerPlayer player) {
         List<DroneEntity> found = new ArrayList<>();
-        for (ServerLevel level : player.getServer().getAllLevels()) {
+        for (ServerLevel level : player.level().getServer().getAllLevels()) {
             found.addAll(level.getEntities(EntityTypeTest.forClass(DroneEntity.class), drone -> drone.carrying() && player.getUUID().equals(drone.ownerId())));
         }
         return found;
@@ -292,7 +293,7 @@ public final class WrightsGameTestsCarryFollow {
         player.setServerLevel(helper.getLevel().getServer().getLevel(Level.NETHER));
         player.moveTo(8, 70, 8);
         // Nothing is loaded there without a real player, and only loaded entities can be counted.
-        player.serverLevel().getChunk(0, 0);
+        Players.level(player).getChunk(0, 0);
         ticks(player, 1);
         DroneEntity there = CarryFollow.wright(player.getUUID());
         helper.assertTrue(there != null && there.level() == player.level(), "it is not in the Nether");

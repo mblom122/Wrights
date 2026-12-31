@@ -60,7 +60,7 @@ public final class WrightStore {
 
     /** How many more wrights the owner of that port may have. */
     public static int left(ServerPlayer player, Hangar home) {
-        return WrightLedger.room(player.server, WrightActions.owner(player, home));
+        return WrightLedger.room(player.level().getServer(), WrightActions.owner(player, home));
     }
 
     /**
@@ -77,7 +77,7 @@ public final class WrightStore {
             if (room <= 0) {
                 return swarm;
             }
-            int left = WrightLedger.room(player.server, owner);
+            int left = WrightLedger.room(player.level().getServer(), owner);
             ItemStack wright = fromBag(player.getInventory(), wanted);
             boolean byHand = !wright.isEmpty();
             if (!byHand) {

@@ -43,6 +43,7 @@ import net.minecraft.world.level.BlockGetter;
 
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightLedger;
+import com.wrights.platform.Players;
 
 /**
  * The lower half owns the block entity and draws the whole dock (about 1.2 blocks with the antennas);
@@ -111,7 +112,7 @@ public class WrightportBlock extends BaseEntityBlock {
         if (isUpper(state)) {
             return null;
         }
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             return createTickerHelper(type, ModBlockEntities.WRIGHTPORT.get(), (lvl, pos, blockState, port) -> port.animateHatch());
         }
         return createTickerHelper(type, ModBlockEntities.WRIGHTPORT.get(), (lvl, pos, blockState, port) -> port.tickLamp());
@@ -157,7 +158,7 @@ public class WrightportBlock extends BaseEntityBlock {
     /** Breaking the top breaks the port below it, with the same drops as breaking the port. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide && isUpper(state)) {
+        if (!level.isClientSide() && isUpper(state)) {
             BlockPos below = pos.below();
             BlockState lower = level.getBlockState(below);
             if (lower.is(this) && !isUpper(lower)) {
@@ -195,14 +196,14 @@ public class WrightportBlock extends BaseEntityBlock {
         }
         InteractionResult opened = openPort(state, level, pos, player);
         return opened.consumesAction()
-                ? ItemInteractionResult.sidedSuccess(level.isClientSide)
+                ? ItemInteractionResult.sidedSuccess(level.isClientSide())
                 : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     /** Right-click with upgrades: as many go in as the player's research allows for this port. */
     private static ItemInteractionResult upgrade(ItemStack stack, com.wrights.item.PortUpgrades.Kind kind, BlockState state, Level level,
             BlockPos pos, Player player) {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             return ItemInteractionResult.SUCCESS;
         }
         if (!(player instanceof ServerPlayer server) || !(level.getBlockEntity(base(state, pos)) instanceof WrightportBlockEntity port)) {
@@ -222,14 +223,14 @@ public class WrightportBlock extends BaseEntityBlock {
 
     private static InteractionResult openPort(BlockState state, Level level, BlockPos pos, Player player) {
         BlockPos at = base(state, pos);
-        if (!level.isClientSide && player instanceof ServerPlayer server && level.getBlockEntity(at) instanceof WrightportBlockEntity port) {
-            var storage = com.wrights.logistics.PortStorage.of(server.serverLevel(), at);
+        if (!level.isClientSide() && player instanceof ServerPlayer server && level.getBlockEntity(at) instanceof WrightportBlockEntity port) {
+            var storage = com.wrights.logistics.PortStorage.of(Players.level(server), at);
             if (port.storage() == com.wrights.logistics.PortStorage.Choice.ALL && storage.missing(storage.link(server)) == com.wrights.logistics.PortStorage.Problem.NO_CHEST) {
                 com.wrights.util.Messages.actionBar(server, "message.wrights.port_need_supply");
             }
             server.openMenu(port);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     @Override

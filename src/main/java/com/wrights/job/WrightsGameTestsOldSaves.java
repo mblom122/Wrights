@@ -32,6 +32,8 @@ import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.HaulTrip;
 import com.wrights.logistics.StorageLedger;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 
 /**
  * What older versions of the mod saved is read by this one with nothing lost. The files under
@@ -67,16 +69,16 @@ public final class WrightsGameTestsOldSaves {
         ServerLevel level = helper.getLevel();
         var registries = level.registryAccess();
         CompoundTag save = read(version);
-        CompoundTag saved = save.getCompound("ledger");
+        CompoundTag saved = Nbt.getCompound(save, "ledger");
         StorageLedger ledger = StorageLedger.load(saved, registries);
-        int chests = saved.getList("chests", Tag.TAG_COMPOUND).size();
-        int trips = saved.getList("trips", Tag.TAG_COMPOUND).size();
+        int chests = Nbt.getList(saved, "chests", Tag.TAG_COMPOUND).size();
+        int trips = Nbt.getList(saved, "trips", Tag.TAG_COMPOUND).size();
         helper.assertTrue(chests > 3 && ledger.all().size() == chests, version + ": " + ledger.all().size() + " of " + chests + " tagged chests were read");
         helper.assertTrue(trips > 0 && ledger.trips().size() == trips, version + ": " + ledger.trips().size() + " of " + trips + " hauls were read");
 
         // The chests the old version set up for this, by where they stood.
-        BlockPos origin = BlockPos.of(save.getLong("origin"));
-        UUID owner = save.getUUID("owner");
+        BlockPos origin = BlockPos.of(Nbt.getLong(save, "origin"));
+        UUID owner = Nbt.getUUID(save, "owner");
         ChestTag dump = ledger.tag(GlobalPos.of(level.dimension(), origin.offset(2, 1, 0)));
         ChestTag store = ledger.tag(GlobalPos.of(level.dimension(), origin.offset(0, 1, 2)));
         ChestTag request = ledger.tag(GlobalPos.of(level.dimension(), origin.offset(2, 1, 2)));
@@ -93,8 +95,8 @@ public final class WrightsGameTestsOldSaves {
         helper.assertTrue(store.restRules() == null && store.restLines() == null && store.fuel() == null, version + ": the storage chest has " + store);
 
         // The load a wright was carrying: every item of the 40 is in the dump chest, in the storage chest or on a wright.
-        HaulTrip flying = ledger.trip(save.getUUID("trip"));
-        helper.assertTrue(flying != null && flying.item() == Items.COBBLESTONE && flying.carried() == save.getInt("carried") && flying.carried() > 0,
+        HaulTrip flying = ledger.trip(Nbt.getUUID(save, "trip"));
+        helper.assertTrue(flying != null && flying.item() == Items.COBBLESTONE && flying.carried() == Nbt.getInt(save, "carried") && flying.carried() > 0,
                 version + ": the haul in flight is " + (flying == null ? null : flying.carried() + " " + flying.item()));
         helper.assertTrue(flying.source().equals(dump.pos()) && flying.target().equals(store.pos()) && flying.port().equals(dump.port()), version + ": it flies from " + flying.source());
         int carried = 0;
@@ -106,7 +108,7 @@ public final class WrightsGameTestsOldSaves {
                 }
             }
         }
-        int all = save.getInt("in_dump") + save.getInt("in_store") + carried;
+        int all = Nbt.getInt(save, "in_dump") + Nbt.getInt(save, "in_store") + carried;
         helper.assertTrue(all == 40, version + ": " + all + " of 40 cobblestone are accounted for");
 
         // Saved again by this version and read once more, it is the same.
@@ -118,7 +120,7 @@ public final class WrightsGameTestsOldSaves {
         // The Wrights chest as its chunk held it, put where this test stands.
         BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
         level.setBlockAndUpdate(at, ModBlocks.roleChest(ChestRole.STORAGE).get().defaultBlockState());
-        CompoundTag block = save.getCompound("chest").copy();
+        CompoundTag block = Nbt.getCompound(save, "chest").copy();
         block.putInt("x", at.getX());
         block.putInt("y", at.getY());
         block.putInt("z", at.getZ());
@@ -137,11 +139,11 @@ public final class WrightsGameTestsOldSaves {
         helper.assertTrue(held == 65, version + ": the chest holds " + held + " items, not 65");
 
         // The chest as an item.
-        ListTag drops = save.getList("drops", Tag.TAG_COMPOUND);
+        ListTag drops = Nbt.getList(save, "drops", Tag.TAG_COMPOUND);
         helper.assertTrue(!drops.isEmpty(), version + ": no chest item was saved");
         for (int i = 0; i < drops.size(); i++) {
-            ItemStack drop = ItemStack.parse(registries, drops.getCompound(i)).orElse(ItemStack.EMPTY);
-            helper.assertTrue(!drop.isEmpty(), version + ": a chest item could not be read: " + drops.getCompound(i));
+            ItemStack drop = Stacks.parse(registries, Nbt.getCompound(drops, i)).orElse(ItemStack.EMPTY);
+            helper.assertTrue(!drop.isEmpty(), version + ": a chest item could not be read: " + Nbt.getCompound(drops, i));
             if (!packed) {
                 continue;
             }

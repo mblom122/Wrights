@@ -36,6 +36,8 @@ import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -116,7 +118,7 @@ final class DevShotStepsChests {
         }, () -> DevShots.burst(STACK_SHOTS, TAG_EVERY, DevShotStepsChests::stacking)));
         steps.put("chest_upgrade_click", new Step((player, pos) -> {
             stackScene(player, pos);
-            var own = (com.wrights.block.RoleChestBlockEntity) player.serverLevel().getBlockEntity(CHESTS.get("space"));
+            var own = (com.wrights.block.RoleChestBlockEntity) Players.level(player).getBlockEntity(CHESTS.get("space"));
             own.inside().clearContent();
             own.upgrades().clearContent();
             own.inside().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
@@ -135,7 +137,7 @@ final class DevShotStepsChests {
     private static void machineScene(ServerPlayer player, BlockPos pos) {
         scene(player, pos, true);
         smelter(player);
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         chest(player, "ore", -3, 6, ChestRole.STORAGE, ChestFilter.rules(List.of(ChestFilter.Rule.take(ResourceLocation.parse("minecraft:raw_iron")),
                 ChestFilter.Rule.take(ResourceLocation.parse("minecraft:raw_gold")))), new ItemStack(Items.RAW_IRON, 24), new ItemStack(Items.RAW_GOLD, 9));
         BlockPos empty = base.offset(0, 0, 4);
@@ -151,9 +153,9 @@ final class DevShotStepsChests {
     /** A furnace that is fed raw materials but not raw gold. */
     static void smelter(ServerPlayer player) {
         BlockPos smelter = base.offset(-2, 0, 4);
-        player.serverLevel().setBlockAndUpdate(smelter, Blocks.FURNACE.defaultBlockState());
+        Players.level(player).setBlockAndUpdate(smelter, Blocks.FURNACE.defaultBlockState());
         CHESTS.put("smelter", smelter);
-        var fed = StorageNets.tag(player, player.serverLevel(), smelter, ChestRole.MACHINE, ChestFilter.rules(List.of(
+        var fed = StorageNets.tag(player, Players.level(player), smelter, ChestRole.MACHINE, ChestFilter.rules(List.of(
                 ChestFilter.Rule.not(ResourceLocation.parse("minecraft:raw_gold")), ChestFilter.Rule.takeTag(ResourceLocation.parse("c:raw_materials")))));
         WrightsMod.LOGGER.info("QA machines: the furnace tagged {}", fed.ok() ? "ok" : fed.outcome());
     }
@@ -177,7 +179,7 @@ final class DevShotStepsChests {
             }
         }
         DevShots.server((player, pos) -> {
-            ServerLevel level = player.serverLevel();
+            ServerLevel level = Players.level(player);
             var furnace = (Container) level.getBlockEntity(CHESTS.get("smelter"));
             var blast = (Container) level.getBlockEntity(CHESTS.get("blast"));
             var ore = (Container) level.getBlockEntity(CHESTS.get("ore"));
@@ -225,7 +227,7 @@ final class DevShotStepsChests {
      */
     private static void pageScene(ServerPlayer player, BlockPos pos) {
         scene(player, pos, true);
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         var gone = StorageNets.untag(player, level, CHESTS.get("anything"), false);
         ItemStack[] sand = new ItemStack[26];
         java.util.Arrays.fill(sand, new ItemStack(Items.SAND, 64));
@@ -382,7 +384,7 @@ final class DevShotStepsChests {
      * chest on the right. Each was placed by the player, so each has its tag.
      */
     private static void blockScene(ServerPlayer player, BlockPos pos) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         base = player.blockPosition();
         CHESTS.clear();
         player.setGameMode(GameType.SURVIVAL);
@@ -419,13 +421,13 @@ final class DevShotStepsChests {
             case 2 -> stand(1.0D, 0.8D, 0.0F, 28.0F);
             case 3 -> stand(-1.6D, 1.2D, -52.0F, 24.0F);
             case 4 -> {
-                DevShots.server((player, pos) -> player.serverLevel().setDayTime(18000L));
+                DevShots.server((player, pos) -> Players.level(player).setDayTime(18000L));
                 stand(0.5D, -1.0D, 0.0F, 14.0F);
             }
             case 6 -> stand(1.0D, 0.8D, 0.0F, 28.0F);
             case 7 -> stand(-1.6D, 1.2D, -52.0F, 24.0F);
             case 8 -> {
-                DevShots.server((player, pos) -> player.serverLevel().setDayTime(6000L));
+                DevShots.server((player, pos) -> Players.level(player).setDayTime(6000L));
                 // Right in front of the dump chest, with the Storage task on: its row of roles is locked.
                 stand(-0.5D, 1.4D, 0.0F, 30.0F);
                 WrightsClientState.enterStorage();
@@ -446,7 +448,7 @@ final class DevShotStepsChests {
      * name and no glow, a double chest with a picked picture, and a chest with no tag. No controller in hand.
      */
     private static void labelScene(ServerPlayer player, BlockPos pos) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         base = player.blockPosition();
         CHESTS.clear();
         player.setGameMode(GameType.SURVIVAL);
@@ -502,7 +504,7 @@ final class DevShotStepsChests {
      * so nothing moves by itself between the pictures.
      */
     private static void ruleScene(ServerPlayer player, BlockPos pos) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         base = player.blockPosition();
         CHESTS.clear();
         player.setGameMode(GameType.SURVIVAL);
@@ -616,7 +618,7 @@ final class DevShotStepsChests {
 
     /** A lab, and beside it a Storage Chest of a player who has the chests and none of the Chest Space projects yet. */
     private static void spaceScene(ServerPlayer player, BlockPos pos) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         CHESTS.clear();
         DevShotSteps.lab(player, pos);
         player.setGameMode(GameType.SURVIVAL);
@@ -648,7 +650,7 @@ final class DevShotStepsChests {
     /** The Storage page's scene with a small Applied Energistics 2 network that the player has bound. */
     static void digitalScene(ServerPlayer player, BlockPos pos) {
         pageScene(player, pos);
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         BlockPos core = base.offset(6, 0, 6);
         String[] ids = {"ae2:controller", "ae2:creative_energy_cell", "ae2:drive"};
         BlockPos[] at = {core, core.above(), core.east()};
@@ -656,7 +658,7 @@ final class DevShotStepsChests {
             var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(ResourceLocation.parse(ids[i]));
             level.setBlockAndUpdate(at[i], block.defaultBlockState());
         }
-        com.wrights.schematic.SchematicLibrary.get(player.getServer()).setDigital(player.getUUID(),
+        com.wrights.schematic.SchematicLibrary.get(player.level().getServer()).setDigital(player.getUUID(),
                 new com.wrights.storage.DigitalLink(com.wrights.storage.DigitalLink.Kind.AE2, net.minecraft.core.GlobalPos.of(level.dimension(), core)));
         WrightsMod.LOGGER.info("QA digital: network at {} is {}", core, level.getBlockState(core));
     }
@@ -677,8 +679,8 @@ final class DevShotStepsChests {
                 heard == null ? null : heard.held(), minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName());
         if (shot == 3 || shot == 5) {
             DevShots.server((player, pos) -> {
-                var port = net.minecraft.core.GlobalPos.of(player.serverLevel().dimension(), base.offset(0, 0, 6));
-                var ledger = com.wrights.logistics.StorageLedger.get(player.getServer());
+                var port = net.minecraft.core.GlobalPos.of(Players.level(player).dimension(), base.offset(0, 0, 6));
+                var ledger = com.wrights.logistics.StorageLedger.get(player.level().getServer());
                 if (shot == 3) {
                     // A full inventory: who stands by their port with room is handed what waits there at once, and the line is gone.
                     for (int slot = 0; slot < 36; slot++) {
@@ -718,7 +720,7 @@ final class DevShotStepsChests {
         }
         if (shot == 3 || shot == 5) {
             DevShots.server((player, pos) -> {
-                var port = net.minecraft.core.GlobalPos.of(player.serverLevel().dimension(), base.offset(0, 0, 6));
+                var port = net.minecraft.core.GlobalPos.of(Players.level(player).dimension(), base.offset(0, 0, 6));
                 var ask = shot == 3 ? new com.wrights.network.StoragePayloads.PageDigital(port, com.wrights.network.StoragePayloads.PageDigital.SWITCH, 1)
                         : new com.wrights.network.StoragePayloads.PageDigital(port, com.wrights.network.StoragePayloads.PageDigital.PRIORITY, 5);
                 WrightsMod.LOGGER.info("QA digital: shot {} answered {}", shot, com.wrights.logistics.StorageBoards.digital(player, ask));
@@ -729,7 +731,7 @@ final class DevShotStepsChests {
     /** The upgraded chest with one slot that holds an item of a mod that is not there. */
     private static void unreadableScene(ServerPlayer player, BlockPos pos) {
         stackScene(player, pos);
-        var level = player.serverLevel();
+        var level = Players.level(player);
         var own = (com.wrights.block.RoleChestBlockEntity) level.getBlockEntity(CHESTS.get("space"));
         own.inside().setItem(5, ItemStack.EMPTY);
         var saved = own.saveWithoutMetadata(level.registryAccess());
@@ -740,7 +742,7 @@ final class DevShotStepsChests {
         entry.putByte("Slot", (byte) 5);
         entry.putInt(com.wrights.block.RoleChestBlockEntity.COUNT, 300);
         entry.put(com.wrights.block.RoleChestBlockEntity.ITEM, item);
-        saved.getList(com.wrights.block.RoleChestBlockEntity.STORED, net.minecraft.nbt.Tag.TAG_COMPOUND).add(entry);
+        Nbt.getList(saved, com.wrights.block.RoleChestBlockEntity.STORED, net.minecraft.nbt.Tag.TAG_COMPOUND).add(entry);
         own.loadWithComponents(saved, level.registryAccess());
         WrightsMod.LOGGER.info("QA unreadable: the chest's unreadable slots are {}", Long.toBinaryString(own.unreadable()));
     }
@@ -748,8 +750,8 @@ final class DevShotStepsChests {
     /** The chest of the Stack Upgrade look, with a label and a rule, for breaking and setting down again. */
     private static void keptScene(ServerPlayer player, BlockPos pos) {
         stackScene(player, pos);
-        var ledger = com.wrights.logistics.StorageLedger.get(player.getServer());
-        var at = net.minecraft.core.GlobalPos.of(player.serverLevel().dimension(), CHESTS.get("space"));
+        var ledger = com.wrights.logistics.StorageLedger.get(player.level().getServer());
+        var at = net.minecraft.core.GlobalPos.of(Players.level(player).dimension(), CHESTS.get("space"));
         var tag = ledger.tag(at);
         if (tag != null) {
             ledger.put(tag.withName("Metals and more").withPriority(3));
@@ -766,7 +768,7 @@ final class DevShotStepsChests {
                 minecraft.player.closeContainer();
                 // Broken as a player in survival breaks it, by the server; the item is put in the player's first slot.
                 DevShots.server((player, pos) -> {
-                    var level = player.serverLevel();
+                    var level = Players.level(player);
                     var chest = CHESTS.get("space");
                     var state = level.getBlockState(chest);
                     level.destroyBlock(chest, false);
@@ -777,7 +779,7 @@ final class DevShotStepsChests {
             }
             // The item on the ground where the chest stood.
             case 3 -> DevShots.server((player, pos) -> {
-                var level = player.serverLevel();
+                var level = Players.level(player);
                 for (var drop : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(CHESTS.get("space")).inflate(3.0D))) {
                     player.getInventory().setItem(9, drop.getItem().copy());
                     drop.discard();
@@ -792,7 +794,7 @@ final class DevShotStepsChests {
                 minecraft.setScreen(null);
                 // Set down again where it stood, as a player places it.
                 DevShots.server((player, pos) -> {
-                    var level = player.serverLevel();
+                    var level = Players.level(player);
                     var chest = CHESTS.get("space");
                     ItemStack stack = player.getInventory().getItem(9);
                     player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
@@ -802,7 +804,7 @@ final class DevShotStepsChests {
                         level.setBlockAndUpdate(chest, KEPT_FACING);
                     }
                     player.getInventory().setItem(9, ItemStack.EMPTY);
-                    WrightsMod.LOGGER.info("QA kept: set down {} tag {}", result, com.wrights.logistics.StorageLedger.get(player.getServer()).tag(net.minecraft.core.GlobalPos.of(level.dimension(), chest)));
+                    WrightsMod.LOGGER.info("QA kept: set down {} tag {}", result, com.wrights.logistics.StorageLedger.get(player.level().getServer()).tag(net.minecraft.core.GlobalPos.of(level.dimension(), chest)));
                 });
             }
             case 8 -> open("space");
@@ -816,13 +818,13 @@ final class DevShotStepsChests {
     /** The chest of the Chest Space look, with every row open, a Stack Upgrade IV in it and slots that hold far more than a stack. */
     private static void stackScene(ServerPlayer player, BlockPos pos) {
         spaceScene(player, pos);
-        var research = com.wrights.research.ResearchLedger.get(player.getServer());
+        var research = com.wrights.research.ResearchLedger.get(player.level().getServer());
         for (ResearchNode node : List.of(ResearchNode.CHEST_SPACE_1, ResearchNode.CHEST_SPACE_2, ResearchNode.CHEST_SPACE_3, ResearchNode.STACK_UPGRADE_1,
                 ResearchNode.STACK_UPGRADE_2, ResearchNode.STACK_UPGRADE_3)) {
             research.finish(player.getUUID(), node);
         }
         com.wrights.research.Research.sync(player);
-        var own = (com.wrights.block.RoleChestBlockEntity) player.serverLevel().getBlockEntity(CHESTS.get("space"));
+        var own = (com.wrights.block.RoleChestBlockEntity) Players.level(player).getBlockEntity(CHESTS.get("space"));
         own.upgrades().setItem(0, new ItemStack(ModItems.stackUpgrade(3)));
         Container chest = own.inside();
         chest.clearContent();
@@ -940,7 +942,7 @@ final class DevShotStepsChests {
             case 7 -> {
                 pointAt(60);
                 DevShots.server((player, pos) -> {
-                    var own = (com.wrights.block.RoleChestBlockEntity) player.serverLevel().getBlockEntity(CHESTS.get("space"));
+                    var own = (com.wrights.block.RoleChestBlockEntity) Players.level(player).getBlockEntity(CHESTS.get("space"));
                     own.inside().clearContent();
                     own.upgrades().clearContent();
                     own.inside().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
@@ -989,7 +991,7 @@ final class DevShotStepsChests {
 
     private static void space(ResearchNode... more) {
         DevShots.server((player, pos) -> {
-            var research = com.wrights.research.ResearchLedger.get(player.getServer());
+            var research = com.wrights.research.ResearchLedger.get(player.level().getServer());
             for (ResearchNode node : List.of(ResearchNode.CHEST_SPACE_1, ResearchNode.CHEST_SPACE_2, ResearchNode.CHEST_SPACE_3)) {
                 research.forget(player.getUUID(), node);
             }
@@ -1014,7 +1016,7 @@ final class DevShotStepsChests {
             case 5 -> space(ResearchNode.CHEST_SPACE_1, ResearchNode.CHEST_SPACE_2);
             case 6 -> space(ResearchNode.CHEST_SPACE_1, ResearchNode.CHEST_SPACE_2, ResearchNode.CHEST_SPACE_3);
             case 7 -> DevShots.server((player, pos) -> {
-                Container chest = ((com.wrights.block.RoleChestBlockEntity) player.serverLevel().getBlockEntity(CHESTS.get("space"))).inside();
+                Container chest = ((com.wrights.block.RoleChestBlockEntity) Players.level(player).getBlockEntity(CHESTS.get("space"))).inside();
                 for (int slot = 27; slot < 54; slot += 2) {
                     chest.setItem(slot, new ItemStack(Items.DIAMOND, slot));
                 }
@@ -1102,13 +1104,13 @@ final class DevShotStepsChests {
         }
         DevShots.server((player, pos) -> {
             StringBuilder lay = new StringBuilder();
-            Container chest = (Container) player.serverLevel().getBlockEntity(CHESTS.get("messy"));
+            Container chest = (Container) Players.level(player).getBlockEntity(CHESTS.get("messy"));
             for (int slot = 0; slot < chest.getContainerSize(); slot++) {
                 ItemStack stack = chest.getItem(slot);
                 lay.append(stack.isEmpty() ? "." : stack.getCount() + " " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()).append(slot < 26 ? " | " : "");
             }
-            var tag = StorageNets.tagAt(player.serverLevel(), CHESTS.get("metals"));
-            WrightsMod.LOGGER.info("QA rules: shot {} sort {} rules {}", shot, StorageNets.tagAt(player.serverLevel(), CHESTS.get("messy")).label().sort(), tag.filter().rules());
+            var tag = StorageNets.tagAt(Players.level(player), CHESTS.get("metals"));
+            WrightsMod.LOGGER.info("QA rules: shot {} sort {} rules {}", shot, StorageNets.tagAt(Players.level(player), CHESTS.get("messy")).label().sort(), tag.filter().rules());
             WrightsMod.LOGGER.info("QA rules: shot {} chest {}", shot, lay);
         });
         WrightsMod.LOGGER.info("QA rules: shot {} screen {} bar {}", shot, minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName(), ChestLabelOverlay.showing());
@@ -1123,7 +1125,7 @@ final class DevShotStepsChests {
 
     /** Tags the chest when a role is given, names it and sets its label, as the owner would from the open chest. */
     private static void named(ServerPlayer player, String key, BlockPos at, ChestRole role, String name, ChestLabel label) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         if (role != null) {
             StorageNets.tag(player, level, at, role, null);
         }
@@ -1202,13 +1204,13 @@ final class DevShotStepsChests {
             case 3 -> stand(-6.5D, 0.5D, -62.0F, 10.0F);
             case 4 -> stand(0.5D, 7.0D, 180.0F, 14.0F);
             case 5 -> {
-                DevShots.server((player, pos) -> player.serverLevel().setDayTime(18000L));
+                DevShots.server((player, pos) -> Players.level(player).setDayTime(18000L));
                 stand(0.5D, -2.0D, 0.0F, 8.0F);
             }
             case 6 -> stand(-1.5D, 1.2D, 0.0F, 22.0F);
             case 7 -> stand(4.0D, 1.0D, 0.0F, 22.0F);
             case 8 -> {
-                DevShots.server((player, pos) -> player.serverLevel().setDayTime(6000L));
+                DevShots.server((player, pos) -> Players.level(player).setDayTime(6000L));
                 stand(-2.5D, 1.0D, 0.0F, 22.0F);
             }
             case 9 -> open("ours");
@@ -1248,7 +1250,7 @@ final class DevShotStepsChests {
                     press(bar.glowX() + 8, bar.y() + 8);
                 }
                 DevShots.server((player, pos) -> WrightsMod.LOGGER.info("QA labels: after the picture was picked the cursor holds {} and the chest {} diamonds",
-                        player.containerMenu.getCarried(), ((Container) player.serverLevel().getBlockEntity(CHESTS.get("ours"))).countItem(Items.DIAMOND)));
+                        player.containerMenu.getCarried(), ((Container) Players.level(player).getBlockEntity(CHESTS.get("ours"))).countItem(Items.DIAMOND)));
             }
             case 17 -> {
                 DevShots.server((player, pos) -> player.containerMenu.setCarried(ItemStack.EMPTY));
@@ -1268,23 +1270,23 @@ final class DevShotStepsChests {
                 minecraft.player.closeContainer();
                 stand(-1.5D, 1.2D, 0.0F, 22.0F);
             }
-            case 22 -> DevShots.server((player, pos) -> player.serverLevel().setDayTime(18000L));
+            case 22 -> DevShots.server((player, pos) -> Players.level(player).setDayTime(18000L));
             default -> {
             }
         }
-        DevShots.server((player, pos) -> WrightsMod.LOGGER.info("QA labels: shot {} ours {}", shot, StorageNets.tagAt(player.serverLevel(), CHESTS.get("ours"))));
+        DevShots.server((player, pos) -> WrightsMod.LOGGER.info("QA labels: shot {} ours {}", shot, StorageNets.tagAt(Players.level(player), CHESTS.get("ours"))));
         WrightsMod.LOGGER.info("QA labels: shot {} screen {} bar {} plates {}", shot, minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName(),
                 ChestLabelOverlay.showing(), ChestPlateRenderer.plates().size());
     }
 
     /** Stands the player on the floor at a place counted from the scene's corner, turned and tilted as given. */
     private static void stand(double x, double z, float yaw, float pitch) {
-        DevShots.server((player, pos) -> player.teleportTo(player.serverLevel(), base.getX() + x, base.getY(), base.getZ() + z, yaw, pitch));
+        DevShots.server((player, pos) -> player.teleportTo(Players.level(player), base.getX() + x, base.getY(), base.getZ() + z, yaw, pitch));
     }
 
     /** Stands the player on the floor at a place counted from the scene's corner, facing south. */
     static void look(double x, double z, float pitch) {
-        DevShots.server((player, pos) -> player.teleportTo(player.serverLevel(), base.getX() + x, base.getY(), base.getZ() + z, 0.0F, pitch));
+        DevShots.server((player, pos) -> player.teleportTo(Players.level(player), base.getX() + x, base.getY(), base.getZ() + z, 0.0F, pitch));
     }
 
     private static void scene(ServerPlayer player, BlockPos pos) {
@@ -1293,7 +1295,7 @@ final class DevShotStepsChests {
 
     /** @param low true for the tagging pictures: the player stays on the floor with a controller and a few items */
     static void scene(ServerPlayer player, BlockPos pos, boolean low) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         base = player.blockPosition();
         CHESTS.clear();
         // Survival and empty hands: a creative player builds for free, and then no chest is asked for stone.
@@ -1352,7 +1354,7 @@ final class DevShotStepsChests {
     }
 
     private static void chest(ServerPlayer player, String name, int x, int z, ChestRole role, ChestFilter filter, ItemStack... stacks) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         BlockPos at = base.offset(x, 0, z);
         level.setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
         Container chest = (Container) level.getBlockEntity(at);
@@ -1377,7 +1379,7 @@ final class DevShotStepsChests {
     }
 
     private static void report(ServerPlayer player, int shot) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         StringBuilder line = new StringBuilder();
         CHESTS.forEach((name, at) -> {
             Map<String, Integer> counts = new TreeMap<>();

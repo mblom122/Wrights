@@ -18,6 +18,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 
 import com.wrights.crew.CrewChoice;
+import com.wrights.platform.Nbt;
 
 /**
  * What the player has said about carrying: which kinds of it are paused and who does them, for each network of ports,
@@ -256,7 +257,7 @@ public final class RouteBook {
                 ChestTag.writePos(entry, "port", work.port());
                 entry.putString("kind", work.kind().id());
             } else {
-                entry.putUUID("route", (UUID) key);
+                Nbt.putUUID(entry, "route", (UUID) key);
             }
             entry.putLong("day", tally.day());
             entry.putInt("trips", tally.trips());
@@ -268,27 +269,27 @@ public final class RouteBook {
 
     void load(CompoundTag tag) {
         brought = null;
-        for (Tag each : tag.getList("rules", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "rules", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
             GlobalPos port = ChestTag.readPos(entry, "port");
             HaulKind kind = kind(entry);
             if (port != null && kind != null) {
-                rules.computeIfAbsent(port, key -> new EnumMap<>(HaulKind.class)).put(kind, new Rule(entry.getBoolean("paused"), CrewChoice.load(entry.getCompound("who"))));
+                rules.computeIfAbsent(port, key -> new EnumMap<>(HaulKind.class)).put(kind, new Rule(Nbt.getBoolean(entry, "paused"), CrewChoice.load(Nbt.getCompound(entry, "who"))));
             }
         }
-        for (Tag each : tag.getList("routes", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "routes", Tag.TAG_COMPOUND)) {
             HaulRoute route = HaulRoute.load((CompoundTag) each);
             if (route != null) {
                 routes.computeIfAbsent(route.owner(), key -> new LinkedHashMap<>()).put(route.id(), route);
             }
         }
-        for (Tag each : tag.getList("trips", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "trips", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
             GlobalPos port = ChestTag.readPos(entry, "port");
             HaulKind kind = kind(entry);
-            Object key = entry.hasUUID("route") ? entry.getUUID("route") : port != null && kind != null ? new Work(port, kind) : null;
+            Object key = Nbt.hasUUID(entry, "route") ? Nbt.getUUID(entry, "route") : port != null && kind != null ? new Work(port, kind) : null;
             if (key != null) {
-                tallies.put(key, new Tally(entry.getLong("day"), entry.getInt("trips")));
+                tallies.put(key, new Tally(Nbt.getLong(entry, "day"), Nbt.getInt(entry, "trips")));
             }
         }
     }
@@ -296,7 +297,7 @@ public final class RouteBook {
     @Nullable
     private static HaulKind kind(CompoundTag entry) {
         for (HaulKind kind : HaulKind.values()) {
-            if (kind.id().equals(entry.getString("kind"))) {
+            if (kind.id().equals(Nbt.getString(entry, "kind"))) {
                 return kind;
             }
         }

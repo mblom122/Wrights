@@ -63,6 +63,9 @@ import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
 import com.wrights.item.WrightPartItem;
 import com.wrights.menu.AdvancedAssemblerMenu;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.recipe.ModRecipes;
 import com.wrights.research.Research;
@@ -157,7 +160,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         @Override
         public void deserializeNBT(net.minecraft.core.HolderLookup.Provider registries, CompoundTag tag) {
             CompoundTag sized = tag.copy();
-            sized.putInt("Size", Math.max(SUPPLIES, tag.getInt("Size")));
+            sized.putInt("Size", Math.max(SUPPLIES, Nbt.getInt(tag, "Size")));
             super.deserializeNBT(registries, sized);
         }
 
@@ -206,7 +209,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         @Override
         public void deserializeNBT(net.minecraft.core.HolderLookup.Provider registries, CompoundTag tag) {
             CompoundTag sized = tag.copy();
-            sized.putInt("Size", Math.max(WRIGHT_SLOTS, tag.getInt("Size")));
+            sized.putInt("Size", Math.max(WRIGHT_SLOTS, Nbt.getInt(tag, "Size")));
             super.deserializeNBT(registries, sized);
             for (int slot = OUT; slot < GOODS; slot++) {
                 for (int to = GOODS; to < WRIGHT_SLOTS && !stacks.get(slot).isEmpty() && !(stacks.get(slot).getItem() instanceof WrightItem); to++) {
@@ -1374,7 +1377,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     private void supply(ServerPlayer player, DigitalLink link, Map<Item, Integer> missing) {
         ServerLevel at = DigitalNetworks.levelOf(player, link.pos());
-        long now = player.getServer().overworld().getGameTime();
+        long now = player.level().getServer().overworld().getGameTime();
         for (Map.Entry<Item, Integer> each : missing.entrySet()) {
             Item item = each.getKey();
             int count = each.getValue();
@@ -1403,7 +1406,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     /** Whether the network has been asked for that and may still bring it. */
     private boolean coming(ServerPlayer player, DigitalLink link, Item item) {
         Long asked = ordered.get(item);
-        long now = player.getServer().overworld().getGameTime();
+        long now = player.level().getServer().overworld().getGameTime();
         return asked != null && now < asked + ORDER_TICKS
                 && (now < asked + RETRY_TICKS || DigitalNetworks.crafting(DigitalNetworks.levelOf(player, link.pos()), link, item));
     }
@@ -1810,7 +1813,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         claimed = null;
         tidy();
         setChanged();
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             BlockState state = getBlockState();
             boolean working = mode != Mode.IDLE;
             if (state.hasProperty(AdvancedAssemblerBlock.WORKING) && state.getValue(AdvancedAssemblerBlock.WORKING) != working) {
@@ -1842,20 +1845,20 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         tag.putInt("Energy", energy.getEnergyStored());
         tag.putInt("Paid", paid);
         if (owner != null) {
-            tag.putUUID("Owner", owner);
+            Nbt.putUUID(tag, "Owner", owner);
         }
         ListTag spilled = new ListTag();
         for (ItemStack stack : spill) {
-            spilled.add(stack.save(registries));
+            spilled.add(Stacks.save(stack, registries));
         }
         tag.put("Spill", spilled);
         ListTag out = new ListTag();
-        outward.forEach(stack -> out.add(stack.save(registries)));
+        outward.forEach(stack -> out.add(Stacks.save(stack, registries)));
         tag.put("Outward", out);
         ListTag debts = new ListTag();
         owed.forEach((item, count) -> {
             CompoundTag entry = new CompoundTag();
-            entry.put("Item", new ItemStack(item).save(registries));
+            entry.put("Item", Stacks.save(new ItemStack(item), registries));
             entry.putInt("Count", count);
             debts.add(entry);
         });
@@ -1863,7 +1866,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         ListTag asked = new ListTag();
         ordered.forEach((item, until) -> {
             CompoundTag entry = new CompoundTag();
-            entry.put("Item", new ItemStack(item).save(registries));
+            entry.put("Item", Stacks.save(new ItemStack(item), registries));
             entry.putLong("Asked", until);
             asked.add(entry);
         });
@@ -1889,11 +1892,11 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     private static void load(CompoundTag tag, String key, Map<Item, Integer> counts) {
         counts.clear();
-        for (Tag each : tag.getList(key, Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, key, Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
-            Item item = item(entry.getString("Item"));
-            if (item != null && entry.getInt("Count") > 0) {
-                counts.put(item, entry.getInt("Count"));
+            Item item = item(Nbt.getString(entry, "Item"));
+            if (item != null && Nbt.getInt(entry, "Count") > 0) {
+                counts.put(item, Nbt.getInt(entry, "Count"));
             }
         }
     }
@@ -1916,7 +1919,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             tag.put("Brought", save(brought));
         }
         if (!product.isEmpty()) {
-            tag.put("Product", product.save(registries));
+            tag.put("Product", Stacks.save(product, registries));
         }
         ListTag orders = new ListTag();
         queue.orders().forEach(order -> orders.add(save(order, registries)));
@@ -1929,148 +1932,148 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             for (Laid each : laid) {
                 CompoundTag entry = new CompoundTag();
                 if (each.order() != null) {
-                    entry.putUUID("Order", each.order());
+                    Nbt.putUUID(entry, "Order", each.order());
                 }
-                entry.put("Wright", each.wright().save(registries));
+                entry.put("Wright", Stacks.save(each.wright(), registries));
                 entry.putBoolean("Down", each.down());
                 lie.add(entry);
             }
             tag.put("Laid", lie);
         }
         if (!laidItem.isEmpty()) {
-            tag.put("LaidItem", laidItem.save(registries));
+            tag.put("LaidItem", Stacks.save(laidItem, registries));
         }
         tag.putString("Comes", comes.name());
         if (!clears.isEmpty()) {
-            tag.put("Clears", clears.save(registries));
+            tag.put("Clears", Stacks.save(clears, registries));
         }
         if (!clearsItem.isEmpty()) {
-            tag.put("ClearsItem", clearsItem.save(registries));
+            tag.put("ClearsItem", Stacks.save(clearsItem, registries));
         }
     }
 
     private static CompoundTag save(Order order, HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         Hangar home = order.home();
-        tag.putUUID("Id", order.id());
+        Nbt.putUUID(tag, "Id", order.id());
         tag.putInt("Target", order.target());
         tag.putInt("Goal", order.goal());
         tag.putByte("From", (byte) order.from().ordinal());
         if (order.wright() != null) {
-            tag.put("Wright", order.wright().save(registries));
+            tag.put("Wright", Stacks.save(order.wright(), registries));
         }
         if (order.component() != null) {
             // With its recipe, so it can still be finished or given back when that is changed.
             tag.put("Component", AssemblerRecipe.CODEC.codec().encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), order.component()).getOrThrow());
         }
         if (home != null) {
-            tag.putUUID("Home", home.owner());
+            Nbt.putUUID(tag, "Home", home.owner());
             tag.putInt("Kind", home.kind());
             tag.putInt("Index", home.index());
             if (home.placed()) {
-                tag.putString("Dim", home.dimension().location().toString());
-                tag.put("Pos", NbtUtils.writeBlockPos(home.pos()));
+                tag.putString("Dim", Ids.of(home.dimension()).toString());
+                tag.put("Pos", Nbt.writeBlockPos(home.pos()));
             }
         }
         return tag;
     }
 
     private static Order load(CompoundTag tag, HolderLookup.Provider registries) {
-        ItemStack wright = tag.contains("Wright") ? ItemStack.parseOptional(registries, tag.getCompound("Wright")) : ItemStack.EMPTY;
+        ItemStack wright = tag.contains("Wright") ? Stacks.parseOptional(registries, Nbt.getCompound(tag, "Wright")) : ItemStack.EMPTY;
         Hangar home = null;
-        if (tag.hasUUID("Home")) {
-            ResourceLocation dimension = tag.contains("Dim") ? ResourceLocation.tryParse(tag.getString("Dim")) : null;
-            BlockPos pos = NbtUtils.readBlockPos(tag, "Pos").orElse(null);
-            home = dimension != null && pos != null ? Hangar.placed(tag.getUUID("Home"), ResourceKey.create(Registries.DIMENSION, dimension), pos)
-                    : Hangar.personal(tag.getUUID("Home"), tag.getInt("Kind"), tag.getInt("Index"));
+        if (Nbt.hasUUID(tag, "Home")) {
+            ResourceLocation dimension = tag.contains("Dim") ? ResourceLocation.tryParse(Nbt.getString(tag, "Dim")) : null;
+            BlockPos pos = Nbt.readBlockPos(tag, "Pos").orElse(null);
+            home = dimension != null && pos != null ? Hangar.placed(Nbt.getUUID(tag, "Home"), ResourceKey.create(Registries.DIMENSION, dimension), pos)
+                    : Hangar.personal(Nbt.getUUID(tag, "Home"), Nbt.getInt(tag, "Kind"), Nbt.getInt(tag, "Index"));
         }
         AssemblerRecipe component = tag.contains("Component")
                 ? AssemblerRecipe.CODEC.codec().parse(registries.createSerializationContext(NbtOps.INSTANCE), tag.get("Component")).result().orElse(null) : null;
         // One whose recipe can no longer be read is nobody's but the player's, or it would hold what is not known.
-        var from = component == null ? AssemblyQueue.From.PLAYER : AssemblyQueue.From.values()[Math.clamp(tag.getByte("From"), 0, AssemblyQueue.From.values().length - 1)];
-        return new Order(tag.getUUID("Id"), wright.isEmpty() ? null : wright, home, tag.getInt("Target"), component, from, tag.getInt("Goal"));
+        var from = component == null ? AssemblyQueue.From.PLAYER : AssemblyQueue.From.values()[Math.clamp(Nbt.getByte(tag, "From"), 0, AssemblyQueue.From.values().length - 1)];
+        return new Order(Nbt.getUUID(tag, "Id"), wright.isEmpty() ? null : wright, home, Nbt.getInt(tag, "Target"), component, from, Nbt.getInt(tag, "Goal"));
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        mode = Mode.values()[Math.clamp(tag.getByte("Mode"), 0, Mode.values().length - 1)];
-        elapsed = tag.getInt("Elapsed");
-        ticks = tag.getInt("Ticks");
-        hyper = tag.getBoolean("Hyper");
-        job = tag.contains("Job") ? load(tag.getCompound("Job"), registries) : null;
+        mode = Mode.values()[Math.clamp(Nbt.getByte(tag, "Mode"), 0, Mode.values().length - 1)];
+        elapsed = Nbt.getInt(tag, "Elapsed");
+        ticks = Nbt.getInt(tag, "Ticks");
+        hyper = Nbt.getBoolean(tag, "Hyper");
+        job = tag.contains("Job") ? load(Nbt.getCompound(tag, "Job"), registries) : null;
         load(tag, "Brought", brought);
-        product = tag.contains("Product") ? ItemStack.parseOptional(registries, tag.getCompound("Product")) : ItemStack.EMPTY;
+        product = tag.contains("Product") ? Stacks.parseOptional(registries, Nbt.getCompound(tag, "Product")) : ItemStack.EMPTY;
         if (job == null) {
             mode = Mode.IDLE;
         }
         stale = true;
         queue.clear();
-        for (Tag each : tag.getList("Queue", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "Queue", Tag.TAG_COMPOUND)) {
             queue.add(load((CompoundTag) each, registries));
         }
         homeward.clear();
-        for (Tag each : tag.getList("Homeward", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "Homeward", Tag.TAG_COMPOUND)) {
             Order order = load((CompoundTag) each, registries);
             if (order.wright() != null && order.home() != null) {
                 homeward.add(new Homeward(order.id(), order.wright(), order.home()));
             }
         }
         laid.clear();
-        for (Tag each : tag.getList("Laid", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "Laid", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
-            ItemStack wright = ItemStack.parseOptional(registries, entry.getCompound("Wright"));
+            ItemStack wright = Stacks.parseOptional(registries, Nbt.getCompound(entry, "Wright"));
             if (!wright.isEmpty()) {
-                laid.add(new Laid(entry.hasUUID("Order") ? entry.getUUID("Order") : null, wright, entry.getBoolean("Down")));
+                laid.add(new Laid(Nbt.hasUUID(entry, "Order") ? Nbt.getUUID(entry, "Order") : null, wright, Nbt.getBoolean(entry, "Down")));
             }
         }
-        laidItem = tag.contains("LaidItem") ? ItemStack.parseOptional(registries, tag.getCompound("LaidItem")) : ItemStack.EMPTY;
-        clears = tag.contains("Clears") ? ItemStack.parseOptional(registries, tag.getCompound("Clears")) : ItemStack.EMPTY;
-        clearsItem = tag.contains("ClearsItem") ? ItemStack.parseOptional(registries, tag.getCompound("ClearsItem")) : ItemStack.EMPTY;
-        comes = Arrays.stream(Comes.values()).filter(each -> each.name().equals(tag.getString("Comes"))).findFirst()
+        laidItem = tag.contains("LaidItem") ? Stacks.parseOptional(registries, Nbt.getCompound(tag, "LaidItem")) : ItemStack.EMPTY;
+        clears = tag.contains("Clears") ? Stacks.parseOptional(registries, Nbt.getCompound(tag, "Clears")) : ItemStack.EMPTY;
+        clearsItem = tag.contains("ClearsItem") ? Stacks.parseOptional(registries, Nbt.getCompound(tag, "ClearsItem")) : ItemStack.EMPTY;
+        comes = Arrays.stream(Comes.values()).filter(each -> each.name().equals(Nbt.getString(tag, "Comes"))).findFirst()
                 .orElseGet(() -> job == null || job.component() != null ? Comes.HATCH : comesNew(job));
         if (!tag.contains("Stock")) {
             // What clients are sent ends here.
             return;
         }
-        stock.deserializeNBT(registries, tag.getCompound("Stock"));
+        stock.deserializeNBT(registries, Nbt.getCompound(tag, "Stock"));
         if (tag.contains("Supplies")) {
-            supplies.deserializeNBT(registries, tag.getCompound("Supplies"));
+            supplies.deserializeNBT(registries, Nbt.getCompound(tag, "Supplies"));
         }
-        wrights.deserializeNBT(registries, tag.getCompound("Wrights"));
-        energy.set(tag.getInt("Energy"));
-        paid = tag.getInt("Paid");
-        owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
+        wrights.deserializeNBT(registries, Nbt.getCompound(tag, "Wrights"));
+        energy.set(Nbt.getInt(tag, "Energy"));
+        paid = Nbt.getInt(tag, "Paid");
+        owner = Nbt.hasUUID(tag, "Owner") ? Nbt.getUUID(tag, "Owner") : null;
         spill.clear();
-        for (Tag each : tag.getList("Spill", Tag.TAG_COMPOUND)) {
-            ItemStack stack = ItemStack.parseOptional(registries, (CompoundTag) each);
+        for (Tag each : Nbt.getList(tag, "Spill", Tag.TAG_COMPOUND)) {
+            ItemStack stack = Stacks.parseOptional(registries, (CompoundTag) each);
             if (!stack.isEmpty()) {
                 spill.add(stack);
             }
         }
         outward.clear();
-        for (Tag each : tag.getList("Outward", Tag.TAG_COMPOUND)) {
-            ItemStack stack = ItemStack.parseOptional(registries, (CompoundTag) each);
+        for (Tag each : Nbt.getList(tag, "Outward", Tag.TAG_COMPOUND)) {
+            ItemStack stack = Stacks.parseOptional(registries, (CompoundTag) each);
             if (!stack.isEmpty()) {
                 outward.add(stack);
             }
         }
         owed.clear();
-        for (Tag each : tag.getList("Owed", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "Owed", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
-            owed.put(ItemStack.parseOptional(registries, entry.getCompound("Item")).getItem(), entry.getInt("Count"));
+            owed.put(Stacks.parseOptional(registries, Nbt.getCompound(entry, "Item")).getItem(), Nbt.getInt(entry, "Count"));
         }
         ordered.clear();
-        for (Tag each : tag.getList("Ordered", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "Ordered", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
-            ordered.put(ItemStack.parseOptional(registries, entry.getCompound("Item")).getItem(), entry.getLong("Asked"));
+            ordered.put(Stacks.parseOptional(registries, Nbt.getCompound(entry, "Item")).getItem(), Nbt.getLong(entry, "Asked"));
         }
         // A world from before has none of these.
         load(tag, "FromNetwork", fromNetwork);
         recount();
         load(tag, "Goals", numbers);
         load(tag, "Aside", aside);
-        aim = tag.contains("Aim") ? item(tag.getString("Aim")) : null;
+        aim = tag.contains("Aim") ? item(Nbt.getString(tag, "Aim")) : null;
         claimed = null;
     }
 

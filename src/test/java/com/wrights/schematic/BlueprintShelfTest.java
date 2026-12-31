@@ -1,5 +1,6 @@
 package com.wrights.schematic;
 
+import com.wrights.platform.Nbt;
 import java.util.Map;
 import java.util.UUID;
 
@@ -33,10 +34,10 @@ class BlueprintShelfTest {
         shelf.createFolder(a, null, "A", Map.of());
         shelf.createFolder(b, a, "B", Map.of());
         var saved = shelf.save();
-        var list = saved.getList("folders", Tag.TAG_COMPOUND);
+        var list = Nbt.getList(saved, "folders", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            if (a.equals(list.getCompound(i).getUUID("id"))) {
-                list.getCompound(i).putUUID("parent", b);
+            if (a.equals(Nbt.getUUID(Nbt.getCompound(list, i), "id"))) {
+                Nbt.putUUID(Nbt.getCompound(list, i), "parent", b);
             }
         }
         shelf.load(saved);

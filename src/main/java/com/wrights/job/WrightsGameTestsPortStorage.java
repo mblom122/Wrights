@@ -41,6 +41,7 @@ import com.wrights.logistics.PortStorage.Place;
 import com.wrights.logistics.PortStorage.Problem;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
+import com.wrights.platform.Ids;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
@@ -172,7 +173,7 @@ public final class WrightsGameTestsPortStorage {
                 }
             }
             var schematic = new Schematic(UUID.randomUUID(), "Mine - Quarry", wide, STONES, 1, entries, foot, foot.offset(wide - 1, STONES - 1, 0),
-                    level.dimension().location().toString(), 0, 0, 0, true);
+                    Ids.of(level.dimension()).toString(), 0, 0, 0, true);
             check(JobManager.startMine(player, schematic, foot, true, DigMode.KEEP, "Mine - Quarry", wrights), "The job did not start");
             jobs.add(SchematicLibrary.get(level.getServer()).jobsFor(player.getUUID()).stream().filter(job -> !jobs.contains(job)).findFirst().orElseThrow());
             return jobs.getLast();

@@ -51,7 +51,7 @@ public record BoundChest(State state, BlockPos pos, boolean here, Component name
             return NONE;
         }
         boolean here = player.level().dimension().equals(chest.dimension());
-        ServerLevel level = player.server.getLevel(chest.dimension());
+        ServerLevel level = player.level().getServer().getLevel(chest.dimension());
         if (level == null || !level.mayInteract(player, chest.pos())) {
             return new BoundChest(State.FAR, chest.pos(), here, Component.empty());
         }

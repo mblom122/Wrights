@@ -25,6 +25,8 @@ import com.wrights.dig.DigMode;
 import com.wrights.drone.Swarm;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -69,12 +71,12 @@ public final class WrightsGameTestsOverlap {
     }
 
     private static BuildJob dig(ServerPlayer player, BlockPos from) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         List<Schematic.Entry> entries = new ArrayList<>();
         for (int i = 0; i < LONG; i++) {
             entries.add(new Schematic.Entry((short) i, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false));
         }
-        Schematic schematic = new Schematic(UUID.randomUUID(), MineLaunch.TITLE_QUARRY, LONG, 1, 1, entries, from, from.east(LONG - 1), level.dimension().location().toString(), 0, 0, 0, true);
+        Schematic schematic = new Schematic(UUID.randomUUID(), MineLaunch.TITLE_QUARRY, LONG, 1, 1, entries, from, from.east(LONG - 1), Ids.of(level.dimension()).toString(), 0, 0, 0, true);
         JobManager.startMine(player, schematic, from, true, DigMode.VOID, MineLaunch.TITLE_QUARRY, 1, true);
         return SchematicLibrary.get(level.getServer()).jobsFor(player.getUUID()).stream().filter(job -> schematic.id().equals(job.schematicId())).findFirst().orElse(null);
     }

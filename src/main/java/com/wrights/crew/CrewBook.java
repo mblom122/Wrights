@@ -30,6 +30,7 @@ import com.wrights.WrightsMod;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
 import com.wrights.network.CrewPayloads;
+import com.wrights.platform.Nbt;
 
 /** Who each player sends to which kind of job, and what their wrights are called. Kept with the world. */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
@@ -66,35 +67,35 @@ public final class CrewBook extends SavedData {
 
     public static CrewBook load(CompoundTag tag, HolderLookup.Provider registries) {
         CrewBook book = new CrewBook();
-        for (Tag each : tag.getList("players", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "players", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
-            if (!entry.hasUUID("id")) {
+            if (!Nbt.hasUUID(entry, "id")) {
                 continue;
             }
-            Page page = book.page(entry.getUUID("id"));
-            CompoundTag jobs = entry.getCompound("jobs");
-            for (String id : jobs.getAllKeys()) {
+            Page page = book.page(Nbt.getUUID(entry, "id"));
+            CompoundTag jobs = Nbt.getCompound(entry, "jobs");
+            for (String id : Nbt.keys(jobs)) {
                 JobType type = JobType.byId(id);
                 if (type == null) {
-                    page.unknown.put(id, jobs.getCompound(id));
+                    page.unknown.put(id, Nbt.getCompound(jobs, id));
                 } else {
-                    page.choices.put(type, CrewChoice.load(jobs.getCompound(id)));
+                    page.choices.put(type, CrewChoice.load(Nbt.getCompound(jobs, id)));
                 }
             }
-            for (Tag name : entry.getList("names", Tag.TAG_COMPOUND)) {
-                if (((CompoundTag) name).hasUUID("id")) {
-                    page.names.put(((CompoundTag) name).getUUID("id"), ((CompoundTag) name).getString("name"));
+            for (Tag name : Nbt.getList(entry, "names", Tag.TAG_COMPOUND)) {
+                if (Nbt.hasUUID(((CompoundTag) name), "id")) {
+                    page.names.put(Nbt.getUUID(((CompoundTag) name), "id"), Nbt.getString(((CompoundTag) name), "name"));
                 }
             }
-            for (Tag wright : entry.getList("stays", Tag.TAG_INT_ARRAY)) {
-                page.stays.add(net.minecraft.nbt.NbtUtils.loadUUID(wright));
+            for (Tag wright : Nbt.getList(entry, "stays", Tag.TAG_INT_ARRAY)) {
+                page.stays.add(Nbt.loadUUID(wright));
             }
-            for (Tag wright : entry.getList("works", Tag.TAG_COMPOUND)) {
+            for (Tag wright : Nbt.getList(entry, "works", Tag.TAG_COMPOUND)) {
                 CompoundTag one = (CompoundTag) wright;
                 Set<String> kinds = new java.util.LinkedHashSet<>();
-                one.getList("kinds", Tag.TAG_STRING).forEach(kind -> kinds.add(kind.getAsString()));
-                if (one.hasUUID("id") && !kinds.isEmpty()) {
-                    page.works.put(one.getUUID("id"), kinds);
+                Nbt.getList(one, "kinds", Tag.TAG_STRING).forEach(kind -> kinds.add(kind.getAsString()));
+                if (Nbt.hasUUID(one, "id") && !kinds.isEmpty()) {
+                    page.works.put(Nbt.getUUID(one, "id"), kinds);
                 }
             }
             WrightNames.remember(page.names);
@@ -107,7 +108,7 @@ public final class CrewBook extends SavedData {
         ListTag players = new ListTag();
         pages.forEach((id, page) -> {
             CompoundTag entry = new CompoundTag();
-            entry.putUUID("id", id);
+            Nbt.putUUID(entry, "id", id);
             CompoundTag jobs = new CompoundTag();
             page.unknown.forEach(jobs::put);
             page.choices.forEach((type, choice) -> jobs.put(type.id(), choice.save()));
@@ -115,21 +116,21 @@ public final class CrewBook extends SavedData {
             ListTag names = new ListTag();
             page.names.forEach((wright, name) -> {
                 CompoundTag one = new CompoundTag();
-                one.putUUID("id", wright);
+                Nbt.putUUID(one, "id", wright);
                 one.putString("name", name);
                 names.add(one);
             });
             entry.put("names", names);
             if (!page.stays.isEmpty()) {
                 ListTag stays = new ListTag();
-                page.stays.forEach(wright -> stays.add(net.minecraft.nbt.NbtUtils.createUUID(wright)));
+                page.stays.forEach(wright -> stays.add(Nbt.createUUID(wright)));
                 entry.put("stays", stays);
             }
             if (!page.works.isEmpty()) {
                 ListTag works = new ListTag();
                 page.works.forEach((wright, kinds) -> {
                     CompoundTag one = new CompoundTag();
-                    one.putUUID("id", wright);
+                    Nbt.putUUID(one, "id", wright);
                     ListTag list = new ListTag();
                     kinds.forEach(kind -> list.add(net.minecraft.nbt.StringTag.valueOf(kind)));
                     one.put("kinds", list);
@@ -166,7 +167,7 @@ public final class CrewBook extends SavedData {
 
     /** The player picked who goes on the job they are about to start. */
     public void answer(ServerPlayer player, JobType type, CrewChoice choice) {
-        answers.put(player.getUUID(), new Answer(type, choice, player.getServer().getTickCount() + ANSWER_TICKS));
+        answers.put(player.getUUID(), new Answer(type, choice, player.level().getServer().getTickCount() + ANSWER_TICKS));
     }
 
     /** That pick, once, for a job of that kind. Null when there is none. */
@@ -176,7 +177,7 @@ public final class CrewBook extends SavedData {
         if (answer == null) {
             return null;
         }
-        boolean late = player.getServer().getTickCount() > answer.until;
+        boolean late = player.level().getServer().getTickCount() > answer.until;
         if (late || answer.type == type) {
             answers.remove(player.getUUID());
         }
@@ -299,14 +300,14 @@ public final class CrewBook extends SavedData {
     }
 
     public static void sync(ServerPlayer player) {
-        Page page = get(player.getServer()).page(player.getUUID());
+        Page page = get(player.level().getServer()).page(player.getUUID());
         PacketDistributor.sendToPlayer(player, new CrewPayloads.CrewSync(Map.copyOf(page.choices), Map.copyOf(page.names), Set.copyOf(page.stays),
                 page.works.entrySet().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey, each -> known(each.getValue())))));
     }
 
     /** Names the wrights near this player and tells their game when there are new ones. */
     public static void look(ServerPlayer player) {
-        if (get(player.getServer()).nameAll(player.getUUID(), WrightHomes.nearby(player).units())) {
+        if (get(player.level().getServer()).nameAll(player.getUUID(), WrightHomes.nearby(player).units())) {
             sync(player);
         }
     }

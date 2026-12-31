@@ -383,7 +383,7 @@ public final class WrightsGameTestsMeasure {
     @SuppressWarnings("unchecked")
     static void online(ServerPlayer player, boolean on) {
         try {
-            var list = player.getServer().getPlayerList();
+            var list = player.level().getServer().getPlayerList();
             var players = PlayerList.class.getDeclaredField("players");
             var byId = PlayerList.class.getDeclaredField("playersByUUID");
             players.setAccessible(true);

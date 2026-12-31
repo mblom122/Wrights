@@ -1,5 +1,6 @@
 package com.wrights.schematic;
 
+import com.wrights.platform.Nbt;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -334,10 +335,10 @@ public final class BlueprintShelf {
         ListTag folderList = new ListTag();
         for (Folder folder : folders.values()) {
             CompoundTag entry = new CompoundTag();
-            entry.putUUID("id", folder.id);
+            Nbt.putUUID(entry, "id", folder.id);
             entry.putString("name", folder.name);
             if (folder.parent != null) {
-                entry.putUUID("parent", folder.parent);
+                Nbt.putUUID(entry, "parent", folder.parent);
             }
             entry.putInt("order", order.getOrDefault(folder.id, 0));
             folderList.add(entry);
@@ -352,10 +353,10 @@ public final class BlueprintShelf {
         }
         for (UUID id : schematics) {
             CompoundTag entry = new CompoundTag();
-            entry.putUUID("id", id);
+            Nbt.putUUID(entry, "id", id);
             UUID parent = schematicParent.get(id);
             if (parent != null) {
-                entry.putUUID("parent", parent);
+                Nbt.putUUID(entry, "parent", parent);
             }
             entry.putInt("order", order.getOrDefault(id, 0));
             placed.add(entry);
@@ -368,13 +369,13 @@ public final class BlueprintShelf {
             }
             Person person = entry.getValue();
             CompoundTag node = new CompoundTag();
-            node.putUUID("player", entry.getKey());
+            Nbt.putUUID(node, "player", entry.getKey());
             node.put("favorites", uuids(person.favorites));
             node.put("open", uuids(person.open));
             ListTag used = new ListTag();
             for (Map.Entry<UUID, Integer> use : person.uses.entrySet()) {
                 CompoundTag item = new CompoundTag();
-                item.putUUID("id", use.getKey());
+                Nbt.putUUID(item, "id", use.getKey());
                 item.putInt("n", use.getValue());
                 Long last = person.lastUsed.get(use.getKey());
                 if (last != null) {
@@ -387,7 +388,7 @@ public final class BlueprintShelf {
                     continue;
                 }
                 CompoundTag item = new CompoundTag();
-                item.putUUID("id", last.getKey());
+                Nbt.putUUID(item, "id", last.getKey());
                 item.putLong("last", last.getValue());
                 used.add(item);
             }
@@ -403,57 +404,57 @@ public final class BlueprintShelf {
         schematicParent.clear();
         order.clear();
         people.clear();
-        ListTag folderList = tag.getList("folders", Tag.TAG_COMPOUND);
+        ListTag folderList = Nbt.getList(tag, "folders", Tag.TAG_COMPOUND);
         for (int i = 0; i < folderList.size(); i++) {
-            CompoundTag entry = folderList.getCompound(i);
-            if (!entry.hasUUID("id")) {
+            CompoundTag entry = Nbt.getCompound(folderList, i);
+            if (!Nbt.hasUUID(entry, "id")) {
                 continue;
             }
-            UUID id = entry.getUUID("id");
-            UUID parent = entry.hasUUID("parent") ? entry.getUUID("parent") : null;
-            folders.put(id, new Folder(id, clean(entry.getString("name"), "Folder"), parent));
-            order.put(id, entry.getInt("order"));
+            UUID id = Nbt.getUUID(entry, "id");
+            UUID parent = Nbt.hasUUID(entry, "parent") ? Nbt.getUUID(entry, "parent") : null;
+            folders.put(id, new Folder(id, clean(Nbt.getString(entry, "name"), "Folder"), parent));
+            order.put(id, Nbt.getInt(entry, "order"));
         }
         for (Folder folder : folders.values()) {
             if (folder.parent != null && (!folders.containsKey(folder.parent) || holds(folder.id(), folder.parent))) {
                 folder.parent = null;
             }
         }
-        ListTag placed = tag.getList("placed", Tag.TAG_COMPOUND);
+        ListTag placed = Nbt.getList(tag, "placed", Tag.TAG_COMPOUND);
         for (int i = 0; i < placed.size(); i++) {
-            CompoundTag entry = placed.getCompound(i);
-            if (!entry.hasUUID("id")) {
+            CompoundTag entry = Nbt.getCompound(placed, i);
+            if (!Nbt.hasUUID(entry, "id")) {
                 continue;
             }
-            UUID id = entry.getUUID("id");
-            if (entry.hasUUID("parent") && folders.containsKey(entry.getUUID("parent"))) {
-                schematicParent.put(id, entry.getUUID("parent"));
+            UUID id = Nbt.getUUID(entry, "id");
+            if (Nbt.hasUUID(entry, "parent") && folders.containsKey(Nbt.getUUID(entry, "parent"))) {
+                schematicParent.put(id, Nbt.getUUID(entry, "parent"));
             }
-            order.put(id, entry.getInt("order"));
+            order.put(id, Nbt.getInt(entry, "order"));
         }
-        ListTag players = tag.getList("players", Tag.TAG_COMPOUND);
+        ListTag players = Nbt.getList(tag, "players", Tag.TAG_COMPOUND);
         for (int i = 0; i < players.size(); i++) {
-            CompoundTag node = players.getCompound(i);
-            if (!node.hasUUID("player")) {
+            CompoundTag node = Nbt.getCompound(players, i);
+            if (!Nbt.hasUUID(node, "player")) {
                 continue;
             }
-            Person person = person(node.getUUID("player"));
-            readIds(node.getList("favorites", Tag.TAG_COMPOUND), person.favorites);
+            Person person = person(Nbt.getUUID(node, "player"));
+            readIds(Nbt.getList(node, "favorites", Tag.TAG_COMPOUND), person.favorites);
             person.favorites.removeIf(folders::containsKey);
-            readIds(node.getList("open", Tag.TAG_COMPOUND), person.open);
+            readIds(Nbt.getList(node, "open", Tag.TAG_COMPOUND), person.open);
             person.open.removeIf(id -> !folders.containsKey(id));
-            ListTag used = node.getList("used", Tag.TAG_COMPOUND);
+            ListTag used = Nbt.getList(node, "used", Tag.TAG_COMPOUND);
             for (int n = 0; n < used.size(); n++) {
-                CompoundTag item = used.getCompound(n);
-                if (!item.hasUUID("id")) {
+                CompoundTag item = Nbt.getCompound(used, n);
+                if (!Nbt.hasUUID(item, "id")) {
                     continue;
                 }
-                UUID id = item.getUUID("id");
+                UUID id = Nbt.getUUID(item, "id");
                 if (item.contains("n")) {
-                    person.uses.put(id, item.getInt("n"));
+                    person.uses.put(id, Nbt.getInt(item, "n"));
                 }
                 if (item.contains("last")) {
-                    person.lastUsed.put(id, item.getLong("last"));
+                    person.lastUsed.put(id, Nbt.getLong(item, "last"));
                 }
             }
         }
@@ -538,7 +539,7 @@ public final class BlueprintShelf {
         ListTag list = new ListTag();
         for (UUID id : ids) {
             CompoundTag entry = new CompoundTag();
-            entry.putUUID("id", id);
+            Nbt.putUUID(entry, "id", id);
             list.add(entry);
         }
         return list;
@@ -546,9 +547,9 @@ public final class BlueprintShelf {
 
     private static void readIds(ListTag list, Set<UUID> into) {
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            if (entry.hasUUID("id")) {
-                into.add(entry.getUUID("id"));
+            CompoundTag entry = Nbt.getCompound(list, i);
+            if (Nbt.hasUUID(entry, "id")) {
+                into.add(Nbt.getUUID(entry, "id"));
             }
         }
     }

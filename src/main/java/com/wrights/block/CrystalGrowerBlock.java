@@ -132,7 +132,7 @@ public class CrystalGrowerBlock extends BaseEntityBlock {
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         return createTickerHelper(type, ModBlockEntities.CRYSTAL_GROWER.get(),
-                level.isClientSide ? CrystalGrowerBlockEntity::clientTick : CrystalGrowerBlockEntity::serverTick);
+                level.isClientSide() ? CrystalGrowerBlockEntity::clientTick : CrystalGrowerBlockEntity::serverTick);
     }
 
     @Override
@@ -149,7 +149,7 @@ public class CrystalGrowerBlock extends BaseEntityBlock {
         if (CrystalGrowth.slotFor(stack) < 0) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             return ItemInteractionResult.SUCCESS;
         }
         if (!(level.getBlockEntity(pos) instanceof CrystalGrowerBlockEntity grower)
@@ -173,7 +173,7 @@ public class CrystalGrowerBlock extends BaseEntityBlock {
                 server.openMenu(grower);
             }
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     @Override

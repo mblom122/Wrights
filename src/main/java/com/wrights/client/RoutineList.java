@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.platform.Ids;
 
 /**
  * The list of work that goes on by itself, the same for each kind: a row for each with Edit, Show, Pause and Delete, and three buttons for
@@ -134,7 +135,7 @@ final class RoutineList {
     @Nullable
     static Component away(net.minecraft.core.BlockPos to, String dimension) {
         var game = net.minecraft.client.Minecraft.getInstance();
-        if (game == null || game.player == null || !game.player.level().dimension().location().toString().equals(dimension)) {
+        if (game == null || game.player == null || !Ids.of(game.player.level().dimension()).toString().equals(dimension)) {
             return null;
         }
         return away(to.getX() - game.player.getBlockX(), to.getY() - game.player.getBlockY(), to.getZ() - game.player.getBlockZ());

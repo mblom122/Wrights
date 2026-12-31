@@ -16,6 +16,7 @@ import com.wrights.logistics.HaulRoute;
 import com.wrights.logistics.SideClicks;
 import com.wrights.logistics.SideTag;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Players;
 import com.wrights.sound.ModSounds;
 
 /**
@@ -122,7 +123,7 @@ final class RouteAim {
 
     private static void say(Minecraft minecraft, Component text) {
         if (minecraft.player != null) {
-            minecraft.player.displayClientMessage(text, true);
+            Players.tell(minecraft.player, text, true);
         }
     }
 

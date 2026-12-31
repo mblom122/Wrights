@@ -42,6 +42,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import com.wrights.block.ModBlockEntities;
+import com.wrights.platform.Players;
 
 /**
  * The late generator: a broad ring that turns, lying flat over a foot, two blocks high, that burns amethyst and
@@ -145,7 +146,7 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
     /** Breaking the top breaks the generator below it, with the same drops as breaking the generator. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             BlockPos other = isUpper(state) ? pos.below() : pos.above();
             BlockState there = level.getBlockState(other);
             if (there.is(this) && isUpper(there) != isUpper(state)) {
@@ -203,7 +204,7 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
         if (isUpper(state)) {
             return null;
         }
-        return level.isClientSide ? createTickerHelper(type, ModBlockEntities.CRYSTAL_GENERATOR.get(), CrystalGeneratorBlockEntity::clientTick)
+        return level.isClientSide() ? createTickerHelper(type, ModBlockEntities.CRYSTAL_GENERATOR.get(), CrystalGeneratorBlockEntity::clientTick)
                 : createTickerHelper(type, ModBlockEntities.CRYSTAL_GENERATOR.get(), CrystalGeneratorBlockEntity::serverTick);
     }
 
@@ -221,23 +222,23 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
         if (generator == null) {
             return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             return net.minecraft.world.ItemInteractionResult.SUCCESS;
         }
         generator.claim(player);
         if (!generator.fitCore(stack)) {
-            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.overdrive_core.fitted_already"), true);
+            Players.tell(player, net.minecraft.network.chat.Component.translatable("message.wrights.overdrive_core.fitted_already"), true);
             return net.minecraft.world.ItemInteractionResult.CONSUME;
         }
         stack.consume(1, player);
         level.playSound(null, pos, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, net.minecraft.sounds.SoundSource.BLOCKS, 0.7F, 1.4F);
-        player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.overdrive_core.fitted"), true);
+        Players.tell(player, net.minecraft.network.chat.Component.translatable("message.wrights.overdrive_core.fitted"), true);
         return net.minecraft.world.ItemInteractionResult.CONSUME;
     }
 
     /** As much of the fuel in the hand as there is room for goes in. When none does, its window opens as with any other item. */
     private static net.minecraft.world.ItemInteractionResult addFuel(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player) {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             // A player's game does not know what is in the slot. The server decides, and opens the window if nothing fits.
             return net.minecraft.world.ItemInteractionResult.SUCCESS;
         }
@@ -259,7 +260,7 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
             generator.claim(player);
             server.openMenu(generator);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     @Override

@@ -24,6 +24,7 @@ import com.wrights.crew.JobType;
 import com.wrights.job.HarvestJobs;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.RoutinePayloads;
+import com.wrights.platform.Players;
 
 /**
  * The area of a harvest from corner to corner: right-click for each corner and once more to start, left-click to take the last
@@ -152,7 +153,7 @@ final class HarvestZone {
     }
 
     private static void say(Player player, Component text) {
-        player.displayClientMessage(text, true);
+        Players.tell(player, text, true);
     }
 
     /** Takes the last corner back. Without one, the harvest keeps the area it has. */

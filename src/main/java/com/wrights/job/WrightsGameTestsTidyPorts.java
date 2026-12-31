@@ -128,7 +128,7 @@ public final class WrightsGameTestsTidyPorts {
         }
 
         StorageLedger ledger() {
-            return StorageLedger.get(player.server);
+            return StorageLedger.get(player.level().getServer());
         }
 
         void check(boolean right, String message) {
@@ -349,8 +349,8 @@ public final class WrightsGameTestsTidyPorts {
             // Of two that have it, the nearest gives.
             west.setItem(5, new ItemStack(Items.TORCH, 9));
             east.setItem(5, new ItemStack(Items.TORCH, 9));
-            StorageIndex.look(home.player.server, home.ledger(), home.at(D));
-            StorageIndex.look(home.player.server, home.ledger(), home.at(E));
+            StorageIndex.look(home.player.level().getServer(), home.ledger(), home.at(D));
+            StorageIndex.look(home.player.level().getServer(), home.ledger(), home.at(E));
             home.tidy(keep(11, Items.TORCH, 12));
             home.check(west.countItem(Items.TORCH) == 0 && east.countItem(Items.TORCH) == 6 && home.has(Items.TORCH) == 12, "The torches did not come from the nearest first");
         });
@@ -454,7 +454,7 @@ public final class WrightsGameTestsTidyPorts {
             for (int slot = 0; slot < small.getContainerSize(); slot++) {
                 small.setItem(slot, new ItemStack(Items.COBBLESTONE, slot == 0 ? 60 : 64));
             }
-            StorageIndex.look(home.player.server, home.ledger(), home.at(A));
+            StorageIndex.look(home.player.level().getServer(), home.ledger(), home.at(A));
             home.bag(9, Items.COBBLESTONE, 10);
             home.bag(10, Items.GRAVEL, 5);
             home.bag(11, Items.DIRT, 5);
@@ -465,7 +465,7 @@ public final class WrightsGameTestsTidyPorts {
                 home.check(why(result, 10) == Trouble.REFUSED && why(result, 11) == Trouble.FAR && why(result, 12) == Trouble.SHORT, "The reasons: " + result.stays());
                 home.check(home.has(Items.DIRT) == 5 && home.level.getChunkSource().getChunkNow(far.pos().getX() >> 4, far.pos().getZ() >> 4) == null, "The chunk was loaded");
                 // Digital storage that does not answer would have taken the gravel.
-                SchematicLibrary.get(home.player.server).setDigital(home.player.getUUID(), new DigitalLink(DigitalLink.Kind.AE2, home.at(C)));
+                SchematicLibrary.get(home.player.level().getServer()).setDigital(home.player.getUUID(), new DigitalLink(DigitalLink.Kind.AE2, home.at(C)));
                 Result off = home.tidy(keep(12, Items.COAL, 5));
                 home.check(why(off, 10) == Trouble.OFF && why(off, 11) == Trouble.FAR && why(off, 12) == Trouble.OFF, "Without power: " + off.stays());
             } finally {
@@ -479,7 +479,7 @@ public final class WrightsGameTestsTidyPorts {
     public static void aChestAtAPortFarAwayIsTold(GameTestHelper helper) {
         with(helper, home -> {
             home.chest(A, ChestRole.STORAGE, null);
-            StorageIndex.look(home.player.server, home.ledger(), home.at(A));
+            StorageIndex.look(home.player.level().getServer(), home.ledger(), home.at(A));
             // A small chest goes along with the player: their own, bound to the Personal Wrightport.
             Container own = home.chest(B, ChestRole.STORAGE, ChestFilter.pick(List.of(COAL), List.of()));
             ChestTag tag = StorageNets.tagAt(home.level, helper.absolutePos(B));
@@ -513,7 +513,7 @@ public final class WrightsGameTestsTidyPorts {
             home.check(other.countItem(Items.COBBLESTONE) == 10 && home.has(Items.COBBLESTONE) == 0, "Not in the chest that is left");
             // Nothing for the dead.
             home.bag(9, Items.COBBLESTONE, 10);
-            TidyBook.get(home.player.server).put(home.player.getUUID(), free().with(TidyRules.Switch.AUTO_TIDY, true));
+            TidyBook.get(home.player.level().getServer()).put(home.player.getUUID(), free().with(TidyRules.Switch.AUTO_TIDY, true));
             PersonalHangars.open(home.player, new WrightportPlaces.Spot(WrightportPlaces.BAG, CARRIED));
             home.port.setSwarm(home.port.swarm().addUnit(com.wrights.drone.Loadout.SCOUT, ""));
             home.player.setHealth(0F);
@@ -524,7 +524,7 @@ public final class WrightsGameTestsTidyPorts {
             home.level.removeBlock(home.port.getBlockPos(), false);
             home.tidy(free());
             home.same("cobblestone in all", home.has(Items.COBBLESTONE) + other.countItem(Items.COBBLESTONE), 20);
-            StorageIndex.look(home.player.server, home.ledger(), home.at(B));
+            StorageIndex.look(home.player.level().getServer(), home.ledger(), home.at(B));
             home.tidy(free());
             home.same("cobblestone without the port", other.countItem(Items.COBBLESTONE), 20);
         });
@@ -558,7 +558,7 @@ public final class WrightsGameTestsTidyPorts {
     public static void itStartsAgainWhenThePlayerComesToAPort(GameTestHelper helper) {
         with(helper, home -> {
             Container chest = home.chest(A, ChestRole.STORAGE, null);
-            TidyBook.get(home.player.server).put(home.player.getUUID(), free().with(TidyRules.Switch.AUTO_TIDY, true));
+            TidyBook.get(home.player.level().getServer()).put(home.player.getUUID(), free().with(TidyRules.Switch.AUTO_TIDY, true));
             home.bag(9, Items.COBBLESTONE, 10);
             WrightsGameTestsTidyRush.wear(home.player, 5, 1);
             home.stand(6);

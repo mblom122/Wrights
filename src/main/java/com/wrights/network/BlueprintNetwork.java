@@ -23,6 +23,7 @@ import com.wrights.entity.DroneEntity;
 import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.job.BuildJob;
 import com.wrights.job.JobManager;
+import com.wrights.platform.Ids;
 import com.wrights.schematic.Requirements;
 import com.wrights.schematic.Schematic;
 
@@ -688,7 +689,7 @@ public final class BlueprintNetwork {
     private static void setCrew(CrewPayloads.SetCrew payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> {
-            com.wrights.crew.CrewBook.get(player.getServer()).choose(player.getUUID(), payload.job(), payload.choice());
+            com.wrights.crew.CrewBook.get(player.level().getServer()).choose(player.getUUID(), payload.job(), payload.choice());
             com.wrights.crew.CrewBook.sync(player);
             syncJobs(player);
         });
@@ -698,7 +699,7 @@ public final class BlueprintNetwork {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> {
             if (!payload.stays() || com.wrights.drone.WrightHomes.findUnit(player, payload.wright()) != null) {
-                com.wrights.crew.CrewBook.get(player.getServer()).stay(player.getUUID(), payload.wright(), payload.stays());
+                com.wrights.crew.CrewBook.get(player.level().getServer()).stay(player.getUUID(), payload.wright(), payload.stays());
             }
             com.wrights.crew.CrewBook.sync(player);
         });
@@ -718,7 +719,7 @@ public final class BlueprintNetwork {
 
     private static void nextCrew(CrewPayloads.NextCrew payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> com.wrights.crew.CrewBook.get(player.getServer()).answer(player, payload.job(), payload.choice()));
+        context.enqueueWork(() -> com.wrights.crew.CrewBook.get(player.level().getServer()).answer(player, payload.job(), payload.choice()));
     }
 
     private static void setJobCrew(CrewPayloads.SetJobCrew payload, IPayloadContext context) {
@@ -1470,7 +1471,7 @@ public final class BlueprintNetwork {
         if (player == holding) {
             return;
         }
-        com.wrights.schematic.SchematicLibrary library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
+        com.wrights.schematic.SchematicLibrary library = com.wrights.schematic.SchematicLibrary.get(player.level().getServer());
         com.wrights.job.CrewRoster.bindCrewIds(player, library);
         java.util.List<BuildJob> jobs = new java.util.ArrayList<>(library.jobsFor(player.getUUID()));
         jobs.sort(java.util.Comparator.comparing(BuildJob::finished).thenComparing(java.util.Comparator.comparingInt(BuildJob::historyOrder).reversed()));
@@ -1499,13 +1500,13 @@ public final class BlueprintNetwork {
                     job.undoing(),
                     job.stopped(),
                     job.undone(),
-                    job.dimension().location().toString(),
+                    Ids.of(job.dimension()).toString(),
                     job.anchor(),
                     job.min(),
                     job.boxSizeX(),
                     job.boxSizeY(),
                     job.boxSizeZ(),
-                    wrightsOut(player.getServer(), job),
+                    wrightsOut(player.level().getServer(), job),
                     job.crewUnits(),
                     job.workedTicks(),
                     job.hold(),
@@ -1518,7 +1519,7 @@ public final class BlueprintNetwork {
                     com.wrights.WrightsConfig.maxWrightsPerJob(job),
                     jobSourceName(player, job),
                     cellMarks(library, job),
-                    crewHands(player.getServer(), job),
+                    crewHands(player.level().getServer(), job),
                     job.harvests() ? job.harvested() : job.placed(),
                     job.operations()));
         }
@@ -1533,7 +1534,7 @@ public final class BlueprintNetwork {
             PacketDistributor.sendToPlayer(player, zones);
             told.zones = zones;
         }
-        int now = player.getServer().getTickCount();
+        int now = player.level().getServer().getTickCount();
         boolean same = !always && now - told.tick < REPEAT_TICKS && list.equals(told.jobs) && crews.equals(told.crews);
         if (!same) {
             told.jobs = list;
@@ -1635,14 +1636,14 @@ public final class BlueprintNetwork {
 
     private static String jobSourceName(ServerPlayer player, BuildJob job) {
         BlockPos pos = jobSourcePort(job);
-        if (pos == null || pos.equals(BlockPos.ZERO) || player.getServer() == null) {
+        if (pos == null || pos.equals(BlockPos.ZERO) || player.level().getServer() == null) {
             return "";
         }
-        var level = player.getServer().getLevel(job.dimension());
+        var level = player.level().getServer().getLevel(job.dimension());
         if (level != null && level.getBlockEntity(pos) instanceof com.wrights.block.WrightportBlockEntity port) {
             return port.label();
         }
-        return com.wrights.drone.WrightLedger.get(player.getServer()).label(job.dimension().location().toString(), pos);
+        return com.wrights.drone.WrightLedger.get(player.level().getServer()).label(Ids.of(job.dimension()).toString(), pos);
     }
 
     private static BlockPos jobSourcePort(BuildJob job) {
@@ -1655,7 +1656,7 @@ public final class BlueprintNetwork {
     }
 
     private static boolean labelPort(ServerPlayer player, BuildJob job) {
-        net.minecraft.server.level.ServerLevel level = player.getServer().getLevel(job.dimension());
+        net.minecraft.server.level.ServerLevel level = player.level().getServer().getLevel(job.dimension());
         return level != null && com.wrights.drone.WrightHomes.reach(player, level, job.min(), id -> true).ports() > 1;
     }
 
@@ -1674,7 +1675,7 @@ public final class BlueprintNetwork {
         if (link != null && link.bound()) {
             kind = link.kind().ordinal();
             pos = link.pos().pos();
-            dim = link.pos().dimension().location().toString();
+            dim = Ids.of(link.pos().dimension()).toString();
             var level = com.wrights.storage.DigitalNetworks.levelOf(player, link.pos());
             online = level != null && com.wrights.storage.DigitalNetworks.online(level, link);
             trouble = com.wrights.storage.DigitalNetworks.trouble(level, link);
@@ -1693,7 +1694,7 @@ public final class BlueprintNetwork {
         if (link != null && link.bound()) {
             kind = link.kind().ordinal();
             pos = link.pos().pos();
-            dim = link.pos().dimension().location().toString();
+            dim = Ids.of(link.pos().dimension()).toString();
             var level = com.wrights.storage.DigitalNetworks.levelOf(player, link.pos());
             online = level != null && com.wrights.storage.DigitalNetworks.online(level, link);
             trouble = com.wrights.storage.DigitalNetworks.trouble(level, link);
@@ -1741,7 +1742,7 @@ public final class BlueprintNetwork {
         int clipX = job.clipX() == Integer.MAX_VALUE ? schematic.sizeX() : job.clipX();
         int clipY = job.clipY() == Integer.MAX_VALUE ? schematic.sizeY() : job.clipY();
         int clipZ = job.clipZ() == Integer.MAX_VALUE ? schematic.sizeZ() : job.clipZ();
-        PacketDistributor.sendToPlayer(player, new BlueprintPayloads.JobHologram(job.id(), job.min(), clipX, clipY, clipZ, false, bits, job.dimension().location().toString(), job.mining()));
+        PacketDistributor.sendToPlayer(player, new BlueprintPayloads.JobHologram(job.id(), job.min(), clipX, clipY, clipZ, false, bits, Ids.of(job.dimension()).toString(), job.mining()));
     }
 
     /** Wire box plus any ghost cells, using the job's own AABB. Shape and copy use this when they have no blueprint. */
@@ -1759,7 +1760,7 @@ public final class BlueprintNetwork {
                 job.boxSizeZ(),
                 false,
                 ghosts,
-                job.dimension().location().toString(),
+                Ids.of(job.dimension()).toString(),
                 mine));
     }
 
@@ -1793,7 +1794,7 @@ public final class BlueprintNetwork {
 
     public static void syncJobHolograms(ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, BlueprintPayloads.JobHologram.clearAll());
-        com.wrights.schematic.SchematicLibrary library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
+        com.wrights.schematic.SchematicLibrary library = com.wrights.schematic.SchematicLibrary.get(player.level().getServer());
         for (com.wrights.job.BuildJob job : library.jobsFor(player.getUUID())) {
             if (job.finished()) {
                 continue;
@@ -1802,7 +1803,7 @@ public final class BlueprintNetwork {
                 if (job.exchangeJob() && job.schematicId() != null) {
                     library.schematic(job.schematicId()).ifPresent(schematic -> showJobHologram(player, job, schematic));
                 } else if (!job.exchangeJob()) {
-                    net.minecraft.server.level.ServerLevel shapeLevel = player.getServer().getLevel(job.dimension());
+                    net.minecraft.server.level.ServerLevel shapeLevel = player.level().getServer().getLevel(job.dimension());
                     if (shapeLevel != null) {
                         com.wrights.job.ShapeJobs.publishShapeGhost(player, library, shapeLevel, job);
                     }

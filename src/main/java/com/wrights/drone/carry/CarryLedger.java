@@ -40,6 +40,8 @@ import com.wrights.WrightsMod;
 import com.wrights.drone.carry.CarryTrail.Area;
 import com.wrights.drone.carry.CarryTrail.Settled;
 import com.wrights.drone.carry.CarryTrail.Spot;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
 
 /**
  * Every block that is lifted, and those set down whose chunk is not known to be on the disk. This owns the block;
@@ -75,11 +77,11 @@ public final class CarryLedger extends SavedData {
     }
 
     public static Spot spot(Level level, BlockPos pos) {
-        return new Spot(level.dimension().location().toString(), pos.getX(), pos.getY(), pos.getZ());
+        return new Spot(Ids.of(level.dimension()).toString(), pos.getX(), pos.getY(), pos.getZ());
     }
 
     static Area area(Level level, LevelChunk chunk) {
-        return new Area(level.dimension().location().toString(), chunk.getPos().x, chunk.getPos().z);
+        return new Area(Ids.of(level.dimension()).toString(), chunk.getPos().x, chunk.getPos().z);
     }
 
     @Nullable
@@ -349,12 +351,12 @@ public final class CarryLedger extends SavedData {
 
     public static CarryLedger load(CompoundTag tag, HolderLookup.Provider registries) {
         CarryLedger ledger = new CarryLedger();
-        ListTag list = tag.getList("blocks", Tag.TAG_COMPOUND);
+        ListTag list = Nbt.getList(tag, "blocks", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            CarryEntry entry = CarryEntry.load(list.getCompound(i));
+            CarryEntry entry = CarryEntry.load(Nbt.getCompound(list, i));
             if (entry == null) {
-                WrightsMod.LOGGER.warn("A carried block could not be read and is kept as it is: {}", list.getCompound(i));
-                ledger.unreadable.add(list.getCompound(i));
+                WrightsMod.LOGGER.warn("A carried block could not be read and is kept as it is: {}", Nbt.getCompound(list, i));
+                ledger.unreadable.add(Nbt.getCompound(list, i));
                 continue;
             }
             ledger.entries.put(entry.id(), entry);

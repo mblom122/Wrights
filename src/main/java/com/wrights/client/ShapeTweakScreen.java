@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.Shapes;
+import com.wrights.platform.Players;
 import com.wrights.util.ExchangeFamilies;
 
 /**
@@ -178,7 +179,7 @@ public class ShapeTweakScreen extends QuickEditScreen {
                 var aim = WrightsClientState.shapeLookHit();
                 if (aim == null) {
                     if (this.minecraft != null && this.minecraft.player != null) {
-                        this.minecraft.player.displayClientMessage(
+                        Players.tell(this.minecraft.player, 
                                 Component.translatable("message.wrights.shape_look"), true);
                     }
                     return;

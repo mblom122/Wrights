@@ -74,7 +74,7 @@ public final class WrightsGameTestsWrightStore {
         player.getInventory().clearContent();
         if (worn) {
             player.getInventory().setItem(8, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
-            SchematicLibrary.get(player.server).setSupply(player.getUUID(), GlobalPos.of(helper.getLevel().dimension(), at));
+            SchematicLibrary.get(player.level().getServer()).setSupply(player.getUUID(), GlobalPos.of(helper.getLevel().dimension(), at));
             var spot = WrightportPlaces.list(player).getFirst();
             return new Scene(Hangar.personal(player.getUUID(), spot.kind(), spot.index()), null, player, chest);
         }
@@ -160,7 +160,7 @@ public final class WrightsGameTestsWrightStore {
         online(helper, player -> {
             Scene placed = scene(helper, player, false);
             player.getInventory().setItem(8, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
-            SchematicLibrary.get(player.server).setSupply(player.getUUID(), GlobalPos.of(helper.getLevel().dimension(), placed.port.supplyChest()));
+            SchematicLibrary.get(player.level().getServer()).setSupply(player.getUUID(), GlobalPos.of(helper.getLevel().dimension(), placed.port.supplyChest()));
             var spot = WrightportPlaces.list(player).getFirst();
             Scene worn = new Scene(Hangar.personal(player.getUUID(), spot.kind(), spot.index()), null, player, placed.chest);
             placed.chest.setItem(0, special());

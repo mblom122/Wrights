@@ -28,6 +28,7 @@ import com.wrights.WrightsMod;
 import com.wrights.item.WrightportBlockItem;
 import com.wrights.network.PortPayloads;
 import com.wrights.network.PortPayloads.Spot;
+import com.wrights.platform.Ids;
 
 /** While the player holds a Wrightport: where it would stand, how far it would reach and which ports it would connect to. */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID, value = Dist.CLIENT)
@@ -110,7 +111,7 @@ public final class PortPlacing {
             plan = null;
             return;
         }
-        String here = game.level.dimension().location().toString();
+        String here = Ids.of(game.level.dimension()).toString();
         if (plan == null || !plan.pos().equals(pos) || madeOf != PortSpots.all() || !madeIn.equals(here)) {
             plan = at(pos, PortSpots.in(here));
             madeOf = PortSpots.all();

@@ -41,6 +41,8 @@ import com.wrights.dig.DigCracks;
 import com.wrights.dig.DigMode;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -141,7 +143,7 @@ public final class WrightsGameTestsDig {
 
         Schematic schematic() {
             return new Schematic(UUID.randomUUID(), "Mine - Quarry", last.getX() - first.getX() + 1, last.getY() - first.getY() + 1, 1, entries, first, last,
-                    level.dimension().location().toString(), 0, 0, 0, true);
+                    Ids.of(level.dimension()).toString(), 0, 0, 0, true);
         }
 
         boolean start(DigMode mode) {
@@ -396,7 +398,7 @@ public final class WrightsGameTestsDig {
         site.level.setBlockAndUpdate(beside.above(), Blocks.STONE.defaultBlockState());
         var library = SchematicLibrary.get(site.level.getServer());
         site.check(JobManager.startMine(site.player, new Schematic(UUID.randomUUID(), "Mine - Quarry", 1, 2, 1, site.entries, beside, beside.above(),
-                site.level.dimension().location().toString(), 0, 0, 0, true), beside, true, DigMode.KEEP, "Mine - Quarry", 0, true), "The other did not start");
+                Ids.of(site.level.dimension()).toString(), 0, 0, 0, true), beside, true, DigMode.KEEP, "Mine - Quarry", 0, true), "The other did not start");
         BuildJob other = library.jobsFor(site.player.getUUID()).stream().filter(job -> !job.finished() && job != site.job).findFirst().orElseThrow();
         site.job.setCrewFixed(true);
         other.setCrewFixed(true);
@@ -468,7 +470,7 @@ public final class WrightsGameTestsDig {
         var library = SchematicLibrary.get(site.level.getServer());
         List<BuildJob> before = List.copyOf(library.jobsFor(site.player.getUUID()));
         site.check(JobManager.startMine(site.player, new Schematic(UUID.randomUUID(), "Mine - Quarry", 1, blocks.length, 1, entries, at, at.above(blocks.length - 1),
-                site.level.dimension().location().toString(), 0, 0, 0, true), at, true, DigMode.KEEP, "Mine - Quarry", 0, true), "The other did not start");
+                Ids.of(site.level.dimension()).toString(), 0, 0, 0, true), at, true, DigMode.KEEP, "Mine - Quarry", 0, true), "The other did not start");
         return library.jobsFor(site.player.getUUID()).stream().filter(job -> !before.contains(job)).findFirst().orElseThrow();
     }
 
@@ -563,7 +565,7 @@ public final class WrightsGameTestsDig {
                 var access = site.level.registryAccess();
                 for (int i = 1; i < cap; i++) {
                     var tag = site.job.save(access);
-                    tag.putUUID("id", UUID.randomUUID());
+                    Nbt.putUUID(tag, "id", UUID.randomUUID());
                     BuildJob copy = BuildJob.load(tag, BuiltInRegistries.BLOCK.asLookup(), access);
                     library.addJob(copy);
                     more.add(copy);
@@ -598,7 +600,7 @@ public final class WrightsGameTestsDig {
         List<Schematic.Entry> entries = List.of(new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.OBSIDIAN.defaultBlockState(), false),
                 new Schematic.Entry((short) far, (short) 0, (short) 0, Blocks.OBSIDIAN.defaultBlockState(), false),
                 new Schematic.Entry((short) (far + 1), (short) 0, (short) 0, Blocks.OBSIDIAN.defaultBlockState(), false));
-        library.putSchematic(new Schematic(site.job.schematicId(), "Mine - Quarry", far + 2, 1, 1, entries, site.first, site.first.east(far + 1), site.level.dimension().location().toString(), 0, 0, 0, true));
+        library.putSchematic(new Schematic(site.job.schematicId(), "Mine - Quarry", far + 2, 1, 1, entries, site.first, site.first.east(far + 1), Ids.of(site.level.dimension()).toString(), 0, 0, 0, true));
         site.job.setClip(far + 2, 1, 1);
         // The third is not dug yet, so it is not among those that were given up on.
         CellPlacement.giveUpCell(site.job, entries.get(0), 0);
@@ -1182,7 +1184,7 @@ public final class WrightsGameTestsDig {
             site.entries.add(new Schematic.Entry((short) at.getX(), (short) at.getY(), (short) at.getZ(), Blocks.STONE.defaultBlockState(), false));
         }
         Schematic schematic = new Schematic(UUID.randomUUID(), "Mine - Quarry", 5, 3, 2, site.entries, site.first, site.first.offset(4, 2, 1),
-                site.level.dimension().location().toString(), 0, 0, 0, true);
+                Ids.of(site.level.dimension()).toString(), 0, 0, 0, true);
         site.check(JobManager.startMine(site.player, schematic, site.first, true, DigMode.KEEP, "Mine - Quarry", 0), "It did not start");
         site.job = SchematicLibrary.get(site.level.getServer()).jobsFor(site.player.getUUID()).getFirst();
         return site;
@@ -1204,7 +1206,7 @@ public final class WrightsGameTestsDig {
             }
         }
         Schematic schematic = new Schematic(UUID.randomUUID(), "Mine - Quarry", 5, 2, 5, site.entries, from, to,
-                site.level.dimension().location().toString(), 0, 0, 0, true);
+                Ids.of(site.level.dimension()).toString(), 0, 0, 0, true);
         site.check(JobManager.startMine(site.player, schematic, from, true, mode, "Mine - Quarry", tiers.length), "It did not start");
         site.job = SchematicLibrary.get(site.level.getServer()).jobsFor(site.player.getUUID()).getFirst();
         long began = site.level.getGameTime();
@@ -1242,7 +1244,7 @@ public final class WrightsGameTestsDig {
                 .thenExecute(() -> {
                     var entry = new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false);
                     helper.assertTrue(JobManager.startMine(camp.player, new Schematic(UUID.randomUUID(), "Mine - Quarry", 1, 1, 1, List.of(entry), stone, stone,
-                            camp.level.dimension().location().toString(), 0, 0, 0, true), stone, true, DigMode.VOID, "Mine - Quarry", 0), "It did not start");
+                            Ids.of(camp.level.dimension()).toString(), 0, 0, 0, true), stone, true, DigMode.VOID, "Mine - Quarry", 0), "It did not start");
                     job[0] = library.jobsFor(camp.id).getFirst();
                 })
                 .thenWaitUntil(() -> {

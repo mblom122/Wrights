@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.Blocks;
 import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.item.ModItems;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
@@ -64,7 +65,7 @@ final class DevShotSteps {
         STEPS.put("lab_card_unknown", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.SCANNING, null, false, false, false)));
         STEPS.put("lab_samples", new Step((player, pos) -> {
             lab(player, pos);
-            if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+            if (Players.level(player).getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
                 lab.samples().setStackInSlot(2, ItemStack.EMPTY);
                 lab.samples().insertItem(1, new ItemStack(ModItems.sample(2), 9), false);
             }
@@ -108,20 +109,20 @@ final class DevShotSteps {
             lab(player, pos);
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             player.setExperienceLevels(9);
-            ResearchLedger.get(player.getServer()).placed(player.getUUID(), 320, 3);
+            ResearchLedger.get(player.level().getServer()).placed(player.getUUID(), 320, 3);
             player.getInventory().setItem(4, new ItemStack(com.wrights.drone.PartSlot.CORE.item(3)));
             player.getInventory().setItem(5, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 3));
         }, DevShots::use, () -> labScreen(null, null, false, true, false)));
         STEPS.put("lab_ages_last", new Step((player, pos) -> {
             lab(player, pos);
-            ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 5);
+            ResearchLedger.get(player.level().getServer()).setAge(player.getUUID(), 5);
         }, DevShots::use, () -> labScreen(null, null, false, true, false)));
         STEPS.put("lab_fresh", new Step((player, pos) -> {
             lab(player, pos);
-            ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 1);
+            ResearchLedger.get(player.level().getServer()).setAge(player.getUUID(), 1);
         }, DevShots::use, () -> DevShots.server((player, pos) -> {
             labScreen(null, null, false, false, false);
-            ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 2);
+            ResearchLedger.get(player.level().getServer()).setAge(player.getUUID(), 2);
         })));
         // A basic lab in the Vector age, with one of its projects open that this lab cannot do.
         STEPS.put("lab_basic", new Step((player, pos) -> basicLab(player, pos, 3), DevShots::use, () -> labScreen(ResearchNode.CORE_VECTOR, null, false, false, false)));
@@ -167,7 +168,7 @@ final class DevShotSteps {
                 levels(player, pos, 11, false);
                 if (node == ResearchNode.WORMHOLE) {
                     research(player, true, ResearchNode.ROTOR_RANGER, ResearchNode.ROTOR_VECTOR);
-                    ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 5);
+                    ResearchLedger.get(player.level().getServer()).setAge(player.getUUID(), 5);
                 }
                 charge(player, pos, 143_000);
             };
@@ -226,9 +227,9 @@ final class DevShotSteps {
                 basicLab(player, pos, 2);
                 // A project of the Ranger age, as those of the Scout age need no power.
                 for (ResearchNode need : ResearchNode.RESEARCH_LAB.needs()) {
-                    ResearchLedger.get(player.getServer()).finish(player.getUUID(), need);
+                    ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), need);
                 }
-                if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+                if (Players.level(player).getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
                     lab.pick(ResearchNode.RESEARCH_LAB);
                 }
                 Research.sync(player);
@@ -363,7 +364,7 @@ final class DevShotSteps {
         STEPS.put("menu_research", new Step((player, pos) -> {
             menuPlayer(player, pos);
             research(player, true, ResearchNode.MINING, ResearchNode.SHAPE, ResearchNode.CHASSIS_RANGER);
-            ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 2);
+            ResearchLedger.get(player.level().getServer()).setAge(player.getUUID(), 2);
             Research.sync(player);
         }, () -> menuPage("research"), () -> {
         }));
@@ -558,7 +559,7 @@ final class DevShotSteps {
                     () -> net.minecraft.client.Minecraft.getInstance().options.fov().set(30), () -> {
                         DevShots.server((player, pos) -> {
                             assembler(player, 1, true);
-                            player.serverLevel().setDayTime(time);
+                            Players.level(player).setDayTime(time);
                         });
                         DevShots.burst(120, 1);
                     }));
@@ -578,13 +579,13 @@ final class DevShotSteps {
         }));
         STEPS.put("assembler_upgrade_menu", new Step((player, pos) -> {
             bench(player, pos, 2);
-            ((com.wrights.block.BasicAssemblerBlockEntity) player.serverLevel().getBlockEntity(pos)).items().setStackInSlot(
+            ((com.wrights.block.BasicAssemblerBlockEntity) Players.level(player).getBlockEntity(pos)).items().setStackInSlot(
                     com.wrights.block.BasicAssemblerBlockEntity.WRIGHT, ItemStack.EMPTY);
         }, DevShots::use, () -> {
         }));
-        STEPS.put("assembler_night", new Step((player, pos) -> assembler(player, 1, false), () -> DevShots.server((player, pos) -> player.serverLevel().setDayTime(18000L)), () -> {
+        STEPS.put("assembler_night", new Step((player, pos) -> assembler(player, 1, false), () -> DevShots.server((player, pos) -> Players.level(player).setDayTime(18000L)), () -> {
         }));
-        STEPS.put("assembler_night_run", new Step((player, pos) -> assembler(player, 3, true), () -> DevShots.server((player, pos) -> player.serverLevel().setDayTime(18000L)),
+        STEPS.put("assembler_night_run", new Step((player, pos) -> assembler(player, 3, true), () -> DevShots.server((player, pos) -> Players.level(player).setDayTime(18000L)),
                 () -> DevShots.burst(16, 24)));
         for (boolean build : new boolean[] {false, true}) {
             STEPS.put(build ? "shift_menu_build" : "shift_menu", new Step((player, pos) -> {
@@ -601,7 +602,7 @@ final class DevShotSteps {
         }));
         STEPS.put("assembler_menu_run", new Step((player, pos) -> {
             bench(player, pos, 1);
-            ((com.wrights.block.BasicAssemblerBlockEntity) player.serverLevel().getBlockEntity(pos)).start(player);
+            ((com.wrights.block.BasicAssemblerBlockEntity) Players.level(player).getBlockEntity(pos)).start(player);
         }, DevShots::use, () -> {
         }));
         STEPS.put("bay_run", new Step((player, pos) -> bay(player), () -> {
@@ -762,7 +763,7 @@ final class DevShotSteps {
     /** Some blueprints of many forms, and two folders. */
     private static void plans(ServerPlayer player, BlockPos pos) {
         menuPlayer(player, pos);
-        var library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
+        var library = com.wrights.schematic.SchematicLibrary.get(player.level().getServer());
         var names = new java.util.HashMap<java.util.UUID, String>();
         library.shelf().createFolder(new java.util.UUID(7, 100), net.minecraft.Util.NIL_UUID, "Houses", names);
         library.shelf().createFolder(new java.util.UUID(7, 101), new java.util.UUID(7, 100), "Towers", names);
@@ -796,7 +797,7 @@ final class DevShotSteps {
         player.getInventory().setItem(8, port.copy());
         top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player)
                 .ifPresent(handler -> handler.setEquippedCurio(com.wrights.drone.Wrightports.SLOT, 0, port));
-        var level = player.serverLevel();
+        var level = Players.level(player);
         level.setDayTime(6000L);
         level.setWeatherParameters(6000, 0, false, false);
         BlockPos at = level.getSharedSpawnPos().offset(-12, 0, -12).atY(260);
@@ -816,7 +817,7 @@ final class DevShotSteps {
                 .ifPresent(handler -> handler.setEquippedCurio(com.wrights.drone.Wrightports.SLOT, 0, ItemStack.EMPTY));
         player.getInventory().setItem(0, new ItemStack(ModItems.CONTROLLER.get()));
         player.getInventory().setItem(1, new ItemStack(ModItems.CREATIVE_CONTROLLER.get()));
-        var level = player.serverLevel();
+        var level = Players.level(player);
         BlockPos at = level.getSharedSpawnPos().offset(-12, 0, -12).atY(260);
         level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(at).inflate(8.0D),
                 entity -> !(entity instanceof net.minecraft.world.entity.player.Player)).forEach(net.minecraft.world.entity.Entity::discard);
@@ -852,7 +853,7 @@ final class DevShotSteps {
     /** Six of the small items from {@code first} in the hotbar, in frames ahead and on the floor, on the platform. */
     private static void gear(ServerPlayer player, BlockPos pos, int first) {
         controllers(player, pos);
-        var level = player.serverLevel();
+        var level = Players.level(player);
         BlockPos at = level.getSharedSpawnPos().offset(-12, 0, -12).atY(260);
         level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(at).inflate(8.0D),
                 entity -> !(entity instanceof net.minecraft.world.entity.player.Player)).forEach(net.minecraft.world.entity.Entity::discard);
@@ -893,7 +894,7 @@ final class DevShotSteps {
 
     private static com.wrights.entity.DroneEntity scout(ServerPlayer player, boolean keep) {
         int s = com.wrights.drone.WrightTier.SCOUT;
-        var drone = new com.wrights.entity.DroneEntity(com.wrights.entity.ModEntities.DRONE.get(), player.serverLevel()) {
+        var drone = new com.wrights.entity.DroneEntity(com.wrights.entity.ModEntities.DRONE.get(), Players.level(player)) {
             @Override
             public void remove(RemovalReason reason) {
                 // Without a job it would be put away at once; let it finish leaving first.
@@ -909,14 +910,14 @@ final class DevShotSteps {
     private static void flyIn(ServerPlayer player) {
         var drone = scout(player, false);
         drone.moveTo(player.getX() + 1.0D, player.getY() + 2.5D, player.getZ() + 3.0D, 0.0F, 0.0F);
-        player.serverLevel().addFreshEntity(drone);
+        Players.level(player).addFreshEntity(drone);
         drone.flyHome(player, 0, 1, null);
     }
 
     private static void flyOut(ServerPlayer player) {
         var drone = scout(player, true);
         drone.departFromPlayer(player, player.position().add(0.0D, 4.0D, 20.0D), 0, 1);
-        player.serverLevel().addFreshEntity(drone);
+        Players.level(player).addFreshEntity(drone);
     }
 
     static Step get(String name) {
@@ -925,14 +926,14 @@ final class DevShotSteps {
 
     private static void clearSpot(ServerPlayer player, BlockPos pos) {
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        player.serverLevel().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        player.serverLevel().setBlockAndUpdate(pos.above(), Blocks.AIR.defaultBlockState());
+        Players.level(player).setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        Players.level(player).setBlockAndUpdate(pos.above(), Blocks.AIR.defaultBlockState());
     }
 
     static ResearchLabBlockEntity placeLab(ServerPlayer player, BlockPos pos) {
         clearSpot(player, pos);
-        player.serverLevel().setBlockAndUpdate(pos, ModBlocks.RESEARCH_LAB.get().defaultBlockState());
-        if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+        Players.level(player).setBlockAndUpdate(pos, ModBlocks.RESEARCH_LAB.get().defaultBlockState());
+        if (Players.level(player).getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
             lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
             return lab;
         }
@@ -940,13 +941,13 @@ final class DevShotSteps {
     }
 
     static void research(ServerPlayer player, boolean on, ResearchNode... nodes) {
-        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        ResearchLedger ledger = ResearchLedger.get(player.level().getServer());
         for (ResearchNode node : ResearchNode.values()) {
             ledger.forget(player.getUUID(), node);
         }
         // Labs of earlier pictures would work along on this one.
         var here = player.chunkPosition();
-        net.minecraft.world.level.ChunkPos.rangeClosed(here, 6).forEach(chunk -> List.copyOf(player.serverLevel().getChunk(chunk.x, chunk.z).getBlockEntities().values())
+        net.minecraft.world.level.ChunkPos.rangeClosed(here, 6).forEach(chunk -> List.copyOf(Players.level(player).getChunk(chunk.x, chunk.z).getBlockEntities().values())
                 .forEach(block -> {
                     if (block instanceof ResearchLabBlockEntity lab) {
                         lab.takeSamples();
@@ -968,7 +969,7 @@ final class DevShotSteps {
     static void lab(ServerPlayer player, BlockPos pos) {
         research(player, true, ResearchNode.MINING, ResearchNode.MODULES, ResearchNode.CHASSIS_RANGER,
                 ResearchNode.ROTOR_RANGER, ResearchNode.CORE_RANGER, ResearchNode.PERSONAL_PORT, ResearchNode.SOLAR);
-        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        ResearchLedger ledger = ResearchLedger.get(player.level().getServer());
         for (int i = 0; i < 6; i++) {
             ledger.add(player.getUUID(), ResearchNode.CHASSIS_VECTOR, Research.cost(ResearchNode.CHASSIS_VECTOR, 1));
         }
@@ -989,7 +990,7 @@ final class DevShotSteps {
     private static void levels(ServerPlayer player, BlockPos pos, int level, boolean queue) {
         List<ResearchNode> rest = java.util.Arrays.stream(ResearchNode.values()).filter(node -> !node.leveled() && node != ResearchNode.APEX_WORMHOLE && node != ResearchNode.CORE_APEX).toList();
         research(player, true, rest.toArray(ResearchNode[]::new));
-        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        ResearchLedger ledger = ResearchLedger.get(player.level().getServer());
         ledger.setAge(player.getUUID(), 5);
         for (ResearchNode node : ResearchNode.values()) {
             if (node.leveled() && level > 0) {
@@ -1016,8 +1017,8 @@ final class DevShotSteps {
     private static void labTeam(ServerPlayer player, BlockPos pos) {
         lab(player, pos);
         for (int i = 1; i < 3; i++) {
-            player.serverLevel().setBlockAndUpdate(pos.above(i), ModBlocks.RESEARCH_LAB.get().defaultBlockState());
-            if (player.serverLevel().getBlockEntity(pos.above(i)) instanceof ResearchLabBlockEntity more) {
+            Players.level(player).setBlockAndUpdate(pos.above(i), ModBlocks.RESEARCH_LAB.get().defaultBlockState());
+            if (Players.level(player).getBlockEntity(pos.above(i)) instanceof ResearchLabBlockEntity more) {
                 more.assignOwner(player.getUUID(), player.getGameProfile().getName());
                 more.samples().insertItem(2, new ItemStack(ModItems.sample(3), 5), false);
             }
@@ -1027,14 +1028,14 @@ final class DevShotSteps {
     /** The player pays for power from here, and the lab there has that much. */
     private static void charge(ServerPlayer player, BlockPos pos, int energy) {
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-        if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+        if (Players.level(player).getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
             lab.power().set(energy);
         }
     }
 
     private static void labQueue(ServerPlayer player, BlockPos pos) {
         lab(player, pos);
-        if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+        if (Players.level(player).getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
             for (ResearchNode node : ResearchNode.values()) {
                 if (!lab.queue().contains(node)) {
                     lab.toggleQueue(node);
@@ -1087,8 +1088,8 @@ final class DevShotSteps {
     static void hangar(ServerPlayer player, BlockPos pos) {
         research(player, true, ResearchNode.MODULES, ResearchNode.SOLAR, ResearchNode.ENERGY_UPGRADE_1, ResearchNode.BAY_UPGRADE_1);
         clearSpot(player, pos);
-        player.serverLevel().setBlockAndUpdate(pos, ModBlocks.WRIGHTPORT.get().defaultBlockState());
-        if (!(player.serverLevel().getBlockEntity(pos) instanceof com.wrights.block.WrightportBlockEntity port)) {
+        Players.level(player).setBlockAndUpdate(pos, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+        if (!(Players.level(player).getBlockEntity(pos) instanceof com.wrights.block.WrightportBlockEntity port)) {
             return;
         }
         port.assignOwner(player.getUUID(), player.getGameProfile().getName());
@@ -1106,21 +1107,21 @@ final class DevShotSteps {
     private static void dock(ServerPlayer player, BlockPos pos) {
         research(player, true, ResearchNode.PERSONAL_PORT);
         // On the ground near spawn, so it does not depend on where the player last stood (or flew).
-        var level = player.serverLevel();
+        var level = Players.level(player);
         BlockPos port = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 level.getSharedSpawnPos().offset(6, 0, 6));
         while (level.getBlockState(port.below()).is(ModBlocks.WRIGHTPORT.get())) {
             port = port.below();
         }
         for (BlockPos clear : BlockPos.betweenClosed(port.offset(-2, 0, -2), port.offset(3, 3, 3))) {
-            player.serverLevel().setBlockAndUpdate(clear, Blocks.AIR.defaultBlockState());
+            Players.level(player).setBlockAndUpdate(clear, Blocks.AIR.defaultBlockState());
         }
-        player.serverLevel().setDayTime(6000L);
+        Players.level(player).setDayTime(6000L);
         var state = ModBlocks.WRIGHTPORT.get().defaultBlockState();
-        player.serverLevel().setBlockAndUpdate(port, state);
-        player.serverLevel().setBlockAndUpdate(port.above(), state.setValue(com.wrights.block.WrightportBlock.HALF,
+        Players.level(player).setBlockAndUpdate(port, state);
+        Players.level(player).setBlockAndUpdate(port.above(), state.setValue(com.wrights.block.WrightportBlock.HALF,
                 net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
-        if (player.serverLevel().getBlockEntity(port) instanceof com.wrights.block.WrightportBlockEntity entity) {
+        if (Players.level(player).getBlockEntity(port) instanceof com.wrights.block.WrightportBlockEntity entity) {
             entity.assignOwner(player.getUUID(), player.getGameProfile().getName());
             entity.setSwarm(crew());
             entity.energyStorage().loadAmount(entity.energyCapacity() * 62 / 100);
@@ -1128,7 +1129,7 @@ final class DevShotSteps {
         ItemStack item = new ItemStack(ModBlocks.WRIGHTPORT_ITEM.get());
         com.wrights.drone.Swarm.write(item, crew());
         player.setItemInHand(InteractionHand.MAIN_HAND, item);
-        player.teleportTo(player.serverLevel(), port.getX() + 2.8D, port.getY(), port.getZ() + 2.8D, 135.0F, 9.0F);
+        player.teleportTo(Players.level(player), port.getX() + 2.8D, port.getY(), port.getZ() + 2.8D, 135.0F, 9.0F);
     }
 
     /**
@@ -1141,7 +1142,7 @@ final class DevShotSteps {
 
     private static void holoforge(ServerPlayer player, long time, double dx, double dz, float yaw, float pitch, int samples) {
         research(player, true, ResearchNode.CHASSIS_RANGER);
-        var level = player.serverLevel();
+        var level = Players.level(player);
         BlockPos at = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 level.getSharedSpawnPos().offset(-6, 0, 6));
         while (level.getBlockState(at.below()).is(ModBlocks.RESEARCH_LAB.get())) {
@@ -1172,8 +1173,8 @@ final class DevShotSteps {
     /** The same with finished wrights of the tier below, and parts and kits to take them up to that tier. */
     private static void upgrade(ServerPlayer player, int tier, int count, boolean start) {
         assembler(player, tier, false);
-        BlockPos at = player.serverLevel().getSharedSpawnPos().offset(-24, 0, 12).atY(262);
-        if (player.serverLevel().getBlockEntity(at) instanceof com.wrights.block.BasicAssemblerBlockEntity bench) {
+        BlockPos at = Players.level(player).getSharedSpawnPos().offset(-24, 0, 12).atY(262);
+        if (Players.level(player).getBlockEntity(at) instanceof com.wrights.block.BasicAssemblerBlockEntity bench) {
             for (var slot : com.wrights.drone.PartSlot.values()) {
                 bench.items().setStackInSlot(com.wrights.block.BasicAssemblerBlockEntity.PARTS + slot.ordinal(),
                         new ItemStack(slot.item(tier), count * slot.perWright()));
@@ -1187,7 +1188,7 @@ final class DevShotSteps {
 
     /** A Basic Assembler in the sky with the parts of a wright of that tier. */
     private static void assembler(ServerPlayer player, int tier, boolean start) {
-        var level = player.serverLevel();
+        var level = Players.level(player);
         BlockPos at = level.getSharedSpawnPos().offset(-24, 0, 12).atY(262);
         for (BlockPos floor : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, -1, 3))) {
             level.setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
@@ -1204,12 +1205,12 @@ final class DevShotSteps {
 
     private static void bench(ServerPlayer player, BlockPos at) {
         bench(player, at, 2);
-        ((com.wrights.block.BasicAssemblerBlockEntity) player.serverLevel().getBlockEntity(at)).items().setStackInSlot(
+        ((com.wrights.block.BasicAssemblerBlockEntity) Players.level(player).getBlockEntity(at)).items().setStackInSlot(
                 com.wrights.block.BasicAssemblerBlockEntity.WRIGHT, com.wrights.item.WrightItem.tierStack(1));
     }
 
     private static void bench(ServerPlayer player, BlockPos at, int tier) {
-        var level = player.serverLevel();
+        var level = Players.level(player);
         level.removeBlockEntity(at);
         level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(at, ModBlocks.BASIC_ASSEMBLER.get().defaultBlockState()
@@ -1230,13 +1231,13 @@ final class DevShotSteps {
 
     private static void basicLab(ServerPlayer player, BlockPos pos, int age) {
         lab(player, pos);
-        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        ResearchLedger ledger = ResearchLedger.get(player.level().getServer());
         ledger.setAge(player.getUUID(), age);
         ledger.finish(player.getUUID(), ResearchNode.FABRICATOR_RANGER);
         Research.sync(player);
-        player.serverLevel().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        player.serverLevel().setBlockAndUpdate(pos, ModBlocks.BASIC_RESEARCH_LAB.get().defaultBlockState());
-        if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+        Players.level(player).setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        Players.level(player).setBlockAndUpdate(pos, ModBlocks.BASIC_RESEARCH_LAB.get().defaultBlockState());
+        if (Players.level(player).getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
             lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
             lab.samples().insertItem(1, new ItemStack(ModItems.sample(2), 12), false);
             lab.pick(ResearchNode.BLUEPRINTS);
@@ -1257,7 +1258,7 @@ final class DevShotSteps {
     /** @param level how many levels of it are done already */
     private static void desk(ServerPlayer player, net.minecraft.core.Direction facing, ResearchNode node, int level, int samples) {
         bay(player, null, 0);
-        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        ResearchLedger ledger = ResearchLedger.get(player.level().getServer());
         for (ResearchNode need : node == null ? java.util.List.<ResearchNode>of() : node.needs()) {
             ledger.finish(player.getUUID(), need);
         }
@@ -1268,9 +1269,9 @@ final class DevShotSteps {
             ledger.add(player.getUUID(), node, Research.cost(node, level + 1));
         }
         BlockPos at = bayLab(player);
-        player.serverLevel().setBlockAndUpdate(at, ModBlocks.BASIC_RESEARCH_LAB.get().defaultBlockState()
+        Players.level(player).setBlockAndUpdate(at, ModBlocks.BASIC_RESEARCH_LAB.get().defaultBlockState()
                 .setValue(com.wrights.block.ResearchLabBlock.FACING, facing));
-        if (player.serverLevel().getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
+        if (Players.level(player).getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
             lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
             if (node != null) {
                 if (samples > 0) {
@@ -1282,25 +1283,25 @@ final class DevShotSteps {
         double x = at.getX() + 0.5D + facing.getStepX() * 1.9D + facing.getCounterClockWise().getStepX() * 0.5D;
         double z = at.getZ() + 0.5D + facing.getStepZ() * 1.9D + facing.getCounterClockWise().getStepZ() * 0.5D;
         player.getInventory().setItem(player.getInventory().selected, new ItemStack(ModBlocks.BASIC_RESEARCH_LAB.get()));
-        player.serverLevel().setBlockAndUpdate(BlockPos.containing(x, at.getY() - 0.5D, z), Blocks.SMOOTH_STONE.defaultBlockState());
-        player.teleportTo(player.serverLevel(), x, at.getY() + 0.05D, z, facing.getOpposite().toYRot() - 14.0F, 24.0F);
+        Players.level(player).setBlockAndUpdate(BlockPos.containing(x, at.getY() - 0.5D, z), Blocks.SMOOTH_STONE.defaultBlockState());
+        player.teleportTo(Players.level(player), x, at.getY() + 0.05D, z, facing.getOpposite().toYRot() - 14.0F, 24.0F);
     }
 
     /** The whole lab seen from in front, for what floats over it. */
     private static void holo(ServerPlayer player, ResearchNode node, int samples) {
         bay(player, node, samples);
         BlockPos at = bayLab(player);
-        player.teleportTo(player.serverLevel(), at.getX() + 0.6D, at.getY() - 0.4D, at.getZ() + 3.4D, 178.0F, 8.0F);
+        player.teleportTo(Players.level(player), at.getX() + 0.6D, at.getY() - 0.4D, at.getZ() + 3.4D, 178.0F, 8.0F);
     }
 
     /** The same with a project of the player's choice, or none, and that many samples. */
     private static void bay(ServerPlayer player, ResearchNode node, int samples) {
         research(player, true, ResearchNode.CHASSIS_RANGER);
-        ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 2);
+        ResearchLedger.get(player.level().getServer()).setAge(player.getUUID(), 2);
         for (ResearchNode need : node == null ? java.util.List.<ResearchNode>of() : node.needs()) {
-            ResearchLedger.get(player.getServer()).finish(player.getUUID(), need);
+            ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), need);
         }
-        var level = player.serverLevel();
+        var level = Players.level(player);
         BlockPos at = bayLab(player);
         for (BlockPos floor : BlockPos.betweenClosed(at.offset(-2, -2, -2), at.offset(2, -2, 3))) {
             level.setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
@@ -1321,12 +1322,12 @@ final class DevShotSteps {
     }
 
     private static BlockPos bayLab(ServerPlayer player) {
-        return player.serverLevel().getSharedSpawnPos().offset(-24, 0, -12).atY(262);
+        return Players.level(player).getSharedSpawnPos().offset(-24, 0, -12).atY(262);
     }
 
     /** Starts or stops the project of the lab that {@link #bay} placed. */
     private static void toggleResearch(ServerPlayer player) {
-        if (player.serverLevel().getBlockEntity(bayLab(player)) instanceof ResearchLabBlockEntity lab) {
+        if (Players.level(player).getBlockEntity(bayLab(player)) instanceof ResearchLabBlockEntity lab) {
             lab.pick(ResearchNode.CHASSIS_VECTOR);
         }
     }
@@ -1373,7 +1374,7 @@ final class DevShotSteps {
 
     /** Projects open in every slice, blueprints, two jobs, blocks and power, all where the player stands. */
     private static void fillWorld(ServerPlayer player, BlockPos pos) {
-        var level = player.serverLevel();
+        var level = Players.level(player);
         var from = player.position();
         BlockPos at = player.blockPosition();
         player.getInventory().clearContent();
@@ -1398,7 +1399,7 @@ final class DevShotSteps {
         }
         research(player, true, ResearchNode.BLUEPRINTS, ResearchNode.SHAPE, ResearchNode.MINING, ResearchNode.MODULES, ResearchNode.CHASSIS_RANGER, ResearchNode.ROTOR_RANGER,
                 ResearchNode.CORE_RANGER, ResearchNode.FABRICATOR_RANGER, ResearchNode.RESEARCH_LAB, ResearchNode.PERSONAL_PORT, ResearchNode.SOLAR);
-        ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 3);
+        ResearchLedger.get(player.level().getServer()).setAge(player.getUUID(), 3);
         Research.sync(player);
         level.setBlockAndUpdate(pos, ModBlocks.RESEARCH_LAB.get().defaultBlockState());
         if (level.getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
@@ -1408,7 +1409,7 @@ final class DevShotSteps {
             lab.toggleQueue(ResearchNode.EXCHANGE);
             lab.toggleQueue(ResearchNode.ENERGY_UPGRADE_1);
         }
-        var library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
+        var library = com.wrights.schematic.SchematicLibrary.get(player.level().getServer());
         int[][] sizes = {{16, 6, 10}, {8, 8, 8}};
         String[] called = {"Big stone hall", "Stone cube"};
         for (int i = 0; i < 2; i++) {

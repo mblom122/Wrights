@@ -33,6 +33,7 @@ import com.wrights.drone.WrightLedger;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.LogisticsPayloads;
 import com.wrights.network.LogisticsPayloads.RoutesControl;
+import com.wrights.platform.Players;
 
 /** What the Logistics page shows a player, and what they change from it. Every change is checked here, whatever the page sent. */
 public final class LogisticsBoard {
@@ -66,10 +67,10 @@ public final class LogisticsBoard {
 
     /** The ports that work with that one, itself among them, in the ledger's order. None when it is not the player's. */
     private static List<GlobalPos> network(ServerPlayer player, @Nullable GlobalPos port) {
-        if (port == null || !player.getUUID().equals(WrightLedger.get(player.server).owner(port.dimension(), port.pos()))) {
+        if (port == null || !player.getUUID().equals(WrightLedger.get(player.level().getServer()).owner(port.dimension(), port.pos()))) {
             return List.of();
         }
-        List<BlockPos> with = SharedNets.with(player.server, port);
+        List<BlockPos> with = SharedNets.with(player.level().getServer(), port);
         return with.isEmpty() ? List.of(port) : with.stream().map(pos -> GlobalPos.of(port.dimension(), pos)).toList();
     }
 
@@ -90,7 +91,7 @@ public final class LogisticsBoard {
     /** The player's own port the chest belongs to, or one of theirs it is bound to. */
     @Nullable
     private static GlobalPos port(ServerPlayer player, StorageLedger ledger, ChestTag chest) {
-        WrightLedger ports = WrightLedger.get(player.server);
+        WrightLedger ports = WrightLedger.get(player.level().getServer());
         if (chest.port() != null && player.getUUID().equals(ports.owner(chest.port().dimension(), chest.port().pos()))) {
             return chest.port();
         }
@@ -131,7 +132,7 @@ public final class LogisticsBoard {
     }
 
     public static LogisticsPayloads.View view(ServerPlayer player, Optional<GlobalPos> asked) {
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         StorageLedger ledger = StorageLedger.get(server);
         List<GlobalPos> nets = !WrightsConfig.chestSorting() || !StorageEdits.unlocked(player) ? List.of() : nets(player, ledger);
         // The one asked for may be shown by another of its ports now.
@@ -226,7 +227,7 @@ public final class LogisticsBoard {
 
     /** How that route of the player's is doing. */
     public static HaulRoutes.Look look(ServerPlayer player, HaulRoute route) {
-        return new Rounds(player, StorageLedger.get(player.server)).look(route);
+        return new Rounds(player, StorageLedger.get(player.level().getServer())).look(route);
     }
 
     /** One look at the player's routes. What is there to carry is asked for as the planner does it, once for each net and not once for each route. */
@@ -257,7 +258,7 @@ public final class LogisticsBoard {
         }
 
         private HaulRoutes.Look leg(HaulRoute route) {
-            MinecraftServer server = player.server;
+            MinecraftServer server = player.level().getServer();
             ChestTag to = ledger.tag(route.to());
             ChestTag from = ledger.tag(route.from());
             if (to == null || !to.ownedBy(route.owner())) {
@@ -304,7 +305,7 @@ public final class LogisticsBoard {
         }
 
         private List<List<GlobalPos>> own(List<List<GlobalPos>> teams, UUID owner) {
-            WrightLedger ports = WrightLedger.get(player.server);
+            WrightLedger ports = WrightLedger.get(player.level().getServer());
             return teams.stream().filter(team -> owner.equals(ports.owner(team.getFirst().dimension(), team.getFirst().pos()))).toList();
         }
     }
@@ -316,11 +317,11 @@ public final class LogisticsBoard {
         StorageNets.Outcome outcome = player.isSpectator() ? StorageNets.Outcome.LOOK_ONLY : !WrightsConfig.chestSorting() ? StorageNets.Outcome.DISABLED
                 : !StorageEdits.unlocked(player) ? StorageNets.Outcome.NEEDS_RESEARCH : null;
         if (outcome != null) {
-            player.displayClientMessage(StorageEdits.message(outcome), true);
+            Players.tell(player, StorageEdits.message(outcome), true);
             return false;
         }
         if (!ControllerItem.isCarried(player)) {
-            player.displayClientMessage(Component.translatable("message.wrights.need_controller_carried"), true);
+            Players.tell(player, Component.translatable("message.wrights.need_controller_carried"), true);
             return false;
         }
         return true;
@@ -332,7 +333,7 @@ public final class LogisticsBoard {
         if (network.isEmpty()) {
             return false;
         }
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         StorageLedger ledger = StorageLedger.get(server);
         ledger.routes().setRule(server, ask.port(), ask.kind(), new RouteBook.Rule(ask.paused(), ask.who()));
         HaulPlanner.wake(server, ask.port());
@@ -350,13 +351,13 @@ public final class LogisticsBoard {
     public static Saved save(ServerPlayer player, HaulRoute asked) {
         Saved saved = may(player) ? put(player, asked) : Saved.REFUSED;
         if (saved != Saved.OK && saved != Saved.REFUSED) {
-            player.displayClientMessage(Component.translatable(saved.key(), RouteBook.MOST), true);
+            Players.tell(player, Component.translatable(saved.key(), RouteBook.MOST), true);
         }
         return saved;
     }
 
     private static Saved put(ServerPlayer player, HaulRoute asked) {
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         StorageLedger ledger = StorageLedger.get(server);
         HaulRoute old = ledger.routes().route(player.getUUID(), asked.id());
         if (old == null && !asked.id().equals(new UUID(0L, 0L))) {
@@ -375,7 +376,7 @@ public final class LogisticsBoard {
         for (ChestTag chest : java.util.stream.Stream.concat(into.stream(), out.stream()).toList()) {
             StorageNets.Result may = StorageBoards.mine(player, chest.pos());
             if (!may.ok()) {
-                player.displayClientMessage(StorageEdits.message(may.outcome()), true);
+                Players.tell(player, StorageEdits.message(may.outcome()), true);
                 return Saved.REFUSED;
             }
         }
@@ -421,7 +422,7 @@ public final class LogisticsBoard {
             if (chest == null) {
                 return null;
             }
-            ServerLevel level = player.server.getLevel(chest.pos().dimension());
+            ServerLevel level = player.level().getServer().getLevel(chest.pos().dimension());
             boolean sided = level != null && (!level.isLoaded(chest.pos().pos()) || MachineAccess.sided(level, chest.pos().pos()));
             ends.merge(chest.pos(), sided ? end.sides() : SideTag.ALL, (one, other) -> one | other);
         }
@@ -432,7 +433,7 @@ public final class LogisticsBoard {
     @Nullable
     private static ChestTag end(ServerPlayer player, StorageLedger ledger, GlobalPos pos) {
         ChestTag chest = ledger.tag(pos);
-        ServerLevel level = chest != null ? null : player.server.getLevel(pos.dimension());
+        ServerLevel level = chest != null ? null : player.level().getServer().getLevel(pos.dimension());
         chest = level != null && level.isLoaded(pos.pos()) ? StorageNets.tagAt(level, pos.pos()) : chest;
         return chest != null && chest.ownedBy(player.getUUID()) ? chest : null;
     }
@@ -442,7 +443,7 @@ public final class LogisticsBoard {
         if (!may(player)) {
             return;
         }
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         StorageLedger ledger = StorageLedger.get(server);
         RouteBook book = ledger.routes();
         UUID owner = player.getUUID();

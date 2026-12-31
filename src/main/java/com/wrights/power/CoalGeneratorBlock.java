@@ -121,7 +121,7 @@ public class CoalGeneratorBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, ModBlockEntities.COAL_GENERATOR.get(), CoalGeneratorBlockEntity::serverTick);
+        return level.isClientSide() ? null : createTickerHelper(type, ModBlockEntities.COAL_GENERATOR.get(), CoalGeneratorBlockEntity::serverTick);
     }
 
     @Override
@@ -138,7 +138,7 @@ public class CoalGeneratorBlock extends BaseEntityBlock {
             generator.claim(player);
             server.openMenu(generator);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     /** Where a point of the model is in the world, for a block that faces {@code facing}. X and z in pixels. */

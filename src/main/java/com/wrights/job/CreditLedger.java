@@ -1,5 +1,6 @@
 package com.wrights.job;
 
+import com.wrights.platform.Nbt;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -37,17 +38,17 @@ public final class CreditLedger extends SavedData {
 
     public static CreditLedger load(CompoundTag tag, HolderLookup.Provider registries) {
         CreditLedger ledger = new CreditLedger();
-        ListTag list = tag.getList("players", Tag.TAG_COMPOUND);
+        ListTag list = Nbt.getList(tag, "players", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            if (!entry.hasUUID("id")) {
+            CompoundTag entry = Nbt.getCompound(list, i);
+            if (!Nbt.hasUUID(entry, "id")) {
                 continue;
             }
             Account account = new Account();
-            account.amount = Math.max(0L, entry.getLong("amount"));
-            account.carry = Math.max(0L, entry.getLong("carry"));
-            account.stamp = entry.getLong("stamp");
-            ledger.accounts.put(entry.getUUID("id"), account);
+            account.amount = Math.max(0L, Nbt.getLong(entry, "amount"));
+            account.carry = Math.max(0L, Nbt.getLong(entry, "carry"));
+            account.stamp = Nbt.getLong(entry, "stamp");
+            ledger.accounts.put(Nbt.getUUID(entry, "id"), account);
         }
         return ledger;
     }
@@ -57,7 +58,7 @@ public final class CreditLedger extends SavedData {
         ListTag list = new ListTag();
         for (Map.Entry<UUID, Account> entry : accounts.entrySet()) {
             CompoundTag saved = new CompoundTag();
-            saved.putUUID("id", entry.getKey());
+            Nbt.putUUID(saved, "id", entry.getKey());
             saved.putLong("amount", entry.getValue().amount);
             saved.putLong("carry", entry.getValue().carry);
             saved.putLong("stamp", entry.getValue().stamp);

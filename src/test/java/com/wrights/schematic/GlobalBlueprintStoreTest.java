@@ -1,5 +1,6 @@
 package com.wrights.schematic;
 
+import com.wrights.platform.Nbt;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
@@ -151,8 +152,8 @@ class GlobalBlueprintStoreTest {
         assertTrue(store.save());
         assertTrue(store.save());
         var saved = NbtIo.readCompressed(main, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-        assertEquals(1, saved.getList("schematics", Tag.TAG_COMPOUND).size());
-        assertEquals(original, saved.getList("schematics", Tag.TAG_COMPOUND).getCompound(0));
+        assertEquals(1, Nbt.getList(saved, "schematics", Tag.TAG_COMPOUND).size());
+        assertEquals(original, Nbt.getCompound(Nbt.getList(saved, "schematics", Tag.TAG_COMPOUND), 0));
         var again = GlobalBlueprintStore.load(main, tag -> design);
         assertTrue(again.schematics().isEmpty());
         assertEquals("Factory", again.shelf().folder(folder).name());

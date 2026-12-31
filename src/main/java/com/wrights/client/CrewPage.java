@@ -30,6 +30,7 @@ import com.wrights.drone.WrightTier;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.BlueprintPayloads.JobLine;
 import com.wrights.network.CrewPayloads;
+import com.wrights.platform.Ids;
 
 /** Every wright and what it does now, who does which kind of job, and both in one table. */
 final class CrewPage implements MenuPage {
@@ -345,7 +346,7 @@ final class CrewPage implements MenuPage {
     /** The name of a port over its wrights. @return where they start */
     private static int head(MenuParts parts, WrightHomes.Port port, int y) {
         Minecraft game = Minecraft.getInstance();
-        String dimension = game == null || game.level == null ? "" : game.level.dimension().location().toString();
+        String dimension = game == null || game.level == null ? "" : Ids.of(game.level.dimension()).toString();
         int blocks = game == null || game.player == null ? 0 : (int) Math.round(Math.sqrt(port.pos().distToCenterSqr(game.player.position())));
         if (shows(y, HEAD - 3)) {
             boolean marked = WrightsClientState.portMarked(dimension, port.pos());

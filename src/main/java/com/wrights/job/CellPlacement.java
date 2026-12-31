@@ -112,7 +112,7 @@ public final class CellPlacement {
         }
         library.setDirty();
         if (job.cursor() >= job.total()) {
-            JobManager.finishPaste(player.getServer(), library, player, job);
+            JobManager.finishPaste(player.level().getServer(), library, player, job);
         }
     }
 

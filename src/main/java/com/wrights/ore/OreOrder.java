@@ -18,6 +18,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 
 import com.wrights.dig.DigMode;
+import com.wrights.platform.Nbt;
 
 /** What a port keeps in stock: some kinds of ore, how many of each, and how to dig them. */
 public final class OreOrder {
@@ -165,7 +166,7 @@ public final class OreOrder {
     CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.put("port", GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, port).getOrThrow());
-        tag.putUUID("owner", owner);
+        Nbt.putUUID(tag, "owner", owner);
         tag.putString("mode", mode.id());
         tag.putBoolean("paused", paused);
         ListTag kinds = new ListTag();
@@ -179,7 +180,7 @@ public final class OreOrder {
         ListTag started = new ListTag();
         jobs.forEach((job, kind) -> {
             CompoundTag each = new CompoundTag();
-            each.putUUID("job", job);
+            Nbt.putUUID(each, "job", job);
             each.putString("kind", kind);
             started.add(each);
         });
@@ -191,23 +192,23 @@ public final class OreOrder {
     @Nullable
     static OreOrder load(CompoundTag tag) {
         GlobalPos port = GlobalPos.CODEC.parse(NbtOps.INSTANCE, tag.get("port")).result().orElse(null);
-        DigMode mode = DigMode.byId(tag.getString("mode"));
+        DigMode mode = DigMode.byId(Nbt.getString(tag, "mode"));
         Map<String, Integer> wants = new LinkedHashMap<>();
-        for (Tag each : tag.getList("wants", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(tag, "wants", Tag.TAG_COMPOUND)) {
             CompoundTag want = (CompoundTag) each;
-            if (!want.getString("kind").isEmpty()) {
-                wants.put(want.getString("kind"), want.getInt("count"));
+            if (!Nbt.getString(want, "kind").isEmpty()) {
+                wants.put(Nbt.getString(want, "kind"), Nbt.getInt(want, "count"));
             }
         }
-        if (port == null || !tag.hasUUID("owner") || wants.isEmpty()) {
+        if (port == null || !Nbt.hasUUID(tag, "owner") || wants.isEmpty()) {
             return null;
         }
-        OreOrder order = new OreOrder(port, tag.getUUID("owner"), mode == null ? DigMode.KEEP : mode, wants);
-        order.paused = tag.getBoolean("paused");
-        for (Tag each : tag.getList("jobs", Tag.TAG_COMPOUND)) {
+        OreOrder order = new OreOrder(port, Nbt.getUUID(tag, "owner"), mode == null ? DigMode.KEEP : mode, wants);
+        order.paused = Nbt.getBoolean(tag, "paused");
+        for (Tag each : Nbt.getList(tag, "jobs", Tag.TAG_COMPOUND)) {
             CompoundTag job = (CompoundTag) each;
-            if (job.hasUUID("job")) {
-                order.jobs.put(job.getUUID("job"), job.getString("kind"));
+            if (Nbt.hasUUID(job, "job")) {
+                order.jobs.put(Nbt.getUUID(job, "job"), Nbt.getString(job, "kind"));
             }
         }
         return order;

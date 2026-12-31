@@ -1,5 +1,7 @@
 package com.wrights.schematic;
 
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -33,7 +35,7 @@ public final class HeldBack {
         ListTag list = new ListTag();
         kept.forEach((player, stacks) -> {
             CompoundTag entry = new CompoundTag();
-            entry.putUUID("player", player);
+            Nbt.putUUID(entry, "player", player);
             entry.put("items", save(stacks, registries));
             list.add(entry);
         });
@@ -42,22 +44,22 @@ public final class HeldBack {
 
     void read(ListTag list, HolderLookup.Provider registries) {
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            if (entry.hasUUID("player")) {
-                add(entry.getUUID("player"), load(entry.getList("items", Tag.TAG_COMPOUND), registries));
+            CompoundTag entry = Nbt.getCompound(list, i);
+            if (Nbt.hasUUID(entry, "player")) {
+                add(Nbt.getUUID(entry, "player"), load(Nbt.getList(entry, "items", Tag.TAG_COMPOUND), registries));
             }
         }
     }
 
     public static ListTag save(List<ItemStack> stacks, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
-        stacks.stream().filter(stack -> !stack.isEmpty()).forEach(stack -> list.add(stack.save(registries)));
+        stacks.stream().filter(stack -> !stack.isEmpty()).forEach(stack -> list.add(Stacks.save(stack, registries)));
         return list;
     }
 
     public static List<ItemStack> load(ListTag list, HolderLookup.Provider registries) {
         List<ItemStack> stacks = new ArrayList<>();
-        list.forEach(tag -> ItemStack.parse(registries, tag).ifPresent(stacks::add));
+        list.forEach(tag -> Stacks.parse(registries, tag).ifPresent(stacks::add));
         return stacks;
     }
 }

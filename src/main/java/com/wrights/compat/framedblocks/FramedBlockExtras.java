@@ -1,5 +1,6 @@
 package com.wrights.compat.framedblocks;
 
+import com.wrights.platform.Nbt;
 import java.util.function.Consumer;
 
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,16 +34,16 @@ public final class FramedBlockExtras {
         }
         addCamo(nbt, "camo", out);
         addCamo(nbt, "camo_two", out);
-        if (nbt.getBoolean("glowing")) {
+        if (Nbt.getBoolean(nbt, "glowing")) {
             out.accept(Items.GLOWSTONE_DUST);
         }
-        if (nbt.getBoolean("intangible")) {
+        if (Nbt.getBoolean(nbt, "intangible")) {
             Item paste = Utils.PHANTOM_PASTE.value();
             if (paste != null && paste != Items.AIR) {
                 out.accept(paste);
             }
         }
-        if (nbt.getBoolean("reinforced")) {
+        if (Nbt.getBoolean(nbt, "reinforced")) {
             Item reinforcement = Utils.FRAMED_REINFORCEMENT.value();
             if (reinforcement != null && reinforcement != Items.AIR) {
                 out.accept(reinforcement);
@@ -51,10 +52,10 @@ public final class FramedBlockExtras {
     }
 
     private static void addCamo(CompoundTag nbt, String key, Consumer<Item> out) {
-        if (!nbt.contains(key, Tag.TAG_COMPOUND)) {
+        if (!Nbt.contains(nbt, key, Tag.TAG_COMPOUND)) {
             return;
         }
-        CamoContainer<?, ?> camo = CamoContainerHelper.readFromDisk(nbt.getCompound(key));
+        CamoContainer<?, ?> camo = CamoContainerHelper.readFromDisk(Nbt.getCompound(nbt, key));
         if (camo.isEmpty() || !camo.canTriviallyConvertToItemStack()) {
             return;
         }

@@ -43,6 +43,7 @@ import com.wrights.item.PortItems;
 import com.wrights.job.JobManager.PlaceResult;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.menu.WrightportMenu;
+import com.wrights.platform.Stacks;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
@@ -283,7 +284,7 @@ public final class WrightsGameTestsFusion {
     public static void itStaysStartedWhenSavedMovedAndDropped(GameTestHelper helper) {
         ServerPlayer player = lit(helper);
         var registries = helper.getLevel().registryAccess();
-        ItemStack loaded = ItemStack.parseOptional(registries, (net.minecraft.nbt.CompoundTag) port(player).save(registries));
+        ItemStack loaded = Stacks.parseOptional(registries, (net.minecraft.nbt.CompoundTag) Stacks.save(port(player), registries));
         is(helper, loaded, State.RUNNING, "Saved and loaded");
         player.getInventory().setItem(20, port(player));
         player.getInventory().setItem(0, ItemStack.EMPTY);

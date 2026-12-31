@@ -45,6 +45,7 @@ import com.wrights.logistics.StorageEdits;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageSync;
+import com.wrights.platform.Players;
 
 /**
  * A chest of the mod's own with its role built in: a Dump, Storage, Supply or Request Chest. Placing one tags it
@@ -124,10 +125,10 @@ public class RoleChestBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest) {
             player.openMenu(chest);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     /** Tags the chest for the player who placed it, by the same rule as tagging with the Storage task. */
@@ -162,7 +163,7 @@ public class RoleChestBlock extends BaseEntityBlock {
         if (result.ok()) {
             StorageSync.push(player);
         } else {
-            player.displayClientMessage(Component.translatable("block.wrights.role_chest.untagged",
+            Players.tell(player, Component.translatable("block.wrights.role_chest.untagged",
                     StorageEdits.message(result.outcome())), true);
         }
         return result;
@@ -240,7 +241,7 @@ public class RoleChestBlock extends BaseEntityBlock {
     /** An explosion does not take a chest that holds too much for one item: it would be thrown about in hundreds of stacks. */
     @Override
     public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
-        return level instanceof Level world && !world.isClientSide && tooMuch(world, pos) ? 3_600_000.0F : super.getExplosionResistance(state, level, pos, explosion);
+        return level instanceof Level world && !world.isClientSide() && tooMuch(world, pos) ? 3_600_000.0F : super.getExplosionResistance(state, level, pos, explosion);
     }
 
     @Override

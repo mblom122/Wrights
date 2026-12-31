@@ -142,7 +142,7 @@ public class AdvancedAssemblerBlock extends BaseEntityBlock {
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         return createTickerHelper(type, ModBlockEntities.ADVANCED_ASSEMBLER.get(),
-                level.isClientSide ? AdvancedAssemblerBlockEntity::clientTick : AdvancedAssemblerBlockEntity::serverTick);
+                level.isClientSide() ? AdvancedAssemblerBlockEntity::clientTick : AdvancedAssemblerBlockEntity::serverTick);
     }
 
     @Override
@@ -153,7 +153,7 @@ public class AdvancedAssemblerBlock extends BaseEntityBlock {
             }
             server.openMenu(assembler);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     /** What pipes reach on that side: nothing where an Autocrafter of Refined Storage stands, which gives the assembler orders instead. */

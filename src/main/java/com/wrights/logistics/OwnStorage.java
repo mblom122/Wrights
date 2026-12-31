@@ -23,6 +23,7 @@ import com.wrights.drone.PortMoves;
 import com.wrights.drone.PortWake;
 import com.wrights.drone.WrightLedger;
 import com.wrights.logistics.PortStorage.Problem;
+import com.wrights.platform.Players;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
@@ -111,27 +112,27 @@ public final class OwnStorage {
     private OwnStorage(ServerPlayer player) {
         this.player = player;
         bound = ItemSource.chestOf(player);
-        ServerLevel level = bound == null ? null : player.server.getLevel(bound.dimension());
+        ServerLevel level = bound == null ? null : player.level().getServer().getLevel(bound.dimension());
         boolean here = level != null && ChestSpots.loaded(level, bound.pos());
         chest = here ? ItemSource.access(player, bound) : null;
         ChestTag tag = chest == null || !WrightsConfig.chestSorting() ? null : StorageNets.tagAt(level, bound.pos());
         // The player bound this chest, so it is filled also when its tag would only have things taken out of it.
         plain = chest != null && (tag == null || tag.role() == ChestRole.DUMP || tag.role() == ChestRole.SUPPLY);
         gives = chest != null && (tag == null || tag.role() != ChestRole.REQUEST && tag.role() != ChestRole.MACHINE);
-        StorageNet own = StorageNets.storesOfPlayer(player.server, player.getUUID(), tag);
+        StorageNet own = StorageNets.storesOfPlayer(player.level().getServer(), player.getUUID(), tag);
         Map<GlobalPos, ChestTag> chests = new LinkedHashMap<>();
         own.chests().stream().filter(this::reaches).forEach(each -> chests.put(each.pos(), each));
         ports = PortMoves.around(player);
         for (WrightportBlockEntity port : ports) {
-            PortStorage storage = PortStorage.of(player.serverLevel(), port.getBlockPos());
+            PortStorage storage = PortStorage.of(Players.level(player), port.getBlockPos());
             storage.net().chests().stream().filter(this::mine).forEach(each -> chests.putIfAbsent(each.pos(), each));
             bound(port, storage);
         }
         net = new StorageNet(own.key(), List.copyOf(chests.values()));
         DigitalLink linked = ItemSource.linkOf(player);
         link = linked == null ? DigitalLink.NONE : linked;
-        digital = !linkAway() && DigitalNetworks.online(player.serverLevel(), link);
-        book = new Reservation.Book(StorageLedger.get(player.server).trips());
+        digital = !linkAway() && DigitalNetworks.online(Players.level(player), link);
+        book = new Reservation.Book(StorageLedger.get(player.level().getServer()).trips());
     }
 
     public static OwnStorage of(ServerPlayer player) {
@@ -140,7 +141,7 @@ public final class OwnStorage {
 
     /** The chest a placed port has bound, when its tag does not make it one of the net. A Supply chest is not for putting things away. */
     private void bound(WrightportBlockEntity port, PortStorage storage) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         ItemAccess access = storage.chest();
         if (access == null || !ChestSpots.loaded(level, port.supplyChest()) || !level.mayInteract(player, port.supplyChest())) {
             return;
@@ -155,7 +156,7 @@ public final class OwnStorage {
     }
 
     private boolean isBound(GlobalPos at) {
-        ServerLevel level = bound == null ? null : player.server.getLevel(bound.dimension());
+        ServerLevel level = bound == null ? null : player.level().getServer().getLevel(bound.dimension());
         return level != null && (bound.equals(at) || ChestSpots.loaded(level, bound.pos()) && ChestSpots.normal(level, bound.pos()).equals(at));
     }
 
@@ -166,7 +167,7 @@ public final class OwnStorage {
 
     /** Whether the player may use blocks there. */
     private boolean reaches(ChestTag chest) {
-        ServerLevel level = player.server.getLevel(chest.pos().dimension());
+        ServerLevel level = player.level().getServer().getLevel(chest.pos().dimension());
         return level != null && level.mayInteract(player, chest.pos().pos());
     }
 
@@ -181,7 +182,7 @@ public final class OwnStorage {
 
     /** What the digital storage is linked at is in a place that is not loaded, or is not linked at all. */
     private boolean linkAway() {
-        ServerLevel level = link.bound() ? player.server.getLevel(link.pos().dimension()) : null;
+        ServerLevel level = link.bound() ? player.level().getServer().getLevel(link.pos().dimension()) : null;
         return level == null || !PortWake.here(level, link.pos().pos());
     }
 
@@ -207,7 +208,7 @@ public final class OwnStorage {
 
     /** Why the player's bound chest cannot be used. */
     private Problem boundProblem() {
-        ServerLevel level = player.server.getLevel(bound.dimension());
+        ServerLevel level = player.level().getServer().getLevel(bound.dimension());
         if (chest != null) {
             return Problem.OK;
         }
@@ -222,7 +223,7 @@ public final class OwnStorage {
 
     /** The player has placed ports, and is near none of them. */
     public boolean farFromPorts() {
-        return ports.isEmpty() && !WrightLedger.get(player.server).listed(player.getUUID()).isEmpty();
+        return ports.isEmpty() && !WrightLedger.get(player.level().getServer()).listed(player.getUUID()).isEmpty();
     }
 
     /** How many placed ports are around the player. */
@@ -260,7 +261,7 @@ public final class OwnStorage {
             if (opens(each)) {
                 return Problem.OK;
             }
-            ServerLevel level = player.server.getLevel(each.pos().dimension());
+            ServerLevel level = player.level().getServer().getLevel(each.pos().dimension());
             found = level != null && !ChestSpots.loaded(level, each.pos().pos()) ? Problem.AWAY
                     : found == Problem.NO_CHEST && level != null && ChestSpots.blocked(level, each.pos().pos()) ? Problem.CHEST_SHUT : found;
         }
@@ -268,7 +269,7 @@ public final class OwnStorage {
     }
 
     private boolean opens(ChestTag chest) {
-        return NetStock.open(player.server, chest.pos()) != null;
+        return NetStock.open(player.level().getServer(), chest.pos()) != null;
     }
 
     private void note(@Nullable GlobalPos at, ItemStack item, int stored, int fetched) {
@@ -285,7 +286,7 @@ public final class OwnStorage {
 
     /** What the player calls that chest, else the name of its block. */
     public Component name(GlobalPos at) {
-        ServerLevel level = player.server.getLevel(at.dimension());
+        ServerLevel level = player.level().getServer().getLevel(at.dimension());
         ChestTag tag = StorageNets.tagAt(level, at.pos());
         return tag != null && !tag.name().isBlank() ? Component.literal(tag.name()) : level.getBlockState(at.pos()).getBlock().getName();
     }
@@ -318,17 +319,17 @@ public final class OwnStorage {
     private ItemStack put(ItemStack stack, @Nullable Stop only, @Nullable Map<Stop, Integer> dry) {
         ItemStack one = stack.copyWithCount(1);
         ItemStack left = only != null && only.digital() ? stack
-                : NetStock.sortIn(player.server, net, stack, this::away, book, (each, count) -> note(each.pos(), one, count, 0, dry), only == null ? null : only.at(), dry != null);
+                : NetStock.sortIn(player.level().getServer(), net, stack, this::away, book, (each, count) -> note(each.pos(), one, count, 0, dry), only == null ? null : only.at(), dry != null);
         if (plain && uses(only, bound)) {
             left = into(bound, chest, left, dry);
         }
         if (digital && !left.isEmpty() && (only == null || only.digital())) {
-            int room = (int) Math.min(left.getCount(), DigitalNetworks.insertable(player, player.serverLevel(), link, left));
+            int room = (int) Math.min(left.getCount(), DigitalNetworks.insertable(player, Players.level(player), link, left));
             if (room > 0 && dry != null) {
                 dry.merge(new Stop(link.pos(), true), room, Integer::sum);
                 left.shrink(room);
             } else if (room > 0) {
-                long stored = DigitalNetworks.insert(player, player.serverLevel(), link, left.copyWithCount(room));
+                long stored = DigitalNetworks.insert(player, Players.level(player), link, left.copyWithCount(room));
                 int taken = (int) Math.clamp(stored, 0L, room);
                 left.shrink(taken);
                 if (taken > 0) {
@@ -376,7 +377,7 @@ public final class OwnStorage {
         if (problem != Problem.OK) {
             return problem;
         }
-        if (WrightsConfig.chestSorting() && (NetStock.awayWithRoom(player.server, net, left)
+        if (WrightsConfig.chestSorting() && (NetStock.awayWithRoom(player.level().getServer(), net, left)
                 || far().stream().anyMatch(each -> each.role() == ChestRole.STORAGE && each.filter().matches(left) && NetStock.mayHold(each, left)))) {
             return Problem.AWAY;
         }
@@ -407,7 +408,7 @@ public final class OwnStorage {
             Set<GlobalPos> near = new HashSet<>();
             ports.forEach(port -> near.add(GlobalPos.of(player.level().dimension(), port.getBlockPos())));
             // One at a port around the player that is not used is left out by that port's own choice.
-            far = StorageLedger.get(player.server).ownedBy(player.getUUID()).stream().filter(each -> each.port() != null && !near.contains(each.port())
+            far = StorageLedger.get(player.level().getServer()).ownedBy(player.getUUID()).stream().filter(each -> each.port() != null && !near.contains(each.port())
                     && net.chests().stream().noneMatch(used -> used.pos().equals(each.pos()))).toList();
         }
         return far;
@@ -437,16 +438,16 @@ public final class OwnStorage {
     }
 
     private int take(ItemStack like, int count, @Nullable Stop only, @Nullable Map<Stop, Integer> dry) {
-        GlobalPos own = gives ? ChestSpots.normal(player.server.getLevel(bound.dimension()), bound.pos()) : null;
+        GlobalPos own = gives ? ChestSpots.normal(player.level().getServer().getLevel(bound.dimension()), bound.pos()) : null;
         int got = gives && uses(only, own) ? outOf(own, chest, like, count, dry) : 0;
         List<ChestTag> chests = NetStock.feeding(net, bound);
         // Chests that held none of it when they were last looked at are not opened.
-        StorageLedger ledger = StorageLedger.get(player.server);
-        chests.removeIf(each -> !uses(only, each.pos()) || StorageIndex.none(player.server, ledger, each.pos(), like.getItem()));
+        StorageLedger ledger = StorageLedger.get(player.level().getServer());
+        chests.removeIf(each -> !uses(only, each.pos()) || StorageIndex.none(player.level().getServer(), ledger, each.pos(), like.getItem()));
         chests.sort(Comparator.<ChestTag>comparingInt(each -> each.role() == ChestRole.STORAGE ? 0 : 1)
                 .thenComparing(Comparator.comparingInt(ChestTag::priority).reversed()).thenComparingDouble(this::away));
         for (ChestTag each : chests) {
-            ItemAccess access = got < count ? NetStock.open(player.server, each.pos()) : null;
+            ItemAccess access = got < count ? NetStock.open(player.level().getServer(), each.pos()) : null;
             if (access != null) {
                 got += outOf(each.pos(), access, like, count - got, dry);
             }
@@ -455,13 +456,13 @@ public final class OwnStorage {
             got += each.gives() && got < count && uses(only, each.pos()) ? outOf(each.pos(), each.access(), like, count - got, dry) : 0;
         }
         if (dry != null && digital && got < count) {
-            int there = DigitalNetworks.extractableExact(player, player.serverLevel(), link, like, count - got);
+            int there = DigitalNetworks.extractableExact(player, Players.level(player), link, like, count - got);
             if (there > 0) {
                 dry.merge(new Stop(link.pos(), true), there, Integer::sum);
             }
             got += there;
         } else if (digital && got < count && (only == null || only.digital())) {
-            int out = Math.max(0, DigitalNetworks.extractExact(player, player.serverLevel(), link, like, count - got));
+            int out = Math.max(0, DigitalNetworks.extractExact(player, Players.level(player), link, like, count - got));
             if (out > 0) {
                 note(null, like.copyWithCount(1), 0, out);
             }
@@ -496,7 +497,7 @@ public final class OwnStorage {
             access.changed();
             note(at, like.copyWithCount(1), 0, got);
             // The wrights that carry plan by what was last seen in it.
-            StorageIndex.look(player.server, StorageLedger.get(player.server), at);
+            StorageIndex.look(player.level().getServer(), StorageLedger.get(player.level().getServer()), at);
         }
         return got;
     }

@@ -17,6 +17,8 @@ import com.wrights.energy.PortEnergy;
 import com.wrights.item.ModItems;
 import com.wrights.item.PortItems;
 import com.wrights.item.PortUpgrades;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 
 /** The pictures of the Wright Hangar, one for each thing it can show. */
@@ -134,7 +136,7 @@ final class DevShotStepsPorts {
     private static void placed(Map<String, Step> steps, String name, Swarm crew, java.util.function.Predicate<ResearchNode> done, String... clicks) {
         steps.put(name, new Step((player, pos) -> {
             DevShotSteps.hangar(player, pos);
-            if (player.serverLevel().getBlockEntity(pos) instanceof WrightportBlockEntity port) {
+            if (Players.level(player).getBlockEntity(pos) instanceof WrightportBlockEntity port) {
                 port.setSwarm(crew);
             }
             DevShotSteps.research(player, true, Arrays.stream(ResearchNode.values()).filter(done).toArray(ResearchNode[]::new));
@@ -147,16 +149,16 @@ final class DevShotStepsPorts {
         Step plain = steps.get(name);
         steps.put(name, new Step((player, pos) -> {
             plain.setup().accept(player, pos);
-            var level = player.serverLevel();
+            var level = Players.level(player);
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             player.setInvulnerable(true);
-            var library = com.wrights.schematic.SchematicLibrary.get(player.server);
+            var library = com.wrights.schematic.SchematicLibrary.get(player.level().getServer());
             library.jobsFor(player.getUUID()).stream().filter(job -> !job.finished()).toList().forEach(job -> com.wrights.job.JobManager.stop(player, job));
             if (level.getBlockEntity(pos) instanceof WrightportBlockEntity port) {
                 port.refundEnergy(100_000);
                 // Those the player carries and those of other ports too, or one of them would take the job.
                 var all = new java.util.ArrayList<>(com.wrights.drone.WrightHomes.nearby(player).units());
-                for (var placed : com.wrights.drone.WrightLedger.get(player.server).listed(player.getUUID())) {
+                for (var placed : com.wrights.drone.WrightLedger.get(player.level().getServer()).listed(player.getUUID())) {
                     if (level.isLoaded(placed.pos()) && level.getBlockEntity(placed.pos()) instanceof WrightportBlockEntity other) {
                         all.addAll(other.swarm().units());
                     }
@@ -168,7 +170,7 @@ final class DevShotStepsPorts {
             var at = pos.offset(-3, 1, 0);
             level.setBlockAndUpdate(at, stone);
             var block = new com.wrights.schematic.Schematic(java.util.UUID.randomUUID(), "Mine - Quarry", 1, 1, 1, java.util.List.of(new com.wrights.schematic.Schematic.Entry((short) 0, (short) 0, (short) 0, stone, false)),
-                    at, at, level.dimension().location().toString(), 0, 0, 0, true);
+                    at, at, Ids.of(level.dimension()).toString(), 0, 0, 0, true);
             com.wrights.WrightsMod.LOGGER.info("QA: a quarry waits: {}", com.wrights.job.JobManager.startMine(player, block, at, true, com.wrights.dig.DigMode.VOID, "Mine - Quarry", 0, true));
         }, plain.open(), plain.after()));
     }
@@ -179,7 +181,7 @@ final class DevShotStepsPorts {
         Step plain = steps.get(name);
         steps.put(name, new Step((player, pos) -> {
             plain.setup().accept(player, pos);
-            var level = player.serverLevel();
+            var level = Players.level(player);
             var chest = pos.offset(3, 0, 0);
             level.setBlockAndUpdate(chest, (there ? net.minecraft.world.level.block.Blocks.CHEST : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState());
             if (level.getBlockEntity(pos) instanceof WrightportBlockEntity port) {
@@ -196,7 +198,7 @@ final class DevShotStepsPorts {
         steps.put(name, new Step((player, pos) -> {
             plain.setup().accept(player, pos);
             wrights(player.getInventory(), 9);
-            if (player.serverLevel().getBlockEntity(pos.offset(3, 0, 0)) instanceof net.minecraft.world.Container chest) {
+            if (Players.level(player).getBlockEntity(pos.offset(3, 0, 0)) instanceof net.minecraft.world.Container chest) {
                 wrights(chest, 0);
                 chest.setItem(8, com.wrights.item.WrightItem.stack(new Loadout(5, 5, 5, 5), "", 2));
             }
@@ -265,10 +267,10 @@ final class DevShotStepsPorts {
             }
             var rules = com.wrights.tidy.TidyRules.first(bag.items).with(20, com.wrights.tidy.TidyRules.Place.keep(new ItemStack(Items.BREAD), 16))
                     .with(9, com.wrights.tidy.TidyRules.Place.keep(new ItemStack(Items.TORCH), 32));
-            com.wrights.tidy.TidyBook.get(player.server).put(player.getUUID(), rules);
+            com.wrights.tidy.TidyBook.get(player.level().getServer()).put(player.getUUID(), rules);
             var chest = pos.offset(3, 0, 0);
-            player.serverLevel().setBlockAndUpdate(chest, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
-            if (kind == 2 && player.serverLevel().getBlockEntity(chest) instanceof net.minecraft.world.Container full) {
+            Players.level(player).setBlockAndUpdate(chest, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
+            if (kind == 2 && Players.level(player).getBlockEntity(chest) instanceof net.minecraft.world.Container full) {
                 for (int i = 0; i < full.getContainerSize(); i++) {
                     full.setItem(i, new ItemStack(Items.GRAVEL, 64));
                 }
@@ -278,7 +280,7 @@ final class DevShotStepsPorts {
             }
             var at = kind == 1 || kind == 3 ? null : net.minecraft.core.GlobalPos.of(player.level().dimension(), chest);
             com.wrights.blueprint.BlueprintSessions.get(player).setSupply(at == null ? null : chest, at == null ? null : at.dimension());
-            com.wrights.schematic.SchematicLibrary.get(player.server).setSupply(player.getUUID(), at);
+            com.wrights.schematic.SchematicLibrary.get(player.level().getServer()).setSupply(player.getUUID(), at);
             com.wrights.logistics.StorageNets.playerChestBound(player, at);
         }, plain.open(), () -> {
             // The hint on how to walk would lie over the page.
@@ -294,7 +296,7 @@ final class DevShotStepsPorts {
 
     /** Two placed ports with chests for some of the things, and digital storage that does not answer. */
     private static void tidyPorts(net.minecraft.server.level.ServerPlayer player, net.minecraft.core.BlockPos pos) {
-        var level = player.serverLevel();
+        var level = Players.level(player);
         String[] names = {"Main Base", "The Old Wrightport Behind the Hill"};
         for (int i = 0; i < names.length; i++) {
             var at = pos.offset(5, 0, 3 + i * 3);
@@ -313,7 +315,7 @@ final class DevShotStepsPorts {
                     com.wrights.logistics.ChestFilter.pick(java.util.List.of(net.minecraft.resources.ResourceLocation.withDefaultNamespace(takes[i])), java.util.List.of()));
             com.wrights.logistics.StorageNets.setName(player, level, at, i == 1 ? "Torches and all other lights" : i == 0 ? "Stone" : "", false);
         }
-        com.wrights.schematic.SchematicLibrary.get(player.server).setDigital(player.getUUID(), new com.wrights.storage.DigitalLink(com.wrights.storage.DigitalLink.Kind.AE2, net.minecraft.core.GlobalPos.of(level.dimension(), pos.offset(8, 0, 0))));
+        com.wrights.schematic.SchematicLibrary.get(player.level().getServer()).setDigital(player.getUUID(), new com.wrights.storage.DigitalLink(com.wrights.storage.DigitalLink.Kind.AE2, net.minecraft.core.GlobalPos.of(level.dimension(), pos.offset(8, 0, 0))));
     }
 
     private static Swarm many(int count) {

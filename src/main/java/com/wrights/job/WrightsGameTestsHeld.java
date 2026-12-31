@@ -52,6 +52,7 @@ import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageNets.Outcome;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Nbt;
 
 /**
  * What a wright carries and no chest takes is never put on the ground: it waits at the port, in the ledger, until
@@ -435,21 +436,21 @@ public final class WrightsGameTestsHeld {
             var registries = level.registryAccess();
             CompoundTag saved = ledger.save(new CompoundTag(), registries);
             // An item of a mod that is not there now, as it would lie in the save.
-            ListTag ports = saved.getList("held", Tag.TAG_COMPOUND);
+            ListTag ports = Nbt.getList(saved, "held", Tag.TAG_COMPOUND);
             for (int i = 0; i < ports.size(); i++) {
-                if (ports.getCompound(i).toString().contains(Integer.toString(far.pos().getX()))) {
+                if (Nbt.getCompound(ports, i).toString().contains(Integer.toString(far.pos().getX()))) {
                     CompoundTag gone = new CompoundTag();
                     CompoundTag stack = new CompoundTag();
                     stack.putString("id", "gone_mod:strange_ingot");
                     stack.putInt("count", 1);
                     gone.put("stack", stack);
                     gone.putInt("count", 7);
-                    ports.getCompound(i).getList("items", Tag.TAG_COMPOUND).add(gone);
+                    Nbt.getList(Nbt.getCompound(ports, i), "items", Tag.TAG_COMPOUND).add(gone);
                 }
             }
             StorageLedger read = StorageLedger.load(saved, registries);
             helper.assertTrue(read.heldCount(far, Items.IRON_INGOT) == 150 && read.heldCount(far, Items.DIAMOND) == 3, "What waited was not read whole");
-            String again = read.save(new CompoundTag(), registries).getList("held", Tag.TAG_COMPOUND).toString();
+            String again = Nbt.getList(read.save(new CompoundTag(), registries), "held", Tag.TAG_COMPOUND).toString();
             helper.assertTrue(again.contains("gone_mod:strange_ingot") && again.contains("count:7"), "An item this version cannot read was dropped from the save: " + again);
             ledger.takeAllHeld(far);
             helper.succeed();

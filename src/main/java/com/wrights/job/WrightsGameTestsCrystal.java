@@ -33,6 +33,7 @@ import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.item.ModItems;
 import com.wrights.menu.ResearchLabMenu;
+import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchNode;
 
 /** Research Labs from when labs grew crystals: what was in them goes back to their owner, once. */
@@ -109,7 +110,7 @@ public final class WrightsGameTestsCrystal {
         helper.setBlock(AT, ModBlocks.RESEARCH_LAB.get());
         CompoundTag tag = saved(text);
         if (owner != null) {
-            tag.putUUID("Owner", owner);
+            Nbt.putUUID(tag, "Owner", owner);
         }
         ResearchLabBlockEntity lab = helper.getBlockEntity(AT);
         lab.loadWithComponents(tag, helper.getLevel().registryAccess());
@@ -261,8 +262,8 @@ public final class WrightsGameTestsCrystal {
         var lab = lab(helper, EVERYTHING, owner.getUUID());
         CompoundTag before = saved(EVERYTHING);
         CompoundTag after = save(lab);
-        helper.assertTrue(after.getCompound("Crystal").getCompound("Items").equals(before.getCompound("Crystal").getCompound("Items")),
-                "The crystal's things are saved as " + after.getCompound("Crystal"));
+        helper.assertTrue(Nbt.getCompound(Nbt.getCompound(after, "Crystal"), "Items").equals(Nbt.getCompound(Nbt.getCompound(before, "Crystal"), "Items")),
+                "The crystal's things are saved as " + Nbt.getCompound(after, "Crystal"));
         open(helper, owner);
         for (int i = 0; i < 2; i++) {
             var each = i == 0 ? lab : reloaded(helper, lab);
@@ -284,7 +285,7 @@ public final class WrightsGameTestsCrystal {
         var items = new net.neoforged.neoforge.items.ItemStackHandler(1);
         items.setStackInSlot(0, new ItemStack(ModItems.sample(age), count));
         tag.put("Samples", items.serializeNBT(helper.getLevel().registryAccess()));
-        tag.putUUID("Owner", owner);
+        Nbt.putUUID(tag, "Owner", owner);
         tag.putString("Target", target);
         tag.putInt("Cycle", cycle);
         var waiting = new net.minecraft.nbt.ListTag();

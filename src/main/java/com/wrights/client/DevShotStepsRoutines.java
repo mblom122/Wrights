@@ -15,6 +15,7 @@ import net.minecraft.world.item.Items;
 
 import com.wrights.client.DevShotSteps.Step;
 import com.wrights.logistics.HaulRoute.Much;
+import com.wrights.platform.Players;
 
 /** The lists of routes, harvests and ore orders with their Edit buttons, and each of them edited and saved or not. */
 final class DevShotStepsRoutines {
@@ -29,7 +30,7 @@ final class DevShotStepsRoutines {
             steps.put("edit_routes_scale" + scale, DevShotWalk.at(scale, "edit_routes_scale" + scale, EVERY, DevShotStepsLogistics::scene,
                     () -> Minecraft.getInstance().setScreen(MainMenu.at("logistics")), () -> List.of(
                             move("one route", () -> DevShots.server((player, pos) -> {
-                                var metals = (Container) player.serverLevel().getBlockEntity(DevShotStepsChests.chestAt("metals"));
+                                var metals = (Container) Players.level(player).getBlockEntity(DevShotStepsChests.chestAt("metals"));
                                 metals.setItem(8, new ItemStack(Items.RAW_IRON, 32));
                                 metals.setItem(9, new ItemStack(Items.DIRT, 16));
                                 DevShotStepsLogistics.route(player, "Dirt to the furnace", "metals", "smelter", Much.ALL, 0, false, "minecraft:dirt");

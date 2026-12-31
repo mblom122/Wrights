@@ -104,8 +104,8 @@ public final class Requirements {
         boolean digital = (crew.personal() && ShapeSupply.lists(sources, ShapeSupply.DIGITAL)) || crew.ports();
         // The tagged chests of the player's own net feed personal wrights together with the bound chest.
         ResourceKey<Level> supplyDimension = dimension != null ? dimension : player.level().dimension();
-        ItemAccess personalNet = !chestListed ? null : com.wrights.logistics.NetStock.forBuild(player.server,
-                com.wrights.logistics.StorageNets.netOfPlayer(player.server, player.getUUID()), null,
+        ItemAccess personalNet = !chestListed ? null : com.wrights.logistics.NetStock.forBuild(player.level().getServer(),
+                com.wrights.logistics.StorageNets.netOfPlayer(player.level().getServer(), player.getUUID()), null,
                 supply == null ? null : net.minecraft.core.GlobalPos.of(supplyDimension, supply));
         List<Cost> stocked = new ArrayList<>(costs.size());
         for (Cost cost : costs) {
@@ -201,7 +201,7 @@ public final class Requirements {
         long stored = 0L;
         ServerLevel level = null;
         if (dimension != null) {
-            level = player.server.getLevel(dimension);
+            level = player.level().getServer().getLevel(dimension);
         } else if (player.level() instanceof ServerLevel current) {
             level = current;
         }

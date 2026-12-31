@@ -4,6 +4,8 @@ import org.lwjgl.glfw.GLFW;
 
 import com.wrights.WrightsMod;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
@@ -258,11 +260,11 @@ public final class WrightsInput {
     static void openPersonalPort(net.minecraft.client.player.LocalPlayer player) {
         java.util.List<com.wrights.drone.WrightportPlaces.Spot> spots = com.wrights.drone.WrightportPlaces.list(player);
         if (!com.wrights.WrightsConfig.allowManage()) {
-            player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
+            Players.tell(player, Component.translatable("message.wrights.feature_off"), true);
         } else if (player.isSpectator()) {
-            player.displayClientMessage(Component.translatable("message.wrights.spectator_look"), true);
+            Players.tell(player, Component.translatable("message.wrights.spectator_look"), true);
         } else if (spots.isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.wrights.personal_port_none"), true);
+            Players.tell(player, Component.translatable("message.wrights.personal_port_none"), true);
         } else {
             net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                     new com.wrights.network.PortPayloads.OpenCarried(spots.get(0).kind(), spots.get(0).index()));
@@ -619,7 +621,7 @@ public final class WrightsInput {
         if (!com.wrights.WrightsConfig.allowMirrorMine() || !com.wrights.item.ControllerItem.isHeld(minecraft.player)) {
             return false;
         }
-        String dimension = minecraft.level.dimension().location().toString();
+        String dimension = Ids.of(minecraft.level.dimension()).toString();
         return com.wrights.WrightsClientConfig.mirrorArmed(dimension);
     }
 
@@ -661,7 +663,7 @@ public final class WrightsInput {
             if (RouteAim.active() || SelectionRenderer.isSupplyContainer(event.getLevel(), event.getPos())) {
                 WrightsClientState.finishPortChest(event.getPos());
             } else {
-                event.getEntity().displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.supply_not_container"), true);
+                Players.tell(event.getEntity(), net.minecraft.network.chat.Component.translatable("message.wrights.supply_not_container"), true);
             }
             return;
         }
@@ -743,7 +745,7 @@ public final class WrightsInput {
                 String key = kind == com.wrights.storage.DigitalLink.Kind.AE2
                         ? "message.wrights.digital_ae2_slot"
                         : "message.wrights.digital_not_target";
-                event.getEntity().displayClientMessage(net.minecraft.network.chat.Component.translatable(key), true);
+                Players.tell(event.getEntity(), net.minecraft.network.chat.Component.translatable(key), true);
             }
             return;
         }
@@ -842,7 +844,7 @@ public final class WrightsInput {
         if (ControllerAim.click(resting != null, true, controlHeld(), ControllerAim.running())
                 == ControllerAim.Click.REFUSE) {
             event.setCanceled(true);
-            event.getEntity().displayClientMessage(ControllerAim.why(event.getLevel(), resting), true);
+            Players.tell(event.getEntity(), ControllerAim.why(event.getLevel(), resting), true);
             return;
         }
         if (com.wrights.blueprint.BlueprintClientFlags.build && Minecraft.getInstance().screen == null) {
@@ -931,7 +933,7 @@ public final class WrightsInput {
         }
         WrightsHud.wakeKeyHints();
         if (!com.wrights.WrightsConfig.allowCapture()) {
-            minecraft.player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
+            Players.tell(minecraft.player, Component.translatable("message.wrights.feature_off"), true);
         } else if (!BuildModes.refuse(com.wrights.research.ResearchNode.BLUEPRINTS)) {
             // The server answers with the editor open.
             net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.BeginEdit(WrightsClientState.buildId));
@@ -1027,7 +1029,7 @@ public final class WrightsInput {
                     && SelectionRenderer.isSupplyContainer(Minecraft.getInstance().level, pos)) {
                 WrightsClientState.finishPortChest(pos);
             } else if (pos != null) {
-                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.supply_not_container"), true);
+                Players.tell(player, net.minecraft.network.chat.Component.translatable("message.wrights.supply_not_container"), true);
             }
             return;
         }
@@ -1063,7 +1065,7 @@ public final class WrightsInput {
             if (Minecraft.getInstance().level != null && SelectionRenderer.isSupplyContainer(Minecraft.getInstance().level, pos)) {
                 WrightsClientState.finishSupplyBind(pos);
             } else {
-                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.supply_not_container"), true);
+                Players.tell(player, net.minecraft.network.chat.Component.translatable("message.wrights.supply_not_container"), true);
             }
             return;
         }
@@ -1094,12 +1096,12 @@ public final class WrightsInput {
             target = clicked;
         }
         if (target == null) {
-            player.displayClientMessage(Component.translatable("message.wrights.build_anchor_look"), true);
+            Players.tell(player, Component.translatable("message.wrights.build_anchor_look"), true);
             return;
         }
         WrightsClientState.follow = false;
         WrightsClientState.anchor = target.immutable();
-        player.displayClientMessage(
+        Players.tell(player, 
                 Component.translatable("message.wrights.build_anchor_set", target.getX(), target.getY(), target.getZ()),
                 true);
     }
@@ -1113,28 +1115,28 @@ public final class WrightsInput {
         if (controlHeld()) {
             if (pos != null && face != null) {
                 WrightsClientState.setMirrorAnchor(pos, face);
-                player.displayClientMessage(Component.translatable("message.wrights.mirror_set", Component.translatable(mirrorAxisKey(face.getAxis()))), true);
+                Players.tell(player, Component.translatable("message.wrights.mirror_set", Component.translatable(mirrorAxisKey(face.getAxis()))), true);
             } else {
                 com.wrights.WrightsClientConfig.clearMirror();
-                player.displayClientMessage(Component.translatable("message.wrights.mirror_cleared"), true);
+                Players.tell(player, Component.translatable("message.wrights.mirror_cleared"), true);
             }
             return;
         }
         if (com.wrights.WrightsClientConfig.mirrorBlocks()) {
             if (!com.wrights.WrightsConfig.allowMirrorBlocks()) {
-                player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
+                Players.tell(player, Component.translatable("message.wrights.feature_off"), true);
                 return;
             }
             if (pos == null || face == null) {
-                player.displayClientMessage(Component.translatable("message.wrights.mirror_look"), true);
+                Players.tell(player, Component.translatable("message.wrights.mirror_look"), true);
                 return;
             }
             if (blockHand(player) == null) {
-                player.displayClientMessage(Component.translatable("message.wrights.mirror_need_block"), true);
+                Players.tell(player, Component.translatable("message.wrights.mirror_need_block"), true);
                 return;
             }
             Minecraft minecraft = Minecraft.getInstance();
-            String dimension = minecraft.level == null ? "" : minecraft.level.dimension().location().toString();
+            String dimension = minecraft.level == null ? "" : Ids.of(minecraft.level.dimension()).toString();
             boolean armed = com.wrights.WrightsClientConfig.mirrorArmed(dimension);
             Vec3 at = hit == null ? Vec3.atCenterOf(pos).relative(face, 0.5D) : hit.getLocation();
             net.neoforged.neoforge.network.PacketDistributor.sendToServer(new BlueprintPayloads.MirrorPlace(
@@ -1197,7 +1199,7 @@ public final class WrightsInput {
     private static void undoLastJob(net.minecraft.world.entity.player.Player player) {
         BlueprintPayloads.JobLine job = UndoHistory.from(WrightsClientState.jobs).next();
         if (job == null) {
-            player.displayClientMessage(Component.translatable("message.wrights.no_undo_job"), true);
+            Players.tell(player, Component.translatable("message.wrights.no_undo_job"), true);
             return;
         }
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(
@@ -1345,7 +1347,7 @@ public final class WrightsInput {
 
     private static void useShapeClick(net.minecraft.world.entity.player.Player player, BlockPos pos, Direction face) {
         if (!com.wrights.WrightsConfig.allowShape()) {
-            player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
+            Players.tell(player, Component.translatable("message.wrights.feature_off"), true);
             return;
         }
         // Ctrl+Shift = Shape options page (same chord as Exchange / Mirror).
@@ -1365,12 +1367,12 @@ public final class WrightsInput {
             if (lockFirst && !WrightsClientState.shapeLookSnapActive()) {
                 BlockHitResult aim = WrightsClientState.shapeLookHit();
                 if (aim == null) {
-                    player.displayClientMessage(Component.translatable("message.wrights.shape_look"), true);
+                    Players.tell(player, Component.translatable("message.wrights.shape_look"), true);
                     return;
                 }
                 WrightsClientState.lockShapeLookSnap(aim.getBlockPos(), aim.getDirection());
                 BlockPos pin = WrightsClientState.shapeLookSnapPos;
-                player.displayClientMessage(
+                Players.tell(player, 
                         Component.translatable("message.wrights.shape_look_locked", pin.getX(), pin.getY(), pin.getZ()),
                         true);
                 return;
@@ -1380,7 +1382,7 @@ public final class WrightsInput {
             } else {
                 BlockHitResult aim = WrightsClientState.shapeLookHit();
                 if (aim == null) {
-                    player.displayClientMessage(Component.translatable("message.wrights.shape_look"), true);
+                    Players.tell(player, Component.translatable("message.wrights.shape_look"), true);
                     return;
                 }
                 WrightsClientState.tryShape(false, aim.getBlockPos(), aim.getDirection());
@@ -1395,13 +1397,13 @@ public final class WrightsInput {
         com.wrights.WrightsClientConfig.clearShapeAnchor();
         com.wrights.WrightsClientConfig.setShapeUseAnchor(false);
         WrightsClientState.clearShapeLookSnap();
-        player.displayClientMessage(Component.translatable("message.wrights.shape_look_mode"), true);
+        Players.tell(player, Component.translatable("message.wrights.shape_look_mode"), true);
     }
 
     /** Ctrl+right-click: pin the shared shape/exchange world anchor and prefer On-anchor place. */
     private static void setShapeWorldAnchor(net.minecraft.world.entity.player.Player player, BlockPos clicked) {
         if (!com.wrights.WrightsConfig.allowShapeAnchor()) {
-            player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
+            Players.tell(player, Component.translatable("message.wrights.feature_off"), true);
             return;
         }
         BlockHitResult aim = WrightsClientState.lookHit();
@@ -1415,7 +1417,7 @@ public final class WrightsInput {
             WrightsClientState.setShapeAnchor(at);
             com.wrights.WrightsClientConfig.setShapeUseAnchor(true);
             WrightsClientState.clearShapeLookSnap();
-            player.displayClientMessage(
+            Players.tell(player, 
                     Component.translatable("message.wrights.shape_set", at.getX(), at.getY(), at.getZ()),
                     true);
             return;
@@ -1429,7 +1431,7 @@ public final class WrightsInput {
      */
     private static void usePlaceClick(net.minecraft.world.entity.player.Player player, BlockPos pos, Direction face) {
         if (!com.wrights.WrightsConfig.allowPlaceTool()) {
-            player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
+            Players.tell(player, Component.translatable("message.wrights.feature_off"), true);
             return;
         }
         if (menuChord(player)) {
@@ -1442,7 +1444,7 @@ public final class WrightsInput {
     /** Same look/anchor flow as Shape. Middle-click picks Replace with. Ctrl+Shift opens Exchange options. */
     private static void useExchangeClick(net.minecraft.world.entity.player.Player player, BlockPos pos, Direction face) {
         if (!com.wrights.WrightsConfig.allowExchange()) {
-            player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
+            Players.tell(player, Component.translatable("message.wrights.feature_off"), true);
             return;
         }
         if (menuChord(player)) {
@@ -1462,7 +1464,7 @@ public final class WrightsInput {
             } else {
                 BlockHitResult aim = WrightsClientState.shapeLookHit();
                 if (aim == null) {
-                    player.displayClientMessage(Component.translatable("message.wrights.shape_look"), true);
+                    Players.tell(player, Component.translatable("message.wrights.shape_look"), true);
                     return;
                 }
                 WrightsClientState.tryExchange(false, aim.getBlockPos(), aim.getDirection());
@@ -1477,20 +1479,20 @@ public final class WrightsInput {
         Minecraft minecraft = Minecraft.getInstance();
         BlockHitResult aim = WrightsClientState.lookHit();
         if (aim == null || minecraft.level == null) {
-            player.displayClientMessage(Component.translatable(
+            Players.tell(player, Component.translatable(
                     exchange ? "message.wrights.exchange_to_look" : "message.wrights.shape_material_look"), true);
             return;
         }
         BlockPos at = aim.getBlockPos();
         net.minecraft.world.level.block.state.BlockState state = minecraft.level.getBlockState(at);
         if (!com.wrights.util.BlockFilters.canShapeMaterial(state)) {
-            player.displayClientMessage(Component.translatable(
+            Players.tell(player, Component.translatable(
                     exchange ? "message.wrights.exchange_to_blocked" : "message.wrights.shape_material_blocked"), true);
             return;
         }
         net.minecraft.world.item.Item item = state.getBlock().asItem();
         if (!(item instanceof BlockItem)) {
-            player.displayClientMessage(Component.translatable(
+            Players.tell(player, Component.translatable(
                     exchange ? "message.wrights.exchange_to_blocked" : "message.wrights.shape_material_blocked"), true);
             return;
         }
@@ -1499,7 +1501,7 @@ public final class WrightsInput {
         if (exchange) {
             com.wrights.WrightsClientConfig.setExchangeFrom(java.util.List.of());
         }
-        player.displayClientMessage(
+        Players.tell(player, 
                 Component.translatable(
                         exchange ? "message.wrights.exchange_to_set" : "message.wrights.shape_material_set",
                         state.getBlock().getName()),

@@ -29,6 +29,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.item.ModItems;
 import com.wrights.job.HarvestJobs;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 
 /** The pictures of Harvest crystals: its page, its quick settings, its area, wrights at work and the job that waits. */
@@ -54,7 +55,7 @@ final class DevShotStepsHarvest {
             DevShots.server((player, pos) -> start(player));
         }, () -> DevShots.burst(16, 10, shot -> DevShots.server((player, pos) -> note(player, shot)))));
         // One crystal more has grown: one wright comes for it.
-        steps.put("harvest_next", new Step((player, pos) -> player.serverLevel().setBlockAndUpdate(wall.offset(0, 2, 1),
+        steps.put("harvest_next", new Step((player, pos) -> Players.level(player).setBlockAndUpdate(wall.offset(0, 2, 1),
                 Blocks.AMETHYST_CLUSTER.defaultBlockState().setValue(AmethystClusterBlock.FACING, Direction.SOUTH)), nothing,
                 () -> DevShots.burst(16, 5, shot -> DevShots.server((player, pos) -> note(player, shot)))));
         steps.put("harvest_waits", new Step((player, pos) -> {
@@ -112,10 +113,10 @@ final class DevShotStepsHarvest {
 
     /** One that watches, one that is paused, one from corner to corner with a name, and one that waits because nobody has the module. */
     static void several(ServerPlayer player, BlockPos pos) {
-        var library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
+        var library = com.wrights.schematic.SchematicLibrary.get(player.level().getServer());
         java.util.List.copyOf(library.jobsFor(player.getUUID())).forEach(library::removeJob);
         build(player, pos);
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         for (BlockPos cell : BlockPos.betweenClosed(wall.offset(-3, -1, 1), wall.offset(3, 2, 1))) {
             if (level.getBlockState(cell).is(HarvestJobs.CLUSTERS)) {
                 level.setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState());
@@ -152,7 +153,7 @@ final class DevShotStepsHarvest {
         player.setGameMode(GameType.SURVIVAL);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
         DevShotSteps.research(player, true, ResearchNode.values());
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         BlockPos at = player.blockPosition();
         wall = at.offset(0, 1, -6);
         for (int x = -3; x <= 3; x++) {
@@ -187,7 +188,7 @@ final class DevShotStepsHarvest {
     }
 
     private static void note(ServerPlayer player, int shot) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         int grown = 0;
         int buds = 0;
         for (BlockPos cell : BlockPos.betweenClosed(wall.offset(-3, -1, 1), wall.offset(3, 2, 1))) {

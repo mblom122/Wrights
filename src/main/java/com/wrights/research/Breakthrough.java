@@ -69,7 +69,7 @@ public final class Breakthrough {
 
     /** How far this player is, on the server. */
     public static Status check(ServerPlayer player) {
-        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        ResearchLedger ledger = ResearchLedger.get(player.level().getServer());
         return status(player, ledger.age(player.getUUID()), ledger.built(player.getUUID()), ledger.flown(player.getUUID()),
                 ledger.mask(player.getUUID()));
     }
@@ -97,7 +97,7 @@ public final class Breakthrough {
         if (status.missing() != Missing.NONE) {
             return false;
         }
-        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        ResearchLedger ledger = ResearchLedger.get(player.level().getServer());
         if (!ledger.advance(player.getUUID())) {
             return false;
         }

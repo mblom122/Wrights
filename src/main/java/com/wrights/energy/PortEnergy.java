@@ -22,6 +22,7 @@ import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.ModDataComponents;
 import com.wrights.item.ModItems;
 import com.wrights.job.BuildJob;
+import com.wrights.platform.Nbt;
 
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
@@ -276,7 +277,7 @@ public final class PortEnergy {
         public void load(CompoundTag tag) {
             refresh();
             if (tag != null && tag.contains("Energy")) {
-                this.energy = Mth.clamp(tag.getInt("Energy"), 0, this.capacity);
+                this.energy = Mth.clamp(Nbt.getInt(tag, "Energy"), 0, this.capacity);
             } else {
                 this.energy = 0;
             }

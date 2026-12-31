@@ -37,6 +37,8 @@ import com.wrights.client.WrightsClientState.CaptureStyle;
 import com.wrights.dig.DigMode;
 import com.wrights.energy.PortEnergy;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.util.ExchangeFamilies;
 
 /** The tools of the Build and Dig pages, with every setting they have. */
@@ -137,7 +139,7 @@ final class ToolViews {
     }
 
     private static String dimension() {
-        return game() == null || game().level == null ? "" : game().level.dimension().location().toString();
+        return game() == null || game().level == null ? "" : Ids.of(game().level.dimension()).toString();
     }
 
     @Nullable
@@ -312,7 +314,7 @@ final class ToolViews {
             BlockPos at = player.blockPosition();
             WrightsClientState.setShapeAnchor(at);
             WrightsClientConfig.setShapeUseAnchor(true);
-            player.displayClientMessage(Component.translatable("message.wrights.shape_under_me", at.getX(), at.getY(), at.getZ()), true);
+            Players.tell(player, Component.translatable("message.wrights.shape_under_me", at.getX(), at.getY(), at.getZ()), true);
         }
     }
 
@@ -819,7 +821,7 @@ final class ToolViews {
                         WrightsClientState.enterMine();
                         MineTool.bindAim = true;
                         close();
-                        player().displayClientMessage(Component.translatable("hud.wrights.mine_bind_aim"), true);
+                        Players.tell(player(), Component.translatable("hud.wrights.mine_bind_aim"), true);
                     }),
                     new Press("unbind", "menu.wrights.mine_clear_chest", "menu.wrights.mine_drops_hint",
                             WrightsClientState.supplyBound ? null : Component.translatable("menu.wrights.tool_no_chest"), WrightsClientState::clearSupplyBind)));

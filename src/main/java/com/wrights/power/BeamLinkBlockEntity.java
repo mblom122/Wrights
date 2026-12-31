@@ -33,6 +33,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import com.wrights.block.ModBlockEntities;
 import com.wrights.energy.PortEnergy;
+import com.wrights.platform.Nbt;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
@@ -227,7 +228,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
 
     /** Its owner's research, looked up now. */
     public int lookUpTier() {
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             int before = tier;
             tier = researched();
             sinceLook = 0;
@@ -246,7 +247,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
 
     /** The first look, for the network that is being found: what its beams carry must be known by then. */
     void settleTier() {
-        if (tier == 0 && level != null && !level.isClientSide) {
+        if (tier == 0 && level != null && !level.isClientSide()) {
             tier = researched();
             // Not all look again in the same tick.
             sinceLook = Math.floorMod(worldPosition.hashCode(), LOOK_EVERY);
@@ -396,7 +397,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
 
     /** Tells the clients what its beams look like now. */
     private void show() {
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
@@ -689,7 +690,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         if (owner != null) {
-            tag.putUUID(OWNER, owner);
+            Nbt.putUUID(tag, OWNER, owner);
         }
         tag.putLongArray(TARGETS, longs(targets));
         tag.putBoolean(ONE_WAY, true);
@@ -707,34 +708,34 @@ public class BeamLinkBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        owner = tag.hasUUID(OWNER) ? tag.getUUID(OWNER) : null;
+        owner = Nbt.hasUUID(tag, OWNER) ? Nbt.getUUID(tag, OWNER) : null;
         // One that is in the world already is told anew where its beams go.
         boolean again = registered;
         if (again) {
             BeamNets.remove(this);
         }
         targets.clear();
-        for (long at : tag.getLongArray(TARGETS)) {
+        for (long at : Nbt.getLongArray(tag, TARGETS)) {
             BlockPos target = BlockPos.of(at);
             if (!targets.contains(target)) {
                 targets.add(target);
             }
         }
         live.clear();
-        for (long at : tag.getLongArray(LIVE)) {
+        for (long at : Nbt.getLongArray(tag, LIVE)) {
             live.add(BlockPos.of(at));
         }
         old.clear();
-        for (long at : tag.getLongArray(tag.getBoolean(ONE_WAY) ? OLD : TARGETS)) {
+        for (long at : Nbt.getLongArray(tag, Nbt.getBoolean(tag, ONE_WAY) ? OLD : TARGETS)) {
             if (mode() == BeamMode.SEND) {
                 old.add(BlockPos.of(at));
             }
         }
         flowedAt = new long[targets.size()];
         Arrays.fill(flowedAt, NEVER);
-        carry = Math.max(0, tag.getInt(CARRY));
-        from = tag.getLongArray(FROM);
-        tier = tag.getInt(TIER);
+        carry = Math.max(0, Nbt.getInt(tag, CARRY));
+        from = Nbt.getLongArray(tag, FROM);
+        tier = Nbt.getInt(tag, TIER);
         if (again) {
             BeamNets.add(this);
         }

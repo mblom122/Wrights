@@ -35,6 +35,7 @@ import com.wrights.item.ModItems;
 import com.wrights.item.PortItems;
 import com.wrights.item.PortUpgrades;
 import com.wrights.menu.WrightportMenu;
+import com.wrights.platform.Nbt;
 import com.wrights.schematic.SchematicLibrary;
 
 public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
@@ -396,7 +397,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     /** Ports placed before the tower was two blocks tall have no top half. Add it once the space is free. */
     private void restoreTop(Level level) {
         BlockState state = getBlockState();
-        if (level.isClientSide || !state.hasProperty(WrightportBlock.HALF) || WrightportBlock.isUpper(state)) {
+        if (level.isClientSide() || !state.hasProperty(WrightportBlock.HALF) || WrightportBlock.isUpper(state)) {
             return;
         }
         BlockPos above = this.worldPosition.above();
@@ -407,7 +408,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
 
     private void refreshLamp() {
         Level level = this.level;
-        if (level == null || level.isClientSide || level.getServer() == null) {
+        if (level == null || level.isClientSide() || level.getServer() == null) {
             return;
         }
         Swarm swarm = swarm();
@@ -499,7 +500,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         tag.put("Wrights", items.createTag(registries));
         tag.putInt("Lamp", lamp);
         if (owner != null) {
-            tag.putUUID("Owner", owner);
+            Nbt.putUUID(tag, "Owner", owner);
             if (!ownerName().isBlank()) {
                 tag.putString("OwnerName", ownerName);
             }
@@ -508,7 +509,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
             tag.putString("Label", label());
         }
         if (supplyChest != null) {
-            tag.put("SupplyChest", NbtUtils.writeBlockPos(supplyChest));
+            tag.put("SupplyChest", Nbt.writeBlockPos(supplyChest));
         }
         if (storage != null) {
             tag.putString("Storage", storage.id());
@@ -541,21 +542,21 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     private void readContents(CompoundTag tag, HolderLookup.Provider registries) {
-        items.fromTag(tag.getList("Wrights", Tag.TAG_COMPOUND), registries);
-        lamp = tag.contains("Lamp") ? tag.getInt("Lamp") : WrightportLamp.RED;
-        owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
-        ownerName = owner == null ? "" : tag.getString("OwnerName");
-        label = tag.contains("Label") ? cleanLabel(tag.getString("Label")) : "";
-        supplyChest = tag.contains("SupplyChest") ? NbtUtils.readBlockPos(tag, "SupplyChest").orElse(null) : null;
-        storage = com.wrights.logistics.PortStorage.Choice.byId(tag.getString("Storage"));
-        joins = !tag.getBoolean("Alone");
+        items.fromTag(Nbt.getList(tag, "Wrights", Tag.TAG_COMPOUND), registries);
+        lamp = tag.contains("Lamp") ? Nbt.getInt(tag, "Lamp") : WrightportLamp.RED;
+        owner = Nbt.hasUUID(tag, "Owner") ? Nbt.getUUID(tag, "Owner") : null;
+        ownerName = owner == null ? "" : Nbt.getString(tag, "OwnerName");
+        label = tag.contains("Label") ? cleanLabel(Nbt.getString(tag, "Label")) : "";
+        supplyChest = tag.contains("SupplyChest") ? Nbt.readBlockPos(tag, "SupplyChest").orElse(null) : null;
+        storage = com.wrights.logistics.PortStorage.Choice.byId(Nbt.getString(tag, "Storage"));
+        joins = !Nbt.getBoolean(tag, "Alone");
         net.minecraft.core.NonNullList<ItemStack> held = net.minecraft.core.NonNullList.withSize(modules.getContainerSize(), ItemStack.EMPTY);
-        if (tag.contains("Modules", Tag.TAG_COMPOUND)) {
-            net.minecraft.world.ContainerHelper.loadAllItems(tag.getCompound("Modules"), held, registries);
+        if (Nbt.contains(tag, "Modules", Tag.TAG_COMPOUND)) {
+            net.minecraft.world.ContainerHelper.loadAllItems(Nbt.getCompound(tag, "Modules"), held, registries);
         }
-        if (tag.getInt("PortLayout") < UPGRADE_LAYOUT) {
+        if (Nbt.getInt(tag, "PortLayout") < UPGRADE_LAYOUT) {
             // Saved when ports had tiers (none written: from before tiers, so the top one). The tier becomes upgrades.
-            int tier = tag.contains("Tier") ? tag.getInt("Tier") : 3;
+            int tier = tag.contains("Tier") ? Nbt.getInt(tag, "Tier") : 3;
             for (PortUpgrades.Kind kind : PortUpgrades.Kind.values()) {
                 int add = PortUpgrades.fromTier(tier, kind, false);
                 if (add > 0) {
@@ -570,8 +571,8 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         energyUpgrades = PortUpgrades.count(held, PortUpgrades.Kind.ENERGY);
         bayUpgrades = PortUpgrades.count(held, PortUpgrades.Kind.BAYS);
         energy.setUpgrades(energyUpgrades);
-        burnLeft = Math.max(0, tag.getInt("BurnLeft"));
-        burnTotal = Math.max(burnLeft, tag.getInt("BurnTotal"));
+        burnLeft = Math.max(0, Nbt.getInt(tag, "BurnLeft"));
+        burnTotal = Math.max(burnLeft, Nbt.getInt(tag, "BurnTotal"));
         energy.load(tag);
     }
 

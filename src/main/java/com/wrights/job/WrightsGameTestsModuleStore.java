@@ -78,7 +78,7 @@ public final class WrightsGameTestsModuleStore {
             ItemStack stack = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
             Swarm.write(stack, swarm);
             player.getInventory().setItem(8, stack);
-            SchematicLibrary.get(player.server).setSupply(player.getUUID(), GlobalPos.of(helper.getLevel().dimension(), at));
+            SchematicLibrary.get(player.level().getServer()).setSupply(player.getUUID(), GlobalPos.of(helper.getLevel().dimension(), at));
             var spot = WrightportPlaces.list(player).getFirst();
             return new Scene(Hangar.personal(player.getUUID(), spot.kind(), spot.index()), null, player, chest);
         }

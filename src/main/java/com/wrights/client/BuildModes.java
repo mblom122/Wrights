@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import com.wrights.WrightsConfig;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
@@ -48,7 +49,7 @@ final class BuildModes {
         }
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null) {
-            minecraft.player.displayClientMessage(needs(node), true);
+            Players.tell(minecraft.player, needs(node), true);
         }
         return true;
     }

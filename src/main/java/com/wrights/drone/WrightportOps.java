@@ -8,6 +8,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.WrightportMenu;
+import com.wrights.platform.Players;
 import com.wrights.util.Messages;
 
 public final class WrightportOps {
@@ -113,7 +114,7 @@ public final class WrightportOps {
             port.assignOwner(player.getUUID(), player.getGameProfile().getName());
         }
         java.util.UUID owner = port.owner() == null ? player.getUUID() : port.owner();
-        int capRoom = WrightLedger.room(player.serverLevel().getServer(), owner);
+        int capRoom = WrightLedger.room(Players.level(player).getServer(), owner);
         if (capRoom <= 0) {
             Messages.actionBar(player, "message.wrights.wright_cap", WrightsConfig.maxWrightsOwned());
             return false;

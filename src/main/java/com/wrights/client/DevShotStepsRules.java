@@ -22,6 +22,7 @@ import com.wrights.client.DevShotSteps.Step;
 import com.wrights.client.DevShotWalk.Move;
 import com.wrights.logistics.ChestRole;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 
 /** The rules of a furnace and of chests as a player sets them, with what each thing says under the pointer, and the same blocks in Storage mode. */
@@ -54,9 +55,9 @@ final class DevShotStepsRules {
         DevShotStepsSides.scene(player, pos);
         // One without a rule, and a Dump Chest as when the player has set it down.
         BlockPos plain = DevShotStepsChests.base.offset(2, 0, 4);
-        player.serverLevel().setBlockAndUpdate(plain, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+        Players.level(player).setBlockAndUpdate(plain, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
         DevShotStepsChests.CHESTS.put("plain", plain);
-        com.wrights.logistics.StorageNets.tag(player, player.serverLevel(), at("dump chest"), ChestRole.DUMP, null);
+        com.wrights.logistics.StorageNets.tag(player, Players.level(player), at("dump chest"), ChestRole.DUMP, null);
         int slot = 9;
         for (var item : List.of(Items.COAL, Items.CHARCOAL, Items.RAW_IRON, Items.RAW_COPPER, Items.IRON_INGOT, Items.GOLD_INGOT, Items.OAK_PLANKS, Items.SAND, Items.DIAMOND_PICKAXE)) {
             player.getInventory().setItem(slot, new ItemStack(item));
@@ -265,7 +266,7 @@ final class DevShotStepsRules {
         scene(player, pos);
         BlockPos base = DevShotStepsChests.base;
         for (BlockPos at : BlockPos.betweenClosed(base.offset(-5, -1, -14), base.offset(5, 6, -3))) {
-            player.serverLevel().setBlockAndUpdate(at, (at.getY() < base.getY() ? net.minecraft.world.level.block.Blocks.SMOOTH_STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState());
+            Players.level(player).setBlockAndUpdate(at, (at.getY() < base.getY() ? net.minecraft.world.level.block.Blocks.SMOOTH_STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState());
         }
     }
 

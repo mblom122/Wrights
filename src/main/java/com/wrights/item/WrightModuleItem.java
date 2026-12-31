@@ -96,7 +96,7 @@ public class WrightModuleItem extends Item {
                 ModuleHand.fit(server, hand);
             }
         }
-        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
+        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
     }
 
     @Override

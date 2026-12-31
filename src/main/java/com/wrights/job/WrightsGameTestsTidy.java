@@ -36,6 +36,8 @@ import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.StorageNets;
 import com.wrights.network.TidyPayloads;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
@@ -109,7 +111,7 @@ public final class WrightsGameTestsTidy {
     private static void bind(GameTestHelper helper, ServerPlayer player, BlockPos relative) {
         GlobalPos at = GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(relative));
         BlueprintSessions.get(player).setSupply(at.pos(), at.dimension());
-        SchematicLibrary.get(player.server).setSupply(player.getUUID(), at);
+        SchematicLibrary.get(player.level().getServer()).setSupply(player.getUUID(), at);
         StorageNets.playerChestBound(player, at);
     }
 
@@ -272,7 +274,7 @@ public final class WrightsGameTestsTidy {
             List<Runnable> steps = new java.util.ArrayList<>();
             steps.add(() -> {
                 for (ItemStack stack : stock()) {
-                    same(helper, "put in", DigitalNetworks.insert(player, player.serverLevel(), link, stack), stack.getCount());
+                    same(helper, "put in", DigitalNetworks.insert(player, Players.level(player), link, stack), stack.getCount());
                 }
                 long walks = DigitalNetworks.walks(link);
                 player.getInventory().setItem(10, new ItemStack(Items.COAL, 3));
@@ -281,7 +283,7 @@ public final class WrightsGameTestsTidy {
             });
             steps.add(() -> {
                 same(helper, "coal in the storage", WrightsGameTestsDigital.held(helper, link, Items.COAL), 42);
-                same(helper, "taken out", DigitalNetworks.extractExact(player, player.serverLevel(), link, new ItemStack(Items.COAL), 2), 2);
+                same(helper, "taken out", DigitalNetworks.extractExact(player, Players.level(player), link, new ItemStack(Items.COAL), 2), 2);
                 player.getInventory().setItem(9, ItemStack.EMPTY);
             });
             steps.addAll(tidied(helper, player, item -> WrightsGameTestsDigital.held(helper, link, item)));
@@ -296,9 +298,9 @@ public final class WrightsGameTestsTidy {
             long[] full = new long[1];
             return List.of(() -> {
                 // More than the small storage holds, then four out again.
-                full[0] = DigitalNetworks.insert(player, player.serverLevel(), link, new ItemStack(Items.DIRT, 100_000));
+                full[0] = DigitalNetworks.insert(player, Players.level(player), link, new ItemStack(Items.DIRT, 100_000));
                 helper.assertTrue(full[0] > 100 && full[0] < 100_000, "The storage is not full: " + full[0]);
-                same(helper, "taken out", DigitalNetworks.extractExact(player, player.serverLevel(), link, new ItemStack(Items.DIRT), 4), 4);
+                same(helper, "taken out", DigitalNetworks.extractExact(player, Players.level(player), link, new ItemStack(Items.DIRT), 4), 4);
                 player.getInventory().setItem(9, new ItemStack(Items.DIRT, 10));
             }, () -> {
                 same(helper, "dirt in the storage before", WrightsGameTestsDigital.held(helper, link, Items.DIRT), full[0] - 4);
@@ -308,7 +310,7 @@ public final class WrightsGameTestsTidy {
             }, () -> {
                 same(helper, "dirt in the storage", WrightsGameTestsDigital.held(helper, link, Items.DIRT), full[0]);
                 // Fetching more than there is gives what there is, once.
-                same(helper, "taken out", DigitalNetworks.extractExact(player, player.serverLevel(), link, new ItemStack(Items.DIRT), (int) full[0] - 5), full[0] - 5);
+                same(helper, "taken out", DigitalNetworks.extractExact(player, Players.level(player), link, new ItemStack(Items.DIRT), (int) full[0] - 5), full[0] - 5);
                 Result result = WrightsGameTestsTidyRush.run(player, free().with(9, Place.keep(new ItemStack(Items.DIRT), 64)));
                 helper.assertTrue(result.fetched() == 5 && result.trouble() == Trouble.SHORT, "Too few: " + result);
                 lies(helper, player, 9, new ItemStack(Items.DIRT, 11));
@@ -336,7 +338,7 @@ public final class WrightsGameTestsTidy {
             helper.assertTrue(dump.countItem(Items.COAL) == 9 && asked.countItem(Items.COAL) == 9 && bag.getItem(11).isEmpty() && result.trouble() == Trouble.SHORT,
                     "Coal was taken out of a dump or a request chest: " + result);
             // The highest priority comes first.
-            helper.assertTrue(StorageNets.setPriority(player, player.serverLevel(), helper.absolutePos(CHEST), 9, false).ok(), "priority");
+            helper.assertTrue(StorageNets.setPriority(player, Players.level(player), helper.absolutePos(CHEST), 9, false).ok(), "priority");
             bag.setItem(9, new ItemStack(Items.COBBLESTONE, 5));
             WrightsGameTestsTidyRush.run(player, free());
             same(helper, "cobblestone by priority", any.countItem(Items.COBBLESTONE), 5);
@@ -407,7 +409,7 @@ public final class WrightsGameTestsTidy {
             BlueprintSessions.get(player).setSupply(far.pos(), far.dimension());
             StorageNets.playerChestBound(player, null);
             stands(helper, player, Trouble.AWAY);
-            helper.assertTrue(player.serverLevel().getChunkSource().getChunkNow(far.pos().getX() >> 4, far.pos().getZ() >> 4) == null, "The chunk was loaded");
+            helper.assertTrue(Players.level(player).getChunkSource().getChunkNow(far.pos().getX() >> 4, far.pos().getZ() >> 4) == null, "The chunk was loaded");
         });
     }
 
@@ -424,7 +426,7 @@ public final class WrightsGameTestsTidy {
             guest.player().getInventory().clearContent();
             guest.player().getInventory().setItem(9, new ItemStack(Items.DIRT, 10));
             // Only this chest: tests beside this one carry with what is known of theirs.
-            com.wrights.logistics.StorageIndex.look(guest.player().getServer(), com.wrights.logistics.StorageLedger.get(guest.player().getServer()), GlobalPos.of(guest.player().level().dimension(), helper.absolutePos(CHEST)));
+            com.wrights.logistics.StorageIndex.look(guest.player().level().getServer(), com.wrights.logistics.StorageLedger.get(guest.player().level().getServer()), GlobalPos.of(guest.player().level().dimension(), helper.absolutePos(CHEST)));
             Result result = WrightsGameTestsTidyRush.run(guest.player(), free());
             helper.assertTrue(result.stored() == 4 && result.trouble() == Trouble.FULL && result.about().is(Items.DIRT), "A part of the stack: " + result);
             helper.assertTrue(has(guest.player(), Items.DIRT) == 6 && chest.countItem(Items.DIRT) == 64, "Dirt was lost or doubled");
@@ -482,7 +484,7 @@ public final class WrightsGameTestsTidy {
             bag.setItem(12, new ItemStack(Items.DIAMOND_PICKAXE));
             bag.setItem(20, new ItemStack(Items.GRAVEL, 8));
             WrightsGameTestsTidyRush.wear(player, 5, 1);
-            TidyBook book = TidyBook.get(player.server);
+            TidyBook book = TidyBook.get(player.level().getServer());
             guest.send(new TidyPayloads.Ask(true));
             guest.send(new TidyPayloads.Set(20, Place.LOCKED));
             guest.send(new TidyPayloads.Turn(TidyRules.Switch.AUTO_TIDY, true));
@@ -538,7 +540,7 @@ public final class WrightsGameTestsTidy {
             bag.setItem(12, new ItemStack(Items.COBBLESTONE, 40));
             bag.setItem(20, new ItemStack(Items.GRAVEL, 8));
             bag.setItem(21, new ItemStack(Items.TORCH, 6));
-            TidyBook.get(player.server).put(player.getUUID(), free().with(21, Place.LOCKED));
+            TidyBook.get(player.level().getServer()).put(player.getUUID(), free().with(21, Place.LOCKED));
             WrightsGameTestsTidyRush.wear(player, 5, 1);
             open(player);
             guest.send(new TidyPayloads.Set(12, Place.keep(new ItemStack(Items.TORCH), 64)));
@@ -591,7 +593,7 @@ public final class WrightsGameTestsTidy {
             // Room for it all, but none of the new item: the place is free and says so.
             chest.clearContent();
             // A chest that was full is not opened again for some seconds, unless somebody looks at it, as when the player closes it.
-            com.wrights.logistics.StorageIndex.look(player.server, com.wrights.logistics.StorageLedger.get(player.server), GlobalPos.of(player.level().dimension(), helper.absolutePos(CHEST)));
+            com.wrights.logistics.StorageIndex.look(player.level().getServer(), com.wrights.logistics.StorageLedger.get(player.level().getServer()), GlobalPos.of(player.level().dimension(), helper.absolutePos(CHEST)));
             Result empty = WrightsGameTestsTidyRush.pick(player, torches(12), 12);
             helper.assertTrue(empty.stored() == 30 && empty.stays().equals(List.of(new InventoryTidy.Stay(12, Trouble.SHORT))) && bag.getItem(12).isEmpty(), "None in the storage: " + empty);
         });
@@ -639,7 +641,7 @@ public final class WrightsGameTestsTidy {
             bind(helper, player, CHEST);
             bag.setItem(20, new ItemStack(Items.GRAVEL, 8));
             WrightsGameTestsTidyRush.wear(player, 5, 3);
-            TidyBook book = TidyBook.get(player.server);
+            TidyBook book = TidyBook.get(player.level().getServer());
             helper.assertTrue(!TidyPort.auto(player), "For a player who never opened the page");
             book.put(player.getUUID(), free());
             helper.assertTrue(!TidyPort.auto(player), "Though it is off");
@@ -696,7 +698,7 @@ public final class WrightsGameTestsTidy {
                     && read.why() == TidyWait.BUSY && read.pile() == 12 && read.ways().size() == 1 && read.ways().getFirst().slot() == 7 && read.ways().getFirst().item().getCount() == 5 && read.ways().getFirst().out(), "sent as " + read);
             // From before there were two switches: one did both.
             CompoundTag before = book.save(new CompoundTag(), registries);
-            CompoundTag mine = before.getList("players", 10).getCompound(0);
+            CompoundTag mine = Nbt.getCompound(Nbt.getList(before, "players", 10), 0);
             mine.remove("auto_tidy");
             mine.remove("auto_fill");
             TidyRules off = TidyBook.load(before, registries).of(player.getUUID());
@@ -705,9 +707,9 @@ public final class WrightsGameTestsTidy {
             helper.assertTrue(!off.autoTidy() && !off.autoFill() && on.autoTidy() && on.autoFill(), "An older world has not both switches as the one was");
             // An item that is not in the game any more, and a kind of place from a newer version, leave the place locked.
             CompoundTag saved = book.save(new CompoundTag(), registries);
-            var places = saved.getList("players", 10).getCompound(0).getList("places", 10);
-            places.getCompound(20).getCompound("item").putString("id", "gone:gone");
-            places.getCompound(21).putString("mode", "newer");
+            var places = Nbt.getList(Nbt.getCompound(Nbt.getList(saved, "players", 10), 0), "places", 10);
+            Nbt.getCompound(Nbt.getCompound(places, 20), "item").putString("id", "gone:gone");
+            Nbt.getCompound(places, 21).putString("mode", "newer");
             TidyRules old = TidyBook.load(saved, registries).of(player.getUUID());
             helper.assertTrue(old.place(20).mode() == Mode.LOCKED && old.place(21).mode() == Mode.LOCKED && old.place(22).mode() == Mode.FREE, "A place that is not known is not locked");
         });

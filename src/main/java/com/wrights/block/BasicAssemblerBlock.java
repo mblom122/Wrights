@@ -130,7 +130,7 @@ public class BasicAssemblerBlock extends BaseEntityBlock {
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         return createTickerHelper(type, ModBlockEntities.BASIC_ASSEMBLER.get(),
-                level.isClientSide ? BasicAssemblerBlockEntity::clientTick : BasicAssemblerBlockEntity::serverTick);
+                level.isClientSide() ? BasicAssemblerBlockEntity::clientTick : BasicAssemblerBlockEntity::serverTick);
     }
 
     @Override
@@ -138,7 +138,7 @@ public class BasicAssemblerBlock extends BaseEntityBlock {
         if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof BasicAssemblerBlockEntity bench) {
             server.openMenu(bench);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     @Override

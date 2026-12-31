@@ -1,5 +1,6 @@
 package com.wrights.job;
 
+import com.wrights.platform.Stacks;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,7 +53,7 @@ final class WrightsGameTestsRsNetwork {
             pattern.set(DataComponents.INSTANCE.getPatternState(), new PatternState(UUID.randomUUID(), PatternType.PROCESSING));
             pattern.set(DataComponents.INSTANCE.getProcessingPatternState(), new ProcessingPatternState(
                     in.stream().map(each -> Optional.of(new ProcessingPatternState.ProcessingIngredient(amount(each), List.of()))).toList(), List.of(Optional.of(amount(out)))));
-            patterns.put("i" + patterns.size(), pattern.save(level.registryAccess()));
+            patterns.put("i" + patterns.size(), Stacks.save(pattern, level.registryAccess()));
         });
         tag.put("patterns", patterns);
         level.removeBlockEntity(pos.above());

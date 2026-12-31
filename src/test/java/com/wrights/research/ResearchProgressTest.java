@@ -1,5 +1,6 @@
 package com.wrights.research;
 
+import com.wrights.platform.Nbt;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -422,7 +423,7 @@ class ResearchProgressTest {
 
     private static net.minecraft.nbt.CompoundTag oldWorld(java.util.UUID player, String... done) {
         var entry = new net.minecraft.nbt.CompoundTag();
-        entry.putUUID("id", player);
+        Nbt.putUUID(entry, "id", player);
         var list = new net.minecraft.nbt.ListTag();
         for (String id : done) {
             list.add(net.minecraft.nbt.StringTag.valueOf(id));
@@ -457,7 +458,7 @@ class ResearchProgressTest {
         for (int age = 1; age <= 5; age++) {
             // Seven of the Vector age's projects were enough before Chest Space I; eight are asked for now.
             var tag = oldWorld(player, "chassis_vector", "rotor_vector", "fabricator_vector", "core_vector", "energy_upgrade_2", "bay_upgrade_2", "assembler_fast_2");
-            tag.getList("players", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0).putInt("age", age);
+            Nbt.getCompound(Nbt.getList(tag, "players", net.minecraft.nbt.Tag.TAG_COMPOUND), 0).putInt("age", age);
             ResearchLedger ledger = ResearchLedger.load(tag, null);
             assertEquals(age, ledger.age(player), "age " + age);
             assertEquals(age, ResearchLedger.load(ledger.save(new net.minecraft.nbt.CompoundTag(), null), null).age(player), "age " + age + " after saving");
@@ -473,7 +474,7 @@ class ResearchProgressTest {
         assertFalse(ResearchLedger.load(oldWorld(player), null).has(player, ResearchNode.RESEARCH_LAB), "Nothing was finished");
         for (int age = 1; age <= 5; age++) {
             var tag = oldWorld(player, "mining");
-            tag.getList("players", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0).putInt("age", age);
+            Nbt.getCompound(Nbt.getList(tag, "players", net.minecraft.nbt.Tag.TAG_COMPOUND), 0).putInt("age", age);
             ResearchLedger ledger = ResearchLedger.load(tag, null);
             assertEquals(age >= 3, ledger.has(player, ResearchNode.RESEARCH_LAB), "age " + age);
             assertEquals(age, ledger.age(player));

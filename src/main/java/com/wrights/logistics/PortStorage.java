@@ -19,6 +19,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightLedger;
+import com.wrights.platform.Players;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
@@ -163,8 +164,8 @@ public final class PortStorage {
 
     /** What that player sees on a placed port. The digital storage is the owner's, also when somebody else looks. */
     public static Look look(ServerPlayer player, BlockPos port) {
-        PortStorage storage = of(player.serverLevel(), port);
-        DigitalLink link = DigitalStore.link(player.server, storage.owner == null ? player.getUUID() : storage.owner);
+        PortStorage storage = of(Players.level(player), port);
+        DigitalLink link = DigitalStore.link(player.level().getServer(), storage.owner == null ? player.getUUID() : storage.owner);
         PortStorage network = new PortStorage(storage.level, port, storage.here, storage.owner, Choice.NETWORK, storage.chest);
         return new Look(storage.choice, List.of(storage.chestProblem(), network.missing(DigitalLink.NONE), storage.digitalProblem(link)),
                 storage.missing(storage.digital() ? link : DigitalLink.NONE));

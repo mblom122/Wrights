@@ -17,6 +17,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import com.wrights.WrightsMod;
 import com.wrights.client.DevShotSteps.Step;
 import com.wrights.item.ModItems;
+import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalNetworks;
 
@@ -107,13 +108,13 @@ final class DevShotStepsStorage {
 
     /** The scene of the Storage page with items in the digital storage too, more kinds than one page shows. */
     static void scene(ServerPlayer player, BlockPos pos) {
-        var level = player.serverLevel();
+        var level = Players.level(player);
         // The walk before this one left its chests and its switch.
-        var ledger = com.wrights.logistics.StorageLedger.get(player.getServer());
+        var ledger = com.wrights.logistics.StorageLedger.get(player.level().getServer());
         List.copyOf(ledger.ownedBy(player.getUUID())).forEach(old -> ledger.remove(old.pos()));
         ledger.setDigital(player.getUUID(), old -> com.wrights.logistics.DigitalMember.OFF);
         DevShotStepsChests.digitalScene(player, pos);
-        var link = SchematicLibrary.get(player.getServer()).digital(player.getUUID());
+        var link = SchematicLibrary.get(player.level().getServer()).digital(player.getUUID());
         com.wrights.blueprint.BlueprintSessions.get(player).setDigitalLink(link);
         Map.of("dump", "Front door", "metals", "Metals", "stone", "Stone", "supply", "Glass", "request", "Workbench").forEach((chest, name) -> com.wrights.logistics.StorageBoards.rename(player,
                 new com.wrights.network.StoragePayloads.PageRename(GlobalPos.of(level.dimension(), DevShotStepsChests.chestAt(chest)), name)));
@@ -127,8 +128,8 @@ final class DevShotStepsStorage {
 
     /** Fills the network, once it has had a moment to join up. Asked twice, since the first time can be too early. */
     private static void fill(ServerPlayer player) {
-        var level = player.serverLevel();
-        var link = SchematicLibrary.get(player.getServer()).digital(player.getUUID());
+        var level = Players.level(player);
+        var link = SchematicLibrary.get(player.level().getServer()).digital(player.getUUID());
         if (!DigitalNetworks.all(level, link).isEmpty()) {
             return;
         }

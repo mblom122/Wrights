@@ -76,7 +76,7 @@ public final class WrightsGameTestsCopyPaste {
         }
 
         SchematicLibrary library() {
-            return SchematicLibrary.get(player.getServer());
+            return SchematicLibrary.get(player.level().getServer());
         }
 
         void pick(BlockPos pos, int action) {
@@ -142,7 +142,7 @@ public final class WrightsGameTestsCopyPaste {
             for (Schematic made : blueprints()) {
                 library().removeSchematic(made.id());
             }
-            player.getServer().getPlayerList().remove(player);
+            player.level().getServer().getPlayerList().remove(player);
         }
 
         void done() {

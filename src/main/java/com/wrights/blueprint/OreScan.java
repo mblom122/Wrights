@@ -34,6 +34,8 @@ import com.wrights.item.FreeWork;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.ore.OreKinds;
 import com.wrights.ore.OreSight;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.sound.ModSounds;
@@ -129,7 +131,7 @@ public final class OreScan {
                 || look(player) == null && Research.refuse(player, ResearchNode.ORE_PING)) {
             return null;
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         long now = level.getGameTime();
         Long last = LAST_SCAN.get(player.getUUID());
         if (last != null && now >= last && now - last < COOLDOWN_TICKS) {
@@ -174,7 +176,7 @@ public final class OreScan {
         } else {
             MARKS.put(player.getUUID(), new Marks(level.dimension(), cells, now + ticks));
         }
-        var marks = new BlueprintPayloads.OreMarks(level.dimension().location().toString(), origin, ticks, packed, List.copyOf(kinds), which);
+        var marks = new BlueprintPayloads.OreMarks(Ids.of(level.dimension()).toString(), origin, ticks, packed, List.copyOf(kinds), which);
         PacketDistributor.sendToPlayer(player, marks);
         level.playSound(null, origin, ModSounds.BLUEPRINT_ORE_SCAN.get(), SoundSource.PLAYERS, 0.7F, 1.0F);
         if (cells.isEmpty()) {

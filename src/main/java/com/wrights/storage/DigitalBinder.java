@@ -37,7 +37,7 @@ public final class DigitalBinder {
             }
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
         if (!clear && WrightsConfig.refuse(player, WrightsConfig.allowLink())) {
             return;
@@ -134,10 +134,10 @@ public final class DigitalBinder {
      * and the access point may have been opened through the network rather than by standing beside it.
      */
     public static void bindLinked(ServerPlayer player, GlobalPos pos) {
-        if (player == null || pos == null || player.getServer() == null) {
+        if (player == null || pos == null || player.level().getServer() == null) {
             return;
         }
-        ServerLevel level = player.getServer().getLevel(pos.dimension());
+        ServerLevel level = player.level().getServer().getLevel(pos.dimension());
         if (level == null) {
             return;
         }
@@ -148,7 +148,7 @@ public final class DigitalBinder {
         }
         DigitalLink link = new DigitalLink(kind, GlobalPos.of(pos.dimension(), pos.pos().immutable()));
         BlueprintSessions.get(player).setDigitalLink(link);
-        SchematicLibrary.get(player.getServer()).setDigital(player.getUUID(), link);
+        SchematicLibrary.get(player.level().getServer()).setDigital(player.getUUID(), link);
         BlueprintNetwork.syncDigital(player);
         tellBound(player, level, link);
     }

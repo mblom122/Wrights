@@ -45,6 +45,7 @@ import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Nbt;
 
 /**
  * A chest's label and rules are not lost: through the file the storage list is kept in, through being carried by a
@@ -125,7 +126,7 @@ public final class WrightsGameTestsLabelsKept {
             helper.assertTrue(file.isFile() && file.length() > 0, "No file was written at " + file);
             // As the game reads it when the world is opened: from the bytes on disk, nothing kept in memory.
             CompoundTag read = NbtIo.readCompressed(file.toPath(), NbtAccounter.unlimitedHeap());
-            StorageLedger back = StorageLedger.load(read.getCompound("data"), level.registryAccess());
+            StorageLedger back = StorageLedger.load(Nbt.getCompound(read, "data"), level.registryAccess());
             for (ChestTag tag : List.of(full, pair, plain, old)) {
                 helper.assertTrue(tag.equals(back.tag(tag.pos())), "From the file came " + back.tag(tag.pos()) + " and not " + tag);
             }
@@ -137,7 +138,7 @@ public final class WrightsGameTestsLabelsKept {
             written.setDirty();
             written.save(file, level.registryAccess());
             written();
-            StorageLedger again = StorageLedger.load(NbtIo.readCompressed(file.toPath(), NbtAccounter.unlimitedHeap()).getCompound("data"), level.registryAccess());
+            StorageLedger again = StorageLedger.load(Nbt.getCompound(NbtIo.readCompressed(file.toPath(), NbtAccounter.unlimitedHeap()), "data"), level.registryAccess());
             helper.assertTrue(List.copyOf(again.all()).equals(List.copyOf(back.all())), "A second save and read gave another list");
         } finally {
             Files.deleteIfExists(file.toPath());

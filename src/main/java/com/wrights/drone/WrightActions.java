@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.drone.CraftDeliveries.Hangar;
 import com.wrights.menu.WrightportMenu;
+import com.wrights.platform.Ids;
 import com.wrights.util.Messages;
 
 /**
@@ -170,6 +171,6 @@ public final class WrightActions {
     }
 
     private static String dimension(Hangar home) {
-        return home.dimension().location().toString();
+        return Ids.of(home.dimension()).toString();
     }
 }

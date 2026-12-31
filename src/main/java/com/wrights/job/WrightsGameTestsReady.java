@@ -140,7 +140,7 @@ public final class WrightsGameTestsReady {
     public static void aFusionCoreIsNeverWithoutPower(GameTestHelper helper) {
         online(helper, player -> {
             stand(helper, player);
-            com.wrights.research.ResearchLedger.get(player.server).finish(player.getUUID(), com.wrights.research.ResearchNode.FUSION_CORE);
+            com.wrights.research.ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), com.wrights.research.ResearchNode.FUSION_CORE);
             ItemStack worn = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
             Swarm.write(worn, Swarm.EMPTY.addUnit(Loadout.SCOUT, "A"));
             var items = com.wrights.item.PortItems.read(worn);
@@ -179,7 +179,7 @@ public final class WrightsGameTestsReady {
             stand(helper, player);
             var full = port(helper, player, 3, 100_000, Loadout.SCOUT, Loadout.SCOUT, Loadout.SCOUT, new Loadout(1, 1, 1, 1, 2));
             var empty = port(helper, player, 1, 10, Loadout.SCOUT);
-            var library = com.wrights.schematic.SchematicLibrary.get(player.server);
+            var library = com.wrights.schematic.SchematicLibrary.get(player.level().getServer());
             BuildJob job = BuildJob.shape(player.getUUID(), UUID.randomUUID(), helper.getLevel().dimension(), helper.absolutePos(SITE), helper.absolutePos(SITE));
             job.setCrewUnits(List.of(full.swarm().units().getFirst().id()));
             library.addJob(job);

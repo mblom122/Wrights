@@ -1,5 +1,7 @@
 package com.wrights.logistics;
 
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -159,9 +161,9 @@ public final class HaulTrip {
 
     public CompoundTag save(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        tag.putUUID("id", id);
+        Nbt.putUUID(tag, "id", id);
         ChestTag.writePos(tag, "port", port);
-        tag.putUUID("unit", unit);
+        Nbt.putUUID(tag, "unit", unit);
         ChestTag.writePos(tag, "source", source);
         ChestTag.writePos(tag, "target", target);
         tag.putString("item", BuiltInRegistries.ITEM.getKey(item).toString());
@@ -169,14 +171,14 @@ public final class HaulTrip {
         tag.putString("phase", phase.name());
         tag.putLong("started", started);
         if (route != null) {
-            tag.putUUID("route", route);
+            Nbt.putUUID(tag, "route", route);
         }
         ListTag stacks = new ListTag();
         for (ItemStack stack : cargo) {
             if (!stack.isEmpty()) {
                 // A wright can carry more of an item than fits in one stack.
                 CompoundTag entry = new CompoundTag();
-                entry.put("stack", stack.copyWithCount(1).save(registries));
+                entry.put("stack", Stacks.save(stack.copyWithCount(1), registries));
                 entry.putInt("count", stack.getCount());
                 stacks.add(entry);
             }
@@ -197,31 +199,31 @@ public final class HaulTrip {
         GlobalPos port = ChestTag.readPos(tag, "port");
         GlobalPos source = ChestTag.readPos(tag, "source");
         GlobalPos target = ChestTag.readPos(tag, "target");
-        ResourceLocation itemId = ResourceLocation.tryParse(tag.getString("item"));
-        if (!tag.hasUUID("id") || !tag.hasUUID("unit") || port == null || source == null || target == null || itemId == null) {
+        ResourceLocation itemId = ResourceLocation.tryParse(Nbt.getString(tag, "item"));
+        if (!Nbt.hasUUID(tag, "id") || !Nbt.hasUUID(tag, "unit") || port == null || source == null || target == null || itemId == null) {
             return null;
         }
-        HaulTrip trip = new HaulTrip(tag.getUUID("id"), port, tag.getUUID("unit"), source, target,
-                BuiltInRegistries.ITEM.get(itemId), tag.getInt("count"), tag.getLong("started"), tag.hasUUID("route") ? tag.getUUID("route") : null);
+        HaulTrip trip = new HaulTrip(Nbt.getUUID(tag, "id"), port, Nbt.getUUID(tag, "unit"), source, target,
+                BuiltInRegistries.ITEM.get(itemId), Nbt.getInt(tag, "count"), Nbt.getLong(tag, "started"), Nbt.hasUUID(tag, "route") ? Nbt.getUUID(tag, "route") : null);
         try {
-            trip.phase = Phase.valueOf(tag.getString("phase"));
+            trip.phase = Phase.valueOf(Nbt.getString(tag, "phase"));
         } catch (IllegalArgumentException unknown) {
             trip.phase = Phase.TO_SOURCE;
         }
-        ListTag stacks = tag.getList("cargo", Tag.TAG_COMPOUND);
+        ListTag stacks = Nbt.getList(tag, "cargo", Tag.TAG_COMPOUND);
         for (int i = 0; i < stacks.size(); i++) {
-            CompoundTag entry = stacks.getCompound(i);
-            ItemStack stack = ItemStack.parseOptional(registries, entry.getCompound("stack"));
+            CompoundTag entry = Nbt.getCompound(stacks, i);
+            ItemStack stack = Stacks.parseOptional(registries, Nbt.getCompound(entry, "stack"));
             if (!stack.isEmpty()) {
-                trip.cargo.add(stack.copyWithCount(Math.max(1, entry.getInt("count"))));
+                trip.cargo.add(stack.copyWithCount(Math.max(1, Nbt.getInt(entry, "count"))));
             }
         }
         if (!trip.cargo.isEmpty() && trip.phase == Phase.TO_SOURCE) {
             trip.phase = Phase.TO_TARGET;
         }
-        ListTag visited = tag.getList("tried", Tag.TAG_COMPOUND);
+        ListTag visited = Nbt.getList(tag, "tried", Tag.TAG_COMPOUND);
         for (int i = 0; i < visited.size(); i++) {
-            GlobalPos pos = ChestTag.readPos(visited.getCompound(i), "");
+            GlobalPos pos = ChestTag.readPos(Nbt.getCompound(visited, i), "");
             if (pos != null) {
                 trip.tried.add(pos);
             }

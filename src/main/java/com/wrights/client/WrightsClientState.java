@@ -38,6 +38,8 @@ import com.wrights.blueprint.Shapes;
 import com.wrights.crew.JobType;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
@@ -1978,7 +1980,7 @@ public final class WrightsClientState {
         styleAnnounce = true;
         updateFlags();
         if (line != null) {
-            minecraft.player.displayClientMessage(line, true);
+            Players.tell(minecraft.player, line, true);
         }
         return true;
     }
@@ -2118,18 +2120,18 @@ public final class WrightsClientState {
         if (minecraft.level == null || !mirrorToolActive() || WrightsClientConfig.mirrorBlocks()) {
             return false;
         }
-        return WrightsConfig.allowMirrorBlueprints() && WrightsClientConfig.mirrorArmed(minecraft.level.dimension().location().toString());
+        return WrightsConfig.allowMirrorBlueprints() && WrightsClientConfig.mirrorArmed(Ids.of(minecraft.level.dimension()).toString());
     }
 
     public static void setMirrorAnchor(BlockPos pos, Direction face) {
         Minecraft minecraft = Minecraft.getInstance();
-        String dimension = minecraft.level == null ? "" : minecraft.level.dimension().location().toString();
+        String dimension = minecraft.level == null ? "" : Ids.of(minecraft.level.dimension()).toString();
         WrightsClientConfig.setMirror(pos, face.get3DDataValue(), dimension);
     }
 
     public static void setShapeAnchor(BlockPos pos) {
         Minecraft minecraft = Minecraft.getInstance();
-        String dimension = minecraft.level == null ? "" : minecraft.level.dimension().location().toString();
+        String dimension = minecraft.level == null ? "" : Ids.of(minecraft.level.dimension()).toString();
         WrightsClientConfig.setShapeAnchor(pos, dimension);
         glowShapeAnchor(dimension, pos);
     }
@@ -2222,14 +2224,14 @@ public final class WrightsClientState {
             return false;
         }
         if (WrightsClientConfig.shapeMaterials().isEmpty()) {
-            minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_need_materials"), true);
+            Players.tell(minecraft.player, Component.translatable("message.wrights.shape_need_materials"), true);
             return false;
         }
-        String dimension = minecraft.level == null ? "" : minecraft.level.dimension().location().toString();
+        String dimension = minecraft.level == null ? "" : Ids.of(minecraft.level.dimension()).toString();
         boolean useAnchor = WrightsConfig.allowShapeAnchor() && WrightsClientConfig.SHAPE_USE_ANCHOR.get();
         boolean anchorSet = WrightsClientConfig.shapePlaced(dimension);
         if (useAnchor && !anchorSet) {
-            minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_need_anchor"), true);
+            Players.tell(minecraft.player, Component.translatable("message.wrights.shape_need_anchor"), true);
             return false;
         }
         boolean lookPinned = false;
@@ -2242,7 +2244,7 @@ public final class WrightsClientState {
             } else if (pos == null || face == null) {
                 BlockHitResult aim = shapeLookHit();
                 if (aim == null) {
-                    minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_look"), true);
+                    Players.tell(minecraft.player, Component.translatable("message.wrights.shape_look"), true);
                     return false;
                 }
                 pos = aim.getBlockPos();
@@ -2296,14 +2298,14 @@ public final class WrightsClientState {
             return false;
         }
         if (WrightsClientConfig.shapeMaterials().isEmpty()) {
-            minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_need_materials"), true);
+            Players.tell(minecraft.player, Component.translatable("message.wrights.shape_need_materials"), true);
             return false;
         }
-        String dimension = minecraft.level == null ? "" : minecraft.level.dimension().location().toString();
+        String dimension = minecraft.level == null ? "" : Ids.of(minecraft.level.dimension()).toString();
         boolean useAnchor = WrightsConfig.allowShapeAnchor() && WrightsClientConfig.SHAPE_USE_ANCHOR.get();
         boolean anchorSet = WrightsClientConfig.shapePlaced(dimension);
         if (useAnchor && !anchorSet) {
-            minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_need_anchor"), true);
+            Players.tell(minecraft.player, Component.translatable("message.wrights.shape_need_anchor"), true);
             return false;
         }
         boolean lookPinned = false;
@@ -2315,7 +2317,7 @@ public final class WrightsClientState {
             } else if (pos == null || face == null) {
                 BlockHitResult aim = shapeLookHit();
                 if (aim == null) {
-                    minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_look"), true);
+                    Players.tell(minecraft.player, Component.translatable("message.wrights.shape_look"), true);
                     return false;
                 }
                 pos = aim.getBlockPos();
@@ -2326,7 +2328,7 @@ public final class WrightsClientState {
         BlockPos pin = pos == null ? BlockPos.ZERO : pos;
         String from = WrightsClientConfig.exchangeFromFilter(minecraft.level, pin);
         if (WrightsClientConfig.exchangeMatch().needsLook() && (from == null || from.isBlank())) {
-            minecraft.player.displayClientMessage(Component.translatable("message.wrights.exchange_same_look"), true);
+            Players.tell(minecraft.player, Component.translatable("message.wrights.exchange_same_look"), true);
             return false;
         }
         pendingShape = new BlueprintPayloads.ShapePlace(
@@ -2380,7 +2382,7 @@ public final class WrightsClientState {
                 .withStyle(bridgeActive
                         ? net.minecraft.ChatFormatting.GREEN
                         : net.minecraft.ChatFormatting.RED);
-        player.displayClientMessage(
+        Players.tell(player, 
                 Component.translatable(
                         "message.wrights.place_bridge_toggle",
                         stateMsg,
@@ -2399,7 +2401,7 @@ public final class WrightsClientState {
             return false;
         }
         if (WrightsClientConfig.shapeMaterials().isEmpty()) {
-            minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_need_materials"), true);
+            Players.tell(minecraft.player, Component.translatable("message.wrights.shape_need_materials"), true);
             return false;
         }
         int style = WrightsClientConfig.placeStyle();
@@ -2432,7 +2434,7 @@ public final class WrightsClientState {
                     force,
                     "Place - Stairs",
                     false)) {
-                minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_nowhere"), true);
+                Players.tell(minecraft.player, Component.translatable("message.wrights.shape_nowhere"), true);
                 return false;
             }
             return true;
@@ -2440,7 +2442,7 @@ public final class WrightsClientState {
         if (style == 0 || style == 1) {
             BlockHitResult aim = shapeLookHit();
             if (aim == null) {
-                minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_look"), true);
+                Players.tell(minecraft.player, Component.translatable("message.wrights.shape_look"), true);
                 return false;
             }
             boolean voidBlocks = WrightsClientConfig.SHAPE_VOID.get() && WrightsConfig.allowShapeVoid();
@@ -2452,7 +2454,7 @@ public final class WrightsClientState {
                     force,
                     "Place - To me",
                     false)) {
-                minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_nowhere"), true);
+                Players.tell(minecraft.player, Component.translatable("message.wrights.shape_nowhere"), true);
                 return false;
             }
             return true;
@@ -2466,7 +2468,7 @@ public final class WrightsClientState {
         } else if (pos == null || face == null) {
             BlockHitResult aim = shapeLookHit();
             if (aim == null) {
-                minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_look"), true);
+                Players.tell(minecraft.player, Component.translatable("message.wrights.shape_look"), true);
                 return false;
             }
             pos = aim.getBlockPos();

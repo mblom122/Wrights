@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import com.wrights.crew.CrewChoice;
+import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchNode;
 import com.wrights.research.ResearchSet;
 
@@ -139,7 +140,7 @@ class SurveyTest {
         book.add(job);
         CompoundTag tag = book.save(new CompoundTag(), null);
         assertEquals(only, SurveyBook.load(tag, null).at(job.port()).choice());
-        tag.getList("jobs", 10).getCompound(0).remove("port");
+        Nbt.getCompound(Nbt.getList(tag, "jobs", 10), 0).remove("port");
         assertTrue(SurveyBook.load(tag, null).jobs().isEmpty());
         assertTrue(SurveyBook.load(new CompoundTag(), null).jobs().isEmpty());
     }

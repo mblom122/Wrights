@@ -126,7 +126,7 @@ public class WrightItem extends Item {
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        if (!level.isClientSide && stack.has(ModDataComponents.RETIRED_WRIGHT_TIER.get())) {
+        if (!level.isClientSide() && stack.has(ModDataComponents.RETIRED_WRIGHT_TIER.get())) {
             writeParts(stack, parts(stack));
         }
     }
@@ -151,7 +151,7 @@ public class WrightItem extends Item {
         if (player instanceof ServerPlayer server) {
             ModuleHand.empty(server, hand);
         }
-        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
+        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
     }
 
     @Override

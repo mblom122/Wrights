@@ -60,7 +60,7 @@ public final class Wrightports {
         }
         ItemStack before = places.getStackInSlot(place);
         for (Swarm.Unit unit : Swarm.from(before).units()) {
-            if (ManageLock.away(player, unit.id()) || SurveyFleet.out(player.server, unit.id()) || com.wrights.tidy.TidyFleet.out(player.server, unit.id())) {
+            if (ManageLock.away(player, unit.id()) || SurveyFleet.out(player.level().getServer(), unit.id()) || com.wrights.tidy.TidyFleet.out(player.level().getServer(), unit.id())) {
                 return Wear.WRIGHTS_OUT;
             }
         }

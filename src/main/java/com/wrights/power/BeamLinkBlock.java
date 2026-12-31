@@ -165,7 +165,7 @@ public class BeamLinkBlock extends BaseEntityBlock {
                 BeamLinking.click(server, link);
             }
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     @Override
@@ -209,6 +209,6 @@ public class BeamLinkBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, ModBlockEntities.BEAM_LINK.get(), BeamLinkBlockEntity::serverTick);
+        return level.isClientSide() ? null : createTickerHelper(type, ModBlockEntities.BEAM_LINK.get(), BeamLinkBlockEntity::serverTick);
     }
 }

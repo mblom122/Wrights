@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 import com.wrights.WrightsConfig;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Nbt;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.Messages;
@@ -32,7 +33,7 @@ public final class ClipboardExchange {
         if (id == null) {
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         CompoundTag body;
         if (folder) {
             body = BlueprintFolders.exportTag(library, id);
@@ -57,7 +58,7 @@ public final class ClipboardExchange {
             return;
         }
         BlueprintNetwork.sendClipboard(player, data, status(player, wrapper));
-        Messages.actionBar(player, "message.wrights.clipboard_copied", wrapper.getCompound("body").getString("name"));
+        Messages.actionBar(player, "message.wrights.clipboard_copied", Nbt.getString(Nbt.getCompound(wrapper, "body"), "name"));
     }
 
     public static void preview(ServerPlayer player, byte[] data) {
@@ -79,8 +80,8 @@ public final class ClipboardExchange {
             BlueprintNetwork.sendClipboardStatus(player, BlueprintPayloads.ClipboardStatus.EMPTY);
             return;
         }
-        CompoundTag body = wrapper.getCompound("body");
-        if (wrapper.getBoolean("folder")) {
+        CompoundTag body = Nbt.getCompound(wrapper, "body");
+        if (Nbt.getBoolean(wrapper, "folder")) {
             if (!BlueprintFolders.importTag(player, body, mode, name)) {
                 Messages.actionBar(player, "message.wrights.clipboard_bad");
             }
@@ -97,8 +98,8 @@ public final class ClipboardExchange {
     }
 
     private static BlueprintPayloads.ClipboardStatus status(ServerPlayer player, CompoundTag wrapper) {
-        CompoundTag body = wrapper.getCompound("body");
-        if (wrapper.getBoolean("folder")) {
+        CompoundTag body = Nbt.getCompound(wrapper, "body");
+        if (Nbt.getBoolean(wrapper, "folder")) {
             BlueprintFolders.Preview preview = BlueprintFolders.preview(player, body);
             if (preview == null) {
                 return BlueprintPayloads.ClipboardStatus.EMPTY;

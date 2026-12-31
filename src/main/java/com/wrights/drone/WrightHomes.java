@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 import com.wrights.WrightsConfig;
 import com.wrights.block.WrightportBlock;
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.platform.Players;
 
 /** Where a wright lives: worn personal port, or a placed wrightport block. */
 public final class WrightHomes {
@@ -587,7 +588,7 @@ public final class WrightHomes {
     private static List<WrightportBlockEntity> nearbyPorts(ServerPlayer player) {
         List<WrightportBlockEntity> ports = new ArrayList<>();
         BlockPos center = player.blockPosition();
-        var chunks = player.serverLevel().getChunkSource();
+        var chunks = Players.level(player).getChunkSource();
         int maxX = SectionPos.blockToSectionCoord(center.getX() + BLOCK_RANGE);
         int maxZ = SectionPos.blockToSectionCoord(center.getZ() + BLOCK_RANGE);
         for (int x = SectionPos.blockToSectionCoord(center.getX() - BLOCK_RANGE); x <= maxX; x++) {
@@ -673,7 +674,7 @@ public final class WrightHomes {
     /** The placed port that wright lives in, in the player's dimension. Null when the player wears it, and when it is nowhere to be found. */
     @Nullable
     public static BlockPos homeOf(ServerPlayer player, UUID unitId) {
-        FreeWright found = Wrightports.swarm(player).unit(unitId) != null ? null : PortMoves.find(player.serverLevel(), player.getUUID(), unitId);
+        FreeWright found = Wrightports.swarm(player).unit(unitId) != null ? null : PortMoves.find(Players.level(player), player.getUUID(), unitId);
         return found == null ? null : found.homePort();
     }
 
@@ -683,12 +684,12 @@ public final class WrightHomes {
         if (worn != null || unitId == null) {
             return worn == null ? null : new FreeWright(worn, null);
         }
-        FreeWright here = PortMoves.find(player.serverLevel(), player.getUUID(), unitId);
+        FreeWright here = PortMoves.find(Players.level(player), player.getUUID(), unitId);
         if (here != null) {
             return here;
         }
-        for (ServerLevel level : player.server.getAllLevels()) {
-            FreeWright there = level == player.serverLevel() ? null : PortMoves.find(level, player.getUUID(), unitId);
+        for (ServerLevel level : player.level().getServer().getAllLevels()) {
+            FreeWright there = level == Players.level(player) ? null : PortMoves.find(level, player.getUUID(), unitId);
             if (there != null) {
                 return there;
             }

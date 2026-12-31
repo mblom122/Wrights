@@ -38,7 +38,7 @@ public class OreLensItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         return !(player instanceof ServerPlayer server) || fit(server, stack)
-                ? InteractionResultHolder.sidedSuccess(stack, level.isClientSide) : InteractionResultHolder.fail(stack);
+                ? InteractionResultHolder.sidedSuccess(stack, level.isClientSide()) : InteractionResultHolder.fail(stack);
     }
 
     /** Fits it for good and uses one up. The player is told why when it cannot be. */
@@ -47,7 +47,7 @@ public class OreLensItem extends Item {
             Messages.actionBar(player, "message.wrights.lens_not_needed");
             return false;
         }
-        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        ResearchLedger ledger = ResearchLedger.get(player.level().getServer());
         int fitted = ledger.lens(player.getUUID());
         if (fitted >= lens.level()) {
             Messages.actionBar(player, "message.wrights.lens_fitted_already", stack.getHoverName());

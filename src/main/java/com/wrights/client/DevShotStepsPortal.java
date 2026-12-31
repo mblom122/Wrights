@@ -21,6 +21,8 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.entity.DroneEntity;
 import com.wrights.job.JobManager;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
 
@@ -44,7 +46,7 @@ final class DevShotStepsPortal {
         Step port = steps.get("port_ranger");
         steps.put("portal_blocked", new Step((player, pos) -> {
             port.setup().accept(player, pos);
-            player.serverLevel().setBlockAndUpdate(pos.above(2), Blocks.STONE.defaultBlockState());
+            Players.level(player).setBlockAndUpdate(pos.above(2), Blocks.STONE.defaultBlockState());
         }, port.open(), port.after()));
     }
 
@@ -55,7 +57,7 @@ final class DevShotStepsPortal {
         player.getInventory().clearContent();
         player.setGameMode(GameType.SURVIVAL);
         DevShotSteps.research(player, true, ResearchNode.values());
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         home = player.blockPosition().offset(1, 0, -4);
         work = player.blockPosition().offset(-3, 0, -4);
         for (int i = 0; i < BLOCKS; i++) {
@@ -74,17 +76,17 @@ final class DevShotStepsPortal {
     }
 
     private static void start(ServerPlayer player) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         List<Schematic.Entry> entries = new ArrayList<>();
         for (int i = 0; i < BLOCKS; i++) {
             entries.add(new Schematic.Entry((short) 0, (short) i, (short) 0, level.getBlockState(work.above(i)), false));
         }
-        var column = new Schematic(UUID.randomUUID(), "Mine - Quarry", 1, BLOCKS, 1, entries, work, work.above(BLOCKS - 1), level.dimension().location().toString(), 0, 0, 0, true);
+        var column = new Schematic(UUID.randomUUID(), "Mine - Quarry", 1, BLOCKS, 1, entries, work, work.above(BLOCKS - 1), Ids.of(level.dimension()).toString(), 0, 0, 0, true);
         WrightsMod.LOGGER.info("QA: portal_trip started: {}", JobManager.startMine(player, column, work, true, DigMode.VOID, "Mine - Quarry", 0));
     }
 
     private static void note(ServerPlayer player, int shot) {
-        var stages = player.serverLevel().getEntitiesOfClass(DroneEntity.class, player.getBoundingBox().inflate(16)).stream().map(DroneEntity::portalStage).toList();
+        var stages = Players.level(player).getEntitiesOfClass(DroneEntity.class, player.getBoundingBox().inflate(16)).stream().map(DroneEntity::portalStage).toList();
         WrightsMod.LOGGER.info("QA: portal_trip picture {}: {}", shot, stages);
     }
 }

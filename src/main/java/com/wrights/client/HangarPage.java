@@ -34,6 +34,7 @@ import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.BlueprintPayloads.JobLine;
 import com.wrights.network.BlueprintPayloads.PlacedPort;
 import com.wrights.network.PortPayloads;
+import com.wrights.platform.Ids;
 
 /** The ports a player carries and those they have placed, and the wrights in the chosen one. */
 final class HangarPage implements MenuPage {
@@ -204,7 +205,7 @@ final class HangarPage implements MenuPage {
     private Carried settle(List<Carried> mine) {
         Minecraft game = Minecraft.getInstance();
         if (wanted != null && (wantedIn != null || game != null && game.level != null)) {
-            String here = wantedIn != null ? wantedIn : game.level.dimension().location().toString();
+            String here = wantedIn != null ? wantedIn : Ids.of(game.level.dimension()).toString();
             WrightsClientState.placedPorts.stream().filter(port -> port.pos().equals(wanted) && port.dimension().equals(here)).findFirst().ifPresent(port -> {
                 wanted = null;
                 choose(port);
@@ -362,7 +363,7 @@ final class HangarPage implements MenuPage {
         });
         Component where = Component.literal(JobCrew.at(port.pos()));
         Minecraft game = Minecraft.getInstance();
-        if (game != null && game.level != null && !game.level.dimension().location().toString().equals(port.dimension())) {
+        if (game != null && game.level != null && !Ids.of(game.level.dimension()).toString().equals(port.dimension())) {
             where = where.copy().append(" (" + port.dimension().substring(port.dimension().indexOf(':') + 1) + ")");
         }
         if (port.unowned()) {

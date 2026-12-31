@@ -18,6 +18,7 @@ import com.wrights.block.ModBlocks;
 import com.wrights.client.DevShotSteps.Step;
 import com.wrights.logistics.ChestRole;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Players;
 
 /**
  * Tags for the sides of a furnace as a player sets them, with the same methods the mouse buttons call: the hints, the light
@@ -42,7 +43,7 @@ final class DevShotStepsSides {
     private static void settings(Map<String, Step> steps, String name, int width, int height, int scale) {
         steps.put(name, new Step((player, pos) -> {
             scene(player, pos);
-            com.wrights.research.ResearchLedger.get(player.getServer()).finish(player.getUUID(), com.wrights.research.ResearchNode.MACHINE_FEEDING);
+            com.wrights.research.ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), com.wrights.research.ResearchNode.MACHINE_FEEDING);
             int slot = 0;
             for (var item : java.util.List.of(Items.COAL, Items.CHARCOAL, Items.RAW_IRON, Items.RAW_COPPER, Items.IRON_INGOT, Items.GOLD_INGOT, Items.OAK_PLANKS, Items.SAND, Items.DIAMOND_PICKAXE)) {
                 player.getInventory().setItem(9 + slot++ * 2, new ItemStack(item));
@@ -120,7 +121,7 @@ final class DevShotStepsSides {
 
     static void scene(ServerPlayer player, BlockPos pos) {
         DevShotStepsChests.scene(player, pos, true);
-        var level = player.serverLevel();
+        var level = Players.level(player);
         BlockPos at = DevShotStepsChests.base.offset(0, 0, 4);
         level.removeBlockEntity(at.offset(0, 0, -1));
         level.setBlockAndUpdate(at.offset(0, 0, -1), Blocks.AIR.defaultBlockState());
@@ -176,7 +177,7 @@ final class DevShotStepsSides {
                 DevShotStepsChests.look(2.5D, 4.5D, 4.0F);
                 // Fewer rows, so that the furnace is on the first page.
                 DevShots.server((player, pos) -> java.util.stream.Stream.of("metals", "stone", "supply", "request")
-                        .forEach(name -> com.wrights.logistics.StorageNets.untag(player, player.serverLevel(), DevShotStepsChests.CHESTS.get(name), false)));
+                        .forEach(name -> com.wrights.logistics.StorageNets.untag(player, Players.level(player), DevShotStepsChests.CHESTS.get(name), false)));
             }
             case 19 -> DevShotStepsChests.openPort();
             case 20 -> {
@@ -189,7 +190,7 @@ final class DevShotStepsSides {
             }
         }
         DevShots.server((player, pos) -> {
-            var level = player.serverLevel();
+            var level = Players.level(player);
             var tag = com.wrights.logistics.StorageNets.tagAt(level, furnace);
             var inside = (Container) level.getBlockEntity(furnace);
             WrightsMod.LOGGER.info("QA sides: shot {}, aimed {}, the furnace holds {} / {} / {}, tags {}", shot, Optional.ofNullable(aimed), inside.getItem(0), inside.getItem(1), inside.getItem(2),

@@ -30,6 +30,7 @@ import com.wrights.drone.WrightLedger;
 import com.wrights.drone.Wrightports;
 import com.wrights.item.PersonalWrightportItem;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Ids;
 import com.wrights.schematic.SchematicLibrary;
 
 /**
@@ -67,7 +68,7 @@ final class CrewWhy {
     /** Null when somebody is on it, or can go now. */
     @Nullable
     static Why of(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (level != null && !JobManager.instant(player) && blocked(level, job)) {
             return new Why(Stop.BLOCKED, Component.translatable(Stop.BLOCKED.key()), CrewHomes.door(level, job.hands().getFirst()));
         }
@@ -164,7 +165,7 @@ final class CrewWhy {
             }
             return Component.translatable("menu.wrights.why_queued");
         }
-        if (stop == Stop.POWER && (who.size() > 1 || !only && CrewBook.get(player.getServer()).called(player.getUUID(), who.get(0)).isEmpty())) {
+        if (stop == Stop.POWER && (who.size() > 1 || !only && CrewBook.get(player.level().getServer()).called(player.getUUID(), who.get(0)).isEmpty())) {
             return Component.translatable(stop.key() + (who.size() == 1 ? "_yours" : only ? "_chosen" : "_all"));
         }
         Component called = name(player, who.get(0), only);
@@ -176,7 +177,7 @@ final class CrewWhy {
     }
 
     private static Component name(ServerPlayer player, UUID wright, boolean chosen) {
-        String name = CrewBook.get(player.getServer()).called(player.getUUID(), wright);
+        String name = CrewBook.get(player.level().getServer()).called(player.getUUID(), wright);
         return name.isEmpty() ? Component.translatable(chosen ? "message.wrights.crew_why_someone" : "message.wrights.crew_why_yours") : Component.literal(name);
     }
 
@@ -249,10 +250,10 @@ final class CrewWhy {
             places.put(unit.id(), new Place(unit, null, null, null));
         }
         Map<String, ServerLevel> levels = new HashMap<>();
-        for (WrightLedger.Placed placed : WrightLedger.get(player.getServer()).listed(player.getUUID())) {
+        for (WrightLedger.Placed placed : WrightLedger.get(player.level().getServer()).listed(player.getUUID())) {
             ServerLevel level = levels.computeIfAbsent(placed.dimension(), id -> {
                 ResourceLocation at = ResourceLocation.tryParse(id);
-                return at == null ? null : player.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, at));
+                return at == null ? null : player.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, at));
             });
             if (level != null && com.wrights.drone.PortMoves.sends(level, placed.pos()) && level.getBlockEntity(placed.pos()) instanceof WrightportBlockEntity port && player.getUUID().equals(port.owner())) {
                 for (Swarm.Unit unit : port.swarm().units()) {
@@ -276,7 +277,7 @@ final class CrewWhy {
     static void show(ServerPlayer player, BuildJob job, Why why) {
         if (why.port != null && (why.stop == Stop.STORAGE || why.stop == Stop.PORT_FAR || why.stop == Stop.GEAR || why.stop == Stop.PART || why.stop == Stop.POWER || why.stop == Stop.BLOCKED)) {
             boolean covers = why.stop != Stop.PORT_FAR;
-            PacketDistributor.sendToPlayer(player, new BlueprintPayloads.PortGlow(job.dimension().location().toString(), why.port, covers, covers ? job.min() : BlockPos.ZERO));
+            PacketDistributor.sendToPlayer(player, new BlueprintPayloads.PortGlow(Ids.of(job.dimension()).toString(), why.port, covers, covers ? job.min() : BlockPos.ZERO));
         }
     }
 }

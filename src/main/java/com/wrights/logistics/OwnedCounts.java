@@ -44,7 +44,7 @@ public final class OwnedCounts {
 
     /** Answers a list that was opened. */
     public static void ask(ServerPlayer player) {
-        long now = player.server.overworld().getGameTime();
+        long now = player.level().getServer().overworld().getGameTime();
         Count count = COUNTS.get(player.getUUID());
         if (count == null || now < count.at() || now - count.at() >= FRESH_TICKS) {
             count = new Count(now, count(player));
@@ -58,7 +58,7 @@ public final class OwnedCounts {
         DigitalItems.Held digital = DigitalItems.held(player);
         Map<ResourceLocation, Long> counts = new LinkedHashMap<>();
         digital.totals().forEach(total -> counts.merge(total.item(), total.count(), Long::sum));
-        StorageLedger ledger = StorageLedger.get(player.server);
+        StorageLedger ledger = StorageLedger.get(player.level().getServer());
         List<ChestTag> mine = ledger.ownedBy(player.getUUID());
         for (ChestTag chest : mine) {
             if (!digital.inside().contains(chest.pos())) {
@@ -72,7 +72,7 @@ public final class OwnedCounts {
     /** The chest the player bound, when it has no rules of its own, for then it is counted already. */
     private static void bound(ServerPlayer player, List<ChestTag> mine, Map<ResourceLocation, Long> counts) {
         GlobalPos at = ItemSource.chestOf(player);
-        ServerLevel level = at == null ? null : player.server.getLevel(at.dimension());
+        ServerLevel level = at == null ? null : player.level().getServer().getLevel(at.dimension());
         // A list that opens does not load a chest far off.
         if (level == null || !level.isLoaded(at.pos()) || mine.stream().anyMatch(chest -> chest.pos().equals(at)
                 || chest.pos().dimension().equals(at.dimension()) && at.pos().equals(chest.other()))

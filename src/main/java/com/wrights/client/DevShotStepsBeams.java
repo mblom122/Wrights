@@ -18,6 +18,7 @@ import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.client.DevShotSteps.Step;
 import com.wrights.item.ModItems;
+import com.wrights.platform.Players;
 import com.wrights.power.BeamLinkBlock;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamLinking;
@@ -43,7 +44,7 @@ final class DevShotStepsBeams {
     }
 
     private static void scene(ServerPlayer player, int time) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         level.setDayTime(time);
         level.setWeatherParameters(6000, 0, false, false);
         if (base == null) {
@@ -73,7 +74,7 @@ final class DevShotStepsBeams {
     }
 
     private static void link(ServerPlayer player, String name, int x, int y, int z, boolean generator, BeamMode mode) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         BlockPos host = base.offset(x, y, z);
         level.setBlockAndUpdate(host, generator ? ModBlocks.COAL_GENERATOR.get().defaultBlockState() : ModBlocks.RESEARCH_LAB.get().defaultBlockState());
         BlockState state = ModBlocks.BEAM_LINK.get().defaultBlockState().setValue(BeamLinkBlock.FACING, Direction.UP).setValue(BeamLinkBlock.MODE, mode);
@@ -100,7 +101,7 @@ final class DevShotStepsBeams {
     private static void stand(ServerPlayer player, double x, double y, double z, float pitch) {
         player.getAbilities().flying = true;
         player.onUpdateAbilities();
-        player.teleportTo(player.serverLevel(), base.getX() + x, base.getY() + y, base.getZ() + z, 180.0F, pitch);
+        player.teleportTo(Players.level(player), base.getX() + x, base.getY() + y, base.getZ() + z, 180.0F, pitch);
     }
 
     private static void show(int shot) {
@@ -108,7 +109,7 @@ final class DevShotStepsBeams {
             WrightsClientState.enterLink();
         }
         DevShots.server((player, pos) -> {
-            ServerLevel level = player.serverLevel();
+            ServerLevel level = Players.level(player);
             flow(level);
             switch (shot) {
                 // Close to the line without power, with the one with power behind it: four pictures of the lights on their way.
@@ -143,6 +144,6 @@ final class DevShotStepsBeams {
     }
 
     private static void click(ServerPlayer player, String name) {
-        BeamLinking.click(player, at(player.serverLevel(), name));
+        BeamLinking.click(player, at(Players.level(player), name));
     }
 }

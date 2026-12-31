@@ -19,6 +19,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Requirements;
@@ -134,14 +135,14 @@ public final class ShapeLaunch {
         ShapeMaterials.FillMode fillMode = ShapeMaterials.FillMode.byId(payload.fillMode());
         int orderBatch = ShapeMaterials.clampBatch(payload.orderBatch());
         long seed = player.getUUID().getMostSignificantBits()
-                ^ player.serverLevel().getGameTime()
+                ^ Players.level(player).getGameTime()
                 ^ volume
                 ^ materials.hashCode()
                 ^ fillMode.ordinal();
         boolean creative = com.wrights.item.FreeWork.of(player) || player.isSpectator();
         String fromMaterials = exchange ? (payload.fromMaterials() == null ? "" : payload.fromMaterials()) : "";
         // Same gate as blueprint builds: short stock opens Materials needed unless Build anyway (force).
-        if (!payload.force() && !creative && player.serverLevel() instanceof ServerLevel level) {
+        if (!payload.force() && !creative && Players.level(player) instanceof ServerLevel level) {
             List<Requirements.Cost> costs = estimateCosts(
                     level,
                     kind,
@@ -248,7 +249,7 @@ public final class ShapeLaunch {
             Messages.actionBar(player, "message.wrights.shape_too_many", maxBlocks);
             return;
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         boolean voidBlocks = payload.voidBlocks() && WrightsConfig.allowShapeVoid();
         List<BlockPos> cells = new ArrayList<>(raw.size());
         for (BlockPos at : raw) {

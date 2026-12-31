@@ -61,6 +61,7 @@ import com.wrights.menu.ResearchLabMenu;
 import com.wrights.menu.WrightportMenu;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.UpgradePayloads;
+import com.wrights.platform.Ids;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 
@@ -96,7 +97,7 @@ public final class WrightsGameTestsSpectator {
         }
 
         void leave() {
-            player.getServer().getPlayerList().remove(player);
+            player.level().getServer().getPlayerList().remove(player);
         }
 
         void click(GameTestHelper helper, BlockPos pos) {
@@ -236,7 +237,7 @@ public final class WrightsGameTestsSpectator {
             Guest guest = Guest.join(helper, mode);
             boolean may = mode == GameType.SURVIVAL;
             BlockPos at = helper.absolutePos(AT);
-            String dimension = helper.getLevel().dimension().location().toString();
+            String dimension = Ids.of(helper.getLevel().dimension()).toString();
             try {
                 guest.click(helper, AT);
                 CraftDeliveries.Hangar home = CraftDeliveries.Hangar.placed(guest.player().getUUID(), helper.getLevel().dimension(), at);
@@ -294,7 +295,7 @@ public final class WrightsGameTestsSpectator {
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
             WrightsGameTestsCarryFollow.wear(player, port);
             UUID unit = Wrightports.swarm(player).units().getFirst().id();
-            SchematicLibrary library = SchematicLibrary.get(player.getServer());
+            SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
             BuildJob job = BuildJob.paste(player.getUUID(), player.getUUID(), helper.getLevel().dimension(), helper.absolutePos(AT), UUID.randomUUID(), 1);
             job.setCrewQuota(1);
             library.addJob(job);
@@ -337,7 +338,7 @@ public final class WrightsGameTestsSpectator {
                 ServerPlayer player = guest.player();
                 port.assignOwner(player.getUUID(), "Guest");
                 for (ResearchNode node : ResearchNode.values()) {
-                    ResearchLedger.get(player.getServer()).finish(player.getUUID(), node);
+                    ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), node);
                 }
                 ItemStack module = new ItemStack(ModItems.FORTUNE_MODULE_1.get());
                 player.getInventory().setItem(20, module.copy());
@@ -381,10 +382,10 @@ public final class WrightsGameTestsSpectator {
         BlockPos at = helper.absolutePos(AT);
         Guest guest = Guest.join(helper, GameType.SURVIVAL);
         ServerPlayer player = guest.player();
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Runnable check = () -> {
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
-            ResearchLedger.get(player.getServer()).finish(player.getUUID(), ResearchNode.BLUEPRINTS);
+            ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), ResearchNode.BLUEPRINTS);
             BlueprintActions.startCapture(player);
             BlueprintActions.pick(player, at, BlueprintPayloads.CapturePick.BOX_BEGIN);
             BlueprintActions.pick(player, at, BlueprintPayloads.CapturePick.BOX_COMMIT);
@@ -428,11 +429,11 @@ public final class WrightsGameTestsSpectator {
             helper.setBlock(AT.above(), Blocks.AMETHYST_CLUSTER);
             Guest guest = Guest.join(helper, mode);
             ServerPlayer player = guest.player();
-            SchematicLibrary library = SchematicLibrary.get(player.getServer());
+            SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
             try {
                 player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
                 for (ResearchNode node : List.of(ResearchNode.MINING, ResearchNode.KEEP_BLOCKS, ResearchNode.HARVEST)) {
-                    ResearchLedger.get(player.getServer()).finish(player.getUUID(), node);
+                    ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), node);
                 }
                 ItemStack port = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
                 Swarm.write(port, crew());

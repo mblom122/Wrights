@@ -34,6 +34,8 @@ import com.wrights.item.ControllerItem;
 import com.wrights.logistics.SafeGive;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
@@ -101,7 +103,7 @@ public final class HarvestJobs {
         }
         BlockPos min = new BlockPos(box[0], box[1], box[2]);
         BlockPos max = new BlockPos(box[3], box[4], box[5]);
-        if (find(player.serverLevel(), min, max, CLUSTERS).isEmpty() && find(player.serverLevel(), min, max, BUDS).isEmpty()) {
+        if (find(Players.level(player), min, max, CLUSTERS).isEmpty() && find(Players.level(player), min, max, BUDS).isEmpty()) {
             Messages.actionBar(player, "message.wrights.harvest_none");
             return null;
         }
@@ -113,10 +115,10 @@ public final class HarvestJobs {
         if (box == null) {
             return;
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         BlockPos min = new BlockPos(box[0], box[1], box[2]);
         BlockPos max = new BlockPos(box[3], box[4], box[5]);
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
         DigMode mode = DigRules.allowed(player, payload.mode());
         // Shards are what it is for, also when digging is set to give nothing.
@@ -172,7 +174,7 @@ public final class HarvestJobs {
         if (!JobManager.jobSlotOpen(player, library)) {
             return;
         }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         job.restart();
         if (level != null) {
             fit(level, job);
@@ -214,7 +216,7 @@ public final class HarvestJobs {
             Messages.actionBar(player, "message.wrights.need_controller_carried");
             return null;
         }
-        BuildJob job = SchematicLibrary.get(player.getServer()).job(id).orElse(null);
+        BuildJob job = SchematicLibrary.get(player.level().getServer()).job(id).orElse(null);
         if (job == null || !job.owner().equals(player.getUUID()) || job.finished() || !job.harvests()) {
             BlueprintNetwork.syncJobs(player);
             return null;
@@ -228,7 +230,7 @@ public final class HarvestJobs {
         if (job == null) {
             return false;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         String clean = com.wrights.drone.Swarm.cleanName(name);
         if (!clean.equals(job.harvestName())) {
             job.setHarvestName("");
@@ -253,7 +255,7 @@ public final class HarvestJobs {
         if (box == null) {
             return false;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         if (library.jobsFor(player.getUUID()).stream().anyMatch(each -> each != job && !each.finished() && each.harvests() && each.dimension().equals(job.dimension())
                 && each.harvestAreas().stream().anyMatch(area -> apart(area, box, true) == 0))) {
             Messages.actionBar(player, "message.wrights.harvest_already");
@@ -263,7 +265,7 @@ public final class HarvestJobs {
             endRound(player, library, job);
             job.harvestAreas().clear();
             job.harvestAreas().add(box);
-            fit(player.serverLevel(), job);
+            fit(Players.level(player), job);
         }
         job.setHarvestCorners(true);
         library.setDirty();
@@ -284,7 +286,7 @@ public final class HarvestJobs {
             return false;
         }
         if (job.digMode() != mode) {
-            SchematicLibrary library = SchematicLibrary.get(player.getServer());
+            SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
             endRound(player, library, job);
             job.setDigMode(mode);
             library.setDirty();
@@ -310,7 +312,7 @@ public final class HarvestJobs {
         if (most > 0) {
             job.setCrewQuota(most);
         }
-        SchematicLibrary.get(player.getServer()).setDirty();
+        SchematicLibrary.get(player.level().getServer()).setDirty();
         BlueprintNetwork.syncJobs(player);
         return true;
     }
@@ -321,7 +323,7 @@ public final class HarvestJobs {
      */
     private static void endRound(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         if (!job.resting()) {
-            JobManager.freeCrew(player.getServer(), player, library, job);
+            JobManager.freeCrew(player.level().getServer(), player, library, job);
             BlueprintNetwork.clearJobHologram(player, job.id());
         }
         job.rest(0);
@@ -479,7 +481,7 @@ public final class HarvestJobs {
                     level.getBlockState(pos), false));
         }
         return new Schematic(UUID.randomUUID(), MineLaunch.TITLE_HARVEST, max.getX() - min.getX() + 1, max.getY() - min.getY() + 1, max.getZ() - min.getZ() + 1,
-                entries, min, max, level.dimension().location().toString(), 0, 0, 0, true);
+                entries, min, max, Ids.of(level.dimension()).toString(), 0, 0, 0, true);
     }
 
     /** Blocks of that kind in the box, in chunks that are loaded. Parts of the world without any are passed over at once. */

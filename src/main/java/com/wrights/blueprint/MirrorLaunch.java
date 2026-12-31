@@ -31,6 +31,8 @@ import com.wrights.WrightsConfig;
 import com.wrights.item.ControllerItem;
 import com.wrights.job.JobManager;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
@@ -77,7 +79,7 @@ public final class MirrorLaunch {
             Messages.actionBar(player, "message.wrights.place_out_of_range");
             return;
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         BlockPos side = clicked.relative(face);
         BlockState beforeClick = level.getBlockState(clicked);
         BlockState beforeSide = level.getBlockState(side);
@@ -237,7 +239,7 @@ public final class MirrorLaunch {
         if (copies.isEmpty()) {
             return 0;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Mirror.Placed united = Mirror.unite(copies);
         if (united != null) {
             Schematic schematic = united.schematic().withName(Mirror.mirrorName(united.schematic().name()));
@@ -270,7 +272,7 @@ public final class MirrorLaunch {
         if (!ControllerItem.isHeld(player) || Research.refuse(player, ResearchNode.MIRROR)) {
             return;
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         BlockPos origin = payload.pos();
         double reach = player.blockInteractionRange() + 1.5D;
         if (origin == null || player.distanceToSqr(origin.getCenter()) > reach * reach) {
@@ -334,7 +336,7 @@ public final class MirrorLaunch {
         }
         BlockPos min = new BlockPos(minX, minY, minZ);
         BlockPos max = new BlockPos(maxX, maxY, maxZ);
-        Schematic schematic = new Schematic(UUID.randomUUID(), "Mirror - Mine", sizeX, sizeY, sizeZ, entries, min, max, level.dimension().location().toString(), 0, 0, 0, true);
+        Schematic schematic = new Schematic(UUID.randomUUID(), "Mirror - Mine", sizeX, sizeY, sizeZ, entries, min, max, Ids.of(level.dimension()).toString(), 0, 0, 0, true);
         com.wrights.dig.DigMode mode = payload.voidBlocks() && WrightsConfig.allowVoidBlocks() ? com.wrights.dig.DigMode.VOID : com.wrights.dig.DigMode.KEEP;
         JobManager.startMirrorMine(player, schematic, origin, payload.any(), com.wrights.dig.DigRules.allowed(player, mode), payload.queue(), left);
     }

@@ -1,5 +1,6 @@
 package com.wrights.schematic;
 
+import com.wrights.platform.Nbt;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -325,7 +326,7 @@ public final class Schematic {
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        tag.putUUID("id", id);
+        Nbt.putUUID(tag, "id", id);
         tag.putString("name", name);
         tag.putInt("sx", sizeX);
         tag.putInt("sy", sizeY);
@@ -342,8 +343,8 @@ public final class Schematic {
         tag.putBoolean("voidNbt", voidNbt);
         if (!sourceDimension.isEmpty()) {
             tag.putString("sourceDim", sourceDimension);
-            tag.put("sourceMin", NbtUtils.writeBlockPos(sourceMin));
-            tag.put("sourceMax", NbtUtils.writeBlockPos(sourceMax));
+            tag.put("sourceMin", Nbt.writeBlockPos(sourceMin));
+            tag.put("sourceMax", Nbt.writeBlockPos(sourceMax));
         }
         ListTag list = new ListTag();
         for (Entry entry : entries) {
@@ -354,32 +355,32 @@ public final class Schematic {
     }
 
     public static Schematic load(CompoundTag tag, HolderGetter<Block> blocks) {
-        UUID id = tag.getUUID("id");
+        UUID id = Nbt.getUUID(tag, "id");
         List<Entry> entries = new ArrayList<>();
-        ListTag list = tag.getList("blocks", Tag.TAG_COMPOUND);
+        ListTag list = Nbt.getList(tag, "blocks", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            Entry entry = Entry.load(list.getCompound(i), blocks);
+            Entry entry = Entry.load(Nbt.getCompound(list, i), blocks);
             if (!entry.state().isAir()) {
                 entries.add(entry);
             }
         }
-        String name = tag.contains("name") ? tag.getString("name") : "Blueprint";
+        String name = tag.contains("name") ? Nbt.getString(tag, "name") : "Blueprint";
         BlockPos sourceMin = BlockPos.ZERO;
         BlockPos sourceMax = BlockPos.ZERO;
         String sourceDim = "";
         if (tag.contains("sourceDim")) {
-            sourceDim = tag.getString("sourceDim");
-            sourceMin = NbtUtils.readBlockPos(tag, "sourceMin").orElse(BlockPos.ZERO);
-            sourceMax = NbtUtils.readBlockPos(tag, "sourceMax").orElse(BlockPos.ZERO);
+            sourceDim = Nbt.getString(tag, "sourceDim");
+            sourceMin = Nbt.readBlockPos(tag, "sourceMin").orElse(BlockPos.ZERO);
+            sourceMax = Nbt.readBlockPos(tag, "sourceMax").orElse(BlockPos.ZERO);
         }
-        int anchorX = tag.contains("anchorX") ? tag.getInt("anchorX") : 0;
-        int anchorY = tag.contains("anchorY") ? tag.getInt("anchorY") : 0;
-        int anchorZ = tag.contains("anchorZ") ? tag.getInt("anchorZ") : 0;
-        Schematic schematic = new Schematic(id, name, tag.getInt("sx"), tag.getInt("sy"), tag.getInt("sz"), entries, sourceMin, sourceMax, sourceDim, anchorX, anchorY, anchorZ, tag.getBoolean("ephemeral"));
+        int anchorX = tag.contains("anchorX") ? Nbt.getInt(tag, "anchorX") : 0;
+        int anchorY = tag.contains("anchorY") ? Nbt.getInt(tag, "anchorY") : 0;
+        int anchorZ = tag.contains("anchorZ") ? Nbt.getInt(tag, "anchorZ") : 0;
+        Schematic schematic = new Schematic(id, name, Nbt.getInt(tag, "sx"), Nbt.getInt(tag, "sy"), Nbt.getInt(tag, "sz"), entries, sourceMin, sourceMax, sourceDim, anchorX, anchorY, anchorZ, Nbt.getBoolean(tag, "ephemeral"));
         if (!tag.contains("placeFluids")) {
             return schematic;
         }
-        return schematic.withPaste(tag.getBoolean("placeFluids"), tag.getBoolean("voidBlocks"), tag.getBoolean("voidFluids"), tag.getBoolean("voidNbt"));
+        return schematic.withPaste(Nbt.getBoolean(tag, "placeFluids"), Nbt.getBoolean(tag, "voidBlocks"), Nbt.getBoolean(tag, "voidFluids"), Nbt.getBoolean(tag, "voidNbt"));
     }
 
     private static int clampAnchor(int value, int size) {
@@ -434,9 +435,9 @@ public final class Schematic {
         }
 
         public static Entry load(CompoundTag tag, HolderGetter<Block> blocks) {
-            BlockState state = NbtUtils.readBlockState(blocks, tag.getCompound("state"));
-            CompoundTag data = tag.contains("nbt") ? tag.getCompound("nbt") : null;
-            return new Entry(tag.getShort("x"), tag.getShort("y"), tag.getShort("z"), state, tag.getBoolean("s"), data, tag.getBoolean("full"));
+            BlockState state = NbtUtils.readBlockState(blocks, Nbt.getCompound(tag, "state"));
+            CompoundTag data = tag.contains("nbt") ? Nbt.getCompound(tag, "nbt") : null;
+            return new Entry(Nbt.getShort(tag, "x"), Nbt.getShort(tag, "y"), Nbt.getShort(tag, "z"), state, Nbt.getBoolean(tag, "s"), data, Nbt.getBoolean(tag, "full"));
         }
     }
 }

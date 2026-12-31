@@ -121,7 +121,7 @@ public class SolarPanelBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, ModBlockEntities.SOLAR_PANEL.get(), SolarPanelBlockEntity::serverTick);
+        return level.isClientSide() ? null : createTickerHelper(type, ModBlockEntities.SOLAR_PANEL.get(), SolarPanelBlockEntity::serverTick);
     }
 
     /** A click opens its window, which says what it makes now, or why it makes nothing. */
@@ -130,7 +130,7 @@ public class SolarPanelBlock extends BaseEntityBlock {
         if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof SolarPanelBlockEntity panel) {
             server.openMenu(panel);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     /**

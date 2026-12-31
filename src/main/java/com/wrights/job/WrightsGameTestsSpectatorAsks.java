@@ -49,6 +49,7 @@ import com.wrights.network.BlueprintNetwork;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.CarryPayloads;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Ids;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.BlueprintShelf;
@@ -73,7 +74,7 @@ public final class WrightsGameTestsSpectatorAsks {
         }
 
         SchematicLibrary library() {
-            return SchematicLibrary.get(player().getServer());
+            return SchematicLibrary.get(player().level().getServer());
         }
 
         BlockPos at() {
@@ -112,7 +113,7 @@ public final class WrightsGameTestsSpectatorAsks {
         return new Schematic(id, "Look " + id.toString().substring(0, 8), 2, 1, 1, List.of(
                 new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false),
                 new Schematic.Entry((short) 1, (short) 0, (short) 0, Blocks.DIRT.defaultBlockState(), false)),
-                at, at.east(), helper.getLevel().dimension().location().toString());
+                at, at.east(), Ids.of(helper.getLevel().dimension()).toString());
     }
 
     private static Desk desk(GameTestHelper helper) {
@@ -120,11 +121,11 @@ public final class WrightsGameTestsSpectatorAsks {
         ServerPlayer player = guest.player();
         WrightsGameTestsCarry.equip(helper, player, 500_000);
         for (ResearchNode node : ResearchNode.values()) {
-            ResearchLedger.get(player.getServer()).finish(player.getUUID(), node);
+            ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), node);
         }
         Schematic blueprint = blueprint(helper);
         UUID folder = UUID.randomUUID();
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         library.putSchematic(blueprint);
         library.shelf().createFolder(folder, null, "Look " + folder.toString().substring(0, 8), Map.of());
         return new Desk(helper, guest, blueprint, folder);
@@ -591,7 +592,7 @@ public final class WrightsGameTestsSpectatorAsks {
             if (job.finished() || helper.getTick() == 550) {
                 String how = "finished " + job.finished() + ", skipped " + job.skipped() + ", waits " + job.waitKind();
                 boolean ok = job.finished() && job.skipped() == 0 && done.test(helper);
-                if (desk.player().getServer().getPlayerList().getPlayers().contains(desk.player())) {
+                if (desk.player().level().getServer().getPlayerList().getPlayers().contains(desk.player())) {
                     desk.library().removeJob(job);
                     desk.library().removeSchematic(desk.blueprint().id());
                     desk.library().shelf().deleteFolder(desk.folder(), Map.of());

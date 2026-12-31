@@ -12,6 +12,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsMod;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Nbt;
 
 /**
  * The game mode a spectator came from. The game has a place for it on the server, but never fills it in, so it is kept here,
@@ -42,7 +43,7 @@ public final class EarlierMode {
     /** Creative, or a spectator who came from there. */
     public static boolean creative(Player player) {
         return player.getAbilities().instabuild
-                || player.isSpectator() && (player instanceof ServerPlayer there ? of(there) == GameType.CREATIVE : player.level().isClientSide && clientCreative);
+                || player.isSpectator() && (player instanceof ServerPlayer there ? of(there) == GameType.CREATIVE : player.level().isClientSide() && clientCreative);
     }
 
     /** Kept at every change, and not only on the way into Spectator: a server can put a player there at login without telling of a change. */
@@ -65,7 +66,7 @@ public final class EarlierMode {
     private static void keep(Player player, GameType mode) {
         if (mode != GameType.SPECTATOR) {
             CompoundTag data = player.getPersistentData();
-            CompoundTag kept = data.getCompound(Player.PERSISTED_NBT_TAG);
+            CompoundTag kept = Nbt.getCompound(data, Player.PERSISTED_NBT_TAG);
             kept.putString(KEY, mode.getName());
             data.put(Player.PERSISTED_NBT_TAG, kept);
         }
@@ -78,7 +79,7 @@ public final class EarlierMode {
     }
 
     private static GameType kept(ServerPlayer player) {
-        GameType before = GameType.byName(player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getString(KEY), GameType.SURVIVAL);
+        GameType before = GameType.byName(Nbt.getString(Nbt.getCompound(player.getPersistentData(), Player.PERSISTED_NBT_TAG), KEY), GameType.SURVIVAL);
         return before == GameType.SPECTATOR ? GameType.SURVIVAL : before;
     }
 }

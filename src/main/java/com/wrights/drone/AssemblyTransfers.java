@@ -130,13 +130,13 @@ public final class AssemblyTransfers {
     /** The player's least busy assembler that is running, or null. */
     @Nullable
     private static AdvancedAssemblerBlockEntity assembler(ServerPlayer player) {
-        return AssemblerPlaces.get(player.getServer()).of(player.getUUID()).stream().map(place -> at(player, place)).filter(java.util.Objects::nonNull)
+        return AssemblerPlaces.get(player.level().getServer()).of(player.getUUID()).stream().map(place -> at(player, place)).filter(java.util.Objects::nonNull)
                 .min(Comparator.comparingInt(AdvancedAssemblerBlockEntity::load)).orElse(null);
     }
 
     /** Why {@link #assembler} found none. */
     private static Send unreachable(ServerPlayer player) {
-        return AssemblerPlaces.get(player.getServer()).of(player.getUUID()).isEmpty() ? Send.NO_ASSEMBLER : Send.NOT_LOADED;
+        return AssemblerPlaces.get(player.level().getServer()).of(player.getUUID()).isEmpty() ? Send.NO_ASSEMBLER : Send.NOT_LOADED;
     }
 
     /**
@@ -246,7 +246,7 @@ public final class AssemblyTransfers {
     /** The port each wright in the player's running assemblers will fly to, once for each of them. */
     private static List<CraftDeliveries.Hangar> homesAwaited(ServerPlayer player) {
         List<CraftDeliveries.Hangar> homes = new ArrayList<>();
-        for (GlobalPos place : AssemblerPlaces.get(player.getServer()).of(player.getUUID())) {
+        for (GlobalPos place : AssemblerPlaces.get(player.level().getServer()).of(player.getUUID())) {
             AdvancedAssemblerBlockEntity assembler = at(player, place);
             if (assembler != null) {
                 assembler.orders().forEach(order -> homes.add(order.home()));
@@ -264,11 +264,11 @@ public final class AssemblyTransfers {
     public static AwayList away(ServerPlayer player, CraftDeliveries.Hangar home) {
         List<Away> out = new ArrayList<>();
         boolean incomplete = false;
-        for (GlobalPos place : AssemblerPlaces.get(player.getServer()).of(player.getUUID())) {
+        for (GlobalPos place : AssemblerPlaces.get(player.level().getServer()).of(player.getUUID())) {
             AdvancedAssemblerBlockEntity assembler = at(player, place);
             if (assembler == null) {
                 // One that turned out to be gone has just been forgotten.
-                incomplete |= AssemblerPlaces.get(player.getServer()).of(player.getUUID()).contains(place);
+                incomplete |= AssemblerPlaces.get(player.level().getServer()).of(player.getUUID()).contains(place);
                 continue;
             }
             assembler.homeward().stream().filter(each -> from(player, home, each.home()))
@@ -301,7 +301,7 @@ public final class AssemblyTransfers {
         if (!wright.stage().recallable()) {
             return Recall.TOO_LATE;
         }
-        for (GlobalPos place : AssemblerPlaces.get(player.getServer()).of(player.getUUID())) {
+        for (GlobalPos place : AssemblerPlaces.get(player.level().getServer()).of(player.getUUID())) {
             AdvancedAssemblerBlockEntity assembler = at(player, place);
             if (assembler != null && assembler.cancel(id)) {
                 return Recall.RECALLED;
@@ -320,14 +320,14 @@ public final class AssemblyTransfers {
     /** The player's assembler there, or null when its chunk is not running. One that is gone is forgotten. */
     @Nullable
     private static AdvancedAssemblerBlockEntity at(ServerPlayer player, GlobalPos place) {
-        ServerLevel level = player.getServer().getLevel(place.dimension());
+        ServerLevel level = player.level().getServer().getLevel(place.dimension());
         if (level == null || !level.isLoaded(place.pos()) || !level.shouldTickBlocksAt(place.pos())) {
             return null;
         }
         if (level.getBlockEntity(place.pos()) instanceof AdvancedAssemblerBlockEntity assembler && player.getUUID().equals(assembler.owner())) {
             return assembler;
         }
-        AssemblerPlaces.get(player.getServer()).forget(place);
+        AssemblerPlaces.get(player.level().getServer()).forget(place);
         return null;
     }
 

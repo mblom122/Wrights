@@ -22,6 +22,7 @@ import com.wrights.logistics.StorageEdits;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Nbt;
 
 /**
  * Changing a chest's role never destroys what the chest was told: its filter rules and its request lines stay with
@@ -154,7 +155,7 @@ public final class WrightsGameTestsRoleKept {
         helper.assertTrue(StorageNets.want(player, level, helper.absolutePos(FIRST), COAL, 5, false).ok(), "No line");
         role(helper, player, FIRST, ChestRole.SUPPLY);
         var data = StorageNets.takeTag(level, helper.absolutePos(FIRST));
-        helper.assertTrue(data.getInt("v") == 1 && data.getString("role").equals("supply") && tag(helper, FIRST) == null, "Taken as " + data);
+        helper.assertTrue(Nbt.getInt(data, "v") == 1 && Nbt.getString(data, "role").equals("supply") && tag(helper, FIRST) == null, "Taken as " + data);
         helper.assertTrue(StorageNets.putTag(level, helper.absolutePos(SECOND), data), "Not put");
         helper.assertTrue(tag(helper, SECOND).role() == ChestRole.SUPPLY, "Put as " + tag(helper, SECOND).role());
         role(helper, player, SECOND, ChestRole.STORAGE);

@@ -9,6 +9,8 @@ import com.wrights.block.RoleChestBlockEntity;
 import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.ChestLabel;
 import com.wrights.logistics.ChestTag;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
@@ -97,9 +99,9 @@ public class RoleChestItem extends BlockItem {
         if (data == null || !data.contains(SETTINGS)) {
             return tag;
         }
-        CompoundTag settings = data.copyTag().getCompound(SETTINGS);
-        String name = settings.getString("name");
-        return tag.withFilter(ChestFilter.load(settings.getCompound("filter"))).withPriority(Math.clamp(settings.getInt("priority"), -99, 99))
+        CompoundTag settings = Nbt.getCompound(data.copyTag(), SETTINGS);
+        String name = Nbt.getString(settings, "name");
+        return tag.withFilter(ChestFilter.load(Nbt.getCompound(settings, "filter"))).withPriority(Math.clamp(Nbt.getInt(settings, "priority"), -99, 99))
                 .withName(name.length() > ChestTag.MAX_NAME ? name.substring(0, ChestTag.MAX_NAME) : name).withLabel(ChestLabel.load(settings));
     }
 
@@ -185,7 +187,7 @@ public class RoleChestItem extends BlockItem {
     /** What the item holds, one entry for each kind in the order of the slots, and the Stack Upgrade or an empty stack. */
     /** Whether a saved slot names an item this game has. One it does not have is kept in the chest, and is not read here. */
     private static boolean known(CompoundTag entry) {
-        net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(entry.getCompound(RoleChestBlockEntity.ITEM).getString("id"));
+        net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(Nbt.getString(Nbt.getCompound(entry, RoleChestBlockEntity.ITEM), "id"));
         return id != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id);
     }
 
@@ -195,10 +197,10 @@ public class RoleChestItem extends BlockItem {
         if (inside == null) {
             return 0;
         }
-        ListTag slots = inside.getUnsafe().getList(RoleChestBlockEntity.STORED, Tag.TAG_COMPOUND);
+        ListTag slots = Nbt.getList(inside.getUnsafe(), RoleChestBlockEntity.STORED, Tag.TAG_COMPOUND);
         int unknown = 0;
         for (int i = 0; i < slots.size(); i++) {
-            unknown += known(slots.getCompound(i)) ? 0 : 1;
+            unknown += known(Nbt.getCompound(slots, i)) ? 0 : 1;
         }
         return unknown;
     }
@@ -209,14 +211,14 @@ public class RoleChestItem extends BlockItem {
         if (inside == null || registries == null) {
             return held;
         }
-        ListTag slots = inside.getUnsafe().getList(RoleChestBlockEntity.STORED, Tag.TAG_COMPOUND);
+        ListTag slots = Nbt.getList(inside.getUnsafe(), RoleChestBlockEntity.STORED, Tag.TAG_COMPOUND);
         for (int i = 0; i < slots.size(); i++) {
-            CompoundTag entry = slots.getCompound(i);
+            CompoundTag entry = Nbt.getCompound(slots, i);
             if (!known(entry)) {
                 continue;
             }
-            ItemStack item = ItemStack.parse(registries, entry.getCompound(RoleChestBlockEntity.ITEM)).orElse(ItemStack.EMPTY);
-            int count = entry.getInt(RoleChestBlockEntity.COUNT);
+            ItemStack item = Stacks.parse(registries, Nbt.getCompound(entry, RoleChestBlockEntity.ITEM)).orElse(ItemStack.EMPTY);
+            int count = Nbt.getInt(entry, RoleChestBlockEntity.COUNT);
             if (item.isEmpty() || count <= 0) {
                 continue;
             }
@@ -240,13 +242,13 @@ public class RoleChestItem extends BlockItem {
         if (inside == null || registries == null || !inside.contains(RoleChestBlockEntity.UPGRADE)) {
             return ItemStack.EMPTY;
         }
-        return ItemStack.parse(registries, inside.getUnsafe().getCompound(RoleChestBlockEntity.UPGRADE)).orElse(ItemStack.EMPTY);
+        return Stacks.parse(registries, Nbt.getCompound(inside.getUnsafe(), RoleChestBlockEntity.UPGRADE)).orElse(ItemStack.EMPTY);
     }
 
     /** How many of the chest's slots hold something. */
     public static int usedSlots(ItemStack stack) {
         CustomData inside = stack.get(DataComponents.BLOCK_ENTITY_DATA);
-        return inside == null ? 0 : inside.getUnsafe().getList(RoleChestBlockEntity.STORED, Tag.TAG_COMPOUND).size();
+        return inside == null ? 0 : Nbt.getList(inside.getUnsafe(), RoleChestBlockEntity.STORED, Tag.TAG_COMPOUND).size();
     }
 
     @Override
@@ -257,7 +259,7 @@ public class RoleChestItem extends BlockItem {
         }
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data != null && data.contains(SETTINGS)) {
-            String name = data.getUnsafe().getCompound(SETTINGS).getString("name");
+            String name = Nbt.getString(Nbt.getCompound(data.getUnsafe(), SETTINGS), "name");
             if (!name.isEmpty()) {
                 lines.add(Component.translatable("item.wrights.role_chest.label", name).withStyle(ChatFormatting.AQUA));
             }

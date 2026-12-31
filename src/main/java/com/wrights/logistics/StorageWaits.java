@@ -73,7 +73,7 @@ public final class StorageWaits {
         if (WAITS.isEmpty()) {
             return own;
         }
-        StorageLedger ledger = StorageLedger.get(player.server);
+        StorageLedger ledger = StorageLedger.get(player.level().getServer());
         for (GlobalPos pos : List.copyOf(WAITS.keySet())) {
             ChestTag tag = ledger.tag(pos);
             if (tag == null) {

@@ -18,6 +18,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightModules;
 import com.wrights.energy.PortEnergy;
 import com.wrights.item.ModItems;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 
 /** The pictures of digging: the four ways, the levels, the Shift menu and the modules on a wright. */
@@ -65,7 +66,7 @@ final class DevShotStepsDig {
         Step page = steps.get(name);
         steps.put(name, new Step((player, pos) -> {
             page.setup().accept(player, pos);
-            var ledger = com.wrights.research.ResearchLedger.get(player.getServer());
+            var ledger = com.wrights.research.ResearchLedger.get(player.level().getServer());
             ledger.takeLenses(player.getUUID());
             for (int level = 1; level <= lens; level++) {
                 ledger.fitLens(player.getUUID(), level);
@@ -75,7 +76,7 @@ final class DevShotStepsDig {
             var blocks = new net.minecraft.world.level.block.Block[] {net.minecraft.world.level.block.Blocks.IRON_ORE, net.minecraft.world.level.block.Blocks.GOLD_ORE,
                     net.minecraft.world.level.block.Blocks.DIAMOND_ORE, net.minecraft.world.level.block.Blocks.COPPER_ORE};
             for (int i = 0; i < blocks.length; i++) {
-                player.serverLevel().setBlockAndUpdate(player.blockPosition().offset(i * 2 - 3, 1, 4), blocks[i].defaultBlockState());
+                Players.level(player).setBlockAndUpdate(player.blockPosition().offset(i * 2 - 3, 1, 4), blocks[i].defaultBlockState());
             }
         }, () -> {
             WrightsClientConfig.setMineStyle("".equals(tool) ? MineTool.SCAN : MineTool.MINE_ORES);

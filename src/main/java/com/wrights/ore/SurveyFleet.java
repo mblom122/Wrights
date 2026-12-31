@@ -89,7 +89,7 @@ public final class SurveyFleet {
 
     /** The chunks this player may have surveyed from that port and from those it works with, the nearest to it first. */
     static List<ChunkPos> reach(ServerPlayer player, GlobalPos port) {
-        ServerLevel level = player.getServer().getLevel(port.dimension());
+        ServerLevel level = player.level().getServer().getLevel(port.dimension());
         List<BlockPos> with = level == null ? List.of() : PortMoves.with(level, player.getUUID(), port.pos());
         if (with.size() < 2) {
             return area(player, port.pos());

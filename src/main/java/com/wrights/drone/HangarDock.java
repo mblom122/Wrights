@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 
 import com.wrights.entity.DroneEntity;
 import com.wrights.entity.ModEntities;
+import com.wrights.platform.Players;
 import com.wrights.sound.ModSounds;
 import com.wrights.sound.WrightSounds;
 
@@ -49,27 +50,27 @@ public final class HangarDock {
             return;
         }
         if (hangar.placed()) {
-            ServerLevel level = player.getServer() == null ? null : player.getServer().getLevel(hangar.dimension());
+            ServerLevel level = player.level().getServer() == null ? null : player.level().getServer().getLevel(hangar.dimension());
             if (level == null || level != player.level() || !level.isLoaded(hangar.pos())) {
                 return;
             }
         }
         if (byHand && close(player, hangar)) {
             if (hangar.placed()) {
-                WrightSounds.port(player.serverLevel(), hangar.pos(), ModSounds.WRIGHTPORT_DOCK.get());
+                WrightSounds.port(Players.level(player), hangar.pos(), ModSounds.WRIGHTPORT_DOCK.get());
             } else {
                 WrightSounds.pack(player, ModSounds.WRIGHT_DOCK.get());
             }
             return;
         }
         for (int i = 0; i < tiers.size(); i++) {
-            fly(player, player.serverLevel(), hangar, tiers.get(i), i, tiers.size());
+            fly(player, Players.level(player), hangar, tiers.get(i), i, tiers.size());
         }
     }
 
     /** Lets one wright fly in to its port. */
     public static void flyIn(ServerPlayer player, CraftDeliveries.Hangar hangar, Loadout parts) {
-        ServerLevel level = hangar.placed() ? player.getServer().getLevel(hangar.dimension()) : player.serverLevel();
+        ServerLevel level = hangar.placed() ? player.level().getServer().getLevel(hangar.dimension()) : Players.level(player);
         if (level != null) {
             fly(player, level, hangar, parts, 0, 1);
         }

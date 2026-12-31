@@ -36,6 +36,7 @@ import com.wrights.logistics.NetKey;
 import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
+import com.wrights.platform.Ids;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -110,7 +111,7 @@ public final class WrightsGameTestsSharedChest {
                 entries.add(new Schematic.Entry((short) 0, (short) y, (short) 0, Blocks.STONE.defaultBlockState(), false));
             }
             var schematic = new Schematic(UUID.randomUUID(), "Mine - Quarry", 1, STONES, 1, entries, foot, foot.above(STONES - 1),
-                    level.dimension().location().toString(), 0, 0, 0, true);
+                    Ids.of(level.dimension()).toString(), 0, 0, 0, true);
             check(JobManager.startMine(player, schematic, foot, true, DigMode.KEEP, "Mine - Quarry", 1), "Job " + column + " did not start");
             jobs.add(SchematicLibrary.get(level.getServer()).jobsFor(player.getUUID()).stream().filter(job -> !jobs.contains(job)).findFirst().orElseThrow());
         }

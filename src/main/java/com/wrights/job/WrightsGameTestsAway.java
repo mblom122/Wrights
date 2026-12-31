@@ -42,6 +42,7 @@ import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.WrightportMenu;
 import com.wrights.network.UpgradePayloads;
+import com.wrights.platform.Ids;
 import com.wrights.schematic.SchematicLibrary;
 
 import static com.wrights.job.WrightsGameTestsAssembler.*;
@@ -148,7 +149,7 @@ public final class WrightsGameTestsAway {
             var assembler = assembler(helper, player);
             var port = port(helper, player);
             BlockPos pos = port.getBlockPos();
-            String dimension = helper.getLevel().dimension().location().toString();
+            String dimension = Ids.of(helper.getLevel().dimension()).toString();
             BiConsumer<Integer, Integer> hangar = (action, unit) -> menu(player, pos, menu -> WrightportOps.apply(player, menu, action, unit));
             BiConsumer<Integer, Integer> list = (action, unit) -> PlacedPortManage.edit(player, dimension, pos, action, unit);
             int[][] edits = {{HangarOps.TAKE, 1}, {HangarOps.REMOVE, 1}, {HangarOps.UP, 1}, {HangarOps.SEND, 1}, {HangarOps.EXTRACT, HangarOps.ONE}, {HangarOps.EXTRACT, HangarOps.ALL}};

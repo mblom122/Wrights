@@ -1,5 +1,6 @@
 package com.wrights.compat.ae2;
 
+import com.wrights.platform.Nbt;
 import java.util.function.Consumer;
 
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -44,14 +45,14 @@ public final class Ae2CableExtras {
     }
 
     private static void addPart(CompoundTag nbt, String key, Consumer<Item> out) {
-        if (!nbt.contains(key, Tag.TAG_COMPOUND)) {
+        if (!Nbt.contains(nbt, key, Tag.TAG_COMPOUND)) {
             return;
         }
-        CompoundTag part = nbt.getCompound(key);
-        if (!part.contains("id", Tag.TAG_STRING)) {
+        CompoundTag part = Nbt.getCompound(nbt, key);
+        if (!Nbt.contains(part, "id", Tag.TAG_STRING)) {
             return;
         }
-        ResourceLocation itemId = ResourceLocation.tryParse(part.getString("id"));
+        ResourceLocation itemId = ResourceLocation.tryParse(Nbt.getString(part, "id"));
         if (itemId == null) {
             return;
         }

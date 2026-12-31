@@ -233,7 +233,7 @@ public final class DropRoom {
 
     /** Looks for room again for every port that waits for some. */
     private static void look(ServerLevel level, ServerPlayer player, BuildJob job) {
-        boolean bag = !OreOrders.started(player.getServer(), job.id());
+        boolean bag = !OreOrders.started(player.level().getServer(), job.id());
         boolean freed = false;
         for (Map.Entry<BlockPos, BuildJob.PortWait> each : new ArrayList<>(job.portWaits.entrySet())) {
             List<ItemStack> held = job.portHeld().get(each.getKey());

@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 
 import com.wrights.menu.CrystalGrowerMenu;
+import com.wrights.platform.Nbt;
 
 /** A Crystal Grower: one {@link CrystalGrowth}, and the player whose research it works with. */
 public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvider {
@@ -70,7 +71,7 @@ public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvide
 
     /** Whether a crystal stands on it, finished or not, on either side. */
     boolean holdsCrystal() {
-        return level != null && (level.isClientSide ? crystal.shownStage(level.getGameTime()) : crystal.stage()) >= 0;
+        return level != null && (level.isClientSide() ? crystal.shownStage(level.getGameTime()) : crystal.stage()) >= 0;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, CrystalGrowerBlockEntity grower) {
@@ -100,7 +101,7 @@ public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvide
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         if (owner != null) {
-            tag.putUUID(OWNER, owner);
+            Nbt.putUUID(tag, OWNER, owner);
         }
         tag.putInt(ENERGY, power.getEnergyStored());
         crystal.save(tag, registries);
@@ -109,8 +110,8 @@ public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvide
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        owner = tag.hasUUID(OWNER) ? tag.getUUID(OWNER) : null;
-        power.load(tag.getInt(ENERGY));
+        owner = Nbt.hasUUID(tag, OWNER) ? Nbt.getUUID(tag, OWNER) : null;
+        power.load(Nbt.getInt(tag, ENERGY));
         crystal.load(tag, registries);
     }
 

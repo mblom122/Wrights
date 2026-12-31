@@ -47,6 +47,7 @@ import com.wrights.drone.CrewSplit;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.ControllerData;
 import com.wrights.item.ControllerItem;
+import com.wrights.platform.Ids;
 import com.wrights.research.WorkLevels;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
@@ -215,7 +216,7 @@ public final class JobManager {
     }
 
     public static boolean cancel(ServerPlayer player, boolean tellPlayer) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         List<BuildJob> jobs = new ArrayList<>(library.jobsFor(player.getUUID()));
         jobs.removeIf(BuildJob::finished);
         if (jobs.isEmpty()) {
@@ -237,7 +238,7 @@ public final class JobManager {
             Messages.actionBar(player, "message.wrights.need_controller_carried");
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         if (action == com.wrights.network.BlueprintPayloads.JobControl.PAUSE_ALL) {
             pauseAll(player, library);
             return;
@@ -298,7 +299,7 @@ public final class JobManager {
 
     /** Stops one of this player's jobs, as the Jobs list Stop button does, and sends the new list. */
     public static void stop(ServerPlayer player, BuildJob job) {
-        stopOne(player, SchematicLibrary.get(player.getServer()), job, false);
+        stopOne(player, SchematicLibrary.get(player.level().getServer()), job, false);
         com.wrights.network.BlueprintNetwork.syncJobs(player);
     }
 
@@ -314,10 +315,10 @@ public final class JobManager {
         // Shape, Exchange and Place stop like a blueprint: the wrights fly on or home instead of vanishing.
         if (job.kind() == BuildJob.Kind.PASTE || job.kind() == BuildJob.Kind.SHAPE) {
             com.wrights.network.BlueprintNetwork.clearJobHologram(player, job.id());
-            freeCrew(player.getServer(), player, library, job);
+            freeCrew(player.level().getServer(), player, library, job);
             archive(library, job, true);
         } else {
-            freeCrew(player.getServer(), player, library, job);
+            freeCrew(player.level().getServer(), player, library, job);
             library.removeJob(job);
         }
         if (tell) {
@@ -397,11 +398,11 @@ public final class JobManager {
         }
         BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
         BlockPos chest = session.supplyPos();
-        if (chest == null || session.supplyDimension() == null || player.getServer() == null) {
+        if (chest == null || session.supplyDimension() == null || player.level().getServer() == null) {
             Messages.actionBar(player, "message.wrights.supply_none");
             return;
         }
-        ServerLevel level = player.getServer().getLevel(session.supplyDimension());
+        ServerLevel level = player.level().getServer().getLevel(session.supplyDimension());
         if (level == null) {
             Messages.actionBar(player, "message.wrights.visit_blocked");
             return;
@@ -434,7 +435,7 @@ public final class JobManager {
         }
         // The bound chest belongs to the player, not to a tool mode: Info, Mining and Link all bind it.
         BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         if (clear || pos == null) {
             session.setSupply(null, null);
             library.setSupply(player.getUUID(), null);
@@ -599,7 +600,7 @@ public final class JobManager {
         library.keepHeld(job);
         HarvestJobs.giveHeld(player, library);
         // A removed job's wrights fly on or home, the same as a stopped one.
-        freeCrew(player.getServer(), player, library, job);
+        freeCrew(player.level().getServer(), player, library, job);
         library.removeJob(job);
     }
 
@@ -608,7 +609,7 @@ public final class JobManager {
             Messages.actionBar(player, "message.wrights.visit_survival");
             return;
         }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (level == null) {
             Messages.actionBar(player, "message.wrights.visit_blocked");
             return;
@@ -716,7 +717,7 @@ public final class JobManager {
 
     /** Stops the player's quick copy, if one is running. */
     public static boolean dropQuickCopy(ServerPlayer player) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         boolean found = false;
         for (BuildJob job : List.copyOf(library.jobsFor(player.getUUID()))) {
             if (job.quickCopy()) {
@@ -729,7 +730,7 @@ public final class JobManager {
 
     /** @param quick null for a blueprint, else a copy to the hand, and whether the box stays when it is empty */
     private static boolean startCopy(ServerPlayer player, String name, UUID replaceId, ResourceKey<Level> dimension, BlockPos cornerA, BlockPos cornerB, boolean copyFluids, boolean copyNbtBlocks, boolean copyNbtSettings, boolean copyNbtAll, byte[] turns, Boolean quick) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         if (hasCopy(library, player.getUUID())) {
             Messages.actionBar(player, "message.wrights.busy");
             return false;
@@ -799,7 +800,7 @@ public final class JobManager {
     }
 
     public static boolean startBlueprintBuild(ServerPlayer player, UUID schematicId, BlockPos origin, int sizeX, int sizeY, int sizeZ, int drones, boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt, String supplyOrder, boolean queue, boolean deferSupplies, boolean placeNbt, boolean placeSettings, boolean placeAll) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Schematic schematic = library.schematic(schematicId).orElse(null);
         if (schematic == null || schematic.blockCount() == 0) {
             Messages.actionBar(player, "message.wrights.blueprint_missing");
@@ -905,7 +906,7 @@ public final class JobManager {
         if (instant(player) || CellPlacement.freePlace(player)) {
             return false;
         }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (level == null) {
             return false;
         }
@@ -959,7 +960,7 @@ public final class JobManager {
         if (player == null || schematic == null || schematic.blockCount() == 0) {
             return false;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         if (!jobSlotOpen(player, library)) {
             return false;
         }
@@ -1341,7 +1342,7 @@ public final class JobManager {
                 entries,
                 job.min(),
                 job.max(),
-                job.dimension().location().toString(),
+                Ids.of(job.dimension()).toString(),
                 anchorX,
                 anchorY,
                 anchorZ);
@@ -2141,12 +2142,12 @@ public final class JobManager {
         job.noteHold(reason, shown);
         if (reason == BuildJob.HOLD_PORT_RANGE && changed) {
             if (shown != null) {
-                CrewRoster.tellPortAt(player, player.getServer().getLevel(job.dimension()), shown, message, "message.wrights.paused_port_range_named");
+                CrewRoster.tellPortAt(player, player.level().getServer().getLevel(job.dimension()), shown, message, "message.wrights.paused_port_range_named");
             }
             JobAnnouncements.noteHistory(player, library, job, JobEventLog.PAUSED, Component.translatable("history.wrights.paused_port").getString());
             if (!job.undoing()) {
                 // Others may reach it, and these do when their port is moved closer.
-                DroneFleet.sendHome(player.getServer(), player, job);
+                DroneFleet.sendHome(player.level().getServer(), player, job);
                 job.clearAssigned();
                 CrewRoster.waitForWrights(job);
             }
@@ -2190,7 +2191,7 @@ public final class JobManager {
         int quota = Math.max(job.crewQuota(), recalled);
         job.rememberCrewQuota(quota);
         job.setCrewQuota(Math.max(1, quota));
-        DroneFleet.sendHome(player.getServer(), player, job);
+        DroneFleet.sendHome(player.level().getServer(), player, job);
         job.clearAssigned();
         job.setQueued(true);
         job.setPaused(false);
@@ -2255,7 +2256,7 @@ public final class JobManager {
     static void launched(ServerPlayer player, BuildJob job) {
         WrightSounds.jobConfirmed(player);
         int sent = CrewRoster.assignedCount(job);
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         Component note = CrewRoster.note(player, library, job);
         if (note != null && sent > 0) {
             Messages.actionBar(player, Component.translatable("message.wrights.sent_note",
@@ -2271,7 +2272,7 @@ public final class JobManager {
     /** Queued for crew in range — action bar + History with assigned count. */
     static void noteQueued(ServerPlayer player, BuildJob job, int assigned) {
         int wanted = Math.max(1, assigned);
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         // When everyone may go, what holds all of them back has its own words.
         String blocker = CrewRoster.choiceFor(player, library, job).plain() ? CrewRoster.queueBlocker(player, job) : null;
         CrewWhy.Why why = blocker == null ? CrewWhy.of(player, library, job) : null;
@@ -2310,7 +2311,7 @@ public final class JobManager {
 
     private static void noteQueuedHistory(ServerPlayer player, BuildJob job, int wanted) {
         WrightSounds.jobConfirmed(player);
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         JobAnnouncements.noteHistory(
                 player,
                 library,

@@ -1,5 +1,6 @@
 package com.wrights.item;
 
+import com.wrights.platform.Nbt;
 import java.util.List;
 
 import net.minecraft.ChatFormatting;
@@ -38,7 +39,7 @@ public class BlueprintItem extends Item {
         if (tag == null || !tag.contains("name")) {
             return Component.translatable("item.wrights.blueprint");
         }
-        String name = tag.getString("name");
+        String name = Nbt.getString(tag, "name");
         if (name.isBlank()) {
             return Component.translatable("item.wrights.blueprint");
         }
@@ -52,8 +53,8 @@ public class BlueprintItem extends Item {
             tooltip.add(Component.translatable("item.wrights.blueprint.hint_empty").withStyle(ChatFormatting.GRAY));
             return;
         }
-        int blocks = tag.getList("blocks", net.minecraft.nbt.Tag.TAG_COMPOUND).size();
-        tooltip.add(Component.translatable("item.wrights.blueprint.stored", tag.getInt("sx"), tag.getInt("sy"), tag.getInt("sz"), blocks).withStyle(ChatFormatting.BLUE));
+        int blocks = Nbt.getList(tag, "blocks", net.minecraft.nbt.Tag.TAG_COMPOUND).size();
+        tooltip.add(Component.translatable("item.wrights.blueprint.stored", Nbt.getInt(tag, "sx"), Nbt.getInt(tag, "sy"), Nbt.getInt(tag, "sz"), blocks).withStyle(ChatFormatting.BLUE));
         tooltip.add(Component.translatable("item.wrights.blueprint.hint_filled").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.wrights.blueprint.preview_hint").withStyle(ChatFormatting.DARK_GRAY));
     }
@@ -61,7 +62,7 @@ public class BlueprintItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             com.wrights.client.BlueprintSlipScreens.open(handSlot(player, hand), hasData(stack));
         }
         return InteractionResultHolder.success(stack);

@@ -47,6 +47,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import com.wrights.WrightsMod;
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
 
 /**
  * The wrights that moved between two placed ports, until both chunks are safely on the disk. The game saves each chunk by itself,
@@ -280,7 +282,7 @@ public final class MoveLog {
         }
         for (UUID wright : wrights) {
             CompoundTag tag = new CompoundTag();
-            tag.putUUID("done", wright);
+            Nbt.putUUID(tag, "done", wright);
             write(tag);
         }
         try {
@@ -294,11 +296,11 @@ public final class MoveLog {
 
     private CompoundTag line(Move move) {
         CompoundTag tag = new CompoundTag();
-        tag.putUUID("wright", move.wright);
-        tag.putUUID("owner", move.owner);
-        tag.putString("dim", move.dimension.location().toString());
-        tag.put("from", NbtUtils.writeBlockPos(move.from));
-        tag.put("to", NbtUtils.writeBlockPos(move.to));
+        Nbt.putUUID(tag, "wright", move.wright);
+        Nbt.putUUID(tag, "owner", move.owner);
+        tag.putString("dim", Ids.of(move.dimension).toString());
+        tag.put("from", Nbt.writeBlockPos(move.from));
+        tag.put("to", Nbt.writeBlockPos(move.to));
         if (move.unit != null) {
             Swarm.UNIT_CODEC.encodeStart(server.registryAccess().createSerializationContext(NbtOps.INSTANCE), move.unit).result().ifPresent(unit -> tag.put("unit", unit));
         }
@@ -432,14 +434,14 @@ public final class MoveLog {
         for (int i = 0; i < lines.size(); i++) {
             try {
                 CompoundTag tag = TagParser.parseTag(lines.get(i));
-                if (tag.hasUUID("done")) {
-                    left.remove(tag.getUUID("done"));
+                if (Nbt.hasUUID(tag, "done")) {
+                    left.remove(Nbt.getUUID(tag, "done"));
                     continue;
                 }
-                ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(tag.getString("dim")));
+                ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(Nbt.getString(tag, "dim")));
                 Tag unit = tag.get("unit");
-                UUID wright = tag.getUUID("wright");
-                left.computeIfAbsent(wright, id -> new ArrayList<>()).add(new Move(dimension, tag.getUUID("owner"), NbtUtils.readBlockPos(tag, "from").orElseThrow(), NbtUtils.readBlockPos(tag, "to").orElseThrow(), wright,
+                UUID wright = Nbt.getUUID(tag, "wright");
+                left.computeIfAbsent(wright, id -> new ArrayList<>()).add(new Move(dimension, Nbt.getUUID(tag, "owner"), Nbt.readBlockPos(tag, "from").orElseThrow(), Nbt.readBlockPos(tag, "to").orElseThrow(), wright,
                         unit == null ? null : Swarm.UNIT_CODEC.parse(server.registryAccess().createSerializationContext(NbtOps.INSTANCE), unit).result().orElse(null)));
             } catch (Exception e) {
                 // The last line may be cut off by the crash. No chunk was saved after it then, so there is nothing to put right.
@@ -456,7 +458,7 @@ public final class MoveLog {
         Move last = moves.getLast();
         ServerLevel level = server.getLevel(last.dimension);
         if (level == null) {
-            throw new IllegalStateException("There is no " + last.dimension.location());
+            throw new IllegalStateException("There is no " + Ids.of(last.dimension));
         }
         LinkedHashSet<BlockPos> places = new LinkedHashSet<>();
         for (Move move : moves.reversed()) {

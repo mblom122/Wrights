@@ -52,7 +52,7 @@ public final class Research {
             return true;
         }
         if (player instanceof ServerPlayer server) {
-            return ResearchLedger.get(server.getServer()).has(server.getUUID(), node);
+            return ResearchLedger.get(server.level().getServer()).has(server.getUUID(), node);
         }
         return node.done(clientMask);
     }
@@ -65,7 +65,7 @@ public final class Research {
         if (player == null) {
             return 0;
         }
-        return player instanceof ServerPlayer server ? ResearchLedger.get(server.getServer()).level(server.getUUID(), node) : clientMask.level(node);
+        return player instanceof ServerPlayer server ? ResearchLedger.get(server.level().getServer()).level(server.getUUID(), node) : clientMask.level(node);
     }
 
     /** The same for a player who may be offline, by their id. */
@@ -199,7 +199,7 @@ public final class Research {
         if (player == null) {
             return;
         }
-        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        ResearchLedger ledger = ResearchLedger.get(player.level().getServer());
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.ResearchSync(ledger.mask(player.getUUID()), ledger.age(player.getUUID())));
     }
 

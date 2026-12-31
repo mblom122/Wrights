@@ -27,6 +27,7 @@ import com.wrights.network.BlueprintPayloads;
 import com.wrights.drone.WrightTier;
 import com.wrights.drone.WrightHomes;
 import com.wrights.entity.DroneEntity;
+import com.wrights.platform.Ids;
 import com.wrights.research.WorkLevels;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
@@ -128,7 +129,7 @@ public final class ShapeJobs {
         if (player == null || min == null || max == null) {
             return false;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         if (!JobManager.jobSlotOpen(player, library)) {
             return false;
         }
@@ -165,7 +166,7 @@ public final class ShapeJobs {
         int workBlocks = exchangeWork != null ? Math.max(1, exchangeWork.blockCount()) : Math.max(1, job.total());
         int room = Math.min(
                 usefulCrew(job, workBlocks,
-                        WrightHomes.bestFabricator(player, id -> !CrewRoster.claimedByOther(player, SchematicLibrary.get(player.getServer()), null, id))),
+                        WrightHomes.bestFabricator(player, id -> !CrewRoster.claimedByOther(player, SchematicLibrary.get(player.level().getServer()), null, id))),
                 WrightsConfig.maxWrightsPerJob(job));
         int wanted = drones > 0 ? Math.min(drones, room) : room;
         wanted = Math.max(1, wanted);
@@ -255,7 +256,7 @@ public final class ShapeJobs {
         if (player == null || cells == null || cells.isEmpty()) {
             return false;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         if (!JobManager.jobSlotOpen(player, library)) {
             return false;
         }
@@ -334,7 +335,7 @@ public final class ShapeJobs {
                 entries,
                 min,
                 max,
-                player.level().dimension().location().toString(),
+                Ids.of(player.level().dimension()).toString(),
                 0,
                 0,
                 0,
@@ -516,13 +517,13 @@ public final class ShapeJobs {
 
     /** Assign up to {@code requested} free wrights to a streaming Shape / Exchange / Place job. */
     private static boolean assignShapeCrew(ServerPlayer player, BuildJob job, int requested) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         CrewRoster.bindCrewIds(player, library);
         if (CrewRoster.refuseAtWorkingCap(player, library, job)) {
             return false;
         }
         job.setCrewLimit(requested);
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         List<WrightHomes.FreeWright> free = CrewRoster.freeUnits(player, library, job, Integer.MAX_VALUE);
         CrewHomes homes = new CrewHomes(player, level, job);
         List<WrightHomes.FreeWright> units = CrewRoster.pick(player, library, job, List.of(), free.stream()
@@ -535,7 +536,7 @@ public final class ShapeJobs {
         if (units.isEmpty()) {
             CrewRoster.tellNoCrew(player, job, false);
             if (CrewRoster.crewGap(player, job) != CrewGap.NONE_AVAILABLE) {
-                CrewRoster.glowClosestPort(player, player.getServer().getLevel(job.dimension()), job.min());
+                CrewRoster.glowClosestPort(player, player.level().getServer().getLevel(job.dimension()), job.min());
             }
             return false;
         }
@@ -782,7 +783,7 @@ public final class ShapeJobs {
                 entries,
                 job.min(),
                 job.max(),
-                level.dimension().location().toString(),
+                Ids.of(level.dimension()).toString(),
                 0,
                 0,
                 0,
@@ -2448,7 +2449,7 @@ public final class ShapeJobs {
      * so the crew starts with part of the blocks instead of waiting at home.
      */
     static boolean anyCanPay(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (level == null || job.kind() != BuildJob.Kind.SHAPE || job.mining() || CellPlacement.freePlace(player)) {
             return true;
         }

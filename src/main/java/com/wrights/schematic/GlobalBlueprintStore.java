@@ -25,6 +25,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Nbt;
 
 /**
  * Blueprints shared outside any single Minecraft instance, so modpacks can reuse them.
@@ -185,13 +186,13 @@ public final class GlobalBlueprintStore {
                     || (!schematics.isEmpty() && schematics.getElementType() != Tag.TAG_COMPOUND)) {
                 throw new IOException("Missing or invalid blueprint list");
             }
-            if (tag.contains("shelf") && !tag.contains("shelf", Tag.TAG_COMPOUND)) {
+            if (tag.contains("shelf") && !Nbt.contains(tag, "shelf", Tag.TAG_COMPOUND)) {
                 clean = false;
             }
             for (int i = 0; i < schematics.size(); i++) {
                 try {
-                    CompoundTag raw = schematics.getCompound(i);
-                    UUID id = raw.getUUID("id");
+                    CompoundTag raw = Nbt.getCompound(schematics, i);
+                    UUID id = Nbt.getUUID(raw, "id");
                     if (store.schematics.containsKey(id) || store.unavailable.containsKey(id)) {
                         clean = false;
                         WrightsMod.LOGGER.warn("Duplicate blueprint {} in {}", id, path);
@@ -214,9 +215,9 @@ public final class GlobalBlueprintStore {
                     WrightsMod.LOGGER.warn("Skipped blueprint {} in {}", i, path, ex);
                 }
             }
-            if (tag.contains("shelf", Tag.TAG_COMPOUND)) {
+            if (Nbt.contains(tag, "shelf", Tag.TAG_COMPOUND)) {
                 try {
-                    store.shelf.load(tag.getCompound("shelf"));
+                    store.shelf.load(Nbt.getCompound(tag, "shelf"));
                 } catch (RuntimeException ex) {
                     clean = false;
                     WrightsMod.LOGGER.warn("Skipped the blueprint shelf in {}", path, ex);

@@ -24,6 +24,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsConfig;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Players;
 
 /**
  * The plate on the front of a named chest, and the label bar over an open chest. Every player near a named chest
@@ -63,7 +64,7 @@ public final class ChestPlates {
         if (opened == null || !opened.pos().equals(pos) || !atHand(player)) {
             return false;
         }
-        ChestTag tag = StorageNets.tagAt(player.serverLevel(), pos);
+        ChestTag tag = StorageNets.tagAt(Players.level(player), pos);
         return tag != null && tag.ownedBy(player.getUUID());
     }
 
@@ -191,7 +192,7 @@ public final class ChestPlates {
 
     /** Notes the block a player right-clicked, so that a container opened right after is known to be that block. */
     public static void clicked(ServerPlayer player, BlockPos pos) {
-        CLICKED.put(player.getUUID(), new Click(GlobalPos.of(player.level().dimension(), pos.immutable()), player.server.getTickCount()));
+        CLICKED.put(player.getUUID(), new Click(GlobalPos.of(player.level().dimension(), pos.immutable()), player.level().getServer().getTickCount()));
     }
 
     /** A container opened. When it is one of the player's tagged chests, tells the client its label. */
@@ -200,10 +201,10 @@ public final class ChestPlates {
         OPEN.remove(player.getUUID());
         LOOKING.remove(player.getUUID());
         AT_HAND.remove(player.getUUID());
-        if (click == null || player.server.getTickCount() - click.tick() > OPEN_TICKS || !click.pos().dimension().equals(player.level().dimension())) {
+        if (click == null || player.level().getServer().getTickCount() - click.tick() > OPEN_TICKS || !click.pos().dimension().equals(player.level().dimension())) {
             return;
         }
-        ChestTag opened = player.serverLevel().isLoaded(click.pos().pos()) ? StorageNets.tagAt(player.serverLevel(), click.pos().pos()) : null;
+        ChestTag opened = Players.level(player).isLoaded(click.pos().pos()) ? StorageNets.tagAt(Players.level(player), click.pos().pos()) : null;
         if (opened != null) {
             LOOKING.put(player.getUUID(), opened.pos());
         }
@@ -224,11 +225,11 @@ public final class ChestPlates {
         OPEN.remove(player.getUUID());
         GlobalPos looked = LOOKING.remove(player.getUUID());
         if (looked != null && WrightsConfig.chestSorting()) {
-            StorageLedger ledger = StorageLedger.get(player.server);
-            ChestTag tag = StorageIndex.look(player.server, ledger, looked);
+            StorageLedger ledger = StorageLedger.get(player.level().getServer());
+            ChestTag tag = StorageIndex.look(player.level().getServer(), ledger, looked);
             if (tag != null) {
                 HaulPlanner.forgive(looked, player.level().getGameTime());
-                ledger.netsOf(tag).forEach(net -> HaulPlanner.wake(player.server, net.port()));
+                ledger.netsOf(tag).forEach(net -> HaulPlanner.wake(player.level().getServer(), net.port()));
             }
         }
     }
@@ -238,7 +239,7 @@ public final class ChestPlates {
      * tag, the tag is another player's, or the player may not change tags now.
      */
     public static Optional<StoragePayloads.OpenLabel> labelFor(ServerPlayer player, BlockPos pos, int container) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         if (!WrightsConfig.chestSorting() || player.isSpectator() || !StorageEdits.unlocked(player) || !level.isLoaded(pos)) {
             return Optional.empty();
         }

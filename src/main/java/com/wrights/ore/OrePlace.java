@@ -1,5 +1,6 @@
 package com.wrights.ore;
 
+import com.wrights.platform.Ids;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -11,7 +12,7 @@ public record OrePlace(String dimension, long chunk) {
     }
 
     static OrePlace of(ResourceKey<Level> dimension, long chunk) {
-        return new OrePlace(dimension.location().toString(), chunk);
+        return new OrePlace(Ids.of(dimension).toString(), chunk);
     }
 
     public ChunkPos pos() {

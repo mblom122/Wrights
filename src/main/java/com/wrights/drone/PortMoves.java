@@ -13,6 +13,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.platform.Players;
 
 /** Wrights that move from one placed port to another of the same network. */
 public final class PortMoves {
@@ -96,7 +97,7 @@ public final class PortMoves {
 
     /** The placed ports that help the player where they stand, by the same rule as for a job there: in the area of one of them or of one it works with. The nearest first. */
     public static List<WrightportBlockEntity> around(net.minecraft.server.level.ServerPlayer player) {
-        return reaching(player.serverLevel(), player.getUUID(), player.blockPosition(), player.blockPosition());
+        return reaching(Players.level(player), player.getUUID(), player.blockPosition(), player.blockPosition());
     }
 
     /** The ports of the player's whose wrights may work in that area, but that are in chunks that are not loaded. The nearest first. */

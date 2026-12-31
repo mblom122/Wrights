@@ -78,33 +78,33 @@ public final class FarWrights {
     @Nullable
     static Component says(ServerPlayer player, Object key) {
         Call call = CALLS.get(key);
-        return call == null || player.getServer().getTickCount() - call.asked > FORGET_TICKS ? null : call.says;
+        return call == null || player.level().getServer().getTickCount() - call.asked > FORGET_TICKS ? null : call.says;
     }
 
     // ------------------------------------------------------------------ who calls
 
     /** A job in the queue that nobody can go on now. */
     static void forJob(ServerPlayer player, SchematicLibrary library, BuildJob job, @Nullable ServerLevel level) {
-        if (level == null || Math.floorMod(player.getServer().getTickCount() + job.id().hashCode(), LOOK_TICKS) != 0 || job.undoing() || JobManager.instant(player) || job.crewSource() == 1 || job.crewSource() == 3) {
+        if (level == null || Math.floorMod(player.level().getServer().getTickCount() + job.id().hashCode(), LOOK_TICKS) != 0 || job.undoing() || JobManager.instant(player) || job.crewSource() == 1 || job.crewSource() == 3) {
             return;
         }
         BlockPos[] box = JobManager.jobBox(job);
         fetch(player, level, job.id(), PortMoves.asleep(level, player.getUUID(), box[0], box[1]), () -> {
             // An order knows only the wrights that are awake.
-            CrewChoice choice = OreOrders.started(player.getServer(), job.id()) ? CrewBook.get(player.getServer()).going(player.getUUID(), JobType.ORES, null) : CrewRoster.choiceFor(player, library, job);
+            CrewChoice choice = OreOrders.started(player.level().getServer(), job.id()) ? CrewBook.get(player.level().getServer()).going(player.getUUID(), JobType.ORES, null) : CrewRoster.choiceFor(player, library, job);
             return unit -> choice.allows(unit.id()) && CrewRoster.suits(job, unit) && CrewRoster.tooWeak(library, job, unit) == null;
         }, () -> new CrewHomes(player, level, job)::landing, () -> WrightHomes.reach(player, level, box[0], box[1], WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]), id -> true));
     }
 
     /** Whether a job there could get a wright from a port that sleeps. */
     static boolean any(ServerPlayer player, @Nullable ServerLevel level, BlockPos min, BlockPos max) {
-        return level != null && PortWake.may(player.getServer(), player.getUUID()) && PortMoves.asleep(level, player.getUUID(), min, max).stream()
+        return level != null && PortWake.may(player.level().getServer(), player.getUUID()) && PortMoves.asleep(level, player.getUUID(), min, max).stream()
                 .anyMatch(port -> lives(level, player, port, unit -> true));
     }
 
     /** Whether an order or a survey of that port could get such a wright from one that sleeps. */
     public static boolean any(ServerPlayer player, ServerLevel level, BlockPos port, Predicate<Swarm.Unit> able) {
-        return PortWake.may(player.getServer(), player.getUUID()) && PortMoves.with(level, player.getUUID(), port).stream()
+        return PortWake.may(player.level().getServer(), player.getUUID()) && PortMoves.with(level, player.getUUID(), port).stream()
                 .anyMatch(pos -> !PortMoves.runs(level, pos) && lives(level, player, pos, able));
     }
 
@@ -131,7 +131,7 @@ public final class FarWrights {
     @Nullable
     private static Component fetch(ServerPlayer player, ServerLevel level, Object key, List<BlockPos> asleep, java.util.function.Supplier<Predicate<Swarm.Unit>> ables,
             java.util.function.Supplier<BiFunction<Swarm.Unit, BlockPos, BlockPos>> landings, java.util.function.Supplier<WrightHomes.Reach> near) {
-        int now = player.getServer().getTickCount();
+        int now = player.level().getServer().getTickCount();
         Call call = CALLS.get(key);
         if (call == null || now - call.asked > FORGET_TICKS || call.asked > now) {
             if (asleep.isEmpty()) {
@@ -155,7 +155,7 @@ public final class FarWrights {
     private static Component look(ServerPlayer player, ServerLevel level, Call call, List<BlockPos> asleep, java.util.function.Supplier<Predicate<Swarm.Unit>> ables,
             java.util.function.Supplier<BiFunction<Swarm.Unit, BlockPos, BlockPos>> landings, java.util.function.Supplier<WrightHomes.Reach> near, int now) {
         if (call.wright != null) {
-            if (travels(player.getServer(), call.wright)) {
+            if (travels(player.level().getServer(), call.wright)) {
                 return text("way");
             }
             // It is there, and is sent out like any other. Only if that does not happen another one is called.
@@ -170,7 +170,7 @@ public final class FarWrights {
         if (ports.isEmpty()) {
             return null;
         }
-        if (!PortWake.may(player.getServer(), player.getUUID())) {
+        if (!PortWake.may(player.level().getServer(), player.getUUID())) {
             return nobody(near) ? text("off") : null;
         }
         BiFunction<Swarm.Unit, BlockPos, BlockPos> landing = landings.get();

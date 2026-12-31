@@ -1,5 +1,6 @@
 package com.wrights.logistics;
 
+import com.wrights.platform.Nbt;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -157,8 +158,8 @@ public final class ChestFilter {
 
         static Taking load(CompoundTag tag) {
             Map<Rule, Integer> waits = new LinkedHashMap<>();
-            readNumbers(tag.getList("waits", Tag.TAG_COMPOUND), waits::put);
-            return new Taking(tag.contains("all") ? tag.getBoolean("all") : null, tag.getInt("wait"), tag.getInt("leave"), waits);
+            readNumbers(Nbt.getList(tag, "waits", Tag.TAG_COMPOUND), waits::put);
+            return new Taking(tag.contains("all") ? Nbt.getBoolean(tag, "all") : null, Nbt.getInt(tag, "wait"), Nbt.getInt(tag, "leave"), waits);
         }
     }
 
@@ -555,55 +556,55 @@ public final class ChestFilter {
 
     private static void readNumbers(ListTag list, java.util.function.BiConsumer<Rule, Integer> to) {
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag line = list.getCompound(i);
-            ResourceLocation id = ResourceLocation.tryParse(line.getString("id"));
+            CompoundTag line = Nbt.getCompound(list, i);
+            ResourceLocation id = ResourceLocation.tryParse(Nbt.getString(line, "id"));
             if (id != null) {
-                to.accept(new Rule(true, line.getBoolean("tag"), id), line.getInt("count"));
+                to.accept(new Rule(true, Nbt.getBoolean(line, "tag"), id), Nbt.getInt(line, "count"));
             }
         }
     }
 
     public static ChestFilter load(CompoundTag tag) {
         ChestFilter[] filter = {loadNames(tag)};
-        readNumbers(tag.getList("amounts", Tag.TAG_COMPOUND), (thing, count) -> filter[0] = filter[0].withAmount(thing.tag(), thing.id(), count));
+        readNumbers(Nbt.getList(tag, "amounts", Tag.TAG_COMPOUND), (thing, count) -> filter[0] = filter[0].withAmount(thing.tag(), thing.id(), count));
         // Not there in data from before the player could choose: then what is taken out is as it was, and right away.
-        return tag.contains("taking", Tag.TAG_COMPOUND) ? filter[0].withTaking(Taking.load(tag.getCompound("taking"))) : filter[0];
+        return Nbt.contains(tag, "taking", Tag.TAG_COMPOUND) ? filter[0].withTaking(Taking.load(Nbt.getCompound(tag, "taking"))) : filter[0];
     }
 
     private static ChestFilter loadNames(CompoundTag tag) {
-        if (tag.contains("wanted", Tag.TAG_COMPOUND)) {
+        if (Nbt.contains(tag, "wanted", Tag.TAG_COMPOUND)) {
             Map<ResourceLocation, Integer> wanted = new LinkedHashMap<>();
-            CompoundTag lines = tag.getCompound("wanted");
-            for (String key : lines.getAllKeys()) {
+            CompoundTag lines = Nbt.getCompound(tag, "wanted");
+            for (String key : Nbt.keys(lines)) {
                 ResourceLocation item = ResourceLocation.tryParse(key);
                 if (item != null) {
-                    wanted.put(item, lines.getInt(key));
+                    wanted.put(item, Nbt.getInt(lines, key));
                 }
             }
             return request(wanted);
         }
-        Mode mode = Mode.byId(tag.getString("mode"));
+        Mode mode = Mode.byId(Nbt.getString(tag, "mode"));
         if (mode == null || mode == Mode.ANY) {
             return EVERYTHING;
         }
         if (mode == Mode.REMEMBER) {
-            return remember(read(tag.getList("items", Tag.TAG_STRING)));
+            return remember(read(Nbt.getList(tag, "items", Tag.TAG_STRING)));
         }
-        if (tag.contains("rules", Tag.TAG_LIST)) {
+        if (Nbt.contains(tag, "rules", Tag.TAG_LIST)) {
             List<Rule> rules = new ArrayList<>();
-            ListTag list = tag.getList("rules", Tag.TAG_COMPOUND);
+            ListTag list = Nbt.getList(tag, "rules", Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
-                CompoundTag line = list.getCompound(i);
+                CompoundTag line = Nbt.getCompound(list, i);
                 // A rule whose id no longer parses is skipped so the rest of the filter still loads.
-                ResourceLocation id = ResourceLocation.tryParse(line.getString("id"));
+                ResourceLocation id = ResourceLocation.tryParse(Nbt.getString(line, "id"));
                 if (id != null) {
-                    rules.add(new Rule(!line.getBoolean("not"), line.getBoolean("tag"), id));
+                    rules.add(new Rule(!Nbt.getBoolean(line, "not"), Nbt.getBoolean(line, "tag"), id));
                 }
             }
             return rules(rules);
         }
         // Saved before there were rules: everything it named is taken.
-        return pick(read(tag.getList("items", Tag.TAG_STRING)), read(tag.getList("tags", Tag.TAG_STRING)));
+        return pick(read(Nbt.getList(tag, "items", Tag.TAG_STRING)), read(Nbt.getList(tag, "tags", Tag.TAG_STRING)));
     }
 
     private static ListTag ids(Set<ResourceLocation> ids) {
@@ -618,7 +619,7 @@ public final class ChestFilter {
         Set<ResourceLocation> ids = new LinkedHashSet<>();
         for (int i = 0; i < list.size(); i++) {
             // An id that no longer parses is skipped so the rest of the filter still loads.
-            ResourceLocation id = ResourceLocation.tryParse(list.getString(i));
+            ResourceLocation id = ResourceLocation.tryParse(Nbt.getString(list, i));
             if (id != null) {
                 ids.add(id);
             }

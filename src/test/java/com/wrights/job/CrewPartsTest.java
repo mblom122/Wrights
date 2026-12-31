@@ -3,6 +3,7 @@ package com.wrights.job;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
+import com.wrights.platform.Nbt;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,7 @@ class CrewPartsTest {
     @Test
     void oldCrewAndHangarUpgradeBasicPartsConsistently() {
         CompoundTag tag = new CompoundTag();
-        tag.putUUID("id", UUID.randomUUID());
+        Nbt.putUUID(tag, "id", UUID.randomUUID());
         tag.putInt("speed", 0);
         tag.putInt("power", 3);
         tag.putInt("ops", 3);

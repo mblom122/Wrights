@@ -47,7 +47,7 @@ public final class WrightSounds {
 
     /** A job of this player's was started or put in the queue. */
     public static void jobConfirmed(ServerPlayer player) {
-        if (!Messages.quiet() && CONFIRM.open(player.getUUID(), player.getServer().getTickCount())) {
+        if (!Messages.quiet() && CONFIRM.open(player.getUUID(), player.level().getServer().getTickCount())) {
             tell(player, ModSounds.BLUEPRINT_CONFIRM.get(), 0.6F);
         }
     }

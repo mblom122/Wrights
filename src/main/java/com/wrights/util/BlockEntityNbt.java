@@ -1,5 +1,6 @@
 package com.wrights.util;
 
+import com.wrights.platform.Nbt;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Set;
@@ -60,7 +61,7 @@ public final class BlockEntityNbt {
     }
 
     private static void strip(CompoundTag tag) {
-        Iterator<String> keys = Set.copyOf(tag.getAllKeys()).iterator();
+        Iterator<String> keys = Set.copyOf(Nbt.keys(tag)).iterator();
         while (keys.hasNext()) {
             String key = keys.next();
             // Keep decorative skins (Framed camo, AE2 facades, Create copycat Material/Item).
@@ -84,7 +85,7 @@ public final class BlockEntityNbt {
                 byte type = list.getElementType();
                 if (type == Tag.TAG_COMPOUND) {
                     for (int i = list.size() - 1; i >= 0; i--) {
-                        CompoundTag child = list.getCompound(i);
+                        CompoundTag child = Nbt.getCompound(list, i);
                         if (looksLikeStack(child)) {
                             list.remove(i);
                             continue;

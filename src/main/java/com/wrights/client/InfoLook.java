@@ -25,6 +25,7 @@ import com.wrights.blueprint.Mirror;
 import com.wrights.entity.DroneEntity;
 import com.wrights.job.BuildJob;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Ids;
 
 /** What an info-mode crosshair is pointing at, and where that overlay came from. */
 public final class InfoLook {
@@ -35,7 +36,7 @@ public final class InfoLook {
         if (minecraft.player == null || minecraft.level == null) {
             return List.of();
         }
-        String here = minecraft.level.dimension().location().toString();
+        String here = Ids.of(minecraft.level.dimension()).toString();
         Vec3 eye = minecraft.player.getEyePosition();
         Vec3 end = eye.add(minecraft.player.getViewVector(1.0F).scale(WrightsConfig.MAX_RANGE.getAsInt()));
         BlockPos crosshair = minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK ? hit.getBlockPos() : null;

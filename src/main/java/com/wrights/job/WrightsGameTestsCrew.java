@@ -32,6 +32,8 @@ import com.wrights.dig.DigMode;
 import com.wrights.drone.Swarm;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -124,7 +126,7 @@ public final class WrightsGameTestsCrew {
                 level.setBlockAndUpdate(from.east(i), Blocks.STONE.defaultBlockState());
                 entries.add(new Schematic.Entry((short) i, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false));
             }
-            Schematic schematic = new Schematic(UUID.randomUUID(), title, LONG, 1, 1, entries, from, from.east(LONG - 1), level.dimension().location().toString(), 0, 0, 0, true);
+            Schematic schematic = new Schematic(UUID.randomUUID(), title, LONG, 1, 1, entries, from, from.east(LONG - 1), Ids.of(level.dimension()).toString(), 0, 0, 0, true);
             if (!JobManager.startMine(player, schematic, from, true, mode, title, drones, queue)) {
                 return null;
             }
@@ -292,7 +294,7 @@ public final class WrightsGameTestsCrew {
         book.choose(boss, JobType.SWAP, choice);
         var registries = site.level.registryAccess();
         CompoundTag tag = book.save(new CompoundTag(), registries);
-        tag.getList("players", 10).getCompound(0).getCompound("jobs").put("later", choice.save());
+        Nbt.getCompound(Nbt.getCompound(Nbt.getList(tag, "players", 10), 0), "jobs").put("later", choice.save());
         CrewBook again = CrewBook.load(tag, registries);
         site.check(again.choice(boss, JobType.SWAP).equals(choice) && again.choice(boss, JobType.BUILD).equals(CrewChoice.EVERYONE), "Not the same");
         site.check(again.save(new CompoundTag(), registries).equals(tag), "A kind from a newer version is lost");
@@ -720,7 +722,7 @@ public final class WrightsGameTestsCrew {
     }
 
     private static String state(Site site, BuildJob job) {
-        StringBuilder text = new StringBuilder("crew " + job.crewUnits().size() + ", queued " + job.queued() + ", wait " + job.waitKind() + ", done " + site.changed(job) + ", says \"" + reason(site, job) + "\", job at " + job.min() + ", player at " + site.player.position() + " in " + site.player.level().dimension().location());
+        StringBuilder text = new StringBuilder("crew " + job.crewUnits().size() + ", queued " + job.queued() + ", wait " + job.waitKind() + ", done " + site.changed(job) + ", says \"" + reason(site, job) + "\", job at " + job.min() + ", player at " + site.player.position() + " in " + Ids.of(site.player.level().dimension()));
         for (BuildJob.Hand hand : job.hands()) {
             var drone = hand.entityId == null ? null : site.level.getEntity(hand.entityId);
             text.append(", wright ").append(hand.entityId).append(drone == null ? " is not in the world" : " at " + drone.position() + " removed " + drone.isRemoved() + " ticks " + drone.tickCount);
@@ -900,7 +902,7 @@ public final class WrightsGameTestsCrew {
             site.level.setBlockAndUpdate(from.offset(at), Blocks.STONE.defaultBlockState());
             entries.add(new Schematic.Entry((short) at.getX(), (short) at.getY(), (short) at.getZ(), Blocks.STONE.defaultBlockState(), false));
         }
-        return new Schematic(UUID.randomUUID(), title, x, y, z, entries, from, from.offset(x - 1, y - 1, z - 1), site.level.dimension().location().toString(), 0, 0, 0, true);
+        return new Schematic(UUID.randomUUID(), title, x, y, z, entries, from, from.offset(x - 1, y - 1, z - 1), Ids.of(site.level.dimension()).toString(), 0, 0, 0, true);
     }
 
     /** Starts it, tells who went, and stops it again. */
@@ -1121,7 +1123,7 @@ public final class WrightsGameTestsCrew {
                 entries.add(new Schematic.Entry((short) i, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false));
             }
             job[0] = BuildJob.paste(site.player.getUUID(), site.player.getUUID(), site.level.dimension(), site.first, UUID.randomUUID(), 8);
-            Schematic schematic = new Schematic(job[0].schematicId(), "Row", 8, 1, 1, entries, site.first, site.first.east(7), site.level.dimension().location().toString(), 0, 0, 0, false);
+            Schematic schematic = new Schematic(job[0].schematicId(), "Row", 8, 1, 1, entries, site.first, site.first.east(7), Ids.of(site.level.dimension()).toString(), 0, 0, 0, false);
             site.library.putSchematic(schematic);
             job[0].setSupply(site.first.south(8).east(2), site.level.dimension());
             job[0].setQueued(true);

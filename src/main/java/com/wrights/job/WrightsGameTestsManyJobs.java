@@ -21,6 +21,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import com.wrights.WrightsMod;
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.platform.Ids;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -144,7 +145,7 @@ public final class WrightsGameTestsManyJobs {
             Schematic plan = new Schematic(UUID.randomUUID(), "Two stones", 2, 1, 1, List.of(
                     new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false),
                     new Schematic.Entry((short) 1, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false)),
-                    first, first.east(), level.dimension().location().toString());
+                    first, first.east(), Ids.of(level.dimension()).toString());
             library().putSchematic(plan);
             job = BuildJob.paste(player.getUUID(), player.getUUID(), level.dimension(), first, plan.id(), 2);
             job.setClip(2, 1, 1);

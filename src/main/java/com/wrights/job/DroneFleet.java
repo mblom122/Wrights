@@ -213,7 +213,7 @@ public final class DroneFleet {
      * longer reach it go home. The others go on, and the job says why it lost some. When none reaches it, all of it waits.
      */
     static void cutOff(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        ServerLevel level = player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
         if (level == null || job.hands().size() < 2 || job.crewUnits().size() != job.hands().size()) {
             return;
         }
@@ -820,7 +820,7 @@ public final class DroneFleet {
         }
         int quota = Math.max(1, Math.max(job.crewQuota(), units.size()));
         if (keepIds.isEmpty()) {
-            sendHome(player.getServer(), player, job);
+            sendHome(player.level().getServer(), player, job);
             job.clearAssigned();
             job.setCrewQuota(quota);
             job.setQueued(true);
@@ -849,7 +849,7 @@ public final class DroneFleet {
 
     /** True when the blocks still open need items that no free wright can pay for yet. */
     static boolean shortOnItems(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        ServerLevel level = player.getServer() == null ? null : player.getServer().getLevel(job.dimension());
+        ServerLevel level = player.level().getServer() == null ? null : player.level().getServer().getLevel(job.dimension());
         // Digging brings nothing, so its blocks need not be gone through.
         if (level == null || job.schematicId() == null || job.mining()) {
             return false;
@@ -894,7 +894,7 @@ public final class DroneFleet {
         }
         int quota = Math.max(source.crewQuota(), from.size() + 1);
         if (from.isEmpty()) {
-            sendHome(player.getServer(), player, source);
+            sendHome(player.level().getServer(), player, source);
             source.clearAssigned();
             source.setCrewQuota(Math.max(1, quota));
             source.setQueued(true);

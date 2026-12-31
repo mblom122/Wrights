@@ -66,7 +66,7 @@ public final class HeldCargo {
             ledger.hold(port, rest);
         }
         if (given > 0) {
-            HaulPlanner.wake(player.server, port);
+            HaulPlanner.wake(player.level().getServer(), port);
         }
         return given;
     }

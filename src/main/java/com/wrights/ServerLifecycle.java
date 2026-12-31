@@ -58,7 +58,7 @@ public final class ServerLifecycle {
         if (event.getEntity() instanceof ServerPlayer player) {
             ManageLock.clear(player);
             DockRecovery.clear(player.getUUID());
-            com.wrights.drone.PortWake.leave(player.server, player.getUUID());
+            com.wrights.drone.PortWake.leave(player.level().getServer(), player.getUUID());
             DigitalNetworks.disconnect(player.getUUID());
             com.wrights.drone.ModuleStore.forget(player.getUUID());
         }

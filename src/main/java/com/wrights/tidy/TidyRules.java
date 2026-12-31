@@ -14,6 +14,8 @@ import net.minecraft.world.item.ItemStack;
 import com.wrights.item.ControllerItem;
 import com.wrights.item.PersonalWrightportItem;
 import com.wrights.item.WrightItem;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 
 /**
  * How a player wants their inventory kept. It never changes; the methods give a new one.
@@ -172,7 +174,7 @@ public record TidyRules(boolean inventory, boolean hotbar, boolean autoTidy, boo
             CompoundTag one = new CompoundTag();
             one.putString("mode", place.mode.id());
             if (place.keeps()) {
-                one.put("item", place.item.save(registries));
+                one.put("item", Stacks.save(place.item, registries));
                 one.putInt("count", place.count);
             }
             list.add(one);
@@ -184,15 +186,15 @@ public record TidyRules(boolean inventory, boolean hotbar, boolean autoTidy, boo
     /** A place whose item is not in the game any more, or that is missing, is locked. */
     static TidyRules load(CompoundTag tag, HolderLookup.Provider registries) {
         List<Place> places = new ArrayList<>(Collections.nCopies(PLACES, Place.LOCKED));
-        ListTag list = tag.getList("places", Tag.TAG_COMPOUND);
+        ListTag list = Nbt.getList(tag, "places", Tag.TAG_COMPOUND);
         for (int slot = 0; slot < Math.min(PLACES, list.size()); slot++) {
-            CompoundTag one = list.getCompound(slot);
-            places.set(slot, Place.of(Mode.byId(one.getString("mode")), one.contains("item") ? ItemStack.parseOptional(registries, one.getCompound("item")) : ItemStack.EMPTY,
-                    one.getInt("count")));
+            CompoundTag one = Nbt.getCompound(list, slot);
+            places.set(slot, Place.of(Mode.byId(Nbt.getString(one, "mode")), one.contains("item") ? Stacks.parseOptional(registries, Nbt.getCompound(one, "item")) : ItemStack.EMPTY,
+                    Nbt.getInt(one, "count")));
         }
         // Before there were two switches, one did both.
-        boolean both = tag.getBoolean("auto");
-        return new TidyRules(tag.getBoolean("inventory"), tag.getBoolean("hotbar"), both || tag.getBoolean("auto_tidy"), both || tag.getBoolean("auto_fill"), !tag.contains("tools") || tag.getBoolean("tools"), places);
+        boolean both = Nbt.getBoolean(tag, "auto");
+        return new TidyRules(Nbt.getBoolean(tag, "inventory"), Nbt.getBoolean(tag, "hotbar"), both || Nbt.getBoolean(tag, "auto_tidy"), both || Nbt.getBoolean(tag, "auto_fill"), !tag.contains("tools") || Nbt.getBoolean(tag, "tools"), places);
     }
 
     public void write(RegistryFriendlyByteBuf buf) {

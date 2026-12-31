@@ -23,6 +23,7 @@ import com.wrights.drone.PortMoves;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightLedger;
+import com.wrights.platform.Ids;
 
 /** Placed ports that work together. Every test has an owner of its own, so tests beside each other do not connect. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -91,7 +92,7 @@ public final class WrightsGameTestsPorts {
         var owner = player(helper, "Owner", pos);
         var visitor = player(helper, "Visitor", pos);
         var port = port(helper, pos, owner.getUUID());
-        String here = helper.getLevel().dimension().location().toString();
+        String here = Ids.of(helper.getLevel().dimension()).toString();
         PlacedPortManage.join(visitor, here, pos, false);
         helper.assertTrue(port.joins(), "Another player turned the switch");
         PlacedPortManage.join(owner, here, pos, false);

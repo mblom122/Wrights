@@ -28,9 +28,9 @@ public final class JobAnnouncements {
         if (player == null || job == null) {
             return;
         }
-        Component title = JobTitles.jobTitle(player.getServer(), library, job, taskKey);
+        Component title = JobTitles.jobTitle(player.level().getServer(), library, job, taskKey);
         Component line = detail == null ? Component.empty() : detail;
-        boolean quiet = com.wrights.ore.OreOrders.started(player.getServer(), job.id());
+        boolean quiet = com.wrights.ore.OreOrders.started(player.level().getServer(), job.id());
         // Nothing changed — short mid-screen tip instead of a Job done toast.
         if (quiet) {
             // The order says how it goes, and the history keeps it.
@@ -77,11 +77,11 @@ public final class JobAnnouncements {
         if (player == null || library == null || job == null) {
             return;
         }
-        if (reason.equals("energy") && player.getServer().getLevel(job.dimension()) instanceof net.minecraft.server.level.ServerLevel level && CrewWhy.blocked(level, job)) {
+        if (reason.equals("energy") && player.level().getServer().getLevel(job.dimension()) instanceof net.minecraft.server.level.ServerLevel level && CrewWhy.blocked(level, job)) {
             reason = "blocked";
         }
         noteHistory(player, library, job, JobEventLog.STALLED_ITEMS, Component.translatable("history.wrights.stalled_" + reason).getString());
-        if (job.stallNoticed() || com.wrights.ore.OreOrders.started(player.getServer(), job.id())) {
+        if (job.stallNoticed() || com.wrights.ore.OreOrders.started(player.level().getServer(), job.id())) {
             return;
         }
         job.setStallNoticed(true);

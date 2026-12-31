@@ -21,6 +21,9 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import com.wrights.WrightsMod;
 import com.wrights.block.RoleChestBlockEntity;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Players;
+import com.wrights.platform.Stacks;
 
 /**
  * Keeps chest items that are heavier than one item may be out of every player's slots. No chest is broken into such
@@ -57,11 +60,11 @@ public final class RoleChestWeights {
         ListTag unreadable = new ListTag();
         if (inside != null) {
             CompoundTag data = inside.copyTag();
-            ListTag slots = data.getList(RoleChestBlockEntity.STORED, Tag.TAG_COMPOUND);
+            ListTag slots = Nbt.getList(data, RoleChestBlockEntity.STORED, Tag.TAG_COMPOUND);
             for (int i = 0; i < slots.size(); i++) {
-                CompoundTag entry = slots.getCompound(i);
-                ItemStack item = ItemStack.parse(registries, entry.getCompound(RoleChestBlockEntity.ITEM)).orElse(ItemStack.EMPTY);
-                long count = entry.getInt(RoleChestBlockEntity.COUNT);
+                CompoundTag entry = Nbt.getCompound(slots, i);
+                ItemStack item = Stacks.parse(registries, Nbt.getCompound(entry, RoleChestBlockEntity.ITEM)).orElse(ItemStack.EMPTY);
+                long count = Nbt.getInt(entry, RoleChestBlockEntity.COUNT);
                 if (item.isEmpty() || count <= 0) {
                     unreadable.add(entry.copy());
                     continue;
@@ -70,8 +73,8 @@ public final class RoleChestWeights {
                     out.add(item.copyWithCount((int) Math.min(count, item.getMaxStackSize())));
                 }
             }
-            if (data.contains(RoleChestBlockEntity.UPGRADE, Tag.TAG_COMPOUND)) {
-                ItemStack.parse(registries, data.getCompound(RoleChestBlockEntity.UPGRADE)).ifPresent(out::add);
+            if (Nbt.contains(data, RoleChestBlockEntity.UPGRADE, Tag.TAG_COMPOUND)) {
+                Stacks.parse(registries, Nbt.getCompound(data, RoleChestBlockEntity.UPGRADE)).ifPresent(out::add);
             }
         }
         // The chest keeps its set-up, and what could not be read as an item, which cannot lie on the ground as a stack.
@@ -100,9 +103,9 @@ public final class RoleChestWeights {
         if (heavy.isEmpty()) {
             return;
         }
-        ListTag waiting = player.getPersistentData().getList(HELD_BACK, Tag.TAG_COMPOUND);
+        ListTag waiting = Nbt.getList(player.getPersistentData(), HELD_BACK, Tag.TAG_COMPOUND);
         for (ItemStack stack : heavy) {
-            waiting.add(stack.save(player.registryAccess()));
+            waiting.add(Stacks.save(stack, player.registryAccess()));
         }
         player.getPersistentData().put(HELD_BACK, waiting);
         WrightsMod.LOGGER.warn("{} chests that hold too much for one item were taken out of the slots of {}; they are opened at the player's feet", heavy.size(), player.getGameProfile().getName());
@@ -114,10 +117,10 @@ public final class RoleChestWeights {
             return;
         }
         List<ItemStack> heavy = takeHeavy(player.getInventory(), player.registryAccess());
-        if (player.getPersistentData().contains(HELD_BACK, Tag.TAG_LIST)) {
-            ListTag waiting = player.getPersistentData().getList(HELD_BACK, Tag.TAG_COMPOUND);
+        if (Nbt.contains(player.getPersistentData(), HELD_BACK, Tag.TAG_LIST)) {
+            ListTag waiting = Nbt.getList(player.getPersistentData(), HELD_BACK, Tag.TAG_COMPOUND);
             for (int i = 0; i < waiting.size(); i++) {
-                ItemStack.parse(player.registryAccess(), waiting.getCompound(i)).ifPresent(heavy::add);
+                Stacks.parse(player.registryAccess(), Nbt.getCompound(waiting, i)).ifPresent(heavy::add);
             }
             player.getPersistentData().remove(HELD_BACK);
         }
@@ -131,6 +134,6 @@ public final class RoleChestWeights {
                 player.level().addFreshEntity(item);
             }
         }
-        player.displayClientMessage(Component.translatable("item.wrights.role_chest.opened", heavy.size()), false);
+        Players.tell(player, Component.translatable("item.wrights.role_chest.opened", heavy.size()), false);
     }
 }

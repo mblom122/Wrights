@@ -39,6 +39,7 @@ import com.wrights.block.GrowerPrice.Mode;
 import com.wrights.block.ModBlocks;
 import com.wrights.item.ModItems;
 import com.wrights.menu.CrystalGrowerMenu;
+import com.wrights.platform.Nbt;
 import com.wrights.power.CoalGeneratorBlockEntity;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
@@ -134,7 +135,7 @@ public final class WrightsGameTestsGrower {
     }
 
     private static int grown(CrystalGrowerBlockEntity grower) {
-        return grower.saveWithoutMetadata(grower.getLevel().registryAccess()).getCompound("Crystal").getInt("Grown");
+        return Nbt.getInt(Nbt.getCompound(grower.saveWithoutMetadata(grower.getLevel().registryAccess()), "Crystal"), "Grown");
     }
 
     /** Ingredients for that many crystals, and that many finished ones. */

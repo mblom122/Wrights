@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.drone.carry.CarryTrail.Move;
 import com.wrights.drone.carry.CarryTrail.Spot;
+import com.wrights.platform.Nbt;
 
 /**
  * One block a wright lifted.
@@ -43,14 +44,14 @@ public record CarryEntry(UUID id, UUID owner, @Nullable UUID unit, CompoundTag s
 
     /** The block, or empty when nothing in the game has that name now. */
     public Optional<BlockState> block() {
-        ResourceLocation name = ResourceLocation.tryParse(state.getString("Name"));
+        ResourceLocation name = ResourceLocation.tryParse(Nbt.getString(state, "Name"));
         return name == null || !BuiltInRegistries.BLOCK.containsKey(name) ? Optional.empty()
                 : Optional.of(NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), state));
     }
 
     /** Its name as saved, for a block that is unknown now. */
     public String blockName() {
-        return state.getString("Name");
+        return Nbt.getString(state, "Name");
     }
 
     public boolean is(Block other) {
@@ -71,10 +72,10 @@ public record CarryEntry(UUID id, UUID owner, @Nullable UUID unit, CompoundTag s
 
     CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        tag.putUUID("id", id);
-        tag.putUUID("owner", owner);
+        Nbt.putUUID(tag, "id", id);
+        Nbt.putUUID(tag, "owner", owner);
         if (unit != null) {
-            tag.putUUID("unit", unit);
+            Nbt.putUUID(tag, "unit", unit);
         }
         tag.put("state", state);
         if (data != null) {
@@ -100,22 +101,22 @@ public record CarryEntry(UUID id, UUID owner, @Nullable UUID unit, CompoundTag s
     /** Null when the entry cannot be read; the list then keeps it as it is. */
     @Nullable
     static CarryEntry load(CompoundTag tag) {
-        if (!tag.hasUUID("id") || !tag.hasUUID("owner") || !tag.getCompound("state").contains("Name", Tag.TAG_STRING)) {
+        if (!Nbt.hasUUID(tag, "id") || !Nbt.hasUUID(tag, "owner") || !Nbt.contains(Nbt.getCompound(tag, "state"), "Name", Tag.TAG_STRING)) {
             return null;
         }
         List<Move> moves = new ArrayList<>();
-        ListTag saved = tag.getList("moves", Tag.TAG_COMPOUND);
+        ListTag saved = Nbt.getList(tag, "moves", Tag.TAG_COMPOUND);
         for (int i = 0; i < saved.size(); i++) {
-            CompoundTag move = saved.getCompound(i);
-            int[] pos = move.getIntArray("pos");
+            CompoundTag move = Nbt.getCompound(saved, i);
+            int[] pos = Nbt.getIntArray(move, "pos");
             if (pos.length != 3) {
                 return null;
             }
-            moves.add(new Move(move.getLong("number"), move.getBoolean("lift"), new Spot(move.getString("dim"), pos[0], pos[1], pos[2])));
+            moves.add(new Move(Nbt.getLong(move, "number"), Nbt.getBoolean(move, "lift"), new Spot(Nbt.getString(move, "dim"), pos[0], pos[1], pos[2])));
         }
-        return new CarryEntry(tag.getUUID("id"), tag.getUUID("owner"), tag.hasUUID("unit") ? tag.getUUID("unit") : null,
-                tag.getCompound("state"), tag.contains("data", Tag.TAG_COMPOUND) ? tag.getCompound("data") : null,
-                tag.contains("mark", Tag.TAG_COMPOUND) ? tag.getCompound("mark") : null,
-                new CarryTrail(moves, tag.getBoolean("held")));
+        return new CarryEntry(Nbt.getUUID(tag, "id"), Nbt.getUUID(tag, "owner"), Nbt.hasUUID(tag, "unit") ? Nbt.getUUID(tag, "unit") : null,
+                Nbt.getCompound(tag, "state"), Nbt.contains(tag, "data", Tag.TAG_COMPOUND) ? Nbt.getCompound(tag, "data") : null,
+                Nbt.contains(tag, "mark", Tag.TAG_COMPOUND) ? Nbt.getCompound(tag, "mark") : null,
+                new CarryTrail(moves, Nbt.getBoolean(tag, "held")));
     }
 }

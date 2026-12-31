@@ -28,6 +28,7 @@ import com.wrights.WrightsMod;
 import com.wrights.blueprint.BlueprintClientFlags;
 import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.job.JobManager;
+import com.wrights.platform.Players;
 import com.wrights.util.Messages;
 
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
@@ -71,7 +72,7 @@ public class ControllerItem extends Item {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
-        if (level.isClientSide || !(context.getPlayer() instanceof ServerPlayer player)) {
+        if (level.isClientSide() || !(context.getPlayer() instanceof ServerPlayer player)) {
             return InteractionResult.SUCCESS;
         }
         if (BlueprintSessions.suppressController(player)) {
@@ -84,7 +85,7 @@ public class ControllerItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (level.isClientSide || !(player instanceof ServerPlayer serverPlayer)) {
+        if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResultHolder.success(stack);
         }
         if (BlueprintSessions.suppressController(serverPlayer)) {
@@ -147,8 +148,8 @@ public class ControllerItem extends Item {
             return false;
         }
         if (other.getItem() instanceof ControllerModuleItem) {
-            if (player.level().isClientSide) {
-                player.displayClientMessage(Component.translatable("item.wrights.scanning_module.use"), true);
+            if (player.level().isClientSide()) {
+                Players.tell(player, Component.translatable("item.wrights.scanning_module.use"), true);
             }
             // The click is used up, so the module does not swap places with the controller.
             return true;

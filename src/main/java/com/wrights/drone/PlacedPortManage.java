@@ -11,6 +11,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Players;
 import com.wrights.util.Messages;
 
 /**
@@ -22,10 +23,10 @@ public final class PlacedPortManage {
     }
 
     public static void sync(ServerPlayer player) {
-        if (player.getServer() == null) {
+        if (player.level().getServer() == null) {
             return;
         }
-        WrightLedger ledger = WrightLedger.get(player.getServer());
+        WrightLedger ledger = WrightLedger.get(player.level().getServer());
         // Chunk load, port changes and removal maintain the ledger for all players.
         var owned = ledger.listed(player.getUUID());
         var ports = new java.util.ArrayList<BlueprintPayloads.PlacedPort>(Math.min(owned.size(), 512));
@@ -38,11 +39,11 @@ public final class PlacedPortManage {
 
     /** Tells the player where all their placed ports are and how they do. What is not loaded stays so. */
     public static void map(ServerPlayer player) {
-        if (player.getServer() == null) {
+        if (player.level().getServer() == null) {
             return;
         }
-        var ports = WrightLedger.get(player.getServer()).listed(player.getUUID()).stream().limit(com.wrights.network.PortPayloads.MOST).map(placed -> {
-            WrightportBlockEntity port = loaded(player.getServer(), placed);
+        var ports = WrightLedger.get(player.level().getServer()).listed(player.getUUID()).stream().limit(com.wrights.network.PortPayloads.MOST).map(placed -> {
+            WrightportBlockEntity port = loaded(player.level().getServer(), placed);
             return port == null
                     ? new com.wrights.network.PortPayloads.Spot(placed.dimension(), placed.pos(), placed.name(), placed.units(), placed.bays(), placed.joins(), false, 0, 0)
                     : new com.wrights.network.PortPayloads.Spot(placed.dimension(), placed.pos(), placed.name(), placed.units(), placed.bays(), placed.joins(), true, port.energyStored(), port.energyCapacity());
@@ -65,7 +66,7 @@ public final class PlacedPortManage {
      */
     @javax.annotation.Nullable
     public static WrightportBlockEntity inSight(ServerPlayer player, BlockPos pos) {
-        return player.getChunkTrackingView().contains(new net.minecraft.world.level.ChunkPos(pos)) ? PortMoves.port(player.serverLevel(), player.getUUID(), pos) : null;
+        return player.getChunkTrackingView().contains(new net.minecraft.world.level.ChunkPos(pos)) ? PortMoves.port(Players.level(player), player.getUUID(), pos) : null;
     }
 
     /** Opens the screen of that port of the player's from afar, or says why not. */
@@ -248,12 +249,12 @@ public final class PlacedPortManage {
 
     private static WrightportBlockEntity ownedPort(ServerPlayer player, String dimension, BlockPos pos) {
         ServerLevel level = level(player, dimension, pos);
-        if (level == null || player.getServer() == null) {
+        if (level == null || player.level().getServer() == null) {
             return null;
         }
         BlockEntity entity = level.getBlockEntity(pos);
         if (!(entity instanceof WrightportBlockEntity port)) {
-            WrightLedger.get(player.getServer()).forget(level.dimension(), pos);
+            WrightLedger.get(player.level().getServer()).forget(level.dimension(), pos);
             return null;
         }
         if (port.owner() == null || !port.owner().equals(player.getUUID())) {
@@ -263,14 +264,14 @@ public final class PlacedPortManage {
     }
 
     private static ServerLevel level(ServerPlayer player, String dimension, BlockPos pos) {
-        if (player.getServer() == null || pos == null || dimension == null || dimension.isEmpty()) {
+        if (player.level().getServer() == null || pos == null || dimension == null || dimension.isEmpty()) {
             return null;
         }
         ResourceLocation id = ResourceLocation.tryParse(dimension);
         if (id == null) {
             return null;
         }
-        ServerLevel level = player.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, id));
+        ServerLevel level = player.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, id));
         if (level == null) {
             return null;
         }
@@ -278,7 +279,7 @@ public final class PlacedPortManage {
             return null;
         }
         // Remote management may load a known owned port, never an unrecognized chunk.
-        if (!level.isLoaded(pos) && !WrightLedger.get(player.server).ownedBy(id.toString(), pos, player.getUUID())) {
+        if (!level.isLoaded(pos) && !WrightLedger.get(player.level().getServer()).ownedBy(id.toString(), pos, player.getUUID())) {
             return null;
         }
         return level;

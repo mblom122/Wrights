@@ -19,6 +19,7 @@ import com.wrights.item.PersonalWrightportItem;
 import com.wrights.item.WrightItem;
 import com.wrights.logistics.SafeGive;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Players;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
 import com.wrights.util.Messages;
@@ -142,7 +143,7 @@ public final class HangarOps {
             Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
             return false;
         }
-        int capRoom = WrightLedger.room(player.serverLevel().getServer(), player.getUUID());
+        int capRoom = WrightLedger.room(Players.level(player).getServer(), player.getUUID());
         if (capRoom <= 0) {
             Messages.actionBar(player, "message.wrights.wright_cap", WrightsConfig.maxWrightsOwned());
             return false;
@@ -254,7 +255,7 @@ public final class HangarOps {
         }
         if (!wrights.isEmpty()) {
             HangarDock.show(player, wrights.stream().map(WrightItem::parts).toList(), byHand);
-            if (wrights.size() >= WrightLedger.room(player.serverLevel().getServer(), owner)) {
+            if (wrights.size() >= WrightLedger.room(Players.level(player).getServer(), owner)) {
                 Messages.actionBar(player, "message.wrights.wright_cap_added", wrights.size(), WrightsConfig.maxWrightsOwned());
             } else {
                 Messages.actionBar(player, "message.wrights.wrights_added", wrights.size());
@@ -262,7 +263,7 @@ public final class HangarOps {
         }
         if (order && wrights.size() < want) {
             AssemblyTransfers.orderScouts(player, CraftDeliveries.active(), want - wrights.size(), next.room(),
-                    WrightLedger.room(player.serverLevel().getServer(), owner) - wrights.size());
+                    WrightLedger.room(Players.level(player).getServer(), owner) - wrights.size());
         } else if (wrights.isEmpty()) {
             Messages.actionBar(player, "message.wrights.need_wright_item");
         }
@@ -276,7 +277,7 @@ public final class HangarOps {
             Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
             return 0;
         }
-        int capRoom = WrightLedger.room(player.serverLevel().getServer(), owner);
+        int capRoom = WrightLedger.room(Players.level(player).getServer(), owner);
         if (capRoom <= 0) {
             Messages.actionBar(player, "message.wrights.wright_cap", WrightsConfig.maxWrightsOwned());
             return 0;

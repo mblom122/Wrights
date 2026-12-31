@@ -33,6 +33,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightLedger;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Ids;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -132,7 +133,7 @@ public final class WrightsGameTestsServer {
         restored.reconcile(level.dimension(), level.getChunkAt(pos));
         helper.assertTrue(restored.blockUnits(owner) == 5 && restored.listed(owner).size() == 2,
                 "Loading an empty chunk removed other ports or kept a missing one");
-        helper.assertTrue("Nether".equals(restored.label(Level.NETHER.location().toString(), pos)),
+        helper.assertTrue("Nether".equals(restored.label(Ids.of(Level.NETHER).toString(), pos)),
                 "Same coordinates in another dimension were forgotten");
         restored.forget(level.dimension(), far);
         helper.assertTrue(restored.blockUnits(owner) == 2, "Port removal corrupted owner totals");

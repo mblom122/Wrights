@@ -36,6 +36,7 @@ import com.wrights.logistics.HaulPlanner;
 import com.wrights.logistics.OwnStorage;
 import com.wrights.logistics.SafeGive;
 import com.wrights.network.BlueprintNetwork;
+import com.wrights.platform.Players;
 import com.wrights.tidy.InventoryTidy.Plan;
 import com.wrights.tidy.InventoryTidy.Trouble;
 import com.wrights.tidy.InventoryTidy.Wish;
@@ -117,7 +118,7 @@ public final class TidyFleet {
      * @param report told what is in the way
      */
     static Sent send(ServerPlayer player, Wish wish, boolean asked, TidyReport report) {
-        TidyRules rules = TidyBook.get(player.server).open(player);
+        TidyRules rules = TidyBook.get(player.level().getServer()).open(player);
         OwnStorage storage = OwnStorage.of(player);
         Trouble whole = InventoryTidy.whole(storage);
         report.whole(whole);
@@ -126,7 +127,7 @@ public final class TidyFleet {
             return new Sent(0, TidyWait.NONE, false);
         }
         InventoryTidy.gather(player, rules, wish);
-        TidyTrips book = TidyTrips.get(player.server);
+        TidyTrips book = TidyTrips.get(player.level().getServer());
         TidyCrew crew = TidyCrew.of(player, !asked);
         int launched = 0;
         for (Wright wright : crew.free()) {
@@ -148,12 +149,12 @@ public final class TidyFleet {
     }
 
     private static void launch(ServerPlayer player, TidyTrip trip, Swarm.Unit unit, TidyReport report) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         TidyWork work = work(player, trip, report);
         if (trip.home == null && trip.step() == Step.TAKE) {
             // It leaves from the player's own back, so it has them with it.
             work.take();
-            TidyTrips.get(player.server).setDirty();
+            TidyTrips.get(player.level().getServer()).setDirty();
         }
         OwnStorage.Stop stop = work.stop();
         if (trip.since < 0) {
@@ -198,7 +199,7 @@ public final class TidyFleet {
     }
 
     private static void step(ServerPlayer player, TidyTrips book, TidyTrip trip) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         if (!here(player) || !level.dimension().equals(trip.dimension)) {
             settle(player, trip);
             return;
@@ -207,7 +208,7 @@ public final class TidyFleet {
         DroneEntity drone = drone(level, trip);
         if (drone == null || now % CHECK == 0) {
             Swarm.Unit unit = unit(player, trip);
-            if (unit == null || HaulPlanner.onJob(player.server, trip.owner, trip.unit) || trip.since >= 0 && now - trip.since > WrightsConfig.haulTripTicks()) {
+            if (unit == null || HaulPlanner.onJob(player.level().getServer(), trip.owner, trip.unit) || trip.since >= 0 && now - trip.since > WrightsConfig.haulTripTicks()) {
                 // The port or the wright is gone, a job took it, or it does not get there.
                 settle(player, trip);
                 return;
@@ -274,18 +275,18 @@ public final class TidyFleet {
         trip.load(next);
         trip.tried.clear();
         trip.since = player.level().getGameTime();
-        TidyTrips.get(player.server).setDirty();
+        TidyTrips.get(player.level().getServer()).setDirty();
         TidyPort.changed(player);
     }
 
     /** The flight is over, and nothing is held any more. */
     private static void over(ServerPlayer player, TidyTrip trip, @Nullable DroneEntity drone) {
-        TidyTrips.get(player.server).remove(trip);
+        TidyTrips.get(player.level().getServer()).remove(trip);
         if (drone != null) {
             drone.setTidying(false);
             drone.setCarried(ItemStack.EMPTY);
             boolean lives = trip.home == null ? player.level() == drone.level() : drone.level() instanceof ServerLevel level && PortMoves.port(level, trip.owner, trip.home) != null;
-            if (lives && here(player) && !player.hasDisconnected() && unit(player, trip) != null && !HaulPlanner.onJob(player.server, trip.owner, trip.unit)) {
+            if (lives && here(player) && !player.hasDisconnected() && unit(player, trip) != null && !HaulPlanner.onJob(player.level().getServer(), trip.owner, trip.unit)) {
                 drone.flyHome(player, 0, 1, trip.home);
             } else {
                 // Nobody sees it, or a job has the wright now and sends it out itself.
@@ -305,11 +306,11 @@ public final class TidyFleet {
 
     private static void settle(ServerPlayer player, TidyTrip trip) {
         work(player, trip, TidyPort.report(player, trip.asked)).settle(here(player));
-        over(player, trip, drone(player.server.getLevel(trip.dimension), trip));
+        over(player, trip, drone(player.level().getServer().getLevel(trip.dimension), trip));
     }
 
     static void settleAll(ServerPlayer player) {
-        TidyTrips.get(player.server).of(player.getUUID()).forEach(trip -> settle(player, trip));
+        TidyTrips.get(player.level().getServer()).of(player.getUUID()).forEach(trip -> settle(player, trip));
     }
 
     /** Before the player is saved, so that what they get is saved with them. */
@@ -327,7 +328,7 @@ public final class TidyFleet {
 
     /** Gives the player what waited for room. */
     static void unload(ServerPlayer player) {
-        TidyTrips book = TidyTrips.get(player.server);
+        TidyTrips book = TidyTrips.get(player.level().getServer());
         if (book.pile(player.getUUID()).isEmpty() || !here(player)) {
             return;
         }
@@ -339,8 +340,8 @@ public final class TidyFleet {
     // ------------------------------------------------------------------ small things
 
     private static TidyWork work(ServerPlayer player, TidyTrip trip, TidyReport report) {
-        TidyTrips book = TidyTrips.get(player.server);
-        return new TidyWork(player, TidyBook.get(player.server).open(player), trip, report, stack -> book.keep(player.getUUID(), stack));
+        TidyTrips book = TidyTrips.get(player.level().getServer());
+        return new TidyWork(player, TidyBook.get(player.level().getServer()).open(player), trip, report, stack -> book.keep(player.getUUID(), stack));
     }
 
     @Nullable
@@ -351,7 +352,7 @@ public final class TidyFleet {
     /** The wright, when it still lives where it came from. */
     @Nullable
     private static Swarm.Unit unit(ServerPlayer player, TidyTrip trip) {
-        WrightportBlockEntity port = trip.home == null ? null : PortMoves.port(player.serverLevel(), trip.owner, trip.home);
+        WrightportBlockEntity port = trip.home == null ? null : PortMoves.port(Players.level(player), trip.owner, trip.home);
         Swarm swarm = trip.home == null ? Wrightports.swarm(player) : port == null ? Swarm.EMPTY : port.swarm();
         return swarm.units().stream().filter(unit -> unit.id().equals(trip.unit) && unit.parts().complete()).findFirst().orElse(null);
     }

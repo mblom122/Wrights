@@ -151,7 +151,7 @@ public final class WrightsGameTestsTidyStorm {
             for (int slot = 0; slot < TidyRules.PLACES; slot++) {
                 rules = rules.with(slot, slot >= 20 && slot < 25 ? Place.FREE : slot == KEPT ? Place.keep(kinds.get("torch"), 16) : Place.LOCKED);
             }
-            TidyBook.get(player.server).put(player.getUUID(), rules);
+            TidyBook.get(player.level().getServer()).put(player.getUUID(), rules);
             kinds.keySet().forEach(kind -> all.put(kind, count(kind)));
         }
 
@@ -178,13 +178,13 @@ public final class WrightsGameTestsTidyStorm {
             WrightsGameTestsStorage.barrel(helper, CHEST, stacks);
             bind(player);
             // A new chest where one stood that was looked at a moment ago.
-            StorageIndex.look(player.server, StorageLedger.get(player.server), GlobalPos.of(level.dimension(), chestAt));
+            StorageIndex.look(player.level().getServer(), StorageLedger.get(player.level().getServer()), GlobalPos.of(level.dimension(), chestAt));
         }
 
         void bind(ServerPlayer who) {
             GlobalPos at = GlobalPos.of(level.dimension(), chestAt);
             BlueprintSessions.get(who).setSupply(at.pos(), at.dimension());
-            SchematicLibrary.get(who.server).setSupply(who.getUUID(), at);
+            SchematicLibrary.get(who.level().getServer()).setSupply(who.getUUID(), at);
             StorageNets.playerChestBound(who, at);
         }
 
@@ -284,7 +284,7 @@ public final class WrightsGameTestsTidyStorm {
         }
 
         void respawn() {
-            player = player.server.getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+            player = player.level().getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
             guest = new WrightsGameTestsSpectator.Guest(player, guest.sent());
             player.setInvulnerable(true);
             home(player);
@@ -466,7 +466,7 @@ public final class WrightsGameTestsTidyStorm {
     }
 
     private static void toNether(Storm storm) {
-        storm.player.changeDimension(new DimensionTransition(storm.player.server.getLevel(Level.NETHER), new Vec3(8, 70, 8), Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING));
+        storm.player.changeDimension(new DimensionTransition(storm.player.level().getServer().getLevel(Level.NETHER), new Vec3(8, 70, 8), Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING));
     }
 
     @GameTest(template = "test_empty", batch = ALONE, timeoutTicks = LONG)
@@ -628,7 +628,7 @@ public final class WrightsGameTestsTidyStorm {
             storm.bind(other.player());
             other.player().getInventory().setItem(20, storm.kinds.get("gravel").copyWithCount(5));
             storm.all.merge("gravel", 5, Integer::sum);
-            TidyBook.get(other.player().server).put(other.player().getUUID(), TidyBook.get(storm.player.server).of(storm.player.getUUID()));
+            TidyBook.get(other.player().level().getServer()).put(other.player().getUUID(), TidyBook.get(storm.player.level().getServer()).of(storm.player.getUUID()));
             WrightsGameTestsCarryFollow.wear(other.player(), port);
             storm.now(other);
             storm.finallyCheck(() -> storm.check(other.player().getInventory().getItem(20).isEmpty(), "The other player's things were never fetched"));
@@ -653,7 +653,7 @@ public final class WrightsGameTestsTidyStorm {
     public static void aJobTakesTheWright(GameTestHelper helper) {
         each(helper, storm -> {
             storm.player.getInventory().setItem(30, new ItemStack(ModItems.CONTROLLER.get()));
-            SchematicLibrary library = SchematicLibrary.get(storm.player.server);
+            SchematicLibrary library = SchematicLibrary.get(storm.player.level().getServer());
             BuildJob job = BuildJob.paste(storm.player.getUUID(), storm.player.getUUID(), storm.level.dimension(), storm.chestAt, UUID.randomUUID(), 1);
             job.setCrewQuota(1);
             library.addJob(job);
@@ -663,7 +663,7 @@ public final class WrightsGameTestsTidyStorm {
             for (int i = 1; i <= 20; i++) {
                 storm.later(i, () -> {
                     // The job may give it back, as there is nothing to build.
-                    both[0] = !storm.idle() && HaulPlanner.onJob(storm.player.server, storm.player.getUUID(), storm.unit) ? both[0] + 1 : 0;
+                    both[0] = !storm.idle() && HaulPlanner.onJob(storm.player.level().getServer(), storm.player.getUUID(), storm.unit) ? both[0] + 1 : 0;
                     storm.check(both[0] <= 6, "It does both");
                 });
             }
@@ -791,7 +791,7 @@ public final class WrightsGameTestsTidyStorm {
             storm.bind(other.player());
             other.player().getInventory().setItem(KEPT, storm.kinds.get("gravel").copyWithCount(7));
             storm.all.merge("gravel", 7, Integer::sum);
-            TidyBook.get(other.player().server).put(other.player().getUUID(), TidyBook.get(storm.player.server).of(storm.player.getUUID()));
+            TidyBook.get(other.player().level().getServer()).put(other.player().getUUID(), TidyBook.get(storm.player.level().getServer()).of(storm.player.getUUID()));
             WrightsGameTestsTidyRush.wear(other.player(), 5, 2);
             storm.now(other);
             storm.now(storm.guest);
@@ -816,7 +816,7 @@ public final class WrightsGameTestsTidyStorm {
             try {
                 if (now[0] == null) {
                     now[0] = new Storm(helper, new Moment(random.nextBoolean(), "seed " + seed));
-                    var book = TidyBook.get(now[0].player.server);
+                    var book = TidyBook.get(now[0].player.level().getServer());
                     book.put(now[0].player.getUUID(), book.of(now[0].player.getUUID()).with(Switch.AUTO_TIDY, true).with(Switch.AUTO_FILL, true));
                 }
                 Storm storm = now[0];
@@ -838,7 +838,7 @@ public final class WrightsGameTestsTidyStorm {
                     storm.player.setGameMode(GameType.SURVIVAL);
                     storm.player.closeContainer();
                     storm.home(storm.player);
-                    var book = TidyBook.get(storm.player.server);
+                    var book = TidyBook.get(storm.player.level().getServer());
                     book.put(storm.player.getUUID(), book.of(storm.player.getUUID()).with(Switch.AUTO_TIDY, false).with(Switch.AUTO_FILL, false));
                     for (int slot = 0; slot < TidyRules.PLACES; slot++) {
                         if (storm.player.getInventory().getItem(slot).is(Items.DIRT)) {

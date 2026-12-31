@@ -69,7 +69,7 @@ public final class JobCredits {
             return false;
         }
         long pool = pool();
-        long have = CreditLedger.get(player.getServer()).amount(player.getUUID(), now(player.getServer()), pool, period());
+        long have = CreditLedger.get(player.level().getServer()).amount(player.getUUID(), now(player.level().getServer()), pool, period());
         if (stalled) {
             if (have < CreditMath.resumeAt(pool)) {
                 job.setQueued(true);
@@ -135,7 +135,7 @@ public final class JobCredits {
 
     /** Tells the player what their pool holds, if that changed since they were last told. */
     private static void sync(ServerPlayer player) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return;
         }

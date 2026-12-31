@@ -1,5 +1,8 @@
 package com.wrights.job;
 
+import com.wrights.platform.Ids;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.HashSet;
@@ -1381,7 +1384,7 @@ public final class BuildJob {
 
     public void setSupply(BlockPos supplyPos, ResourceKey<Level> dimension) {
         this.supplyPos = supplyPos == null ? null : supplyPos.immutable();
-        this.supplyDimension = supplyPos == null || dimension == null ? null : dimension.location().toString();
+        this.supplyDimension = supplyPos == null || dimension == null ? null : Ids.of(dimension).toString();
     }
 
     public String supplyDimension() {
@@ -1838,14 +1841,14 @@ public final class BuildJob {
 
     public CompoundTag saveWithoutRefunds(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        tag.putUUID("id", id);
-        tag.putUUID("owner", owner);
-        tag.putUUID("controller", controllerId);
+        Nbt.putUUID(tag, "id", id);
+        Nbt.putUUID(tag, "owner", owner);
+        Nbt.putUUID(tag, "controller", controllerId);
         tag.putString("kind", kind.name());
         tag.putString("phase", phase.name());
-        tag.putString("dimension", dimension.location().toString());
-        tag.put("min", NbtUtils.writeBlockPos(min));
-        tag.put("max", NbtUtils.writeBlockPos(max));
+        tag.putString("dimension", Ids.of(dimension).toString());
+        tag.put("min", Nbt.writeBlockPos(min));
+        tag.put("max", Nbt.writeBlockPos(max));
         tag.putInt("total", total);
         tag.putInt("cursor", cursor);
         tag.putInt("placed", placed);
@@ -1856,16 +1859,16 @@ public final class BuildJob {
         tag.putInt("left", left);
         tag.putInt("leftOut", leftOut);
         if (schematicId != null) {
-            tag.putUUID("schematic", schematicId);
+            Nbt.putUUID(tag, "schematic", schematicId);
         }
         if (resultSchematicId != null) {
-            tag.putUUID("result", resultSchematicId);
+            Nbt.putUUID(tag, "result", resultSchematicId);
         }
         if (droneId != null) {
-            tag.putUUID("drone", droneId);
+            Nbt.putUUID(tag, "drone", droneId);
         }
         if (lastDronePos != null) {
-            tag.put("dronePos", NbtUtils.writeBlockPos(lastDronePos));
+            tag.put("dronePos", Nbt.writeBlockPos(lastDronePos));
         }
         if (!hands.isEmpty()) {
             ListTag crew = new ListTag();
@@ -1897,13 +1900,13 @@ public final class BuildJob {
                     handTag.put("slices", slices);
                 }
                 if (hand.entityId != null) {
-                    handTag.putUUID("entity", hand.entityId);
+                    Nbt.putUUID(handTag, "entity", hand.entityId);
                 }
                 if (hand.lastPos != null) {
-                    handTag.put("pos", NbtUtils.writeBlockPos(hand.lastPos));
+                    handTag.put("pos", Nbt.writeBlockPos(hand.lastPos));
                 }
                 if (hand.homePort != null) {
-                    handTag.put("home", NbtUtils.writeBlockPos(hand.homePort));
+                    handTag.put("home", Nbt.writeBlockPos(hand.homePort));
                 }
                 if (hand.stranded) {
                     handTag.putBoolean("stranded", true);
@@ -1926,7 +1929,7 @@ public final class BuildJob {
             ListTag units = new ListTag();
             for (UUID unit : crewUnits) {
                 CompoundTag unitTag = new CompoundTag();
-                unitTag.putUUID("id", unit);
+                Nbt.putUUID(unitTag, "id", unit);
                 units.add(unitTag);
             }
             tag.put("crewUnits", units);
@@ -1941,7 +1944,7 @@ public final class BuildJob {
             net.minecraft.nbt.ListTag ports = new net.minecraft.nbt.ListTag();
             portHeld.forEach((port, stacks) -> {
                 CompoundTag entry = new CompoundTag();
-                entry.put("port", NbtUtils.writeBlockPos(port));
+                entry.put("port", Nbt.writeBlockPos(port));
                 entry.put("items", com.wrights.schematic.HeldBack.save(stacks, registries));
                 ports.add(entry);
             });
@@ -1958,7 +1961,7 @@ public final class BuildJob {
                 tag.putBoolean("waitsForBetter", waitsForBetter);
             }
             if (wholeId != null) {
-                tag.putUUID("whole", wholeId);
+                Nbt.putUUID(tag, "whole", wholeId);
                 tag.putInt("wholeFirst", wholeFirst);
             }
             if (mineFirst > 0) {
@@ -1974,7 +1977,7 @@ public final class BuildJob {
                 tag.putBoolean("harvestCorners", harvestCorners);
             }
             if (mineTool != null && !mineTool.isEmpty() && registries != null) {
-                tag.put("mineTool", mineTool.save(registries));
+                tag.put("mineTool", Stacks.save(mineTool, registries));
             }
         }
         if (kind == Kind.SHAPE) {
@@ -1989,7 +1992,7 @@ public final class BuildJob {
             tag.putInt("shapeYaw", shapeYaw);
             tag.putInt("shapePivot", shapePivot);
             tag.putBoolean("shapeHollow", shapeHollow);
-            tag.put("shapeCenter", NbtUtils.writeBlockPos(shapeCenter));
+            tag.put("shapeCenter", Nbt.writeBlockPos(shapeCenter));
             tag.putString("shapeMaterials", shapeMaterials == null ? "" : shapeMaterials);
             tag.putBoolean("exchange", exchange);
             tag.putString("exchangeFrom", exchangeFrom == null ? "" : exchangeFrom);
@@ -2015,13 +2018,13 @@ public final class BuildJob {
         tag.putBoolean("placeSettings", placeSettings);
         tag.putBoolean("placeAll", placeAll);
         if (replaceSchematicId != null) {
-            tag.putUUID("replace", replaceSchematicId);
+            Nbt.putUUID(tag, "replace", replaceSchematicId);
         }
         if (quickCopy) {
             tag.putBoolean("quickCopy", true);
         }
         if (supplyPos != null) {
-            tag.put("supply", NbtUtils.writeBlockPos(supplyPos));
+            tag.put("supply", Nbt.writeBlockPos(supplyPos));
             if (supplyDimension != null) {
                 tag.putString("supplyDim", supplyDimension);
             }
@@ -2029,21 +2032,21 @@ public final class BuildJob {
         tag.putBoolean("supplyPlayerFirst", supplyPlayerFirst);
         tag.putString("supplyOrder", supplyOrder());
         if (anchor != null) {
-            tag.put("anchor", NbtUtils.writeBlockPos(anchor));
+            tag.put("anchor", Nbt.writeBlockPos(anchor));
         }
         tag.putInt("workedTicks", workedTicks);
         tag.putBoolean("paused", paused);
         tag.putInt("hold", hold);
         tag.putInt("waitKind", waitKind);
         if (holdPort != null) {
-            tag.put("holdPort", NbtUtils.writeBlockPos(holdPort));
+            tag.put("holdPort", Nbt.writeBlockPos(holdPort));
         }
         if (crewChoice != null) {
             tag.put("crewChoice", crewChoice.save());
         }
         if (!picked.isEmpty()) {
             ListTag by = new ListTag();
-            picked.forEach(wright -> by.add(NbtUtils.createUUID(wright)));
+            picked.forEach(wright -> by.add(Nbt.createUUID(wright)));
             tag.put("picked", by);
         }
         tag.putBoolean("awaitDrones", awaitDrones);
@@ -2060,7 +2063,7 @@ public final class BuildJob {
             tag.putInt("crewSource", crewSource);
         }
         if (crewSourcePort != null && !crewSourcePort.equals(BlockPos.ZERO)) {
-            tag.put("crewSourcePort", NbtUtils.writeBlockPos(crewSourcePort));
+            tag.put("crewSourcePort", Nbt.writeBlockPos(crewSourcePort));
         }
         tag.putInt("historyOrder", historyOrder);
         tag.putInt("undoTotal", undoTotal);
@@ -2087,215 +2090,215 @@ public final class BuildJob {
     }
 
     public static BuildJob load(CompoundTag tag, HolderGetter<Block> blocks, HolderLookup.Provider registries) {
-        ResourceLocation dimensionId = ResourceLocation.parse(tag.getString("dimension"));
+        ResourceLocation dimensionId = ResourceLocation.parse(Nbt.getString(tag, "dimension"));
         ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, dimensionId);
         BuildJob job = new BuildJob(
-                tag.getUUID("id"),
-                tag.getUUID("owner"),
-                tag.getUUID("controller"),
-                Kind.valueOf(tag.getString("kind")),
+                Nbt.getUUID(tag, "id"),
+                Nbt.getUUID(tag, "owner"),
+                Nbt.getUUID(tag, "controller"),
+                Kind.valueOf(Nbt.getString(tag, "kind")),
                 dimension,
-                NbtUtils.readBlockPos(tag, "min").orElse(BlockPos.ZERO),
-                NbtUtils.readBlockPos(tag, "max").orElse(BlockPos.ZERO),
-                tag.getInt("total"));
-        job.phase = Phase.valueOf(tag.getString("phase"));
-        job.cursor = tag.getInt("cursor");
-        job.placed = tag.getInt("placed");
+                Nbt.readBlockPos(tag, "min").orElse(BlockPos.ZERO),
+                Nbt.readBlockPos(tag, "max").orElse(BlockPos.ZERO),
+                Nbt.getInt(tag, "total"));
+        job.phase = Phase.valueOf(Nbt.getString(tag, "phase"));
+        job.cursor = Nbt.getInt(tag, "cursor");
+        job.placed = Nbt.getInt(tag, "placed");
         // A job saved before credits existed owes nothing for the blocks it has already placed.
-        job.creditMark = tag.contains("creditMark") ? Math.max(0, tag.getInt("creditMark")) : job.placed;
-        job.operations = Math.max(0, tag.getInt("operations"));
+        job.creditMark = tag.contains("creditMark") ? Math.max(0, Nbt.getInt(tag, "creditMark")) : job.placed;
+        job.operations = Math.max(0, Nbt.getInt(tag, "operations"));
         if (tag.contains("settledGhosts")) {
-            for (long key : tag.getLongArray("settledGhosts")) {
+            for (long key : Nbt.getLongArray(tag, "settledGhosts")) {
                 job.settledGhosts.add(key);
             }
         }
-        job.skipped = tag.getInt("skipped");
-        job.skippedSpecial = tag.getInt("skippedSpecial");
-        job.left = tag.getInt("left");
-        job.leftOut = tag.getInt("leftOut");
-        if (tag.hasUUID("schematic")) {
-            job.schematicId = tag.getUUID("schematic");
+        job.skipped = Nbt.getInt(tag, "skipped");
+        job.skippedSpecial = Nbt.getInt(tag, "skippedSpecial");
+        job.left = Nbt.getInt(tag, "left");
+        job.leftOut = Nbt.getInt(tag, "leftOut");
+        if (Nbt.hasUUID(tag, "schematic")) {
+            job.schematicId = Nbt.getUUID(tag, "schematic");
         }
-        if (tag.hasUUID("result")) {
-            job.resultSchematicId = tag.getUUID("result");
+        if (Nbt.hasUUID(tag, "result")) {
+            job.resultSchematicId = Nbt.getUUID(tag, "result");
         }
-        if (tag.hasUUID("drone")) {
-            job.droneId = tag.getUUID("drone");
+        if (Nbt.hasUUID(tag, "drone")) {
+            job.droneId = Nbt.getUUID(tag, "drone");
         }
         if (tag.contains("dronePos")) {
-            job.lastDronePos = NbtUtils.readBlockPos(tag, "dronePos").orElse(null);
+            job.lastDronePos = Nbt.readBlockPos(tag, "dronePos").orElse(null);
         }
         if (tag.contains("hands")) {
-            job.spanX = Math.max(1, tag.getInt("spanX"));
-            job.spanY = Math.max(1, tag.getInt("spanY"));
-            job.spanZ = Math.max(1, tag.getInt("spanZ"));
-            ListTag crew = tag.getList("hands", Tag.TAG_COMPOUND);
+            job.spanX = Math.max(1, Nbt.getInt(tag, "spanX"));
+            job.spanY = Math.max(1, Nbt.getInt(tag, "spanY"));
+            job.spanZ = Math.max(1, Nbt.getInt(tag, "spanZ"));
+            ListTag crew = Nbt.getList(tag, "hands", Tag.TAG_COMPOUND);
             for (int i = 0; i < crew.size(); i++) {
-                CompoundTag handTag = crew.getCompound(i);
+                CompoundTag handTag = Nbt.getCompound(crew, i);
                 Hand hand = new Hand();
-                hand.lane = handTag.getInt("lane");
-                hand.lanes = handTag.getInt("lanes");
+                hand.lane = Nbt.getInt(handTag, "lane");
+                hand.lanes = Nbt.getInt(handTag, "lanes");
                 hand.loadParts(handTag);
-                hand.placeCredit = handTag.getInt("placeCredit");
-                hand.cursor = handTag.getInt("cursor");
-                hand.shareFrom = handTag.contains("shareFrom") ? handTag.getInt("shareFrom") : -1;
-                hand.shareTo = handTag.contains("shareTo") ? handTag.getInt("shareTo") : -1;
-                hand.shareRemain = Math.max(0, handTag.getInt("shareRemain"));
-                hand.rescan = handTag.getBoolean("rescan");
-                hand.idle = handTag.getBoolean("idle");
-                ListTag slices = handTag.getList("slices", Tag.TAG_COMPOUND);
+                hand.placeCredit = Nbt.getInt(handTag, "placeCredit");
+                hand.cursor = Nbt.getInt(handTag, "cursor");
+                hand.shareFrom = handTag.contains("shareFrom") ? Nbt.getInt(handTag, "shareFrom") : -1;
+                hand.shareTo = handTag.contains("shareTo") ? Nbt.getInt(handTag, "shareTo") : -1;
+                hand.shareRemain = Math.max(0, Nbt.getInt(handTag, "shareRemain"));
+                hand.rescan = Nbt.getBoolean(handTag, "rescan");
+                hand.idle = Nbt.getBoolean(handTag, "idle");
+                ListTag slices = Nbt.getList(handTag, "slices", Tag.TAG_COMPOUND);
                 for (int sliceIndex = 0; sliceIndex < slices.size(); sliceIndex++) {
-                    CompoundTag sliceTag = slices.getCompound(sliceIndex);
+                    CompoundTag sliceTag = Nbt.getCompound(slices, sliceIndex);
                     Slice slice = new Slice();
-                    slice.x0 = sliceTag.getInt("x0");
-                    slice.y0 = sliceTag.getInt("y0");
-                    slice.z0 = sliceTag.getInt("z0");
-                    slice.x1 = sliceTag.getInt("x1");
-                    slice.y1 = sliceTag.getInt("y1");
-                    slice.z1 = sliceTag.getInt("z1");
-                    slice.cursor = sliceTag.getInt("cursor");
+                    slice.x0 = Nbt.getInt(sliceTag, "x0");
+                    slice.y0 = Nbt.getInt(sliceTag, "y0");
+                    slice.z0 = Nbt.getInt(sliceTag, "z0");
+                    slice.x1 = Nbt.getInt(sliceTag, "x1");
+                    slice.y1 = Nbt.getInt(sliceTag, "y1");
+                    slice.z1 = Nbt.getInt(sliceTag, "z1");
+                    slice.cursor = Nbt.getInt(sliceTag, "cursor");
                     hand.slices.add(slice);
                 }
-                if (handTag.hasUUID("entity")) {
-                    hand.entityId = handTag.getUUID("entity");
+                if (Nbt.hasUUID(handTag, "entity")) {
+                    hand.entityId = Nbt.getUUID(handTag, "entity");
                 }
                 if (handTag.contains("pos")) {
-                    hand.lastPos = NbtUtils.readBlockPos(handTag, "pos").orElse(null);
+                    hand.lastPos = Nbt.readBlockPos(handTag, "pos").orElse(null);
                 }
                 if (handTag.contains("home")) {
-                    hand.homePort = NbtUtils.readBlockPos(handTag, "home").orElse(null);
+                    hand.homePort = Nbt.readBlockPos(handTag, "home").orElse(null);
                 }
-                hand.stranded = handTag.getBoolean("stranded");
-                hand.sheltering = handTag.getBoolean("sheltering");
-                hand.wrightName = handTag.getString("wrightName");
+                hand.stranded = Nbt.getBoolean(handTag, "stranded");
+                hand.sheltering = Nbt.getBoolean(handTag, "sheltering");
+                hand.wrightName = Nbt.getString(handTag, "wrightName");
                 hand.wrightExtra = com.wrights.drone.Swarm.readExtra(handTag, "wrightExtra", registries);
                 job.hands.add(hand);
             }
         }
         if (tag.contains("crewUnits")) {
-            ListTag units = tag.getList("crewUnits", Tag.TAG_COMPOUND);
+            ListTag units = Nbt.getList(tag, "crewUnits", Tag.TAG_COMPOUND);
             for (int i = 0; i < units.size(); i++) {
-                CompoundTag unitTag = units.getCompound(i);
-                if (unitTag.hasUUID("id")) {
-                    job.crewUnits.add(unitTag.getUUID("id"));
+                CompoundTag unitTag = Nbt.getCompound(units, i);
+                if (Nbt.hasUUID(unitTag, "id")) {
+                    job.crewUnits.add(Nbt.getUUID(unitTag, "id"));
                 }
             }
         }
         if (tag.contains("blueprintName")) {
-            job.blueprintName = tag.getString("blueprintName");
+            job.blueprintName = Nbt.getString(tag, "blueprintName");
         }
-        job.mining = tag.getBoolean("mining");
-        job.mineAny = tag.getBoolean("mineAny");
-        job.mineVoid = tag.getBoolean("mineVoid");
-        job.digMode = com.wrights.dig.DigMode.byId(tag.getString("digMode"));
-        job.tooHard = tag.getInt("tooHard");
+        job.mining = Nbt.getBoolean(tag, "mining");
+        job.mineAny = Nbt.getBoolean(tag, "mineAny");
+        job.mineVoid = Nbt.getBoolean(tag, "mineVoid");
+        job.digMode = com.wrights.dig.DigMode.byId(Nbt.getString(tag, "digMode"));
+        job.tooHard = Nbt.getInt(tag, "tooHard");
         // One from before this was kept: what a Scout could not take was most often obsidian.
-        job.hardNeeds = tag.contains("hardNeeds") ? tag.getInt("hardNeeds") : com.wrights.drone.WrightTier.VECTOR;
-        job.waitsForBetter = tag.getBoolean("waitsForBetter");
-        job.wholeId = tag.hasUUID("whole") ? tag.getUUID("whole") : null;
-        job.wholeFirst = Math.max(0, tag.getInt("wholeFirst"));
-        job.mineFirst = Math.max(0, tag.getInt("mineFirst"));
-        job.harvestCrew = Math.max(0, tag.getInt("harvestCrew"));
-        job.harvested = Math.max(0, tag.getInt("harvested"));
-        job.harvestName = tag.getString("harvestName");
-        job.harvestCorners = tag.getBoolean("harvestCorners");
-        for (Tag area : tag.getList("harvestAreas", Tag.TAG_INT_ARRAY)) {
+        job.hardNeeds = tag.contains("hardNeeds") ? Nbt.getInt(tag, "hardNeeds") : com.wrights.drone.WrightTier.VECTOR;
+        job.waitsForBetter = Nbt.getBoolean(tag, "waitsForBetter");
+        job.wholeId = Nbt.hasUUID(tag, "whole") ? Nbt.getUUID(tag, "whole") : null;
+        job.wholeFirst = Math.max(0, Nbt.getInt(tag, "wholeFirst"));
+        job.mineFirst = Math.max(0, Nbt.getInt(tag, "mineFirst"));
+        job.harvestCrew = Math.max(0, Nbt.getInt(tag, "harvestCrew"));
+        job.harvested = Math.max(0, Nbt.getInt(tag, "harvested"));
+        job.harvestName = Nbt.getString(tag, "harvestName");
+        job.harvestCorners = Nbt.getBoolean(tag, "harvestCorners");
+        for (Tag area : Nbt.getList(tag, "harvestAreas", Tag.TAG_INT_ARRAY)) {
             int[] box = ((net.minecraft.nbt.IntArrayTag) area).getAsIntArray();
             if (box.length == 6) {
                 job.harvestAreas.add(box);
             }
         }
         if (registries != null) {
-            job.harvestHeld.addAll(com.wrights.schematic.HeldBack.load(tag.getList("harvestHeld", Tag.TAG_COMPOUND), registries));
+            job.harvestHeld.addAll(com.wrights.schematic.HeldBack.load(Nbt.getList(tag, "harvestHeld", Tag.TAG_COMPOUND), registries));
         }
-        for (Tag each : registries == null ? new net.minecraft.nbt.ListTag() : tag.getList("portHeld", Tag.TAG_COMPOUND)) {
+        for (Tag each : registries == null ? new net.minecraft.nbt.ListTag() : Nbt.getList(tag, "portHeld", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
-            NbtUtils.readBlockPos(entry, "port").ifPresentOrElse(
-                    port -> com.wrights.schematic.HeldBack.load(entry.getList("items", Tag.TAG_COMPOUND), registries).forEach(stack -> job.hold(port, stack)),
-                    () -> job.harvestHeld.addAll(com.wrights.schematic.HeldBack.load(entry.getList("items", Tag.TAG_COMPOUND), registries)));
+            Nbt.readBlockPos(entry, "port").ifPresentOrElse(
+                    port -> com.wrights.schematic.HeldBack.load(Nbt.getList(entry, "items", Tag.TAG_COMPOUND), registries).forEach(stack -> job.hold(port, stack)),
+                    () -> job.harvestHeld.addAll(com.wrights.schematic.HeldBack.load(Nbt.getList(entry, "items", Tag.TAG_COMPOUND), registries)));
         }
         if (registries != null && tag.contains("mineTool")) {
-            job.mineTool = ItemStack.parseOptional(registries, tag.getCompound("mineTool"));
+            job.mineTool = Stacks.parseOptional(registries, Nbt.getCompound(tag, "mineTool"));
         }
         if (job.kind == Kind.SHAPE || tag.contains("shapeKind")) {
-            job.shapeKind = tag.getInt("shapeKind");
-            job.shapeSize = Math.max(1, tag.getInt("shapeSize"));
-            job.shapeHeight = Math.max(1, tag.getInt("shapeHeight"));
-            job.shapeThickness = Math.max(1, tag.contains("shapeThickness") ? tag.getInt("shapeThickness") : 1);
-            job.shapeAxis = tag.getInt("shapeAxis");
-            job.shapeYaw = tag.getInt("shapeYaw");
-            job.shapePivot = tag.getInt("shapePivot");
-            job.shapeHollow = tag.getBoolean("shapeHollow");
-            job.shapeCenter = NbtUtils.readBlockPos(tag, "shapeCenter").orElse(BlockPos.ZERO);
-            job.shapeMaterials = tag.getString("shapeMaterials");
-            job.exchange = tag.getBoolean("exchange");
-            job.exchangeFrom = tag.contains("exchangeFrom") ? tag.getString("exchangeFrom") : "";
-            job.exchangeSilk = job.exchange && tag.getBoolean("exchangeSilk");
-            job.placeTool = tag.getBoolean("placeTool");
-            job.shapeFillMode = tag.getInt("shapeFillMode");
-            job.shapeOrderBatch = Math.max(1, tag.contains("shapeOrderBatch") ? tag.getInt("shapeOrderBatch") : 1);
-            job.shapeSeed = tag.getLong("shapeSeed");
-            job.shapeOrderIndex = Math.max(0, tag.getInt("shapeOrderIndex"));
+            job.shapeKind = Nbt.getInt(tag, "shapeKind");
+            job.shapeSize = Math.max(1, Nbt.getInt(tag, "shapeSize"));
+            job.shapeHeight = Math.max(1, Nbt.getInt(tag, "shapeHeight"));
+            job.shapeThickness = Math.max(1, tag.contains("shapeThickness") ? Nbt.getInt(tag, "shapeThickness") : 1);
+            job.shapeAxis = Nbt.getInt(tag, "shapeAxis");
+            job.shapeYaw = Nbt.getInt(tag, "shapeYaw");
+            job.shapePivot = Nbt.getInt(tag, "shapePivot");
+            job.shapeHollow = Nbt.getBoolean(tag, "shapeHollow");
+            job.shapeCenter = Nbt.readBlockPos(tag, "shapeCenter").orElse(BlockPos.ZERO);
+            job.shapeMaterials = Nbt.getString(tag, "shapeMaterials");
+            job.exchange = Nbt.getBoolean(tag, "exchange");
+            job.exchangeFrom = tag.contains("exchangeFrom") ? Nbt.getString(tag, "exchangeFrom") : "";
+            job.exchangeSilk = job.exchange && Nbt.getBoolean(tag, "exchangeSilk");
+            job.placeTool = Nbt.getBoolean(tag, "placeTool");
+            job.shapeFillMode = Nbt.getInt(tag, "shapeFillMode");
+            job.shapeOrderBatch = Math.max(1, tag.contains("shapeOrderBatch") ? Nbt.getInt(tag, "shapeOrderBatch") : 1);
+            job.shapeSeed = Nbt.getLong(tag, "shapeSeed");
+            job.shapeOrderIndex = Math.max(0, Nbt.getInt(tag, "shapeOrderIndex"));
         }
-        job.copyFluids = tag.getBoolean("copyFluids");
-        job.copyNbtBlocks = tag.getBoolean("copyNbtBlocks");
-        job.copyNbtAll = job.copyNbtBlocks && tag.getBoolean("copyNbtAll");
+        job.copyFluids = Nbt.getBoolean(tag, "copyFluids");
+        job.copyNbtBlocks = Nbt.getBoolean(tag, "copyNbtBlocks");
+        job.copyNbtAll = job.copyNbtBlocks && Nbt.getBoolean(tag, "copyNbtAll");
         if (tag.contains("copyTurns")) {
-            job.setCopyTurns(tag.getByteArray("copyTurns"));
+            job.setCopyTurns(Nbt.getByteArray(tag, "copyTurns"));
         }
-        job.copyNbtSettings = job.copyNbtBlocks && !job.copyNbtAll && tag.getBoolean("copyNbtSettings");
-        job.placeFluids = !tag.contains("placeFluids") || tag.getBoolean("placeFluids");
-        job.voidBlocks = tag.getBoolean("voidBlocks");
-        job.voidFluids = tag.getBoolean("voidFluids");
-        job.voidNbt = tag.getBoolean("voidNbt");
-        job.placeNbtBlocks = !tag.contains("placeNbtBlocks") || tag.getBoolean("placeNbtBlocks");
-        job.placeSettings = !tag.contains("placeSettings") || tag.getBoolean("placeSettings");
-        job.placeAll = !tag.contains("placeAll") || tag.getBoolean("placeAll");
-        if (tag.hasUUID("replace")) {
-            job.replaceSchematicId = tag.getUUID("replace");
+        job.copyNbtSettings = job.copyNbtBlocks && !job.copyNbtAll && Nbt.getBoolean(tag, "copyNbtSettings");
+        job.placeFluids = !tag.contains("placeFluids") || Nbt.getBoolean(tag, "placeFluids");
+        job.voidBlocks = Nbt.getBoolean(tag, "voidBlocks");
+        job.voidFluids = Nbt.getBoolean(tag, "voidFluids");
+        job.voidNbt = Nbt.getBoolean(tag, "voidNbt");
+        job.placeNbtBlocks = !tag.contains("placeNbtBlocks") || Nbt.getBoolean(tag, "placeNbtBlocks");
+        job.placeSettings = !tag.contains("placeSettings") || Nbt.getBoolean(tag, "placeSettings");
+        job.placeAll = !tag.contains("placeAll") || Nbt.getBoolean(tag, "placeAll");
+        if (Nbt.hasUUID(tag, "replace")) {
+            job.replaceSchematicId = Nbt.getUUID(tag, "replace");
         }
-        job.quickCopy = tag.getBoolean("quickCopy");
+        job.quickCopy = Nbt.getBoolean(tag, "quickCopy");
         if (tag.contains("supply")) {
-            job.supplyPos = NbtUtils.readBlockPos(tag, "supply").orElse(null);
+            job.supplyPos = Nbt.readBlockPos(tag, "supply").orElse(null);
             if (tag.contains("supplyDim")) {
-                job.supplyDimension = tag.getString("supplyDim");
+                job.supplyDimension = Nbt.getString(tag, "supplyDim");
             }
         }
-        job.supplyPlayerFirst = !tag.contains("supplyPlayerFirst") || tag.getBoolean("supplyPlayerFirst");
+        job.supplyPlayerFirst = !tag.contains("supplyPlayerFirst") || Nbt.getBoolean(tag, "supplyPlayerFirst");
         if (tag.contains("supplyOrder")) {
-            job.setSupplyOrder(tag.getString("supplyOrder"));
+            job.setSupplyOrder(Nbt.getString(tag, "supplyOrder"));
         } else if (!job.supplyPlayerFirst) {
             // Legacy chest-first jobs: bound chest before player slots, then digital.
             job.setSupplyOrder(com.wrights.blueprint.ShapeSupply.CHEST_FIRST_ORDER);
         }
         if (tag.contains("anchor")) {
-            job.anchor = NbtUtils.readBlockPos(tag, "anchor").orElse(null);
+            job.anchor = Nbt.readBlockPos(tag, "anchor").orElse(null);
         }
         if (tag.contains("clipX")) {
-            job.clipX = tag.getInt("clipX");
-            job.clipY = tag.getInt("clipY");
-            job.clipZ = tag.getInt("clipZ");
+            job.clipX = Nbt.getInt(tag, "clipX");
+            job.clipY = Nbt.getInt(tag, "clipY");
+            job.clipZ = Nbt.getInt(tag, "clipZ");
         }
-        job.workedTicks = tag.getInt("workedTicks");
-        job.paused = tag.getBoolean("paused");
-        job.hold = tag.getInt("hold");
-        int waitKind = tag.getInt("waitKind");
+        job.workedTicks = Nbt.getInt(tag, "workedTicks");
+        job.paused = Nbt.getBoolean(tag, "paused");
+        job.hold = Nbt.getInt(tag, "hold");
+        int waitKind = Nbt.getInt(tag, "waitKind");
         if (waitKind >= WAIT_NONE && waitKind <= WAIT_LAST) {
             job.waitKind = waitKind;
         }
         if (tag.contains("holdPort")) {
-            job.holdPort = NbtUtils.readBlockPos(tag, "holdPort").orElse(null);
+            job.holdPort = Nbt.readBlockPos(tag, "holdPort").orElse(null);
         }
-        job.awaitDrones = tag.getBoolean("awaitDrones");
-        job.crewQuota = Math.max(0, tag.getInt("crewQuota"));
-        job.crewLimit = Math.max(0, tag.getInt("crewLimit"));
-        job.crewFixed = tag.getBoolean("crewFixed");
-        job.queued = tag.getBoolean("queued");
-        job.deferSupplies = tag.getBoolean("deferSupplies");
-        job.finished = tag.getBoolean("finished");
-        job.stopped = tag.getBoolean("stopped");
-        job.undone = tag.getBoolean("undone");
-        job.undoing = tag.getBoolean("undoing");
+        job.awaitDrones = Nbt.getBoolean(tag, "awaitDrones");
+        job.crewQuota = Math.max(0, Nbt.getInt(tag, "crewQuota"));
+        job.crewLimit = Math.max(0, Nbt.getInt(tag, "crewLimit"));
+        job.crewFixed = Nbt.getBoolean(tag, "crewFixed");
+        job.queued = Nbt.getBoolean(tag, "queued");
+        job.deferSupplies = Nbt.getBoolean(tag, "deferSupplies");
+        job.finished = Nbt.getBoolean(tag, "finished");
+        job.stopped = Nbt.getBoolean(tag, "stopped");
+        job.undone = Nbt.getBoolean(tag, "undone");
+        job.undoing = Nbt.getBoolean(tag, "undoing");
         // Before, the game paused a job that lost its wrights. One the player took the last wright from has no quota.
         if (job.paused && !job.finished && (job.hold == HOLD_PORT_RANGE || job.hold == HOLD_NO_WRIGHTS && job.crewQuota > 0)) {
             job.paused = false;
@@ -2303,13 +2306,13 @@ public final class BuildJob {
             job.hold = HOLD_NONE;
             job.crewQuota = Math.max(1, job.crewQuota);
         }
-        job.crewChoice = tag.contains("crewChoice") ? com.wrights.crew.CrewChoice.load(tag.getCompound("crewChoice")) : null;
-        tag.getList("picked", net.minecraft.nbt.Tag.TAG_INT_ARRAY).forEach(wright -> job.picked.add(NbtUtils.loadUUID(wright)));
+        job.crewChoice = tag.contains("crewChoice") ? com.wrights.crew.CrewChoice.load(Nbt.getCompound(tag, "crewChoice")) : null;
+        Nbt.getList(tag, "picked", net.minecraft.nbt.Tag.TAG_INT_ARRAY).forEach(wright -> job.picked.add(Nbt.loadUUID(wright)));
         if (tag.contains("crewSource")) {
-            job.crewSource = tag.getInt("crewSource");
+            job.crewSource = Nbt.getInt(tag, "crewSource");
         }
         if (tag.contains("crewSourcePort")) {
-            job.crewSourcePort = NbtUtils.readBlockPos(tag, "crewSourcePort").orElse(null);
+            job.crewSourcePort = Nbt.readBlockPos(tag, "crewSourcePort").orElse(null);
         }
         if (job.crewSource == 0) {
             job.refreshCrewSource();
@@ -2317,17 +2320,17 @@ public final class BuildJob {
         if (job.finished && !job.undoing) {
             job.releaseArchivedCrew();
         }
-        job.historyOrder = tag.getInt("historyOrder");
-        job.undoTotal = tag.getInt("undoTotal");
-        job.returned = tag.getInt("returned");
-        ListTag refundList = tag.getList("refunds", Tag.TAG_COMPOUND);
+        job.historyOrder = Nbt.getInt(tag, "historyOrder");
+        job.undoTotal = Nbt.getInt(tag, "undoTotal");
+        job.returned = Nbt.getInt(tag, "returned");
+        ListTag refundList = Nbt.getList(tag, "refunds", Tag.TAG_COMPOUND);
         for (int i = 0; i < refundList.size(); i++) {
-            job.refunds.add(Refund.load(refundList.getCompound(i), blocks));
+            job.refunds.add(Refund.load(Nbt.getCompound(refundList, i), blocks));
         }
         job.syncSettledFromRefunds();
         if (job.kind == Kind.SHAPE && !job.finished && !job.undoing) {
-            if (tag.contains("shapeResolved", Tag.TAG_LONG_ARRAY) || (!job.hasCrew() && !job.awaitingDrones())) {
-                job.shapeProgress = ShapeProgress.load(job.total, job.cursor, tag.getLongArray("shapeResolved"));
+            if (Nbt.contains(tag, "shapeResolved", Tag.TAG_LONG_ARRAY) || (!job.hasCrew() && !job.awaitingDrones())) {
+                job.shapeProgress = ShapeProgress.load(job.total, job.cursor, Nbt.getLongArray(tag, "shapeResolved"));
                 job.cursor = job.shapeProgress.count();
             } else if (job.cursor > 0) {
                 // Legacy crews saved only a count. Keep known placements and rescan unknown
@@ -2342,9 +2345,9 @@ public final class BuildJob {
                 }
             }
         }
-        ListTag list = tag.getList("partial", Tag.TAG_COMPOUND);
+        ListTag list = Nbt.getList(tag, "partial", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            job.partial.add(Schematic.Entry.load(list.getCompound(i), blocks));
+            job.partial.add(Schematic.Entry.load(Nbt.getCompound(list, i), blocks));
         }
         return job;
     }
@@ -2419,9 +2422,9 @@ public final class BuildJob {
         void loadParts(CompoundTag tag) {
             // Absent chassis is the legacy marker. Infer the minimum that fits these parts.
             fit(new com.wrights.drone.Loadout(
-                    tag.contains("rotor") ? tag.getInt("rotor") : tag.getInt("speed"),
-                    tag.contains("fabricator") ? tag.getInt("fabricator") : tag.getInt("ops"),
-                    tag.getInt("core"), tag.getInt("chassis")));
+                    tag.contains("rotor") ? Nbt.getInt(tag, "rotor") : Nbt.getInt(tag, "speed"),
+                    tag.contains("fabricator") ? Nbt.getInt(tag, "fabricator") : Nbt.getInt(tag, "ops"),
+                    Nbt.getInt(tag, "core"), Nbt.getInt(tag, "chassis")));
         }
 
         /** {@code base} Forge Energy for one block, after this wright's rotor draw, fabricator draw and core. */
@@ -2543,13 +2546,13 @@ public final class BuildJob {
         }
 
         public static Refund load(CompoundTag tag, HolderGetter<Block> blocks) {
-            BlockState state = NbtUtils.readBlockState(blocks, tag.getCompound("state"));
-            int[] extras = tag.contains("extras") ? tag.getIntArray("extras") : NO_EXTRAS;
+            BlockState state = NbtUtils.readBlockState(blocks, Nbt.getCompound(tag, "state"));
+            int[] extras = tag.contains("extras") ? Nbt.getIntArray(tag, "extras") : NO_EXTRAS;
             BlockState restore = tag.contains("restore")
-                    ? NbtUtils.readBlockState(blocks, tag.getCompound("restore"))
+                    ? NbtUtils.readBlockState(blocks, Nbt.getCompound(tag, "restore"))
                     : null;
-            return new Refund(tag.getShort("x"), tag.getShort("y"), tag.getShort("z"), state, tag.getBoolean("paid"), extras, restore,
-                    tag.contains("data") ? tag.getInt("data") : null);
+            return new Refund(Nbt.getShort(tag, "x"), Nbt.getShort(tag, "y"), Nbt.getShort(tag, "z"), state, Nbt.getBoolean(tag, "paid"), extras, restore,
+                    tag.contains("data") ? Nbt.getInt(tag, "data") : null);
         }
     }
 }

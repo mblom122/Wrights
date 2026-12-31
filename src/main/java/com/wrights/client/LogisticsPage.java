@@ -20,6 +20,7 @@ import com.wrights.logistics.HaulRoutes;
 import com.wrights.logistics.RouteBook;
 import com.wrights.network.LogisticsPayloads;
 import com.wrights.network.LogisticsPayloads.RoutesControl;
+import com.wrights.platform.Ids;
 
 /**
  * Carrying between chests, one network of ports at a time: what goes on by itself from the roles of the chests, each kind
@@ -191,7 +192,7 @@ public final class LogisticsPage implements MenuPage {
     }
 
     private static String dimension(GlobalPos at) {
-        return at.dimension().location().toString();
+        return Ids.of(at.dimension()).toString();
     }
 
     static int color(HaulRoutes.Tone tone) {

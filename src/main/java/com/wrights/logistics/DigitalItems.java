@@ -65,17 +65,17 @@ public final class DigitalItems {
 
     /** Read for the lists to pick from, and not kept: the pages of the Storage page stay those of its own reading. */
     static Held held(ServerPlayer player) {
-        Reading reading = read(player, player.server.overworld().getGameTime());
+        Reading reading = read(player, player.level().getServer().overworld().getGameTime());
         return new Held(reading.totals(), reading.inside());
     }
 
     /** Whether the player's network gives an answer and sees what lies at this block, so it is counted with the network. */
     static boolean reaches(ServerPlayer player, GlobalPos at) {
-        DigitalLink link = DigitalStore.link(player.server, player.getUUID());
+        DigitalLink link = DigitalStore.link(player.level().getServer(), player.getUUID());
         if (!link.bound() || state(player, link) != State.READ || !link.pos().dimension().equals(at.dimension())) {
             return false;
         }
-        ServerLevel level = player.server.getLevel(at.dimension());
+        ServerLevel level = player.level().getServer().getLevel(at.dimension());
         return level.isLoaded(at.pos()) && DigitalNetworks.reaches(level, link, at.pos());
     }
 
@@ -93,7 +93,7 @@ public final class DigitalItems {
     private static StoragePayloads.DigitalView view(ServerPlayer player, int page) {
         Reading reading = READINGS.get(player.getUUID());
         if (page == 0) {
-            long now = player.server.overworld().getGameTime();
+            long now = player.level().getServer().overworld().getGameTime();
             if (reading == null || now < reading.at() || now - reading.at() >= FRESH_TICKS) {
                 reading = read(player, now);
                 READINGS.put(player.getUUID(), reading);
@@ -112,16 +112,16 @@ public final class DigitalItems {
     }
 
     private static Reading read(ServerPlayer player, long now) {
-        DigitalLink link = !WrightsConfig.chestSorting() || !StorageEdits.unlocked(player) ? DigitalLink.NONE : DigitalStore.link(player.server, player.getUUID());
+        DigitalLink link = !WrightsConfig.chestSorting() || !StorageEdits.unlocked(player) ? DigitalLink.NONE : DigitalStore.link(player.level().getServer(), player.getUUID());
         State state = state(player, link);
         if (state != State.READ) {
             return new Reading(++stamps, now, state, List.of(), Set.of());
         }
-        ServerLevel level = player.server.getLevel(link.pos().dimension());
+        ServerLevel level = player.level().getServer().getLevel(link.pos().dimension());
         Map<ResourceLocation, Long> counts = new LinkedHashMap<>();
         DigitalNetworks.all(level, link).forEach((item, count) -> counts.merge(BuiltInRegistries.ITEM.getKey(item), count, Long::sum));
         Set<GlobalPos> inside = new HashSet<>();
-        for (ChestTag chest : StorageLedger.get(player.server).ownedBy(player.getUUID())) {
+        for (ChestTag chest : StorageLedger.get(player.level().getServer()).ownedBy(player.getUUID())) {
             if (chest.pos().dimension().equals(level.dimension()) && (level.isLoaded(chest.pos().pos()) && DigitalNetworks.reaches(level, link, chest.pos().pos())
                     || chest.other() != null && level.isLoaded(chest.other()) && DigitalNetworks.reaches(level, link, chest.other()))) {
                 inside.add(chest.pos());
@@ -134,7 +134,7 @@ public final class DigitalItems {
         if (!link.bound()) {
             return State.NONE;
         }
-        ServerLevel level = player.server.getLevel(link.pos().dimension());
+        ServerLevel level = player.level().getServer().getLevel(link.pos().dimension());
         return level == null || !level.isLoaded(link.pos().pos()) ? State.FAR : DigitalNetworks.online(level, link) ? State.READ : State.OFFLINE;
     }
 

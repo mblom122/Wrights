@@ -30,6 +30,7 @@ import com.wrights.logistics.ChestSorter;
 import com.wrights.logistics.ItemAccess;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
+import com.wrights.platform.Stacks;
 
 /**
  * Sorting and hauling never lose, double or change an item, whatever the storage is like: one that holds less in a
@@ -400,7 +401,7 @@ public final class WrightsGameTestsSortSafe {
         for (int i = 0; i < stacks.length; i++) {
             CompoundTag line = new CompoundTag();
             line.putByte("Slot", (byte) slots[i]);
-            items.add(stacks[i].save(level.registryAccess(), line));
+            items.add(Stacks.save(stacks[i], level.registryAccess(), line));
         }
         saved.put("Items", items);
         chest.loadWithComponents(saved, level.registryAccess());

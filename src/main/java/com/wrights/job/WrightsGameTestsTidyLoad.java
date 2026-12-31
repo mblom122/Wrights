@@ -38,6 +38,7 @@ import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.network.TidyPayloads;
+import com.wrights.platform.Nbt;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.tidy.TidyBook;
@@ -74,13 +75,13 @@ public final class WrightsGameTestsTidyLoad {
         player.setInvulnerable(true);
         player.getInventory().clearContent();
         player.getInventory().selected = 0;
-        TidyBook.get(player.server).put(player.getUUID(), rules(torches));
+        TidyBook.get(player.level().getServer()).put(player.getUUID(), rules(torches));
         return guest;
     }
 
     private static void bind(ServerPlayer player, GlobalPos at) {
         BlueprintSessions.get(player).setSupply(at.pos(), at.dimension());
-        SchematicLibrary.get(player.server).setSupply(player.getUUID(), at);
+        SchematicLibrary.get(player.level().getServer()).setSupply(player.getUUID(), at);
         StorageNets.playerChestBound(player, at);
     }
 
@@ -109,7 +110,7 @@ public final class WrightsGameTestsTidyLoad {
             guest.send(new TidyPayloads.Now());
             guest.send(new TidyPayloads.Set(KEPT, Place.keep(new ItemStack(Items.TORCH), 64)));
             guest.send(new TidyPayloads.Turn(Switch.AUTO_TIDY, true));
-            helper.assertTrue(WrightsGameTestsTidyRush.trips(player) == 0 && !TidyBook.get(player.server).of(player.getUUID()).autoTidy(), "Without the page something was done");
+            helper.assertTrue(WrightsGameTestsTidyRush.trips(player) == 0 && !TidyBook.get(player.level().getServer()).of(player.getUUID()).autoTidy(), "Without the page something was done");
             open(player);
             for (int slot : new int[] {-1, 36, 40, Integer.MIN_VALUE, Integer.MAX_VALUE}) {
                 guest.send(new TidyPayloads.Set(slot, Place.keep(new ItemStack(Items.TORCH), 64)));
@@ -200,7 +201,7 @@ public final class WrightsGameTestsTidyLoad {
                     guest.player().getInventory().setItem(slot, new ItemStack(slot % 2 == 0 ? Items.GRAVEL : Items.SAND, 8));
                 }
             }
-            var book = TidyBook.get(guest.player().server);
+            var book = TidyBook.get(guest.player().level().getServer());
             book.put(guest.player().getUUID(), book.of(guest.player().getUUID()).with(Switch.AUTO_TIDY, on).with(Switch.AUTO_FILL, on));
         }
         int warm = 1200;
@@ -297,7 +298,7 @@ public final class WrightsGameTestsTidyLoad {
     public static void theChunkOfTheChestIsUnloadedOnTheWay(GameTestHelper helper) {
         var guest = guest(helper, 16);
         ServerPlayer player = guest.player();
-        ServerLevel nether = player.server.getLevel(Level.NETHER);
+        ServerLevel nether = player.level().getServer().getLevel(Level.NETHER);
         BlockPos at = new BlockPos(4008, 100, 4008);
         nether.setChunkForced(at.getX() >> 4, at.getZ() >> 4, true);
         nether.getChunk(at);
@@ -371,8 +372,8 @@ public final class WrightsGameTestsTidyLoad {
             server.saveAllChunks(true, false, false);
             net.neoforged.neoforge.common.IOUtilities.waitUntilIOWorkerComplete();
             var saved = level.getChunkSource().chunkMap.read(new net.minecraft.world.level.ChunkPos(at)).join().orElseThrow();
-            String there = saved.getList("block_entities", 10).stream().map(net.minecraft.nbt.CompoundTag.class::cast)
-                    .filter(tag -> tag.getInt("x") == at.getX() && tag.getInt("y") == at.getY() && tag.getInt("z") == at.getZ()).map(tag -> tag.getList("Items", 10).toString()).findFirst().orElse("no chest");
+            String there = Nbt.getList(saved, "block_entities", 10).stream().map(net.minecraft.nbt.CompoundTag.class::cast)
+                    .filter(tag -> Nbt.getInt(tag, "x") == at.getX() && Nbt.getInt(tag, "y") == at.getY() && Nbt.getInt(tag, "z") == at.getZ()).map(tag -> Nbt.getList(tag, "Items", 10).toString()).findFirst().orElse("no chest");
             helper.assertTrue(there.contains("gravel") && !there.contains("torch"), "On the disk the chest has " + there);
         } finally {
             JobSaves.slice = slice;
@@ -394,7 +395,7 @@ public final class WrightsGameTestsTidyLoad {
         WrightportBlockEntity port = WrightsGameTestsStorage.port(helper, player);
         port.setSwarm(port.swarm().addUnit(new Loadout(5, 5, 5, 5), ""));
         var unit = port.swarm().units().getFirst().id();
-        TidyBook.get(player.server).put(player.getUUID(), rules(16).with(35, Place.LOCKED));
+        TidyBook.get(player.level().getServer()).put(player.getUUID(), rules(16).with(35, Place.LOCKED));
         open(player);
         guest.send(new TidyPayloads.Now());
         player.closeContainer();

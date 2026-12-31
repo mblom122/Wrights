@@ -46,6 +46,8 @@ import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.ItemAccess;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.menu.RoleChestMenu;
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 
 /**
  * A chest of the mod that is broken keeps what it holds: it becomes one item with everything in it, and set down
@@ -158,7 +160,7 @@ public final class WrightsGameTestsChestKept {
             long said = RoleChestItem.held(item, level.registryAccess()).stream().mapToLong(RoleChestItem.Held::count).sum();
             helper.assertTrue(said == total && RoleChestItem.held(item, level.registryAccess()).size() == 4, "Tier " + tier + ": the item says it holds " + said + " of " + total);
             // The item can be saved and sent, which a stack of more than 99 could not.
-            ItemStack saved = ItemStack.parse(level.registryAccess(), item.save(level.registryAccess())).orElse(ItemStack.EMPTY);
+            ItemStack saved = Stacks.parse(level.registryAccess(), Stacks.save(item, level.registryAccess())).orElse(ItemStack.EMPTY);
             helper.assertTrue(ItemStack.matches(saved, item), "Tier " + tier + ": the item changed when it was saved");
             var buf = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), level.registryAccess());
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, item);
@@ -436,15 +438,15 @@ public final class WrightsGameTestsChestKept {
         entry.putByte("Slot", (byte) slot);
         entry.putInt(RoleChestBlockEntity.COUNT, count);
         entry.put(RoleChestBlockEntity.ITEM, item);
-        saved.getList(RoleChestBlockEntity.STORED, net.minecraft.nbt.Tag.TAG_COMPOUND).add(entry);
+        Nbt.getList(saved, RoleChestBlockEntity.STORED, net.minecraft.nbt.Tag.TAG_COMPOUND).add(entry);
         return saved;
     }
 
     private static CompoundTag slot(CompoundTag saved, int slot) {
-        ListTag list = saved.getList(RoleChestBlockEntity.STORED, net.minecraft.nbt.Tag.TAG_COMPOUND);
+        ListTag list = Nbt.getList(saved, RoleChestBlockEntity.STORED, net.minecraft.nbt.Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            if ((list.getCompound(i).getByte("Slot") & 255) == slot) {
-                return list.getCompound(i);
+            if ((Nbt.getByte(Nbt.getCompound(list, i), "Slot") & 255) == slot) {
+                return Nbt.getCompound(list, i);
             }
         }
         return null;
@@ -539,8 +541,8 @@ public final class WrightsGameTestsChestKept {
         before.put("Items", items);
         old.loadWithComponents(before, registries);
         CompoundTag after = old.saveWithoutMetadata(registries);
-        helper.assertTrue(old.unreadable() == 1L << 2 && slot(after, 2) != null && slot(after, 2).getInt(RoleChestBlockEntity.COUNT) == 40
-                && slot(after, 2).getCompound(RoleChestBlockEntity.ITEM).getString("id").equals("gone_mod:strange_gear"), "The old chest saved " + after);
+        helper.assertTrue(old.unreadable() == 1L << 2 && slot(after, 2) != null && Nbt.getInt(slot(after, 2), RoleChestBlockEntity.COUNT) == 40
+                && Nbt.getString(Nbt.getCompound(slot(after, 2), RoleChestBlockEntity.ITEM), "id").equals("gone_mod:strange_gear"), "The old chest saved " + after);
         old.clearContent();
         WrightsGameTestsStackUpgrade.tidy(helper);
         helper.succeed();

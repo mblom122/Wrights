@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.platform.Ids;
 
 /** The two pages under Ports, and the tabs over them. */
 enum PortTabs {
@@ -42,7 +43,7 @@ enum PortTabs {
     /** Why the screen of that placed port cannot be opened from here, or null. Swapped in tests. */
     static java.util.function.Function<Chosen, Component> lock = port -> {
         var level = level();
-        return lock(level != null && level.dimension().location().toString().equals(port.dimension()), sees(port.pos()));
+        return lock(level != null && Ids.of(level.dimension()).toString().equals(port.dimension()), sees(port.pos()));
     };
 
     /** @param here it is in the dimension the player is in, @param seen see {@link #sees} */

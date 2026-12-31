@@ -1,5 +1,7 @@
 package com.wrights.logistics;
 
+import com.wrights.platform.Nbt;
+import com.wrights.platform.Stacks;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -75,42 +77,42 @@ public final class StorageLedger extends SavedData {
 
     public static StorageLedger load(CompoundTag tag, HolderLookup.Provider registries) {
         StorageLedger ledger = new StorageLedger();
-        ListTag chests = tag.getList("chests", Tag.TAG_COMPOUND);
+        ListTag chests = Nbt.getList(tag, "chests", Tag.TAG_COMPOUND);
         for (int i = 0; i < chests.size(); i++) {
             // A damaged entry is skipped so the other tags still load.
-            ChestTag chest = ChestTag.load(chests.getCompound(i));
+            ChestTag chest = ChestTag.load(Nbt.getCompound(chests, i));
             if (chest != null) {
                 ledger.tags.put(chest.pos(), chest);
             }
         }
-        ListTag ports = tag.getList("adoptedPorts", Tag.TAG_COMPOUND);
+        ListTag ports = Nbt.getList(tag, "adoptedPorts", Tag.TAG_COMPOUND);
         for (int i = 0; i < ports.size(); i++) {
-            GlobalPos port = ChestTag.readPos(ports.getCompound(i), "");
+            GlobalPos port = ChestTag.readPos(Nbt.getCompound(ports, i), "");
             if (port != null) {
                 ledger.adoptedPorts.add(port);
             }
         }
-        ListTag players = tag.getList("adoptedPlayers", Tag.TAG_INT_ARRAY);
+        ListTag players = Nbt.getList(tag, "adoptedPlayers", Tag.TAG_INT_ARRAY);
         for (Tag player : players) {
-            ledger.adoptedPlayers.add(NbtUtils.loadUUID(player));
+            ledger.adoptedPlayers.add(Nbt.loadUUID(player));
         }
-        ListTag trips = tag.getList("trips", Tag.TAG_COMPOUND);
+        ListTag trips = Nbt.getList(tag, "trips", Tag.TAG_COMPOUND);
         for (int i = 0; i < trips.size(); i++) {
-            HaulTrip trip = HaulTrip.load(trips.getCompound(i), registries);
+            HaulTrip trip = HaulTrip.load(Nbt.getCompound(trips, i), registries);
             if (trip != null) {
                 ledger.trips.put(trip.id(), trip);
             }
         }
-        ListTag digital = tag.getList("digital", Tag.TAG_COMPOUND);
+        ListTag digital = Nbt.getList(tag, "digital", Tag.TAG_COMPOUND);
         for (int i = 0; i < digital.size(); i++) {
-            GlobalPos port = ChestTag.readPos(digital.getCompound(i), "port");
+            GlobalPos port = ChestTag.readPos(Nbt.getCompound(digital, i), "port");
             if (port != null) {
-                ledger.digital.put(port, DigitalMember.load(digital.getCompound(i)));
+                ledger.digital.put(port, DigitalMember.load(Nbt.getCompound(digital, i)));
             }
         }
-        ListTag owners = tag.getList("digitalOwners", Tag.TAG_COMPOUND);
+        ListTag owners = Nbt.getList(tag, "digitalOwners", Tag.TAG_COMPOUND);
         for (int i = 0; i < owners.size(); i++) {
-            DigitalMember member = DigitalMember.load(owners.getCompound(i));
+            DigitalMember member = DigitalMember.load(Nbt.getCompound(owners, i));
             if (member.owner() != null) {
                 ledger.digitalOwners.put(member.owner(), member);
             }
@@ -121,51 +123,51 @@ public final class StorageLedger extends SavedData {
                 ledger.digitalOwners.merge(member.owner(), member, (one, other) -> one.on() ? one : other);
             }
         }
-        ListTag stops = tag.getList("stopped", Tag.TAG_COMPOUND);
+        ListTag stops = Nbt.getList(tag, "stopped", Tag.TAG_COMPOUND);
         for (int i = 0; i < stops.size(); i++) {
-            GlobalPos pos = ChestTag.readPos(stops.getCompound(i), "pos");
+            GlobalPos pos = ChestTag.readPos(Nbt.getCompound(stops, i), "pos");
             if (pos != null) {
                 ledger.stopped.add(pos);
             }
         }
-        ListTag left = tag.getList("portless", Tag.TAG_COMPOUND);
+        ListTag left = Nbt.getList(tag, "portless", Tag.TAG_COMPOUND);
         for (int i = 0; i < left.size(); i++) {
-            GlobalPos pos = ChestTag.readPos(left.getCompound(i), "pos");
+            GlobalPos pos = ChestTag.readPos(Nbt.getCompound(left, i), "pos");
             if (pos != null) {
                 ledger.portless.add(pos);
             }
         }
-        ListTag bindings = tag.getList("bindings", Tag.TAG_COMPOUND);
+        ListTag bindings = Nbt.getList(tag, "bindings", Tag.TAG_COMPOUND);
         for (int i = 0; i < bindings.size(); i++) {
-            GlobalPos port = ChestTag.readPos(bindings.getCompound(i), "port");
-            GlobalPos chest = ChestTag.readPos(bindings.getCompound(i), "chest");
+            GlobalPos port = ChestTag.readPos(Nbt.getCompound(bindings, i), "port");
+            GlobalPos chest = ChestTag.readPos(Nbt.getCompound(bindings, i), "chest");
             if (port != null && chest != null) {
                 ledger.bindings.put(port, chest);
             }
         }
-        ListTag storages = tag.getList("storages", Tag.TAG_COMPOUND);
+        ListTag storages = Nbt.getList(tag, "storages", Tag.TAG_COMPOUND);
         for (int i = 0; i < storages.size(); i++) {
-            GlobalPos port = ChestTag.readPos(storages.getCompound(i), "port");
-            PortStorage.Choice picked = PortStorage.Choice.byId(storages.getCompound(i).getString("storage"));
+            GlobalPos port = ChestTag.readPos(Nbt.getCompound(storages, i), "port");
+            PortStorage.Choice picked = PortStorage.Choice.byId(Nbt.getString(Nbt.getCompound(storages, i), "storage"));
             if (port != null && picked != null) {
                 ledger.storages.put(port, picked);
             }
         }
-        ListTag waiting = tag.getList("held", Tag.TAG_COMPOUND);
+        ListTag waiting = Nbt.getList(tag, "held", Tag.TAG_COMPOUND);
         for (int i = 0; i < waiting.size(); i++) {
-            GlobalPos port = ChestTag.readPos(waiting.getCompound(i), "port");
-            ListTag stacks = waiting.getCompound(i).getList("items", Tag.TAG_COMPOUND);
+            GlobalPos port = ChestTag.readPos(Nbt.getCompound(waiting, i), "port");
+            ListTag stacks = Nbt.getList(Nbt.getCompound(waiting, i), "items", Tag.TAG_COMPOUND);
             for (int at = 0; port != null && at < stacks.size(); at++) {
-                CompoundTag entry = stacks.getCompound(at);
-                ItemStack stack = ItemStack.parseOptional(registries, entry.getCompound("stack"));
+                CompoundTag entry = Nbt.getCompound(stacks, at);
+                ItemStack stack = Stacks.parseOptional(registries, Nbt.getCompound(entry, "stack"));
                 if (stack.isEmpty()) {
                     ledger.heldUnread.computeIfAbsent(port, key -> new ArrayList<>()).add(entry.copy());
                 } else {
-                    ledger.held.computeIfAbsent(port, key -> new ArrayList<>()).add(stack.copyWithCount(Math.max(1, entry.getInt("count"))));
+                    ledger.held.computeIfAbsent(port, key -> new ArrayList<>()).add(stack.copyWithCount(Math.max(1, Nbt.getInt(entry, "count"))));
                 }
             }
         }
-        ledger.routes.load(tag.getCompound("logistics"));
+        ledger.routes.load(Nbt.getCompound(tag, "logistics"));
         return ledger;
     }
 
@@ -194,7 +196,7 @@ public final class StorageLedger extends SavedData {
         tag.put("adoptedPorts", ports);
         ListTag players = new ListTag();
         for (UUID player : adoptedPlayers) {
-            players.add(NbtUtils.createUUID(player));
+            players.add(Nbt.createUUID(player));
         }
         tag.put("adoptedPlayers", players);
         ListTag hauls = new ListTag();
@@ -221,7 +223,7 @@ public final class StorageLedger extends SavedData {
                 if (!stack.isEmpty()) {
                     // As a trip saves its cargo: one of the item, and the count beside it.
                     CompoundTag entry = new CompoundTag();
-                    entry.put("stack", stack.copyWithCount(1).save(registries));
+                    entry.put("stack", Stacks.save(stack.copyWithCount(1), registries));
                     entry.putInt("count", stack.getCount());
                     stacks.add(entry);
                 }

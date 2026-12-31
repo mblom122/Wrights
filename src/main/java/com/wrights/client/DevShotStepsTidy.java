@@ -14,6 +14,7 @@ import net.minecraft.world.item.Items;
 import com.wrights.WrightsMod;
 import com.wrights.client.DevShotSteps.Step;
 import com.wrights.client.DevShotWalk.Move;
+import com.wrights.platform.Players;
 
 /** An item picked for a slot on the Tidy page in each way there is: from the inventory, searched for, and dragged from JEI. */
 final class DevShotStepsTidy {
@@ -27,7 +28,7 @@ final class DevShotStepsTidy {
         for (int scale = 2; scale <= 4; scale++) {
             steps.put("tidy_scale" + scale, DevShotWalk.at(scale, "tidy_scale" + scale, 14, (player, pos) -> {
                 room.setup().accept(player, pos);
-                if (player.serverLevel().getBlockEntity(pos.offset(3, 0, 0)) instanceof net.minecraft.world.Container chest) {
+                if (Players.level(player).getBlockEntity(pos.offset(3, 0, 0)) instanceof net.minecraft.world.Container chest) {
                     chest.setItem(0, new ItemStack(Items.GLASS, 40));
                     chest.setItem(1, new ItemStack(Items.BREAD, 20));
                     chest.setItem(2, new ItemStack(Items.DIAMOND, 64));
@@ -65,7 +66,7 @@ final class DevShotStepsTidy {
             String name = "tidy_flight_" + kind;
             steps.put(name, new Step((player, pos) -> {
                 room.setup().accept(player, pos);
-                var level = player.serverLevel();
+                var level = Players.level(player);
                 level.setDayTime(6000L);
                 level.setWeatherParameters(20000, 0, false, false);
                 var far = pos.offset(1, 0, 5);
@@ -78,7 +79,7 @@ final class DevShotStepsTidy {
                 }
                 var bound = net.minecraft.core.GlobalPos.of(level.dimension(), far);
                 com.wrights.blueprint.BlueprintSessions.get(player).setSupply(far, bound.dimension());
-                com.wrights.schematic.SchematicLibrary.get(player.server).setSupply(player.getUUID(), bound);
+                com.wrights.schematic.SchematicLibrary.get(player.level().getServer()).setSupply(player.getUUID(), bound);
                 com.wrights.logistics.StorageNets.playerChestBound(player, bound);
                 if (worn && !kind.equals("apex")) {
                     // Those of the first tiers fly all the way. An Apex goes through a portal.
@@ -115,11 +116,11 @@ final class DevShotStepsTidy {
                 if (shot == 1) {
                     // By themselves, as Tidy now asks for its page to be open.
                     DevShots.server((player, pos) -> {
-                        var book = com.wrights.tidy.TidyBook.get(player.server);
+                        var book = com.wrights.tidy.TidyBook.get(player.level().getServer());
                         book.put(player.getUUID(), book.open(player).with(com.wrights.tidy.TidyRules.Switch.AUTO_TIDY, true).with(com.wrights.tidy.TidyRules.Switch.AUTO_FILL, true));
                     });
                 }
-                DevShots.server((player, pos) -> player.serverLevel().getEntitiesOfClass(com.wrights.entity.DroneEntity.class, player.getBoundingBox().inflate(24)).forEach(drone -> {
+                DevShots.server((player, pos) -> Players.level(player).getEntitiesOfClass(com.wrights.entity.DroneEntity.class, player.getBoundingBox().inflate(24)).forEach(drone -> {
                     var from = drone.position().subtract(player.getEyePosition());
                     WrightsMod.LOGGER.info("QA flight: {} shot {} wright {} at {}, {}, {} from the eyes, {}", name, shot, drone.getId(), String.format("%.1f", from.x), String.format("%.1f", from.y),
                             String.format("%.1f", from.z), drone.carried());

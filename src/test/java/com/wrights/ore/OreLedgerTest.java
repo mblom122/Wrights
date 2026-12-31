@@ -1,5 +1,6 @@
 package com.wrights.ore;
 
+import com.wrights.platform.Nbt;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -113,10 +114,10 @@ class OreLedgerTest {
         var ledger = new OreLedger();
         ledger.surveyed(ANN, at(5), ores(100, "iron", 4), MOST);
         var tag = ledger.save(new CompoundTag(), null);
-        var chunk = tag.getList("players", Tag.TAG_COMPOUND).getCompound(0).getList("chunks", Tag.TAG_COMPOUND).getCompound(0);
-        for (String key : List.copyOf(chunk.getAllKeys())) {
+        var chunk = Nbt.getCompound(Nbt.getList(Nbt.getCompound(Nbt.getList(tag, "players", Tag.TAG_COMPOUND), 0), "chunks", Tag.TAG_COMPOUND), 0);
+        for (String key : List.copyOf(Nbt.keys(chunk))) {
             var broken = tag.copy();
-            var one = broken.getList("players", Tag.TAG_COMPOUND).getCompound(0).getList("chunks", Tag.TAG_COMPOUND).getCompound(0);
+            var one = Nbt.getCompound(Nbt.getList(Nbt.getCompound(Nbt.getList(broken, "players", Tag.TAG_COMPOUND), 0), "chunks", Tag.TAG_COMPOUND), 0);
             one.remove(key);
             OreLedger.load(broken, kind -> true);
             one.putIntArray(key, new int[] {99, -5, 1_000_000});

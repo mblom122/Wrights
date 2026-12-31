@@ -18,6 +18,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 import com.wrights.WrightsClientConfig;
+import com.wrights.platform.Ids;
 
 /**
  * Edit the shape anchor coordinates and preview the nearby world blocks so the
@@ -62,7 +63,7 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
         if (WrightsClientConfig.SHAPE_SET.get()) {
             dimension = WrightsClientConfig.SHAPE_DIM.get();
         } else if (this.minecraft != null && this.minecraft.level != null) {
-            dimension = this.minecraft.level.dimension().location().toString();
+            dimension = Ids.of(this.minecraft.level.dimension()).toString();
         }
         BlockPos start = WrightsClientConfig.SHAPE_SET.get()
                 ? WrightsClientConfig.shapeAnchor()
@@ -190,7 +191,7 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
             String dim = dimension;
             if (dim == null || dim.isBlank()) {
                 dim = this.minecraft != null && this.minecraft.level != null
-                        ? this.minecraft.level.dimension().location().toString()
+                        ? Ids.of(this.minecraft.level.dimension()).toString()
                         : "";
             }
             WrightsClientConfig.setShapeAnchor(pos, dim);
@@ -210,7 +211,7 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
 
     private void usePlayer() {
         if (this.minecraft != null && this.minecraft.level != null) {
-            dimension = this.minecraft.level.dimension().location().toString();
+            dimension = Ids.of(this.minecraft.level.dimension()).toString();
         }
         apply(playerOrZero());
     }
@@ -220,7 +221,7 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
         if (minecraft == null || minecraft.level == null) {
             return;
         }
-        dimension = minecraft.level.dimension().location().toString();
+        dimension = Ids.of(minecraft.level.dimension()).toString();
         if (minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             apply(hit.getBlockPos());
             return;
@@ -311,7 +312,7 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
         if (dimension == null || dimension.isBlank()) {
             return true;
         }
-        return dimension.equals(this.minecraft.level.dimension().location().toString());
+        return dimension.equals(Ids.of(this.minecraft.level.dimension()).toString());
     }
 
     private BlockPos playerOrZero() {

@@ -14,6 +14,7 @@ import com.wrights.blueprint.Shapes;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Ids;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -227,7 +228,7 @@ public final class SelectionRenderer {
         if (exchange && !WrightsConfig.allowExchange()) {
             return;
         }
-        String here = minecraft.level.dimension().location().toString();
+        String here = Ids.of(minecraft.level.dimension()).toString();
         BlockPos target;
         // To me, Bridge, and Stairs never use the Shape world anchor.
         boolean useAnchor = !place
@@ -586,7 +587,7 @@ public final class SelectionRenderer {
         boolean replace = WrightsClientConfig.mirrorReplace();
         double distance = distanceSq(camera, at.getX(), at.getY(), at.getZ());
         models.offer(distance, at.getX(), at.getY(), at.getZ(), Block.getId(state));
-        String here = minecraft.level.dimension().location().toString();
+        String here = Ids.of(minecraft.level.dimension()).toString();
         if (WrightsConfig.allowMirrorBlocks() && WrightsClientConfig.mirrorArmed(here)) {
             BlockPos anchor = WrightsClientConfig.mirrorAnchor();
             Direction face = Direction.from3DDataValue(WrightsClientConfig.MIRROR_FACE.get());
@@ -657,7 +658,7 @@ public final class SelectionRenderer {
 
     /** What the player's harvests look after already, while the tool for it is in hand. */
     private static void drawHarvests(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, LocalPlayer player) {
-        String here = player.level().dimension().location().toString();
+        String here = Ids.of(player.level().dimension()).toString();
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
         for (BlueprintPayloads.JobLine job : WrightsClientState.jobs) {
             if (JobText.harvests(job) && job.dimension().equals(here)) {
@@ -677,7 +678,7 @@ public final class SelectionRenderer {
         if (minecraft.level == null || WrightsClientState.activeBuilds.isEmpty()) {
             return;
         }
-        String here = minecraft.level.dimension().location().toString();
+        String here = Ids.of(minecraft.level.dimension()).toString();
         boolean on = (System.currentTimeMillis() / 180L) % 2L == 0L;
         float alpha = on ? 0.95F : 0.28F;
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
@@ -795,7 +796,7 @@ public final class SelectionRenderer {
         if (!(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
             return;
         }
-        String here = minecraft.level.dimension().location().toString();
+        String here = Ids.of(minecraft.level.dimension()).toString();
         if (!WrightsClientConfig.mirrorArmed(here)) {
             return;
         }
@@ -845,7 +846,7 @@ public final class SelectionRenderer {
         if (!WrightsClientState.mirrorToolActive() || minecraft.level == null || !WrightsConfig.allowMirror()) {
             return;
         }
-        String here = minecraft.level.dimension().location().toString();
+        String here = Ids.of(minecraft.level.dimension()).toString();
         if (!WrightsClientConfig.mirrorPlaced(here)) {
             return;
         }
@@ -1144,7 +1145,7 @@ public final class SelectionRenderer {
         if (WrightsClientState.markedJobs.isEmpty() || minecraft.level == null) {
             return;
         }
-        String here = minecraft.level.dimension().location().toString();
+        String here = Ids.of(minecraft.level.dimension()).toString();
         boolean any = false;
         for (BlueprintPayloads.JobLine job : WrightsClientState.jobs) {
             if (markedHere(job, here)) {
@@ -1241,7 +1242,7 @@ public final class SelectionRenderer {
         if (!WrightsClientState.portGlowing() || minecraft.level == null) {
             return;
         }
-        if (!minecraft.level.dimension().location().toString().equals(WrightsClientState.portGlowDim)) {
+        if (!Ids.of(minecraft.level.dimension()).toString().equals(WrightsClientState.portGlowDim)) {
             return;
         }
         boolean on = (System.currentTimeMillis() / 180L) % 2L == 0L;
@@ -1266,7 +1267,7 @@ public final class SelectionRenderer {
         if (WrightsClientState.markedPorts.isEmpty() || minecraft.level == null || minecraft.player == null || WrightsClientState.placedPorts.isEmpty()) {
             return;
         }
-        String here = minecraft.level.dimension().location().toString();
+        String here = Ids.of(minecraft.level.dimension()).toString();
         float pulse = 0.65F + 0.35F * (float) Math.sin(System.currentTimeMillis() / 180.0D);
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
         boolean any = false;
@@ -1292,7 +1293,7 @@ public final class SelectionRenderer {
         if (WrightsClientState.markedWrights.isEmpty() || minecraft.level == null || minecraft.player == null) {
             return;
         }
-        String here = minecraft.level.dimension().location().toString();
+        String here = Ids.of(minecraft.level.dimension()).toString();
         boolean on = (System.currentTimeMillis() / 180L) % 2L == 0L;
         float alpha = on ? 1.0F : 0.2F;
         VertexConsumer fill = buffers.getBuffer(RenderType.debugFilledBox());
@@ -1443,7 +1444,7 @@ public final class SelectionRenderer {
         if (models.enabled() && !WrightsClientState.ghosts.isEmpty()) {
             BlockPos origin = anchor.offset(-WrightsClientState.pivotX, -WrightsClientState.pivotY, -WrightsClientState.pivotZ);
             collectVolume(camera, origin, WrightsClientState.ghosts, WrightsClientState.viewX, WrightsClientState.viewY,
-                    WrightsClientState.viewZ, level, WrightsClientState.activeCellsIn(level.dimension().location().toString()));
+                    WrightsClientState.viewZ, level, WrightsClientState.activeCellsIn(Ids.of(level.dimension()).toString()));
         }
         float pulse = 0.65F + 0.35F * (float) Math.sin(System.currentTimeMillis() / 260.0D);
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
@@ -1468,7 +1469,7 @@ public final class SelectionRenderer {
         if (WrightsClientState.activeBuilds.isEmpty() || minecraft.level == null) {
             return;
         }
-        String here = minecraft.level.dimension().location().toString();
+        String here = Ids.of(minecraft.level.dimension()).toString();
         if (showModels && models.enabled()) {
             for (WrightsClientState.ActiveBuild build : WrightsClientState.activeBuilds.values()) {
                 if (!build.mine() && build.visibleIn(here)) {
@@ -1635,7 +1636,7 @@ public final class SelectionRenderer {
         if (!WrightsClientState.mirrorGlowing() || minecraft.level == null || minecraft.player == null) {
             return;
         }
-        if (!minecraft.level.dimension().location().toString().equals(WrightsClientState.mirrorGlowDim)) {
+        if (!Ids.of(minecraft.level.dimension()).toString().equals(WrightsClientState.mirrorGlowDim)) {
             return;
         }
         BlockPos pos = WrightsClientState.mirrorGlowPos;
@@ -1661,7 +1662,7 @@ public final class SelectionRenderer {
         if (!WrightsClientState.shapeGlowing() || minecraft.level == null || minecraft.player == null) {
             return;
         }
-        if (!minecraft.level.dimension().location().toString().equals(WrightsClientState.shapeGlowDim)) {
+        if (!Ids.of(minecraft.level.dimension()).toString().equals(WrightsClientState.shapeGlowDim)) {
             return;
         }
         BlockPos pos = WrightsClientState.shapeGlowPos;

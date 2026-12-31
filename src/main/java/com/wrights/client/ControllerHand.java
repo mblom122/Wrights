@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 
 import com.wrights.item.ControllerItem;
+import com.wrights.platform.Players;
 
 /** The controller for what is chosen in a menu: a hand or any place on the hotbar will do. Clicks in the world need it in the hand. */
 final class ControllerHand {
@@ -39,7 +40,7 @@ final class ControllerHand {
         }
         int slot = ControllerItem.hotbarSlot(player);
         if (slot < 0) {
-            player.displayClientMessage(Component.translatable("menu.wrights.controller_needed"), true);
+            Players.tell(player, Component.translatable("menu.wrights.controller_needed"), true);
             return false;
         }
         player.getInventory().selected = slot;

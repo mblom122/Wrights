@@ -43,6 +43,7 @@ import com.wrights.logistics.StackUpgrades;
 import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.menu.RoleChestMenu;
+import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 
@@ -263,7 +264,7 @@ public final class WrightsGameTestsStackUpgrade {
         }
         CompoundTag oldTag = new CompoundTag();
         ContainerHelper.saveAllItems(oldTag, old, level.registryAccess());
-        oldTag.putUUID("placer", owner.getUUID());
+        Nbt.putUUID(oldTag, "placer", owner.getUUID());
         var loaded = place(helper, owner, AT.east(4), ChestRole.STORAGE, 0);
         loaded.loadWithComponents(oldTag, level.registryAccess());
         helper.assertTrue(old.toString().equals(held(loaded.inside()).toString()) && loaded.upgrade().isEmpty() && loaded.stacks() == 1, "An old chest loaded as " + held(loaded.inside()));

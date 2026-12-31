@@ -35,6 +35,7 @@ import com.wrights.drone.Wrightports;
 import com.wrights.energy.CarriedEnergy;
 import com.wrights.item.ModItems;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
@@ -83,7 +84,7 @@ public final class WrightsGameTestsSpectatorPays {
             }
             guest = WrightsGameTestsSpectator.Guest.join(helper, start);
             ServerPlayer player = guest.player();
-            library = SchematicLibrary.get(player.getServer());
+            library = SchematicLibrary.get(player.level().getServer());
             WrightsGameTestsCarry.equip(helper, player, 500_000);
             // The helper sets some blocks of its own.
             for (int x = 0; x < 3; x++) {
@@ -95,7 +96,7 @@ public final class WrightsGameTestsSpectatorPays {
                 helper.setBlock(AT.offset(x, 2, 0), top);
             }
             for (ResearchNode node : ResearchNode.values()) {
-                ResearchLedger.get(player.getServer()).finish(player.getUUID(), node);
+                ResearchLedger.get(player.level().getServer()).finish(player.getUUID(), node);
             }
             if (stones > 0) {
                 player.getInventory().setItem(20, new ItemStack(Items.STONE, stones));
@@ -587,7 +588,7 @@ public final class WrightsGameTestsSpectatorPays {
             CompoundTag saved = player.saveWithoutId(new CompoundTag());
             ServerPlayer again = new FakePlayer(helper.getLevel(), player.getGameProfile());
             again.restoreFrom(player, false);
-            helper.assertTrue(again.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).equals(player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG))
+            helper.assertTrue(Nbt.getCompound(again.getPersistentData(), Player.PERSISTED_NBT_TAG).equals(Nbt.getCompound(player.getPersistentData(), Player.PERSISTED_NBT_TAG))
                     && saved.toString().contains("wrights_mode_before_spectator"), "Not kept with the player");
             player.setGameMode(SURVIVAL);
             helper.assertTrue(EarlierMode.of(player) == SURVIVAL && !EarlierMode.creative(player), "in Survival");
@@ -612,7 +613,7 @@ public final class WrightsGameTestsSpectatorPays {
                 player.getInventory().setItem(20, new ItemStack(Items.DIRT, 2));
                 player.setGameMode(SPECTATOR);
                 BuildJob job = BuildJob.paste(player.getUUID(), player.getUUID(), helper.getLevel().dimension(), helper.absolutePos(AT), UUID.randomUUID(), 1);
-                JobManager.removeOne(helper.getLevel(), player, SchematicLibrary.get(player.getServer()), job, null, helper.absolutePos(AT),
+                JobManager.removeOne(helper.getLevel(), player, SchematicLibrary.get(player.level().getServer()), job, null, helper.absolutePos(AT),
                         new BuildJob.Refund((short) 0, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), true, BuildJob.Refund.NO_EXTRAS, Blocks.DIRT.defaultBlockState(), null), true);
                 helper.assertTrue(helper.getBlockState(AT).is(Blocks.DIRT), before + ": " + helper.getBlockState(AT));
                 int left = player.getInventory().countItem(Items.DIRT);

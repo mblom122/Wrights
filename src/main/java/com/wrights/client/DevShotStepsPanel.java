@@ -30,6 +30,8 @@ import com.wrights.item.ModItems;
 import com.wrights.item.PortItems;
 import com.wrights.item.PortUpgrades;
 import com.wrights.job.JobManager;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
@@ -90,7 +92,7 @@ final class DevShotStepsPanel {
     }
 
     private static void wear(ServerPlayer player, BlockPos pos, int energy, boolean core, ItemStack held) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
         library.jobsFor(player.getUUID()).stream().filter(job -> !job.finished()).toList().forEach(job -> JobManager.stop(player, job));
         DevShotSteps.wear(player, pos);
         DevShotSteps.research(player, true, ResearchNode.values());
@@ -112,14 +114,14 @@ final class DevShotStepsPanel {
 
     /** A long low wall that takes the wrights longer than the picture. */
     private static void dig(ServerPlayer player) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = Players.level(player);
         BlockPos low = player.blockPosition().offset(-12, 0, -34);
         List<Schematic.Entry> entries = new ArrayList<>();
         for (BlockPos cell : BlockPos.betweenClosed(low, low.offset(23, 5, 23))) {
             level.setBlock(cell, Blocks.STONE.defaultBlockState(), 2);
             entries.add(new Schematic.Entry((short) (cell.getX() - low.getX()), (short) (cell.getY() - low.getY()), (short) (cell.getZ() - low.getZ()), Blocks.STONE.defaultBlockState(), false));
         }
-        Schematic schematic = new Schematic(UUID.randomUUID(), "Mine - Quarry", 24, 6, 24, entries, low, low.offset(23, 5, 23), level.dimension().location().toString(), 0, 0, 0, true);
+        Schematic schematic = new Schematic(UUID.randomUUID(), "Mine - Quarry", 24, 6, 24, entries, low, low.offset(23, 5, 23), Ids.of(level.dimension()).toString(), 0, 0, 0, true);
         WrightsMod.LOGGER.info("QA: the panel's job started: {}", JobManager.startMine(player, schematic, low, true, DigMode.VOID, "Mine - Quarry", 0));
     }
 

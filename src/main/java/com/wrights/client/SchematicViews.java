@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.WrightsConfig;
 import com.wrights.item.ClipboardExchange;
+import com.wrights.platform.Nbt;
 import com.wrights.schematic.Schematic;
 
 /** The spinning block model used by the blueprint list, shared with import and item tooltips. */
@@ -62,11 +63,11 @@ public final class SchematicViews {
         }
         clipKey = data;
         CompoundTag wrapper = ClipboardExchange.decode(data);
-        if (wrapper == null || wrapper.getBoolean("folder") || !wrapper.contains("body")) {
+        if (wrapper == null || Nbt.getBoolean(wrapper, "folder") || !wrapper.contains("body")) {
             clipShot = Shot.EMPTY;
             return clipShot;
         }
-        clipShot = build(wrapper.getCompound("body"));
+        clipShot = build(Nbt.getCompound(wrapper, "body"));
         return clipShot;
     }
 

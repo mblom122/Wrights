@@ -24,6 +24,7 @@ import com.wrights.drone.WrightportPlaces;
 import com.wrights.logistics.OwnStorage;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.network.TidyPayloads;
+import com.wrights.platform.Stacks;
 import com.wrights.tidy.InventoryTidy.Result;
 import com.wrights.tidy.InventoryTidy.Plan;
 import com.wrights.tidy.InventoryTidy.Trouble;
@@ -95,7 +96,7 @@ public final class TidyPort {
     public static void ask(ServerPlayer player, boolean rules) {
         if (may(player)) {
             Seen seen = seen(player);
-            if (rules && seen.wish.isEmpty() && TidyTrips.get(player.server).of(player.getUUID()).stream().noneMatch(trip -> trip.asked)) {
+            if (rules && seen.wish.isEmpty() && TidyTrips.get(player.level().getServer()).of(player.getUUID()).stream().noneMatch(trip -> trip.asked)) {
                 // The page was opened anew, and what came of the last time is old.
                 seen.report = null;
             }
@@ -112,7 +113,7 @@ public final class TidyPort {
             ask(player, true);
             return;
         }
-        TidyBook book = TidyBook.get(player.server);
+        TidyBook book = TidyBook.get(player.level().getServer());
         TidyRules before = book.open(player);
         TidyRules rules = before.with(slot, place);
         book.put(player.getUUID(), rules);
@@ -126,7 +127,7 @@ public final class TidyPort {
     /** Sends wrights for it, or lets it wait for one. */
     private static void wish(ServerPlayer player, Wish wish) {
         Seen seen = seen(player);
-        if (seen.report == null || seen.wish.isEmpty() && TidyTrips.get(player.server).of(player.getUUID()).stream().noneMatch(trip -> trip.asked)) {
+        if (seen.report == null || seen.wish.isEmpty() && TidyTrips.get(player.level().getServer()).of(player.getUUID()).stream().noneMatch(trip -> trip.asked)) {
             seen.report = new TidyReport();
         }
         wish.picks().stream().filter(slot -> !seen.wish.picks().contains(slot)).forEach(seen.report::again);
@@ -145,12 +146,12 @@ public final class TidyPort {
     }
 
     private static boolean large(ServerPlayer player, ItemStack item) {
-        return !item.isComponentsPatchEmpty() && item.save(player.registryAccess()).sizeInBytes() > TidyRules.LARGEST;
+        return !item.isComponentsPatchEmpty() && Stacks.save(item, player.registryAccess()).sizeInBytes() > TidyRules.LARGEST;
     }
 
     public static void turn(ServerPlayer player, TidyRules.Switch which, boolean on) {
         if (may(player)) {
-            TidyBook book = TidyBook.get(player.server);
+            TidyBook book = TidyBook.get(player.level().getServer());
             book.put(player.getUUID(), book.open(player).with(which, on));
             seen(player).until = Integer.MIN_VALUE;
         }
@@ -159,7 +160,7 @@ public final class TidyPort {
     /** The button. */
     public static void now(ServerPlayer player) {
         Seen seen = seen(player);
-        int tick = player.server.getTickCount();
+        int tick = player.level().getServer().getTickCount();
         if (may(player) && (seen.clicked == Integer.MIN_VALUE || tick - seen.clicked >= CLICK)) {
             seen.clicked = tick;
             seen.until = Integer.MIN_VALUE;
@@ -172,15 +173,15 @@ public final class TidyPort {
     private static void tell(ServerPlayer player, boolean rules, boolean done, Result result) {
         TidyWait wait = TidyCrew.of(player, false).why();
         TidyWait last = seen(player).wait;
-        PacketDistributor.sendToPlayer(player, new TidyPayloads.State(rules ? Optional.of(TidyBook.get(player.server).open(player)) : Optional.empty(), done, result, OwnStorage.of(player).uses(),
+        PacketDistributor.sendToPlayer(player, new TidyPayloads.State(rules ? Optional.of(TidyBook.get(player.level().getServer()).open(player)) : Optional.empty(), done, result, OwnStorage.of(player).uses(),
                 ways(player), wait == TidyWait.NO_WRIGHT ? wait : last == TidyWait.NONE || wait == TidyWait.NONE ? TidyWait.NONE : wait,
-                TidyTrips.get(player.server).pile(player.getUUID()).stream().mapToInt(ItemStack::getCount).sum()));
+                TidyTrips.get(player.level().getServer()).pile(player.getUUID()).stream().mapToInt(ItemStack::getCount).sum()));
     }
 
     /** What the wrights are out with, or on their way to get. */
     static List<Way> ways(ServerPlayer player) {
         List<Way> ways = new ArrayList<>();
-        for (TidyTrip trip : TidyTrips.get(player.server).of(player.getUUID())) {
+        for (TidyTrip trip : TidyTrips.get(player.level().getServer()).of(player.getUUID())) {
             for (var loads : List.of(trip.takes, trip.away)) {
                 loads.forEach(load -> ways.add(new Way(load.slot(), load.stack().copy(), true)));
             }
@@ -218,7 +219,7 @@ public final class TidyPort {
     @Nullable
     static Plan next(ServerPlayer player, TidyTrip trip, int carry) {
         Seen seen = seen(player);
-        TidyRules rules = TidyBook.get(player.server).open(player);
+        TidyRules rules = TidyBook.get(player.level().getServer()).open(player);
         Wish wish = trip.asked ? seen.wish : rules.autoTidy() || rules.autoFill() ? new Wish(rules.autoTidy(), rules.autoFill(), java.util.Set.of()) : Wish.NOTHING;
         TidyReport report = report(player, trip.asked);
         OwnStorage storage = wish.isEmpty() || !trip.asked && occupied(player) ? null : OwnStorage.of(player);
@@ -226,7 +227,7 @@ public final class TidyPort {
             return null;
         }
         InventoryTidy.gather(player, rules, wish);
-        Plan plan = InventoryTidy.plan(player, rules, wish, carry, storage, TidyTrips.get(player.server).of(player.getUUID()), report);
+        Plan plan = InventoryTidy.plan(player, rules, wish, carry, storage, TidyTrips.get(player.level().getServer()).of(player.getUUID()), report);
         if (trip.asked && !plan.more()) {
             seen.wish = Wish.NOTHING;
             seen.wait = TidyWait.NONE;
@@ -238,7 +239,7 @@ public final class TidyPort {
     static void over(ServerPlayer player, TidyTrip trip) {
         Seen seen = seen(player);
         if (!trip.asked) {
-            seen.until = seen.own.gaveUp() ? player.server.getTickCount() + VAIN : Integer.MIN_VALUE;
+            seen.until = seen.own.gaveUp() ? player.level().getServer().getTickCount() + VAIN : Integer.MIN_VALUE;
             seen.rested = looks(player);
         }
     }
@@ -301,16 +302,16 @@ public final class TidyPort {
 
     /** Sends one wright, when the player wants that and nothing they do now can be disturbed. True when one went. */
     public static boolean auto(ServerPlayer player) {
-        TidyRules rules = TidyBook.get(player.server).of(player.getUUID());
+        TidyRules rules = TidyBook.get(player.level().getServer()).of(player.getUUID());
         if (rules == null || !rules.autoTidy() && !rules.autoFill() || !player.isAlive() || player.isSpectator()) {
             return false;
         }
         Seen seen = seen(player);
         // One at a time: it goes on until there is nothing more to do.
-        if (occupied(player) || !InventoryTidy.wants(player.getInventory(), rules, rules.autoTidy(), rules.autoFill()) || !TidyTrips.get(player.server).of(player.getUUID()).isEmpty()) {
+        if (occupied(player) || !InventoryTidy.wants(player.getInventory(), rules, rules.autoTidy(), rules.autoFill()) || !TidyTrips.get(player.level().getServer()).of(player.getUUID()).isEmpty()) {
             return false;
         }
-        int tick = player.server.getTickCount();
+        int tick = player.level().getServer().getTickCount();
         int looks = looks(player);
         if (seen.until != Integer.MIN_VALUE && tick < seen.until && looks == seen.rested || WrightportPlaces.list(player).isEmpty()) {
             return false;

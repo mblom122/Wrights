@@ -317,6 +317,6 @@ public final class DigitalNetworks {
     }
 
     public static ServerLevel levelOf(ServerPlayer player, GlobalPos pos) {
-        return pos == null ? null : player.server.getLevel(pos.dimension());
+        return pos == null ? null : player.level().getServer().getLevel(pos.dimension());
     }
 }

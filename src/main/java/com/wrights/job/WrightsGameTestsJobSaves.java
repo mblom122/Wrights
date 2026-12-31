@@ -11,6 +11,7 @@ import java.util.UUID;
 import com.wrights.WrightsMod;
 import com.wrights.job.WrightsGameTestsDryPort.Work;
 import com.wrights.job.WrightsGameTestsDryPort.Yard;
+import com.wrights.platform.Nbt;
 import com.wrights.schematic.SchematicLibrary;
 
 import net.minecraft.core.BlockPos;
@@ -60,8 +61,8 @@ public final class WrightsGameTestsJobSaves {
             JobSaves.slice = JobSaves.SLICE;
             CompoundTag expected = SchematicLibrary.get(yard.level.getServer()).save(new CompoundTag(), yard.level.registryAccess());
             CompoundTag there = list(yard.level);
-            if (!expected.getList("jobs", Tag.TAG_COMPOUND).equals(there.getList("jobs", Tag.TAG_COMPOUND))
-                    || !Set.copyOf(expected.getList("schematics", Tag.TAG_COMPOUND)).equals(Set.copyOf(there.getList("schematics", Tag.TAG_COMPOUND)))) {
+            if (!Nbt.getList(expected, "jobs", Tag.TAG_COMPOUND).equals(Nbt.getList(there, "jobs", Tag.TAG_COMPOUND))
+                    || !Set.copyOf(Nbt.getList(expected, "schematics", Tag.TAG_COMPOUND)).equals(Set.copyOf(Nbt.getList(there, "schematics", Tag.TAG_COMPOUND)))) {
                 wrong.add("The file is not the same as the list at " + now);
             }
             for (Yard each : yards) {
@@ -148,7 +149,7 @@ public final class WrightsGameTestsJobSaves {
     private static CompoundTag list(ServerLevel level) {
         Path file = level.getServer().getWorldPath(LevelResource.ROOT).resolve("data").resolve(SchematicLibrary.DATA_ID + ".dat");
         try {
-            return Files.exists(file) ? NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompound("data") : new CompoundTag();
+            return Files.exists(file) ? Nbt.getCompound(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()), "data") : new CompoundTag();
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -156,14 +157,14 @@ public final class WrightsGameTestsJobSaves {
 
     private static boolean supplyOnDisk(int which) {
         var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
-        ListTag supplies = list(server.overworld()).getList("supplies", Tag.TAG_COMPOUND);
-        return supplies.stream().anyMatch(each -> new UUID(76, which).equals(((CompoundTag) each).getUUID("player")));
+        ListTag supplies = Nbt.getList(list(server.overworld()), "supplies", Tag.TAG_COMPOUND);
+        return supplies.stream().anyMatch(each -> new UUID(76, which).equals(Nbt.getUUID(((CompoundTag) each), "player")));
     }
 
     private static int listedOnDisk(Yard yard) {
-        for (Tag job : list(yard.level).getList("jobs", Tag.TAG_COMPOUND)) {
-            if (((CompoundTag) job).getUUID("id").equals(yard.job.id())) {
-                return ((CompoundTag) job).getInt("placed");
+        for (Tag job : Nbt.getList(list(yard.level), "jobs", Tag.TAG_COMPOUND)) {
+            if (Nbt.getUUID(((CompoundTag) job), "id").equals(yard.job.id())) {
+                return Nbt.getInt(((CompoundTag) job), "placed");
             }
         }
         return Integer.MAX_VALUE;
@@ -178,10 +179,10 @@ public final class WrightsGameTestsJobSaves {
     }
 
     private static int itemsOnDisk(Yard yard) {
-        for (Tag entity : chunk(yard.level, yard.box()).getList("block_entities", Tag.TAG_COMPOUND)) {
+        for (Tag entity : Nbt.getList(chunk(yard.level, yard.box()), "block_entities", Tag.TAG_COMPOUND)) {
             CompoundTag tag = (CompoundTag) entity;
-            if (new BlockPos(tag.getInt("x"), tag.getInt("y"), tag.getInt("z")).equals(yard.box())) {
-                return tag.getList("Items", Tag.TAG_COMPOUND).stream().mapToInt(item -> ((CompoundTag) item).getInt("count")).sum();
+            if (new BlockPos(Nbt.getInt(tag, "x"), Nbt.getInt(tag, "y"), Nbt.getInt(tag, "z")).equals(yard.box())) {
+                return Nbt.getList(tag, "Items", Tag.TAG_COMPOUND).stream().mapToInt(item -> Nbt.getInt(((CompoundTag) item), "count")).sum();
             }
         }
         return -1;
@@ -193,10 +194,10 @@ public final class WrightsGameTestsJobSaves {
 
     private static BlockState onDisk(ServerLevel level, BlockPos pos) {
         var codec = PalettedContainer.codecRW(Block.BLOCK_STATE_REGISTRY, BlockState.CODEC, PalettedContainer.Strategy.SECTION_STATES, Blocks.AIR.defaultBlockState());
-        for (Tag each : chunk(level, pos).getList("sections", Tag.TAG_COMPOUND)) {
+        for (Tag each : Nbt.getList(chunk(level, pos), "sections", Tag.TAG_COMPOUND)) {
             CompoundTag section = (CompoundTag) each;
-            if (section.getByte("Y") == pos.getY() >> 4 && section.contains("block_states")) {
-                return codec.parse(NbtOps.INSTANCE, section.getCompound("block_states")).getOrThrow().get(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+            if (Nbt.getByte(section, "Y") == pos.getY() >> 4 && section.contains("block_states")) {
+                return codec.parse(NbtOps.INSTANCE, Nbt.getCompound(section, "block_states")).getOrThrow().get(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
             }
         }
         return Blocks.AIR.defaultBlockState();
