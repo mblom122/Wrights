@@ -73,7 +73,7 @@ public class ModePlaceScreen extends WrightsScaledScreen {
         Draw.pop(graphics);
         WrightsUi.border(graphics, boxX - 2, boxY - 2, boxW + 4, boxH + 4, HoloStyle.CYAN);
         for (Renderable renderable : this.renderables) {
-            renderable.render(graphics, mouseX, mouseY, partialTick);
+            Draw.widget(graphics, renderable, mouseX, mouseY, partialTick);
         }
         HudPlaceScreen.help(graphics, this.font, Component.translatable("screen.wrights.mode_place_moving"), Component.translatable("screen.wrights.mode_place_hint"));
     }

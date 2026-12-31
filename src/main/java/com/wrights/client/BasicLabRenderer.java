@@ -6,10 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
@@ -25,12 +22,15 @@ import com.wrights.block.ResearchLabBlock;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.item.ModItems;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.client.OurBlockRenderer;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Paint;
 
 /**
  * The Basic Research Lab: a desk with a microscope, a rack with the samples, and a chalk board where the project is
  * drawn bit by bit as the work goes on. The lamp and the microscope only run while the lab works.
  */
-public class BasicLabRenderer implements BlockEntityRenderer<ResearchLabBlockEntity> {
+public class BasicLabRenderer extends OurBlockRenderer<ResearchLabBlockEntity> {
     /** Start of every bone name in the model. */
     static final String BONE = "basic_research_lab_";
     /** How high the label is, in blocks: over the board. */
@@ -117,8 +117,7 @@ public class BasicLabRenderer implements BlockEntityRenderer<ResearchLabBlockEnt
         pose.translate(spot.x(), spot.y(), spot.z());
         pose.scale(scale, scale, scale);
         pose.translate(0.0F, (ITEM_MIDDLE - SAMPLE_BOTTOM) / 16.0F, 0.0F);
-        Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(ModItems.sample(lab.shownSampleAge(holder))), ItemDisplayContext.NONE,
-                light, OverlayTexture.NO_OVERLAY, pose, buffers, lab.getLevel(), holder);
+        Paint.item(new ItemStack(ModItems.sample(lab.shownSampleAge(holder))), ItemDisplayContext.NONE, light, pose, buffers, lab.getLevel(), holder);
         pose.popPose();
     }
 
@@ -134,7 +133,7 @@ public class BasicLabRenderer implements BlockEntityRenderer<ResearchLabBlockEnt
         pose.translate(BOARD_X, BOARD_Y, BOARD_Z);
         pose.mulPose(Axis.XP.rotationDegrees(BOARD_LEAN));
         pose.translate(0.0F, CHALK_UP, CHALK_OUT);
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(chalk(display.project())));
+        VertexConsumer out = buffers.getBuffer(Layers.clear(chalk(display.project())));
         float w = CHALK_WIDTH / 2.0F;
         float h = CHALK_HEIGHT / 2.0F;
         corner(out, pose, -w, -h, 0.0F, bottom, light);

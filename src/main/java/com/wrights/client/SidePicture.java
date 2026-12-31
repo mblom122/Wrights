@@ -7,7 +7,6 @@ import java.util.function.Function;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -21,6 +20,7 @@ import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.logistics.MachineAccess;
 import com.wrights.logistics.SideTag;
 import com.wrights.logistics.StorageEdits;
+import com.wrights.platform.client.Paint;
 
 /** A block folded out flat, with its top above and its bottom below, so that each of its six sides can be seen and clicked. */
 final class SidePicture {
@@ -126,7 +126,7 @@ final class SidePicture {
     private static void paint(HoloDraw draw, Area at, Block block, Direction side, Face face, boolean hover) {
         draw.rect(at.x(), at.y(), at.w(), at.h(), HoloStyle.PANEL_BOTTOM);
         if (block.state() != null) {
-            draw.sprite(sprite(block.state(), side), at.x() + 1, at.y() + 1, at.w() - 2);
+            draw.sprite(Paint.side(block.state(), side), at.x() + 1, at.y() + 1, at.w() - 2);
         }
         if (!face.on()) {
             draw.rect(at.x() + 1, at.y() + 1, at.w() - 2, at.h() - 2, hover ? 0x60001018 : 0xA0001018);
@@ -160,10 +160,4 @@ final class SidePicture {
         draw.text(numbers, at.x() + at.w() - 3 - wide, at.y() + 16, wide, 0.7F, HoloStyle.MUTED);
     }
 
-    private static TextureAtlasSprite sprite(BlockState state, Direction side) {
-        var model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
-        var quads = model.getQuads(state, side, net.minecraft.util.RandomSource.create(42L));
-        // A block that the game draws in another way has no such side, and shows what flies off it when it breaks.
-        return quads.isEmpty() ? model.getParticleIcon(net.neoforged.neoforge.client.model.data.ModelData.EMPTY) : quads.getFirst().getSprite();
-    }
 }

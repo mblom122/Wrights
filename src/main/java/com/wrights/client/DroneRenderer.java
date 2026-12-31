@@ -1,6 +1,5 @@
 package com.wrights.client;
 
-import com.wrights.WrightsMod;
 import com.wrights.entity.DroneEntity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -9,14 +8,12 @@ import com.mojang.math.Axis;
 import org.joml.Vector3f;
 
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import com.wrights.platform.client.OurEntityRenderer;
 
-public class DroneRenderer extends EntityRenderer<DroneEntity> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "textures/item/part/shell.png");
+public class DroneRenderer extends OurEntityRenderer<DroneEntity> {
     /** World body scale: half of the earlier 0.7 × 0.75, so wrights read as small helpers next to blocks. */
     private static final float SCALE = 0.7F * 0.75F * 0.5F;
 
@@ -24,22 +21,21 @@ public class DroneRenderer extends EntityRenderer<DroneEntity> {
     private static final float MIDDLE = 0.075F + (5.6F - WrightModel.BOTTOM) / 16.0F * SCALE;
 
     public DroneRenderer(EntityRendererProvider.Context context) {
-        super(context);
-        this.shadowRadius = 0.075F;
+        super(context, 0.075F);
     }
 
     @Override
-    public void render(DroneEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+    protected boolean draw(DroneEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         float inside = entity.portal(partialTick);
         if (inside >= 0.999F) {
             // Through the force field of a worn port.
-            return;
+            return false;
         }
         PortPortal.Look look = PortPortal.look(entity, partialTick);
         if (entity.portalStage().hidden() || look != null && look.up() >= look.portal()) {
             // Between the portals, or still wholly behind the one it comes out of. The one it went into still closes.
             PortPortal.draw(entity, partialTick, pose, buffers);
-            return;
+            return false;
         }
         float dock = look == null ? entity.dockScale(partialTick) : look.size();
         MultiBufferSource hull = look == null ? buffers
@@ -76,16 +72,16 @@ public class DroneRenderer extends EntityRenderer<DroneEntity> {
         WrightModel.render(pose, hull, entity.parts(), state, light);
         pose.popPose();
         PortPortal.draw(entity, partialTick, pose, buffers);
-        super.render(entity, yaw, partialTick, pose, buffers, light);
+        return true;
     }
 
-    @Override
-    protected float getShadowRadius(DroneEntity entity) {
-        return entity.portalStage() == com.wrights.drone.PortalTrip.Stage.NONE ? super.getShadowRadius(entity) : 0.0F;
-    }
+    //? if >=26.1 {
+    /*@Override
+    protected net.minecraft.world.phys.AABB getBoundingBoxForCulling(DroneEntity entity) { return entity.seen(super.getBoundingBoxForCulling(entity)); }
+    *///?}
 
     @Override
-    public ResourceLocation getTextureLocation(DroneEntity entity) {
-        return TEXTURE;
+    protected boolean hasShadow(DroneEntity entity) {
+        return entity.portalStage() == com.wrights.drone.PortalTrip.Stage.NONE;
     }
 }

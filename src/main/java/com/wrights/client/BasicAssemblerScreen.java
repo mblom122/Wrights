@@ -146,7 +146,7 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
     }
 
     private void ghost(GuiGraphics graphics, ItemStack stack, int x, int y) {
-        graphics.renderFakeItem(stack, x, y);
+        Draw.picture(graphics, stack, x, y);
         Draw.push(graphics);
         Draw.move(graphics, 0F, 0F, 200F);
         graphics.fill(x, y, x + 16, y + 16, 0xB00A0C14);
@@ -357,14 +357,14 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
         }
         RecipeShelf.Cell cell = tileAt(mouseX, mouseY);
         if (cell != null) {
-            graphics.renderComponentTooltip(font, tip(menu.recipes().get(cell.recipe()), missing(menu.recipes().get(cell.recipe()))), mouseX, mouseY);
+            Draw.tip(graphics, font, tip(menu.recipes().get(cell.recipe()), missing(menu.recipes().get(cell.recipe()))), mouseX, mouseY);
         } else if (overPicture(mouseX, mouseY)) {
-            graphics.renderComponentTooltip(font, finished() == 0 ? List.of(chosen.makes().getHoverName())
+            Draw.tip(graphics, font, finished() == 0 ? List.of(chosen.makes().getHoverName())
                     : List.of(chosen.makes().getHoverName(), make("take", finished()).copy().withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
         } else if (hoveredSlot != null && !hoveredSlot.hasItem()) {
             for (int i = 0; i < chosen.takes().size(); i++) {
                 if (within(mouseX, mouseY, BasicAssemblerMenu.boxX(chosen.takes().size(), i), BasicAssemblerMenu.boxY(i), 16, 16)) {
-                    graphics.renderTooltip(font, chosen.takes().get(i).getHoverName(), mouseX, mouseY);
+                    Draw.tip(graphics, font, chosen.takes().get(i).getHoverName(), mouseX, mouseY);
                 }
             }
         }

@@ -12,10 +12,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.wrights.drone.WrightHomes.WornPack;
 import com.wrights.entity.DroneEntity;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import com.wrights.platform.client.Eyes;
 
 /**
  * The force field in the ring of a worn personal wrightport: where it is in the world for each wearer, how a
@@ -89,7 +89,7 @@ final class PackPortal {
         Vector3f middle = matrix.transformPosition(FIELD_X / 16.0F, FIELD_Y / 16.0F, FIELD_Z / 16.0F, new Vector3f());
         Vector3f out = matrix.transformDirection(0.0F, 0.0F, -1.0F, new Vector3f());
         float scale = out.length();
-        Vec3 center = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().add(middle.x, middle.y, middle.z)
+        Vec3 center = Eyes.at().add(middle.x, middle.y, middle.z)
                 .subtract(feet(entity, partialTick));
         // The inventory screen draws the player too, in screen pixels: not a place in the world.
         if (scale < 1.0E-3F || center.lengthSqr() > 16.0D * scale * scale) {

@@ -132,12 +132,12 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         step(locPlus, r1, "+", () -> move(0, 1, 0));
         step(modelX, r2, "-", () -> move(0, 0, -1));
         step(locPlus, r2, "+", () -> move(0, 0, 1));
-        step(sizeLeft, r0, "-", () -> resize(0, -1));
-        step(sizePlus, r0, "+", () -> resize(0, 1));
-        step(sizeLeft, r1, "-", () -> resize(1, -1));
-        step(sizePlus, r1, "+", () -> resize(1, 1));
-        step(sizeLeft, r2, "-", () -> resize(2, -1));
-        step(sizePlus, r2, "+", () -> resize(2, 1));
+        step(sizeLeft, r0, "-", () -> grow(0, -1));
+        step(sizePlus, r0, "+", () -> grow(0, 1));
+        step(sizeLeft, r1, "-", () -> grow(1, -1));
+        step(sizePlus, r1, "+", () -> grow(1, 1));
+        step(sizeLeft, r2, "-", () -> grow(2, -1));
+        step(sizePlus, r2, "+", () -> grow(2, 1));
         int top = origin;
         rotateY = top + 32 + section;
         flipY = rotateY + rowH + section + 8;
@@ -291,7 +291,7 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         renderBackground(graphics, mouseX, mouseY, partialTick);
         WrightsUi.clip(graphics, panelX + 1, bodyTop, panelX + panelW - 1, bodyTop + bodyViewH);
         for (Renderable renderable : this.renderables) {
-            renderable.render(graphics, mouseX, mouseY, partialTick);
+            Draw.widget(graphics, renderable, mouseX, mouseY, partialTick);
         }
         Draw.text(graphics, this.font, Component.translatable("screen.wrights.placement"), controlsX + 12, bodyTop - bodyScroll, HoloStyle.TEXT, false);
         Draw.text(graphics, this.font, Component.translatable("screen.wrights.location"), modelX, locationY, HoloStyle.TEXT, false);
@@ -422,7 +422,7 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         setAnchor(anchor.offset(dx * step, dy * step, dz * step));
     }
 
-    private void resize(int axis, int delta) {
+    private void grow(int axis, int delta) {
         int step = WrightsUi.nudgeStep();
         int change = delta * step;
         int x = WrightsClientState.viewX;

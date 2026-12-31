@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Later;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -58,7 +59,7 @@ final class CrewAsk {
             return;
         }
         // Later in this tick, when the screen the job was started from has closed itself.
-        game.tell(() -> {
+        Later.run(game, () -> {
             MenuFrame frame = MainMenu.front();
             game.setScreen(frame);
             frame.open(new CrewAskPage(type, choice -> {

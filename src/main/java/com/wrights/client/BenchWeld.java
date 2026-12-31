@@ -10,6 +10,8 @@ import org.joml.Vector3f;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Eyes;
 
 /**
  * The weld where the Basic Assembler's arm solders a part on: a flickering glow, its light on the bench, and a shower of
@@ -66,7 +68,7 @@ final class BenchWeld {
         for (int i = 0; i < count; i++) {
             Spark spark = spark(i, count, time, lasts);
             if (spark != null) {
-                cubes = cubes == null ? buffers.getBuffer(BenchLamp.SPARKS) : cubes;
+                cubes = cubes == null ? buffers.getBuffer(Layers.SPARKS) : cubes;
                 cube(cubes, pose.last(), new Vector3f(at).add(spark.offset()), spark.size() / 2.0F, 0xFF000000 | spark.color());
             }
         }
@@ -74,12 +76,12 @@ final class BenchWeld {
             return;
         }
         float flicker = flicker(time);
-        VertexConsumer light = buffers.getBuffer(BenchLamp.LIGHT);
+        VertexConsumer light = buffers.getBuffer(Layers.LAMP);
         BenchLamp.disc(light, pose.last(), new Vector3f(at.x, floor + 0.04F, at.z), POOL_RADIUS, POOL_ALPHA * flicker, OUTER);
         pose.pushPose();
         pose.translate(at.x, at.y, at.z);
         pose.mulPose(Axis.YP.rotationDegrees(quarters * 90.0F));
-        pose.mulPose(minecraft.gameRenderer.getMainCamera().rotation());
+        pose.mulPose(Eyes.facing());
         pose.translate(0.0F, 0.0F, NEARER);
         pose.mulPose(Axis.XP.rotationDegrees(90.0F));
         BenchLamp.disc(light, pose.last(), new Vector3f(), OUTER_RADIUS, OUTER_ALPHA * flicker, OUTER);

@@ -26,6 +26,7 @@ public final class Ids {
     public static Block block(ResourceLocation id) { return BuiltInRegistries.BLOCK.getValue(id); }
     public static Item asked(ItemInput input) { return input.item().value(); }
     public static Optional<HolderSet.Named<Item>> tagged(TagKey<Item> tag) { return BuiltInRegistries.ITEM.get(tag); }
+    public static net.minecraft.network.chat.Component name(Item item) { return net.minecraft.network.chat.Component.translatable(item.getDescriptionId()); }
     *///?} else {
     /** The id of a registry entry or dimension, such as {@code minecraft:overworld}. */
     public static ResourceLocation of(ResourceKey<?> key) { return key.location(); }
@@ -42,5 +43,7 @@ public final class Ids {
     /** The item somebody has named in a command. */
     public static Item asked(ItemInput input) { return input.getItem(); }
     public static Optional<HolderSet.Named<Item>> tagged(TagKey<Item> tag) { return BuiltInRegistries.ITEM.getTag(tag); }
+    /** What the kind of item is called, whatever somebody has named one of them. */
+    public static net.minecraft.network.chat.Component name(Item item) { return item.getDescription(); }
     //?}
 }

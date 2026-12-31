@@ -23,14 +23,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -55,6 +49,10 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import com.wrights.platform.client.Eyes;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Paint;
+import com.wrights.platform.client.Passing;
 
 @EventBusSubscriber(modid = WrightsMod.MOD_ID, value = Dist.CLIENT)
 public final class SelectionRenderer {
@@ -94,18 +92,22 @@ public final class SelectionRenderer {
     private static final float RESTING_LINE = 0.55F;
 
     @SubscribeEvent
+    //? if >=26.1 {
+    /*public static void onRender(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    *///?} else {
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             return;
         }
+        //?}
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player == null) {
             return;
         }
         PoseStack pose = event.getPoseStack();
-        Vec3 camera = event.getCamera().getPosition();
-        viewLook = Vec3.directionFromRotation(event.getCamera().getXRot(), event.getCamera().getYRot());
+        Vec3 camera = Eyes.at();
+        viewLook = Vec3.directionFromRotation(Eyes.pitch(), Eyes.yaw());
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         drawPortBounds(pose, buffers, camera, minecraft);
         drawPortPlacing(pose, buffers, camera);
@@ -170,9 +172,8 @@ public final class SelectionRenderer {
             drawCarryAim(pose, buffers, camera, minecraft, alpha);
         }
         if (!models.isEmpty()) {
-            BlockRenderDispatcher renderer = minecraft.getBlockRenderer();
             MultiBufferSource output = ghostBuffers(buffers, alpha);
-            models.forEach((x, y, z, id) -> drawGhost(pose, output, renderer, camera, x, y, z, Block.stateById(id)));
+            models.forEach((x, y, z, id) -> drawGhost(pose, output, camera, x, y, z, Block.stateById(id)));
             buffers.endBatch();
         }
         if (guiOk && WrightsClientState.mode == WrightsClientState.Mode.BUILD
@@ -203,13 +204,13 @@ public final class SelectionRenderer {
         boolean open = aim.refusal() == null;
         BlockPos at = aim.pos();
         if (CarryTool.carrying() && open && alpha > 0.004F && ghostVisible(aim.state())) {
-            drawGhost(pose, ghostBuffers(buffers, alpha), minecraft.getBlockRenderer(), camera, at.getX(), at.getY(), at.getZ(), aim.state());
+            drawGhost(pose, ghostBuffers(buffers, alpha), camera, at.getX(), at.getY(), at.getZ(), aim.state());
             buffers.endBatch();
         }
         var shape = CarryTool.carrying() ? net.minecraft.world.phys.shapes.Shapes.block() : aim.state().getShape(minecraft.level, at);
         AABB box = (shape.isEmpty() ? new AABB(BlockPos.ZERO) : shape.bounds()).move(at).inflate(0.004D);
-        drawBox(pose, buffers.getBuffer(RenderType.lines()), box, camera, open ? 0.3F : 1.0F, open ? 0.9F : 0.25F, open ? 1.0F : 0.25F, 0.95F);
-        buffers.endBatch(RenderType.lines());
+        drawBox(pose, Layers.lines(buffers), box, camera, open ? 0.3F : 1.0F, open ? 0.9F : 0.25F, open ? 1.0F : 0.25F, 0.95F);
+        buffers.endBatch(Layers.LINES);
     }
 
     private static boolean mirrorBlocks() {
@@ -511,7 +512,7 @@ public final class SelectionRenderer {
         AABB box = new AABB(min.getX(), min.getY(), min.getZ(), max.getX() + 1.0D, max.getY() + 1.0D, max.getZ() + 1.0D)
                 .inflate(0.015D);
         float pulse = 0.55F + 0.35F * (float) Math.sin(System.currentTimeMillis() / 280.0D);
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         // Same yellow place outline as blueprint holograms (respects client placeEdge color).
         int place = com.wrights.WrightsClientConfig.placeEdgeRgb();
         drawBox(
@@ -523,7 +524,7 @@ public final class SelectionRenderer {
                 resting ? RESTING_LINE : com.wrights.WrightsClientConfig.channel(place, 8),
                 resting ? RESTING_LINE : com.wrights.WrightsClientConfig.channel(place, 0),
                 0.45F * pulse);
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
 
         if (pin != null && !resting) {
             drawAnchorMarker(pose, buffers, camera, pin);
@@ -551,14 +552,12 @@ public final class SelectionRenderer {
         float ar = WrightsUi.anchorR();
         float ag = WrightsUi.anchorG();
         float ab = WrightsUi.anchorB();
-        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
-        VertexConsumer pivot = buffers.getBuffer(RenderType.lines());
+        VertexConsumer pivot = Layers.lines(buffers);
         drawLine(pose, pivot, camera, new Vec3(cx - arm, cy, cz), new Vec3(cx + arm, cy, cz), ar, ag, ab, 1.0F);
         drawLine(pose, pivot, camera, new Vec3(cx, cy - arm, cz), new Vec3(cx, cy + arm, cz), ar, ag, ab, 1.0F);
         drawLine(pose, pivot, camera, new Vec3(cx, cy, cz - arm), new Vec3(cx, cy, cz + arm), ar, ag, ab, 1.0F);
         drawBox(pose, pivot, new AABB(cx - marker, cy - marker, cz - marker, cx + marker, cy + marker, cz + marker), camera, ar, ag, ab, 1.0F);
-        buffers.endBatch(RenderType.lines());
-        com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+        buffers.endBatch(Layers.LINES);
     }
 
     private static void collectMirrorBlockGhosts(Vec3 camera, Minecraft minecraft) {
@@ -635,7 +634,7 @@ public final class SelectionRenderer {
         boolean live = !MineTool.dig() || MineTool.digActive;
         float pulse = 0.55F + 0.35F * (float) Math.sin(System.currentTimeMillis() / (fits ? 280.0D : 90.0D));
         float alpha = (live ? 0.9F : 0.4F) * pulse;
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         // Stairs draw one box per step, so the staircase shape shows.
         for (int[] box : boxes) {
             AABB bounds = new AABB(box[0], box[1], box[2], box[3] + 1.0D, box[4] + 1.0D, box[5] + 1.0D).inflate(0.015D);
@@ -645,7 +644,7 @@ public final class SelectionRenderer {
                 drawBox(pose, lines, bounds, camera, resting ? RESTING_LINE : 0.86F, resting ? RESTING_LINE : 0.45F, resting ? RESTING_LINE : 0.38F, alpha);
             }
         }
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
         if (corners && HarvestZone.box() != null) {
             java.util.List<Component> words = HarvestZone.words(player.level(), whole);
             ZoneGlow.name(pose, buffers, camera, Minecraft.getInstance(), new AABB(whole[0], whole[1], whole[2], whole[3] + 1, whole[4] + 1, whole[5] + 1),
@@ -659,7 +658,7 @@ public final class SelectionRenderer {
     /** What the player's harvests look after already, while the tool for it is in hand. */
     private static void drawHarvests(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, LocalPlayer player) {
         String here = Ids.of(player.level().dimension()).toString();
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         for (BlueprintPayloads.JobLine job : WrightsClientState.jobs) {
             if (JobText.harvests(job) && job.dimension().equals(here)) {
                 boolean changing = job.id().equals(HarvestZone.editing());
@@ -670,7 +669,7 @@ public final class SelectionRenderer {
                 }
             }
         }
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
     }
 
     /** Red borders left on a mirror mine job until each block is broken. */
@@ -681,7 +680,7 @@ public final class SelectionRenderer {
         String here = Ids.of(minecraft.level.dimension()).toString();
         boolean on = (System.currentTimeMillis() / 180L) % 2L == 0L;
         float alpha = on ? 0.95F : 0.28F;
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         boolean drawn = false;
         for (java.util.Map.Entry<UUID, WrightsClientState.ActiveBuild> active : WrightsClientState.activeBuilds.entrySet()) {
             WrightsClientState.ActiveBuild build = active.getValue();
@@ -724,7 +723,7 @@ public final class SelectionRenderer {
             }
         }
         if (drawn) {
-            buffers.endBatch(RenderType.lines());
+            buffers.endBatch(Layers.LINES);
         }
     }
 
@@ -752,7 +751,7 @@ public final class SelectionRenderer {
         float pulse = 0.8F + 0.2F * (float) Math.sin(now / 320.0D);
         // Veins wrights are on their way to blink, with a second outline round each block.
         boolean blinkOn = (now / 250L) % 2L == 0L;
-        VertexConsumer lines = buffers.getBuffer(OreRenderType.LINES);
+        VertexConsumer lines = Layers.through(buffers);
         for (OreMap.Mark mark : marks) {
             if (mark.reach() > wave) {
                 continue;
@@ -776,7 +775,7 @@ public final class SelectionRenderer {
                 drawOreBox(pose, lines, box.inflate(0.09D), camera, distance, 1.0F, 1.0F, 1.0F, alpha * 0.8F);
             }
         }
-        buffers.endBatch(OreRenderType.LINES);
+        buffers.endBatch(Layers.THROUGH);
     }
 
     private static void drawOreBox(PoseStack pose, VertexConsumer lines, AABB box, Vec3 camera, double distance,
@@ -784,7 +783,7 @@ public final class SelectionRenderer {
         if (distance < ORE_NEAR_SQR) {
             drawBox(pose, lines, box, camera, red, green, blue, alpha);
         } else {
-            LevelRenderer.renderLineBox(pose, lines, box.move(-camera.x, -camera.y, -camera.z), red, green, blue, alpha);
+            Paint.edges(pose, lines, box.move(-camera.x, -camera.y, -camera.z), red, green, blue, alpha);
         }
     }
 
@@ -810,7 +809,7 @@ public final class SelectionRenderer {
         int pattern = WrightsConfig.allowedPattern(WrightsClientConfig.MIRROR_PATTERN.get());
         int axes = WrightsConfig.allowedAxes(WrightsClientConfig.MIRROR_AXES.get());
         boolean any = WrightsClientConfig.mirrorMineAny();
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         boolean drawn = false;
         for (BlockPos copy : Mirror.copiesOf(at, anchor, face, pattern, axes)) {
             if (!com.wrights.blueprint.MirrorLaunch.accepts(minecraft.level, copy, mined.getBlock(), any)) {
@@ -826,7 +825,7 @@ public final class SelectionRenderer {
             drawn = true;
         }
         if (drawn) {
-            buffers.endBatch(RenderType.lines());
+            buffers.endBatch(Layers.LINES);
         }
     }
 
@@ -863,14 +862,14 @@ public final class SelectionRenderer {
         } else {
             slabs.addAll(mirrorSlabs(anchor, face, axes));
         }
-        VertexConsumer fill = buffers.getBuffer(RenderType.debugFilledBox());
+        VertexConsumer fill = buffers.getBuffer(Layers.BOXES);
         float alpha = faceMode ? 0.19F + (pulse - 0.10F) / 0.90F * 0.46F : 0.18F + 0.10F * pulse;
         for (AABB slab : slabs) {
             AABB local = slab.move(-camera.x, -camera.y, -camera.z);
-            LevelRenderer.addChainedFilledBoxVertices(pose, fill, local.minX, local.minY, local.minZ, local.maxX, local.maxY, local.maxZ, 0.35F, 0.78F, 0.74F, alpha);
+            Paint.box(pose, fill, local.minX, local.minY, local.minZ, local.maxX, local.maxY, local.maxZ, 0.35F, 0.78F, 0.74F, alpha);
         }
-        buffers.endBatch(RenderType.debugFilledBox());
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        buffers.endBatch(Layers.BOXES);
+        VertexConsumer lines = Layers.lines(buffers);
         float lineAlpha = 0.85F + 0.15F * pulse;
         if (faceMode) {
             if (!slabs.isEmpty()) {
@@ -887,7 +886,7 @@ public final class SelectionRenderer {
                 drawBox(pose, lines, copy, camera, 0.35F, 0.78F, 0.74F, 0.55F);
             }
         }
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
         drawAnchorMarker(pose, buffers, camera, anchor);
         if (faceMode) {
             drawMirrorCount(pose, buffers, camera, minecraft, anchor, face, pattern);
@@ -906,7 +905,7 @@ public final class SelectionRenderer {
                 anchor.getX() + 0.5D + end.getStepX() * out - camera.x,
                 anchor.getY() + 0.5D + end.getStepY() * out - camera.y,
                 anchor.getZ() + 0.5D + end.getStepZ() * out - camera.z);
-        pose.mulPose(minecraft.getEntityRenderDispatcher().cameraOrientation());
+        pose.mulPose(Eyes.facing());
         float scale = 0.05F;
         pose.scale(-scale, -scale, scale);
         font.drawInBatch(text, -width / 2.0F, -font.lineHeight / 2.0F, WrightsUi.TEAL, false, pose.last().pose(), buffers, Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
@@ -987,7 +986,7 @@ public final class SelectionRenderer {
         if (ports.isEmpty()) {
             return;
         }
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         boolean any = false;
         for (BlockPos pos : ports) {
             if (level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof WrightportBlockEntity)) {
@@ -998,7 +997,7 @@ public final class SelectionRenderer {
             any = true;
         }
         if (any) {
-            buffers.endBatch(RenderType.lines());
+            buffers.endBatch(Layers.LINES);
         }
     }
 
@@ -1008,15 +1007,15 @@ public final class SelectionRenderer {
         if (plan == null) {
             return;
         }
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         plan.connects().forEach(port -> drawBox(pose, lines, WrightportBounds.cube(port.pos()), camera, 0.13F, 0.88F, 0.95F, 0.45F));
         drawBox(pose, lines, WrightportBounds.cube(plan.pos()), camera, 0.77F, 0.48F, 0.23F, 1.0F);
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
         if (!plan.closest().isEmpty()) {
             Vec3 from = Vec3.atCenterOf(plan.pos());
-            VertexConsumer through = buffers.getBuffer(OreRenderType.LINES);
+            VertexConsumer through = Layers.through(buffers);
             plan.closest().forEach(port -> drawLine(pose, through, camera, from, Vec3.atCenterOf(port.pos()), 0.13F, 0.88F, 0.95F, 0.9F));
-            buffers.endBatch(OreRenderType.LINES);
+            buffers.endBatch(Layers.THROUGH);
         }
     }
 
@@ -1024,9 +1023,9 @@ public final class SelectionRenderer {
         if (!WrightportBounds.personalShowing() || minecraft.player == null) {
             return;
         }
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         drawBox(pose, lines, WrightportBounds.personalCube(minecraft.player), camera, 0.77F, 0.48F, 0.23F, 1.0F);
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
     }
 
     /** 5s pulse from the wrightport Bind Chest → Highlight button (no controller required). */
@@ -1038,12 +1037,12 @@ public final class SelectionRenderer {
         if (pos == null || !minecraft.level.isLoaded(pos)) {
             return;
         }
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         float pulse = 0.4F + 0.6F * (float) Math.sin(System.currentTimeMillis() / 90.0D);
         AABB glow = supplyBox(minecraft.level, pos).inflate(0.14D);
         drawBox(pose, lines, glow, camera, 1.0F, 0.86F, 0.2F, pulse);
         drawBox(pose, lines, glow.inflate(0.08D), camera, 1.0F, 0.96F, 0.55F, pulse * 0.7F);
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
     }
 
     /** The port in the crosshair: a line to its chest. The port itself is framed in the warning colour without one, and the empty place in red when the chest is gone. */
@@ -1062,7 +1061,7 @@ public final class SelectionRenderer {
         }
         AABB tower = new AABB(base).expandTowards(0D, 1D, 0D);
         BlockPos chest = port.supplyChest();
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         if (chest == null) {
             drawBox(pose, lines, tower.inflate(0.05D), camera, 1.0F, 0.78F, 0.24F, 1.0F);
         } else {
@@ -1074,7 +1073,7 @@ public final class SelectionRenderer {
             drawBox(pose, lines, box.inflate(0.03D), camera, red, green, blue, 1.0F);
             drawGuide(pose, lines, camera, tower, box, red, green, blue, 1.0F);
         }
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
     }
 
     private static void drawSupplyMarkers(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft) {
@@ -1092,7 +1091,7 @@ public final class SelectionRenderer {
             bound = null;
         }
         boolean same = bound != null && aim != null && sameContainer(level, bound, aim);
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         boolean any = false;
         if (bound != null && !same) {
             drawBox(pose, lines, supplyBox(level, bound), camera, 0.35F, 0.62F, 1.0F, 1.0F);
@@ -1110,7 +1109,7 @@ public final class SelectionRenderer {
             any = true;
         }
         if (any) {
-            buffers.endBatch(RenderType.lines());
+            buffers.endBatch(Layers.LINES);
         }
     }
 
@@ -1157,7 +1156,7 @@ public final class SelectionRenderer {
             return;
         }
         float pulse = 0.65F + 0.35F * (float) Math.sin(System.currentTimeMillis() / 180.0D);
-        VertexConsumer fill = buffers.getBuffer(RenderType.debugFilledBox());
+        VertexConsumer fill = buffers.getBuffer(Layers.BOXES);
         boolean filled = false;
         for (BlueprintPayloads.JobLine job : WrightsClientState.jobs) {
             if (!markedHere(job, here)) {
@@ -1172,15 +1171,15 @@ public final class SelectionRenderer {
                 continue;
             }
             AABB local = markedBox(job).move(-camera.x, -camera.y, -camera.z);
-            LevelRenderer.addChainedFilledBoxVertices(
+            Paint.box(
                     pose, fill, local.minX, local.minY, local.minZ, local.maxX, local.maxY, local.maxZ,
                     0.95F, 0.82F, 0.28F, 0.14F + 0.08F * pulse);
             filled = true;
         }
         if (filled) {
-            buffers.endBatch(RenderType.debugFilledBox());
+            buffers.endBatch(Layers.BOXES);
         }
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         AABB body = minecraft.player == null ? null : minecraft.player.getBoundingBox();
         boolean lined = false;
         for (BlueprintPayloads.JobLine job : WrightsClientState.jobs) {
@@ -1200,7 +1199,7 @@ public final class SelectionRenderer {
             lined = true;
         }
         if (lined) {
-            buffers.endBatch(RenderType.lines());
+            buffers.endBatch(Layers.LINES);
         }
     }
 
@@ -1229,7 +1228,7 @@ public final class SelectionRenderer {
             AABB box = new AABB(world).inflate(0.04D);
             if (fillPass) {
                 AABB local = box.move(-camera.x, -camera.y, -camera.z);
-                LevelRenderer.addChainedFilledBoxVertices(
+                Paint.box(
                         pose, fill, local.minX, local.minY, local.minZ, local.maxX, local.maxY, local.maxZ,
                         0.95F, 0.82F, 0.28F, 0.22F + 0.12F * pulse);
             } else {
@@ -1248,19 +1247,19 @@ public final class SelectionRenderer {
         boolean on = (System.currentTimeMillis() / 180L) % 2L == 0L;
         float alpha = on ? 1.0F : 0.2F;
         AABB box = new AABB(WrightsClientState.portGlowPos).inflate(0.08D);
-        VertexConsumer fill = buffers.getBuffer(RenderType.debugFilledBox());
+        VertexConsumer fill = buffers.getBuffer(Layers.BOXES);
         AABB local = box.move(-camera.x, -camera.y, -camera.z);
-        LevelRenderer.addChainedFilledBoxVertices(
+        Paint.box(
                 pose, fill, local.minX, local.minY, local.minZ, local.maxX, local.maxY, local.maxZ,
                 0.95F, 0.72F, 0.18F, on ? 0.28F : 0.06F);
-        buffers.endBatch(RenderType.debugFilledBox());
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        buffers.endBatch(Layers.BOXES);
+        VertexConsumer lines = Layers.lines(buffers);
         drawBox(pose, lines, box, camera, 1.0F, 0.78F, 0.2F, alpha);
         drawBox(pose, lines, box.inflate(0.06D), camera, 1.0F, 0.92F, 0.45F, alpha * 0.7F);
         if (WrightsClientState.portGlowLine && WrightsClientState.portGlowAnchor != null) {
             drawGuide(pose, lines, camera, new AABB(WrightsClientState.portGlowAnchor), new AABB(WrightsClientState.portGlowPos), 1.0F, 0.78F, 0.2F, alpha);
         }
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
     }
 
     private static void drawMarkedPorts(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft) {
@@ -1269,7 +1268,7 @@ public final class SelectionRenderer {
         }
         String here = Ids.of(minecraft.level.dimension()).toString();
         float pulse = 0.65F + 0.35F * (float) Math.sin(System.currentTimeMillis() / 180.0D);
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         boolean any = false;
         AABB body = minecraft.player.getBoundingBox();
         for (BlueprintPayloads.PlacedPort port : WrightsClientState.placedPorts) {
@@ -1284,7 +1283,7 @@ public final class SelectionRenderer {
                 any = true;
         }
         if (any) {
-            buffers.endBatch(RenderType.lines());
+            buffers.endBatch(Layers.LINES);
         }
     }
 
@@ -1296,7 +1295,7 @@ public final class SelectionRenderer {
         String here = Ids.of(minecraft.level.dimension()).toString();
         boolean on = (System.currentTimeMillis() / 180L) % 2L == 0L;
         float alpha = on ? 1.0F : 0.2F;
-        VertexConsumer fill = buffers.getBuffer(RenderType.debugFilledBox());
+        VertexConsumer fill = buffers.getBuffer(Layers.BOXES);
         boolean filled = false;
         for (UUID unit : WrightsClientState.markedWrights) {
             BlueprintPayloads.WrightSpot spot = WrightsClientState.wrightSpot(unit);
@@ -1305,16 +1304,16 @@ public final class SelectionRenderer {
             }
             AABB box = new AABB(spot.pos()).inflate(0.12D);
             AABB local = box.move(-camera.x, -camera.y, -camera.z);
-            LevelRenderer.addChainedFilledBoxVertices(
+            Paint.box(
                     pose, fill, local.minX, local.minY, local.minZ, local.maxX, local.maxY, local.maxZ,
                     0.95F, 0.82F, 0.28F, on ? 0.28F : 0.06F);
             filled = true;
         }
-        buffers.endBatch(RenderType.debugFilledBox());
+        buffers.endBatch(Layers.BOXES);
         if (!filled) {
             return;
         }
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         boolean any = false;
         AABB body = minecraft.player.getBoundingBox();
         for (UUID unit : WrightsClientState.markedWrights) {
@@ -1329,7 +1328,7 @@ public final class SelectionRenderer {
             any = true;
         }
         if (any) {
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
         }
     }
 
@@ -1355,7 +1354,7 @@ public final class SelectionRenderer {
             return;
         }
         float pulse = 0.55F + 0.45F * (float) Math.sin(System.currentTimeMillis() / 220.0D);
-        VertexConsumer fill = buffers.getBuffer(RenderType.debugFilledBox());
+        VertexConsumer fill = buffers.getBuffer(Layers.BOXES);
         if (first != null && second != null) {
             AABB box = selectionBox(first, second);
             AABB border = box.inflate(0.02D);
@@ -1363,7 +1362,7 @@ public final class SelectionRenderer {
             if (alpha > 0.01F) {
                 int rgb = com.wrights.WrightsClientConfig.wallRgb();
                 AABB wall = border.move(-camera.x, -camera.y, -camera.z);
-                LevelRenderer.addChainedFilledBoxVertices(
+                Paint.box(
                         pose, fill, wall.minX, wall.minY, wall.minZ, wall.maxX, wall.maxY, wall.maxZ,
                         com.wrights.WrightsClientConfig.channel(rgb, 16),
                         com.wrights.WrightsClientConfig.channel(rgb, 8),
@@ -1373,9 +1372,9 @@ public final class SelectionRenderer {
             if (com.wrights.WrightsClientConfig.CORNER_MARKERS.get()) {
                 drawCorners(pose, fill, box, camera, 1.0F, 0.72F, 0.25F);
             }
-            buffers.endBatch(RenderType.debugFilledBox());
+            buffers.endBatch(Layers.BOXES);
             int edge = com.wrights.WrightsClientConfig.edgeRgb();
-            drawBox(pose, buffers.getBuffer(RenderType.lines()), border, camera,
+            drawBox(pose, Layers.lines(buffers), border, camera,
                     com.wrights.WrightsClientConfig.channel(edge, 16),
                     com.wrights.WrightsClientConfig.channel(edge, 8),
                     com.wrights.WrightsClientConfig.channel(edge, 0),
@@ -1384,10 +1383,10 @@ public final class SelectionRenderer {
             BlockPos only = first != null ? first : second;
             AABB box = new AABB(only.getX(), only.getY(), only.getZ(), only.getX() + 1.0D, only.getY() + 1.0D, only.getZ() + 1.0D);
             drawCorners(pose, fill, box, camera, 1.0F, 0.72F, 0.25F);
-            buffers.endBatch(RenderType.debugFilledBox());
-            drawBox(pose, buffers.getBuffer(RenderType.lines()), box, camera, 1.0F, 0.78F, 0.2F, pulse);
+            buffers.endBatch(Layers.BOXES);
+            drawBox(pose, Layers.lines(buffers), box, camera, 1.0F, 0.78F, 0.2F, pulse);
         }
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
     }
 
     private static void collectCaptureGhosts(Vec3 camera, Minecraft minecraft) {
@@ -1447,7 +1446,7 @@ public final class SelectionRenderer {
                     WrightsClientState.viewZ, level, WrightsClientState.activeCellsIn(Ids.of(level.dimension()).toString()));
         }
         float pulse = 0.65F + 0.35F * (float) Math.sin(System.currentTimeMillis() / 260.0D);
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         AABB box = new AABB(
                 anchor.getX() - WrightsClientState.pivotX,
                 anchor.getY() - WrightsClientState.pivotY,
@@ -1460,7 +1459,7 @@ public final class SelectionRenderer {
         float placeGreen = com.wrights.WrightsClientConfig.channel(place, 8);
         float placeBlue = com.wrights.WrightsClientConfig.channel(place, 0);
         drawBox(pose, lines, box, camera, placeRed, placeGreen, placeBlue, pulse);
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
         int span = Math.max(WrightsClientState.viewX, Math.max(WrightsClientState.viewY, WrightsClientState.viewZ));
         drawAnchorMarker(pose, buffers, camera, anchor, Math.max(8, span));
     }
@@ -1477,7 +1476,7 @@ public final class SelectionRenderer {
                 }
             }
         }
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         boolean boxed = false;
         for (var entry : WrightsClientState.activeBuilds.entrySet()) {
             WrightsClientState.ActiveBuild build = entry.getValue();
@@ -1501,7 +1500,7 @@ public final class SelectionRenderer {
             boxed = true;
         }
         if (boxed) {
-            buffers.endBatch(RenderType.lines());
+            buffers.endBatch(Layers.LINES);
         }
         for (var entry : WrightsClientState.activeBuilds.entrySet()) {
             WrightsClientState.ActiveBuild build = entry.getValue();
@@ -1561,7 +1560,7 @@ public final class SelectionRenderer {
         for (double x : xs) {
             for (double y : ys) {
                 for (double z : zs) {
-                    LevelRenderer.addChainedFilledBoxVertices(pose, fill, x, y, z, x + size, y + size, z + size, red, green, blue, 0.95F);
+                    Paint.box(pose, fill, x, y, z, x + size, y + size, z + size, red, green, blue, 0.95F);
                 }
             }
         }
@@ -1644,7 +1643,7 @@ public final class SelectionRenderer {
             return;
         }
         drawWorldAnchorSolid(pose, buffers, camera, pos);
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         drawGuide(
                 pose,
                 lines,
@@ -1655,7 +1654,7 @@ public final class SelectionRenderer {
                 WrightsUi.anchorG(),
                 WrightsUi.anchorB(),
                 1.0F);
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
     }
 
     private static void drawShapeAnchorGlow(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft) {
@@ -1670,7 +1669,7 @@ public final class SelectionRenderer {
             return;
         }
         drawWorldAnchorSolid(pose, buffers, camera, pos);
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer lines = Layers.lines(buffers);
         drawGuide(
                 pose,
                 lines,
@@ -1681,7 +1680,7 @@ public final class SelectionRenderer {
                 WrightsUi.anchorG(),
                 WrightsUi.anchorB(),
                 1.0F);
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(Layers.LINES);
     }
 
     /** Solid fill + wire cross for the look/anchor tweak glow in the world (menu preview stays wire-only). */
@@ -1694,14 +1693,12 @@ public final class SelectionRenderer {
         float ab = WrightsUi.anchorB();
         AABB cell = new AABB(block).inflate(0.02D);
         AABB local = cell.move(-camera.x, -camera.y, -camera.z);
-        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
-        VertexConsumer fill = buffers.getBuffer(RenderType.debugFilledBox());
-        LevelRenderer.addChainedFilledBoxVertices(
+        VertexConsumer fill = buffers.getBuffer(Layers.BOXES);
+        Paint.box(
                 pose, fill, local.minX, local.minY, local.minZ, local.maxX, local.maxY, local.maxZ,
                 ar, ag, ab, 0.55F);
-        buffers.endBatch(RenderType.debugFilledBox());
+        buffers.endBatch(Layers.BOXES);
         drawAnchorMarker(pose, buffers, camera, block);
-        com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
     }
 
     /** A solid guide from the face it leaves to the face it arrives on. */
@@ -1759,10 +1756,10 @@ public final class SelectionRenderer {
             return buffers;
         }
         int packed = Math.round(alpha * (resting ? 0.5F : 1F) * 255.0F);
-        return type -> new GhostConsumer(buffers.getBuffer(ghostLayer(type)), packed);
+        return type -> new GhostConsumer(buffers.getBuffer(Layers.faded(type)), packed);
     }
 
-    private static void drawGhost(PoseStack pose, MultiBufferSource output, BlockRenderDispatcher renderer,
+    private static void drawGhost(PoseStack pose, MultiBufferSource output,
             Vec3 camera, double x, double y, double z, BlockState state) {
         pose.pushPose();
         // 90% of a block, sitting in the middle of the cell.
@@ -1772,8 +1769,7 @@ public final class SelectionRenderer {
         if (state.getBlock() instanceof LiquidBlock) {
             BlueprintModelView.renderFluid(pose, output, state);
         } else {
-            renderer.renderSingleBlock(state, pose, output, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                    net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
+            Paint.block(state, pose, output, LightTexture.FULL_BRIGHT);
         }
         pose.popPose();
     }
@@ -1806,95 +1802,17 @@ public final class SelectionRenderer {
         return state.getRenderShape() != RenderShape.INVISIBLE;
     }
 
-    /**
-     * Ordinary blocks share the block atlas, so they can fade on the translucent layer.
-     * Chests, shulkers, beds, banners and pots use their own atlas; drawing those UVs on the block atlas shows a collage of item sprites.
-     */
-    private static RenderType ghostLayer(RenderType type) {
-        if (usesBlockAtlas(type)) {
-            return RenderType.translucent();
-        }
-        if (type == Sheets.chestSheet()) {
-            return RenderType.entityTranslucentCull(Sheets.CHEST_SHEET);
-        }
-        if (type == Sheets.shulkerBoxSheet()) {
-            return RenderType.entityTranslucent(Sheets.SHULKER_SHEET);
-        }
-        if (type == Sheets.signSheet()) {
-            return RenderType.entityTranslucent(Sheets.SIGN_SHEET);
-        }
-        if (type == Sheets.bedSheet()) {
-            return RenderType.entityTranslucentCull(Sheets.BED_SHEET);
-        }
-        if (type == Sheets.bannerSheet() || type == RenderType.entitySolid(Sheets.BANNER_SHEET)) {
-            return RenderType.entityTranslucent(Sheets.BANNER_SHEET);
-        }
-        if (type == RenderType.entitySolid(Sheets.DECORATED_POT_SHEET)) {
-            return RenderType.entityTranslucentCull(Sheets.DECORATED_POT_SHEET);
-        }
-        return type;
-    }
-
-    private static boolean usesBlockAtlas(RenderType type) {
-        return type == RenderType.solid()
-                || type == RenderType.cutout()
-                || type == RenderType.cutoutMipped()
-                || type == RenderType.translucent()
-                || type == RenderType.tripwire()
-                || type == Sheets.solidBlockSheet()
-                || type == Sheets.cutoutBlockSheet()
-                || type == Sheets.translucentCullBlockSheet()
-                || type == Sheets.translucentItemSheet()
-                || type == RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
-    }
-
-    private static final class GhostConsumer implements VertexConsumer {
-        private final VertexConsumer delegate;
+    private static final class GhostConsumer extends Passing {
         private final int alpha;
 
-        private GhostConsumer(VertexConsumer delegate, int alpha) {
-            this.delegate = delegate;
+        private GhostConsumer(VertexConsumer out, int alpha) {
+            super(out);
             this.alpha = alpha;
         }
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            delegate.addVertex(x, y, z);
-            return this;
-        }
-
-        @Override
         public VertexConsumer setColor(int red, int green, int blue, int ignored) {
-            if (resting) {
-                delegate.setColor(RESTING_SHADE, RESTING_SHADE, RESTING_SHADE, alpha);
-            } else {
-                delegate.setColor(red, green, blue, alpha);
-            }
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv(float u, float v) {
-            delegate.setUv(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv1(int u, int v) {
-            delegate.setUv1(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv2(int u, int v) {
-            delegate.setUv2(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            delegate.setNormal(x, y, z);
-            return this;
+            return resting ? super.setColor(RESTING_SHADE, RESTING_SHADE, RESTING_SHADE, alpha) : super.setColor(red, green, blue, alpha);
         }
     }
 }

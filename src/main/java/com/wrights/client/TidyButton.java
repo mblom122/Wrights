@@ -2,12 +2,12 @@ package com.wrights.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
@@ -19,9 +19,10 @@ import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsMod;
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Widgets;
 
 /** The small button in the player's own inventory that opens the Tidy page of their Personal Wrightport. It shows while they wear or carry one. */
-final class TidyButton extends AbstractButton {
+final class TidyButton extends Widgets.Plain {
     static final int SIZE = 16;
     /** Below the square the crafted item lies in, and right of the button of the recipe book. */
     static final int X = 154;
@@ -69,8 +70,13 @@ final class TidyButton extends AbstractButton {
             port = spots.isEmpty() ? ItemStack.EMPTY : WrightportPlaces.stack(game.player, spots.getFirst().kind(), spots.getFirst().index());
         }
         active = !port.isEmpty() && (inventory instanceof CreativeModeInventoryScreen page ? page.isInventoryOpen()
-                : !(inventory instanceof InventoryScreen own && own.width < NARROW && own.getRecipeBookComponent().isVisible()));
+                : !(inventory instanceof InventoryScreen own && own.width < NARROW && book(own).filter(RecipeBookComponent::isVisible).isPresent()));
         setTooltip(active ? tip : null);
+    }
+
+    /** The recipe book of the player's own inventory. */
+    static java.util.Optional<RecipeBookComponent> book(InventoryScreen inventory) {
+        return inventory.children().stream().filter(RecipeBookComponent.class::isInstance).map(RecipeBookComponent.class::cast).findFirst();
     }
 
     @Override
@@ -85,7 +91,7 @@ final class TidyButton extends AbstractButton {
         Draw.push(graphics);
         Draw.move(graphics, getX() + 2F, getY() + 2F, 0F);
         Draw.scale(graphics, 0.75F, 0.75F, 1F);
-        graphics.renderFakeItem(port, 0, 0);
+        Draw.picture(graphics, port, 0, 0);
         Draw.pop(graphics);
     }
 

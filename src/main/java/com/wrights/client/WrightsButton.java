@@ -1,10 +1,11 @@
 package com.wrights.client;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
-public class WrightsButton extends Button {
+import com.wrights.platform.client.Widgets;
+
+public class WrightsButton extends Widgets.Pressed {
     private final boolean danger;
     private boolean picked;
     private boolean primary;
@@ -29,7 +30,7 @@ public class WrightsButton extends Button {
     }
 
     public WrightsButton(int x, int y, int width, int height, Component message, OnPress onPress, boolean danger) {
-        super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
+        super(x, y, width, height, message, onPress);
         this.danger = danger;
     }
 

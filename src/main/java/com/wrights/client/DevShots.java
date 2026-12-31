@@ -5,7 +5,6 @@ import java.util.Deque;
 import java.util.function.BiConsumer;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -71,7 +70,7 @@ public final class DevShots {
         mc.getWindow().setWindowed(w, h);
         mc.options.guiScale().set(Integer.parseInt(System.getenv().getOrDefault("WRIGHTS_QA_SCALE", "3")));
         mc.options.hideGui = false;
-        mc.resizeDisplay();
+        DevShotHands.resize();
         String world = System.getenv().getOrDefault("WRIGHTS_QA_WORLD", "WrightsQA");
         Minecraft minecraft = Minecraft.getInstance();
         minecraft.execute(() -> minecraft.createWorldOpenFlows().openWorld(world, () -> WrightsMod.LOGGER.error("QA: no world {}", world)));
@@ -129,7 +128,7 @@ public final class DevShots {
             // A row of screenshots instead of one, for things that move.
             if ((stepTick - 50) % burstEvery == 0) {
                 String name = String.format("qa_%s_%02d.png", current, burstShot++);
-                Screenshot.grab(minecraft.gameDirectory, name, minecraft.getMainRenderTarget(), message -> {
+                DevShotHands.picture(name, message -> {
                 });
                 if (--burst == 0 && burstHolds && burstShot < 80) {
                     burst = 1;
@@ -143,7 +142,7 @@ public final class DevShots {
             }
         } else if (stepTick == 80) {
             String name = "qa_" + current + "_s" + minecraft.options.guiScale().get() + ".png";
-            Screenshot.grab(minecraft.gameDirectory, name, minecraft.getMainRenderTarget(),
+            DevShotHands.picture(name,
                     message -> WrightsMod.LOGGER.info("QA: {}", message.getString()));
             current = null;
         }

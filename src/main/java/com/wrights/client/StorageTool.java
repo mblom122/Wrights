@@ -18,6 +18,7 @@ import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.FilterSummary;
 import com.wrights.network.StoragePayloads;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.Keys;
 import com.wrights.platform.client.ToServer;
 import com.wrights.sound.ModSounds;
 import com.wrights.platform.Sockets;
@@ -446,7 +447,7 @@ public final class StorageTool {
     @Nullable
     static BlockPos shiftAim(Minecraft minecraft) {
         if (minecraft.player == null || minecraft.level == null || minecraft.screen != null || !WrightsInput.shiftHeld(minecraft)
-                || net.minecraft.client.gui.screens.Screen.hasControlDown() || !com.wrights.item.ControllerItem.isHeld(minecraft.player)
+                || Keys.control() || !com.wrights.item.ControllerItem.isHeld(minecraft.player)
                 || !(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK || otherToolPicks()) {
             return null;
         }
@@ -604,7 +605,7 @@ public final class StorageTool {
     }
 
     static String itemName(ResourceLocation id) {
-        return Ids.item(id).getDescription().getString();
+        return Ids.name(Ids.item(id)).getString();
     }
 
     /** A readable name for an item tag, in small letters: "ingots", "iron ingots". The game's own name for it when it has one. */

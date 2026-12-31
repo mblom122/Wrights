@@ -12,7 +12,6 @@ import java.util.function.IntSupplier;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
@@ -25,6 +24,7 @@ import com.wrights.WrightsClientConfig;
 import com.wrights.blueprint.ShapeMaterials;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Widgets;
 import com.wrights.sound.ModSounds;
 import com.wrights.util.BlockFilters;
 
@@ -290,7 +290,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
             for (int i = 0; i < shown; i++) {
                 ItemStack stack = entries.get(i).item().getDefaultInstance();
                 int x = control.x() + i * (ICON + 1);
-                draw.graphics.renderItem(stack, x, control.y());
+                Draw.item(draw.graphics, stack, x, control.y());
                 if (layout.view().has(mouseX, mouseY) && new Area(x, control.y(), ICON, ICON).has(mouseX, mouseY)) {
                     tip = stack.getHoverName();
                 }
@@ -383,7 +383,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
             // Green for what is taken, red for what is not.
             draw.rect(at.x(), at.y() + 1, 2, ROW - 2, line.dimmed() ? HoloStyle.MUTED : line.take() ? MenuParts.GOOD : MenuParts.BAD);
             Draw.flush(draw.graphics);
-            draw.graphics.renderItem(line.icon(), at.x() + ROW + 8, at.y());
+            Draw.item(draw.graphics, line.icon(), at.x() + ROW + 8, at.y());
             int room = at.w() - ROW * 5 - 24;
             draw.text(draw.cut(line.name().getString(), room, 1F), at.x() + ROW * 2 + 12, at.y() + 4, room, 1F, line.dimmed() ? HoloStyle.MUTED : HoloStyle.TEXT);
         };
@@ -477,12 +477,12 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         rows(mouseX, mouseY, partialTick);
         for (GuiEventListener child : children()) {
             if (child instanceof QuickButton button && button.row < 0) {
-                button.render(graphics, mouseX, mouseY, partialTick);
+                Draw.widget(graphics, button, mouseX, mouseY, partialTick);
             }
         }
         Draw.flush(graphics);
         if (tip != null) {
-            graphics.renderTooltip(this.font, this.font.split(tip, 220), mouseX, mouseY);
+            Draw.tipLines(graphics, this.font, this.font.split(tip, 220), mouseX, mouseY);
         }
     }
 
@@ -534,7 +534,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         GuiGraphics graphics = draw.graphics;
         // The scissor counts real GUI pixels, also when the screen is drawn smaller. Selected parts glow 3 px outside.
         float factor = WrightsGuiScale.factor();
-        graphics.enableScissor(
+        Draw.clip(graphics,
                 Math.round((view.x() - 4 - this.width / 2F) * factor + this.width / 2F),
                 Math.round((view.y() - 3 - this.height / 2F) * factor + this.height / 2F),
                 Math.round((view.x() + view.w() + 4 - this.width / 2F) * factor + this.width / 2F),
@@ -553,7 +553,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
                     row.painter.paint(draw, at, mouseX, mouseY);
                 }
                 for (QuickButton button : row.buttons) {
-                    button.render(graphics, mouseX, mouseY, partialTick);
+                    Draw.widget(graphics, button, mouseX, mouseY, partialTick);
                 }
                 if (row.tipKey != null && tip == null && view.has(mouseX, mouseY) && at.has(mouseX, mouseY)) {
                     tip = Component.translatable(row.tipKey);
@@ -658,7 +658,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
     }
 
     /** Every clickable part. All of them can also be reached with Tab. */
-    private final class QuickButton extends AbstractButton {
+    private final class QuickButton extends Widgets.Plain {
         private final Look look;
         private final Runnable press;
         private String icon;
@@ -767,7 +767,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
                 }
                 case ITEM -> {
                     draw.button(x, y, w, h, on, lit);
-                    graphics.renderItem(stack, x + (w - ICON) / 2, y + (h - ICON) / 2);
+                    Draw.item(graphics, stack, x + (w - ICON) / 2, y + (h - ICON) / 2);
                     if (over) {
                         tip = stack.getHoverName();
                     }

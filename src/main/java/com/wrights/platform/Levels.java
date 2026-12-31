@@ -24,6 +24,9 @@ public final class Levels {
         entity.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, saved));
     }
 
+    public static void show(BlockEntity entity, CompoundTag sent, HolderLookup.Provider registries) {
+        entity.handleUpdateTag(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, sent));
+    }
     public static DustParticleOptions dust(float red, float green, float blue, float size) { return new DustParticleOptions(net.minecraft.util.ARGB.colorFromFloat(1, red, green, blue), size); }
     public static int signal(BlockState state, Level level, BlockPos pos) { return state.getAnalogOutputSignal(level, pos, net.minecraft.core.Direction.NORTH); }
     public static boolean fastLava(Level level) { return level.environmentAttributes().getDimensionValue(EnvironmentAttributes.FAST_LAVA); }
@@ -41,6 +44,8 @@ public final class Levels {
 
     /** Reads a block's saved contents into it. */
     public static void load(BlockEntity entity, CompoundTag saved, HolderLookup.Provider registries) { entity.loadWithComponents(saved, registries); }
+    /** Gives a block entity what the server would send of it. */
+    public static void show(BlockEntity entity, CompoundTag sent, HolderLookup.Provider registries) { entity.handleUpdateTag(sent, registries); }
 
     /** What a comparator beside it reads. */
     public static int signal(BlockState state, Level level, BlockPos pos) { return state.getAnalogOutputSignal(level, pos); }

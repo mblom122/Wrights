@@ -12,11 +12,8 @@ import com.mojang.math.Axis;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -28,6 +25,8 @@ import net.minecraft.world.phys.Vec3;
 import com.wrights.logistics.ChestLabel;
 import com.wrights.network.StoragePayloads;
 import com.wrights.platform.Ids;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Paint;
 
 /**
  * The plate on the front of every named chest near the player: a small dark plate with an edge in the colour of the
@@ -82,7 +81,9 @@ public final class ChestPlateRenderer {
 
     /** The side of a block nearest to someone standing at {@code camera}. */
     static Direction toward(Vec3 middle, Vec3 camera) {
-        return Direction.getNearest(camera.x - middle.x, 0.0D, camera.z - middle.z);
+        double x = camera.x - middle.x;
+        double z = camera.z - middle.z;
+        return Math.abs(x) > Math.abs(z) ? x > 0.0D ? Direction.EAST : Direction.WEST : z > 0.0D ? Direction.SOUTH : Direction.NORTH;
     }
 
     static void draw(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft) {
@@ -118,7 +119,7 @@ public final class ChestPlateRenderer {
             if ((camera.x - at.x) * front.getStepX() + (camera.z - at.z) * front.getStepZ() <= 0.0D) {
                 continue;
             }
-            int light = plate.glow() ? LightTexture.FULL_BRIGHT : LevelRenderer.getLightColor(minecraft.level, pos.relative(front));
+            int light = plate.glow() ? LightTexture.FULL_BRIGHT : Paint.light(minecraft.level, pos.relative(front));
             pose.pushPose();
             pose.translate(at.x - camera.x, at.y - camera.y, at.z - camera.z);
             pose.mulPose(Axis.YP.rotationDegrees(-front.toYRot()));
@@ -142,7 +143,7 @@ public final class ChestPlateRenderer {
         float w = layout.width() / 2.0F;
         float h = layout.height() / 2.0F;
         int edge = StorageTool.color(plate.role());
-        VertexConsumer quads = buffers.getBuffer(RenderType.textBackground());
+        VertexConsumer quads = buffers.getBuffer(Layers.PLATE);
         Matrix4f matrix = pose.last().pose();
         quad(quads, matrix, -w, -h, w, h, 0.0F, BACK, light);
         quad(quads, matrix, -w, h - EDGE, w, h, 0.001F, edge, light);
@@ -154,7 +155,7 @@ public final class ChestPlateRenderer {
             pose.translate(layout.iconX(), 0.0F, 0.004F);
             // Flat against the plate, like the picture of an item in a menu.
             pose.scale(layout.iconSize(), layout.iconSize(), 0.002F);
-            minecraft.getItemRenderer().renderStatic(icon, ItemDisplayContext.GUI, light, OverlayTexture.NO_OVERLAY, pose, buffers, minecraft.level, 0);
+            Paint.item(icon, ItemDisplayContext.GUI, light, pose, buffers, minecraft.level, 0);
             pose.popPose();
         }
         pose.pushPose();

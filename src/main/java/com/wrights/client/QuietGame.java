@@ -38,7 +38,11 @@ final class QuietGame {
             field.setAccessible(true);
             field.set(minecraft, mouse);
             // The window's clicks and moves go to the new one from here on.
+            //? if >=26.1 {
+            /*mouse.setup(minecraft.getWindow());
+            *///?} else {
             mouse.setup(minecraft.getWindow().getWindow());
+            //?}
             return field.get(minecraft) == mouse;
         } catch (ReflectiveOperationException e) {
             WrightsMod.LOGGER.error("QA: the mouse is not safe", e);

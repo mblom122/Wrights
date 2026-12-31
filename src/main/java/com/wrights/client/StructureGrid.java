@@ -141,21 +141,19 @@ public final class StructureGrid {
                 BlockState state = Block.stateById(ghost.stateId());
                 int drawn = blockSize();
                 if (BlockFilters.isFluid(state)) {
-                    var pose = graphics.pose();
-                    pose.pushPose();
-                    pose.translate(0.0F, 0.0F, 50.0F);
+                    Draw.push(graphics);
+                    Draw.move(graphics, 0.0F, 0.0F, 50.0F);
                     FluidIcons.draw(graphics, state, cellX, cellY, drawn);
-                    pose.popPose();
+                    Draw.pop(graphics);
                 } else {
                     ItemStack stack = BlockFilters.icon(state);
                     if (!stack.isEmpty()) {
-                        var pose = graphics.pose();
-                        pose.pushPose();
-                        pose.translate(cellX, cellY, 50);
+                        Draw.push(graphics);
+                        Draw.move(graphics, cellX, cellY, 50);
                         float scale = drawn / 16.0F;
-                        pose.scale(scale, scale, 1.0F);
-                        graphics.renderItem(stack, 0, 0);
-                        pose.popPose();
+                        Draw.scale(graphics, scale, scale, 1.0F);
+                        Draw.item(graphics, stack, 0, 0);
+                        Draw.pop(graphics);
                     }
                 }
             }

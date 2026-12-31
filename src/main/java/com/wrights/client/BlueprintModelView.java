@@ -1,43 +1,30 @@
 package com.wrights.client;
 
 import com.wrights.platform.client.Draw;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.joml.Matrix4f;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import com.wrights.platform.client.Mesh;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Paint;
+import com.wrights.platform.client.Passing;
+import com.wrights.platform.client.Scene;
 
 public final class BlueprintModelView {
     /** Enough for every card that shows at once. */
@@ -45,7 +32,7 @@ public final class BlueprintModelView {
     /** The meshes used last, newest first. */
     private static final java.util.ArrayDeque<Baked> BAKED = new java.util.ArrayDeque<>();
 
-    private record Baked(List<WrightsClientState.Ghost> ghosts, ModelMesh mesh) {
+    private record Baked(List<WrightsClientState.Ghost> ghosts, Mesh mesh) {
     }
 
     private BlueprintModelView() {
@@ -119,56 +106,25 @@ public final class BlueprintModelView {
         float radius = 0.5F * (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
         float span = Math.max(sx, Math.max(sy, sz));
 
+        float scale = Math.min(width, height) * 0.48F / Math.max(0.5F, radius);
+        // Always inside the blocks that are shown.
+        int px = Math.max(minX, Math.min(maxX, pivotX));
+        int py = Math.max(minY, Math.min(maxY, pivotY));
+        int pz = Math.max(minZ, Math.min(maxZ, pivotZ));
+
         Draw.flush(graphics);
         WrightsUi.clip(graphics, x, y, x + width, y + height);
-        var pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(x + width / 2.0D, y + height / 2.0D, 250.0D);
-        float scale = Math.min(width, height) * 0.48F / Math.max(0.5F, radius);
-        pose.scale(scale, -scale, scale);
-        pose.mulPose(Axis.XP.rotationDegrees(pitch));
-        pose.mulPose(Axis.YP.rotationDegrees(yaw));
-        pose.translate(-cx, -cy, -cz);
-
-        ModelMesh mesh = meshFor(ghosts);
-        // Same matrix for blocks and frame — BufferSource lines were drifting because the
-        // modern line shader expands in screen space (and glLineWidth is ignored).
-        Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
-        Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
-        RenderSystem.enableDepthTest();
-        mesh.draw(modelView, projection);
-        if (showFrame) {
-            // Half the old shader-line look: thin solid edge beams in local block space.
-            // Yellow border + blue anchor — same language as world holograms / layer grids.
-            float frameThick = Math.max(0.012F, span * 0.004F);
-            int place = com.wrights.WrightsClientConfig.placeEdgeRgb();
-            float br = com.wrights.WrightsClientConfig.channel(place, 16);
-            float bg = com.wrights.WrightsClientConfig.channel(place, 8);
-            float bb = com.wrights.WrightsClientConfig.channel(place, 0);
-            drawFrameBeams(modelView, projection, x0, y0, z0, x1, y1, z1, frameThick, br, bg, bb, 0.85F);
-            int px = Math.max(minX, Math.min(maxX, pivotX));
-            int py = Math.max(minY, Math.min(maxY, pivotY));
-            int pz = Math.max(minZ, Math.min(maxZ, pivotZ));
-            float mx = px + 0.5F;
-            float my = py + 0.5F;
-            float mz = pz + 0.5F;
-            // Fixed pin size — must not track mesh span / Ctrl+scroll yaw.
-            float arm = 0.85F;
-            float pin = 0.55F;
-            float pinThick = Math.max(frameThick, 0.02F);
-            float ar = WrightsUi.anchorR();
-            float ag = WrightsUi.anchorG();
-            float ab = WrightsUi.anchorB();
-            RenderSystem.disableDepthTest();
-            drawFrameBeams(modelView, projection, mx - arm, my, mz, mx + arm, my, mz, pinThick, ar, ag, ab, 1.0F);
-            drawFrameBeams(modelView, projection, mx, my - arm, mz, mx, my + arm, mz, pinThick, ar, ag, ab, 1.0F);
-            drawFrameBeams(modelView, projection, mx, my, mz - arm, mx, my, mz + arm, pinThick, ar, ag, ab, 1.0F);
-            // Wire cube only in the menu — solid fill is reserved for the world look/anchor tweak glow.
-            drawFrameBeams(modelView, projection, mx - pin, my - pin, mz - pin, mx + pin, my + pin, mz + pin, pinThick, ar, ag, ab, 1.0F);
-            RenderSystem.enableDepthTest();
-        }
-        RenderSystem.disableDepthTest();
-        pose.popPose();
+        Scene.draw(graphics, x, y, width, height, Scene.Light.MODEL, (pose, buffers) -> {
+            pose.translate(x + width / 2.0D, y + height / 2.0D, Scene.near(250.0F));
+            pose.scale(scale, -scale, scale);
+            pose.mulPose(Axis.XP.rotationDegrees(pitch));
+            pose.mulPose(Axis.YP.rotationDegrees(yaw));
+            pose.translate(-cx, -cy, -cz);
+            meshFor(ghosts).draw(pose);
+            if (showFrame) {
+                frame(pose, buffers, x0, y0, z0, x1, y1, z1, Math.max(0.012F, span * 0.004F), px + 0.5F, py + 0.5F, pz + 0.5F);
+            }
+        });
         graphics.disableScissor();
     }
 
@@ -176,83 +132,58 @@ public final class BlueprintModelView {
      * Draws the blocks where the pose already is, one block per unit, without a box or scissor around them.
      * The mesh is only built again when {@code ghosts} is another list.
      */
-    static void renderHere(GuiGraphics graphics, List<WrightsClientState.Ghost> ghosts) {
-        Draw.flush(graphics);
-        Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(graphics.pose().last().pose());
-        RenderSystem.enableDepthTest();
-        meshFor(ghosts).draw(modelView, new Matrix4f(RenderSystem.getProjectionMatrix()));
-        RenderSystem.disableDepthTest();
+    static void renderHere(PoseStack pose, List<WrightsClientState.Ghost> ghosts) {
+        meshFor(ghosts).draw(pose);
+    }
+
+    /** Thin solid beams in the place of lines, which would drift: yellow round the blocks and blue at the anchor, as holograms in the world have them. */
+    private static void frame(PoseStack pose, MultiBufferSource.BufferSource buffers, float x0, float y0, float z0, float x1, float y1, float z1, float thick, float mx, float my, float mz) {
+        int place = com.wrights.WrightsClientConfig.placeEdgeRgb();
+        beams(pose, buffers, x0, y0, z0, x1, y1, z1, thick, com.wrights.WrightsClientConfig.channel(place, 16), com.wrights.WrightsClientConfig.channel(place, 8),
+                com.wrights.WrightsClientConfig.channel(place, 0), 0.85F);
+        // Fixed pin size — must not track mesh span / Ctrl+scroll yaw.
+        float arm = 0.85F;
+        float pin = 0.55F;
+        float pinThick = Math.max(thick, 0.02F);
+        float ar = WrightsUi.anchorR();
+        float ag = WrightsUi.anchorG();
+        float ab = WrightsUi.anchorB();
+        beams(pose, buffers, mx - arm, my, mz, mx + arm, my, mz, pinThick, ar, ag, ab, 1.0F);
+        beams(pose, buffers, mx, my - arm, mz, mx, my + arm, mz, pinThick, ar, ag, ab, 1.0F);
+        beams(pose, buffers, mx, my, mz - arm, mx, my, mz + arm, pinThick, ar, ag, ab, 1.0F);
+        // Wire cube only in the menu — solid fill is reserved for the world look/anchor tweak glow.
+        beams(pose, buffers, mx - pin, my - pin, mz - pin, mx + pin, my + pin, mz + pin, pinThick, ar, ag, ab, 1.0F);
     }
 
     /** Twelve AABB edges as thin beams, or a single segment when only one edge is passed. */
-    private static void drawFrameBeams(
-            Matrix4f modelView,
-            Matrix4f projection,
-            float x0,
-            float y0,
-            float z0,
-            float x1,
-            float y1,
-            float z1,
-            float thick,
-            float red,
-            float green,
-            float blue,
-            float alpha) {
+    private static void beams(PoseStack pose, MultiBufferSource.BufferSource buffers, float x0, float y0, float z0, float x1, float y1, float z1, float thick, float red, float green, float blue, float alpha) {
         // Full box when all three axes span; otherwise one beam between the two points.
         boolean box = Math.abs(x1 - x0) > 1.0E-4F && Math.abs(y1 - y0) > 1.0E-4F && Math.abs(z1 - z0) > 1.0E-4F;
-        ByteBufferBuilder bytes = new ByteBufferBuilder(4096);
-        BufferBuilder buffer = new BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        PoseStack.Pose at = pose.last();
+        VertexConsumer out = buffers.getBuffer(Layers.QUADS);
         if (box) {
-            beam(buffer, x0, y0, z0, x1, y0, z0, thick, red, green, blue, alpha);
-            beam(buffer, x1, y0, z0, x1, y0, z1, thick, red, green, blue, alpha);
-            beam(buffer, x1, y0, z1, x0, y0, z1, thick, red, green, blue, alpha);
-            beam(buffer, x0, y0, z1, x0, y0, z0, thick, red, green, blue, alpha);
-            beam(buffer, x0, y1, z0, x1, y1, z0, thick, red, green, blue, alpha);
-            beam(buffer, x1, y1, z0, x1, y1, z1, thick, red, green, blue, alpha);
-            beam(buffer, x1, y1, z1, x0, y1, z1, thick, red, green, blue, alpha);
-            beam(buffer, x0, y1, z1, x0, y1, z0, thick, red, green, blue, alpha);
-            beam(buffer, x0, y0, z0, x0, y1, z0, thick, red, green, blue, alpha);
-            beam(buffer, x1, y0, z0, x1, y1, z0, thick, red, green, blue, alpha);
-            beam(buffer, x1, y0, z1, x1, y1, z1, thick, red, green, blue, alpha);
-            beam(buffer, x0, y0, z1, x0, y1, z1, thick, red, green, blue, alpha);
+            beam(out, at, x0, y0, z0, x1, y0, z0, thick, red, green, blue, alpha);
+            beam(out, at, x1, y0, z0, x1, y0, z1, thick, red, green, blue, alpha);
+            beam(out, at, x1, y0, z1, x0, y0, z1, thick, red, green, blue, alpha);
+            beam(out, at, x0, y0, z1, x0, y0, z0, thick, red, green, blue, alpha);
+            beam(out, at, x0, y1, z0, x1, y1, z0, thick, red, green, blue, alpha);
+            beam(out, at, x1, y1, z0, x1, y1, z1, thick, red, green, blue, alpha);
+            beam(out, at, x1, y1, z1, x0, y1, z1, thick, red, green, blue, alpha);
+            beam(out, at, x0, y1, z1, x0, y1, z0, thick, red, green, blue, alpha);
+            beam(out, at, x0, y0, z0, x0, y1, z0, thick, red, green, blue, alpha);
+            beam(out, at, x1, y0, z0, x1, y1, z0, thick, red, green, blue, alpha);
+            beam(out, at, x1, y0, z1, x1, y1, z1, thick, red, green, blue, alpha);
+            beam(out, at, x0, y0, z1, x0, y1, z1, thick, red, green, blue, alpha);
         } else {
-            beam(buffer, x0, y0, z0, x1, y1, z1, thick, red, green, blue, alpha);
+            beam(out, at, x0, y0, z0, x1, y1, z1, thick, red, green, blue, alpha);
         }
-        drawBuilt(buffer, bytes, modelView, projection, RenderType.debugQuads());
-    }
-
-    private static void drawBuilt(
-            BufferBuilder buffer,
-            ByteBufferBuilder bytes,
-            Matrix4f modelView,
-            Matrix4f projection,
-            RenderType type) {
-        MeshData mesh = buffer.build();
-        if (mesh == null) {
-            bytes.close();
-            return;
-        }
-        VertexBuffer vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
-        try {
-            vb.bind();
-            vb.upload(mesh);
-            type.setupRenderState();
-            ShaderInstance shader = RenderSystem.getShader();
-            if (shader != null) {
-                vb.drawWithShader(modelView, projection, shader);
-            }
-            type.clearRenderState();
-            VertexBuffer.unbind();
-        } finally {
-            vb.close();
-            bytes.close();
-        }
+        buffers.endBatch(Layers.QUADS);
     }
 
     /** Thin rectangular beam from A to B in local block space. */
     private static void beam(
-            BufferBuilder buffer,
+            VertexConsumer buffer,
+            PoseStack.Pose at,
             float ax,
             float ay,
             float az,
@@ -326,29 +257,30 @@ public final class BlueprintModelView {
         float X11 = bx + px + qx;
         float Y11 = by + py + qy;
         float Z11 = bz + pz + qz;
-        coloredQuad(buffer, x00, y00, z00, x10, y10, z10, X10, Y10, Z10, X00, Y00, Z00, red, green, blue, alpha);
-        coloredQuad(buffer, x01, y01, z01, X01, Y01, Z01, X11, Y11, Z11, x11, y11, z11, red, green, blue, alpha);
-        coloredQuad(buffer, x00, y00, z00, X00, Y00, Z00, X01, Y01, Z01, x01, y01, z01, red, green, blue, alpha);
-        coloredQuad(buffer, x10, y10, z10, x11, y11, z11, X11, Y11, Z11, X10, Y10, Z10, red, green, blue, alpha);
-        coloredQuad(buffer, x00, y00, z00, x01, y01, z01, x11, y11, z11, x10, y10, z10, red, green, blue, alpha);
-        coloredQuad(buffer, X00, Y00, Z00, X10, Y10, Z10, X11, Y11, Z11, X01, Y01, Z01, red, green, blue, alpha);
+        coloredQuad(buffer, at, x00, y00, z00, x10, y10, z10, X10, Y10, Z10, X00, Y00, Z00, red, green, blue, alpha);
+        coloredQuad(buffer, at, x01, y01, z01, X01, Y01, Z01, X11, Y11, Z11, x11, y11, z11, red, green, blue, alpha);
+        coloredQuad(buffer, at, x00, y00, z00, X00, Y00, Z00, X01, Y01, Z01, x01, y01, z01, red, green, blue, alpha);
+        coloredQuad(buffer, at, x10, y10, z10, x11, y11, z11, X11, Y11, Z11, X10, Y10, Z10, red, green, blue, alpha);
+        coloredQuad(buffer, at, x00, y00, z00, x01, y01, z01, x11, y11, z11, x10, y10, z10, red, green, blue, alpha);
+        coloredQuad(buffer, at, X00, Y00, Z00, X10, Y10, Z10, X11, Y11, Z11, X01, Y01, Z01, red, green, blue, alpha);
     }
 
     private static void coloredQuad(
-            BufferBuilder buffer,
+            VertexConsumer buffer,
+            PoseStack.Pose at,
             float x0, float y0, float z0,
             float x1, float y1, float z1,
             float x2, float y2, float z2,
             float x3, float y3, float z3,
             float red, float green, float blue, float alpha) {
-        buffer.addVertex(x0, y0, z0).setColor(red, green, blue, alpha);
-        buffer.addVertex(x1, y1, z1).setColor(red, green, blue, alpha);
-        buffer.addVertex(x2, y2, z2).setColor(red, green, blue, alpha);
-        buffer.addVertex(x3, y3, z3).setColor(red, green, blue, alpha);
+        buffer.addVertex(at, x0, y0, z0).setColor(red, green, blue, alpha);
+        buffer.addVertex(at, x1, y1, z1).setColor(red, green, blue, alpha);
+        buffer.addVertex(at, x2, y2, z2).setColor(red, green, blue, alpha);
+        buffer.addVertex(at, x3, y3, z3).setColor(red, green, blue, alpha);
     }
 
     /** Every block stays on its real coordinate. The mesh is built once so turning it stays cheap. */
-    private static ModelMesh meshFor(List<WrightsClientState.Ghost> ghosts) {
+    private static Mesh meshFor(List<WrightsClientState.Ghost> ghosts) {
         for (Baked baked : BAKED) {
             if (baked.ghosts == ghosts) {
                 BAKED.remove(baked);
@@ -356,7 +288,7 @@ public final class BlueprintModelView {
                 return baked.mesh;
             }
         }
-        BAKED.addFirst(new Baked(ghosts, ModelMesh.build(ghosts)));
+        BAKED.addFirst(new Baked(ghosts, build(ghosts)));
         while (BAKED.size() > KEPT) {
             BAKED.removeLast().mesh.close();
         }
@@ -369,16 +301,18 @@ public final class BlueprintModelView {
         if (fluid.isEmpty()) {
             return;
         }
-        IClientFluidTypeExtensions ext = IClientFluidTypeExtensions.of(fluid.getType());
-        ResourceLocation texture = fluid.isSource() ? ext.getStillTexture() : ext.getFlowingTexture();
-        TextureAtlasSprite sprite = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS).getSprite(texture);
-        int tint = ext.getTintColor();
+        Paint.Fluid look = Paint.fluid(fluid);
+        if (look == null) {
+            return;
+        }
+        TextureAtlasSprite sprite = look.picture();
+        int tint = look.tint();
         int alpha = state.is(Blocks.WATER) ? 170 : (tint >>> 24) == 0 ? 255 : (tint >>> 24);
         int red = (tint >> 16) & 255;
         int green = (tint >> 8) & 255;
         int blue = tint & 255;
         float top = state.is(Blocks.LAVA) ? 1.0F : 0.9F;
-        VertexConsumer consumer = buffer.getBuffer(RenderType.translucent());
+        VertexConsumer consumer = buffer.getBuffer(Layers.CLEAR_BLOCKS);
         Matrix4f matrix = pose.last().pose();
         float u0 = sprite.getU(0.0F);
         float u1 = sprite.getU(1.0F);
@@ -411,164 +345,40 @@ public final class BlueprintModelView {
                 .setNormal(nx, ny, nz);
     }
 
-    private static final class ModelMesh {
-        private static final ModelMesh EMPTY = new ModelMesh(List.of());
-
-        private final List<Layer> layers;
-
-        private ModelMesh(List<Layer> layers) {
-            this.layers = layers;
-        }
-
-        private static ModelMesh build(List<WrightsClientState.Ghost> ghosts) {
-            Capture capture = new Capture();
+    private static Mesh build(List<WrightsClientState.Ghost> ghosts) {
+        return Mesh.of(buffers -> {
             PoseStack pose = new PoseStack();
-            BlockRenderDispatcher renderer = Minecraft.getInstance().getBlockRenderer();
             for (WrightsClientState.Ghost ghost : ghosts) {
                 BlockState state = Block.stateById(ghost.stateId());
                 if (state.isAir()) {
                     continue;
                 }
                 float alpha = ghost.a() <= 0.0F ? 1.0F : Math.min(1.0F, ghost.a());
-                MultiBufferSource output = capture;
+                MultiBufferSource output = buffers;
                 if (alpha < 0.996F || ghost.r() < 0.996F || ghost.g() < 0.996F || ghost.b() < 0.996F) {
-                    int packed = Math.round(alpha * 255.0F);
-                    float tr = ghost.r();
-                    float tg = ghost.g();
-                    float tb = ghost.b();
-                    output = type -> new TintConsumer(
-                            capture.getBuffer(alpha < 0.996F ? fadeLayer(type) : type),
-                            packed, tr, tg, tb);
+                    output = type -> new TintConsumer(buffers.getBuffer(alpha < 0.996F ? Layers.faded(type) : type), Math.round(alpha * 255.0F), ghost.r(), ghost.g(), ghost.b());
                 }
                 pose.pushPose();
                 pose.translate(ghost.x(), ghost.y(), ghost.z());
                 if (state.getBlock() instanceof LiquidBlock) {
                     renderFluid(pose, output, state);
                 } else if (state.getRenderShape() != RenderShape.INVISIBLE) {
-                    renderer.renderSingleBlock(state, pose, output, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                        net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
+                    Paint.block(state, pose, output, LightTexture.FULL_BRIGHT);
                 }
                 pose.popPose();
             }
-            List<Layer> opaque = new ArrayList<>();
-            List<Layer> clear = new ArrayList<>();
-            try {
-                for (Map.Entry<RenderType, BufferBuilder> entry : capture.builders.entrySet()) {
-                    MeshData mesh = entry.getValue().build();
-                    if (mesh == null) {
-                        continue;
-                    }
-                    VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
-                    buffer.bind();
-                    try {
-                        buffer.upload(mesh);
-                    } finally {
-                        VertexBuffer.unbind();
-                    }
-                    Layer layer = new Layer(entry.getKey(), buffer);
-                    if (entry.getKey().sortOnUpload()) {
-                        clear.add(layer);
-                    } else {
-                        opaque.add(layer);
-                    }
-                }
-            } catch (RuntimeException ex) {
-                for (Layer layer : opaque) {
-                    layer.buffer.close();
-                }
-                for (Layer layer : clear) {
-                    layer.buffer.close();
-                }
-                throw ex;
-            } finally {
-                for (ByteBufferBuilder bytes : capture.memory.values()) {
-                    bytes.close();
-                }
-            }
-            opaque.addAll(clear);
-            return new ModelMesh(opaque);
-        }
-
-        private void draw(Matrix4f modelView, Matrix4f projection) {
-            for (Layer layer : layers) {
-                layer.type.setupRenderState();
-                ShaderInstance shader = RenderSystem.getShader();
-                if (shader != null) {
-                    layer.buffer.bind();
-                    layer.buffer.drawWithShader(modelView, projection, shader);
-                    VertexBuffer.unbind();
-                }
-                layer.type.clearRenderState();
-            }
-        }
-
-        private void close() {
-            for (Layer layer : layers) {
-                layer.buffer.close();
-            }
-        }
-    }
-
-    private static final class Layer {
-        private final RenderType type;
-        private final VertexBuffer buffer;
-
-        private Layer(RenderType type, VertexBuffer buffer) {
-            this.type = type;
-            this.buffer = buffer;
-        }
-    }
-
-    private static final class Capture implements MultiBufferSource {
-        private final Map<RenderType, ByteBufferBuilder> memory = new LinkedHashMap<>();
-        private final Map<RenderType, BufferBuilder> builders = new LinkedHashMap<>();
-
-        @Override
-        public VertexConsumer getBuffer(RenderType type) {
-            BufferBuilder builder = builders.get(type);
-            if (builder == null) {
-                ByteBufferBuilder bytes = new ByteBufferBuilder(Math.max(256, type.bufferSize()));
-                memory.put(type, bytes);
-                builder = new BufferBuilder(bytes, type.mode(), type.format());
-                builders.put(type, builder);
-            }
-            return builder;
-        }
-    }
-
-    /** Same atlas remaps as world holograms so faded menu blocks actually blend. */
-    private static RenderType fadeLayer(RenderType type) {
-        if (type == RenderType.solid()
-                || type == RenderType.cutout()
-                || type == RenderType.cutoutMipped()
-                || type == RenderType.translucent()
-                || type == RenderType.tripwire()
-                || type == Sheets.solidBlockSheet()
-                || type == Sheets.cutoutBlockSheet()
-                || type == Sheets.translucentCullBlockSheet()
-                || type == Sheets.translucentItemSheet()
-                || type == RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS)) {
-            return RenderType.translucent();
-        }
-        if (type == Sheets.chestSheet()) {
-            return RenderType.entityTranslucentCull(Sheets.CHEST_SHEET);
-        }
-        if (type == Sheets.shulkerBoxSheet()) {
-            return RenderType.entityTranslucent(Sheets.SHULKER_SHEET);
-        }
-        return type;
+        });
     }
 
     /** Multiplies baked vertex color by the ghost tint and forces a packed alpha. */
-    private static final class TintConsumer implements VertexConsumer {
-        private final VertexConsumer delegate;
+    private static final class TintConsumer extends Passing {
         private final int alpha;
         private final float redMul;
         private final float greenMul;
         private final float blueMul;
 
-        private TintConsumer(VertexConsumer delegate, int alpha, float redMul, float greenMul, float blueMul) {
-            this.delegate = delegate;
+        private TintConsumer(VertexConsumer out, int alpha, float redMul, float greenMul, float blueMul) {
+            super(out);
             this.alpha = alpha;
             this.redMul = redMul;
             this.greenMul = greenMul;
@@ -576,43 +386,8 @@ public final class BlueprintModelView {
         }
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            delegate.addVertex(x, y, z);
-            return this;
-        }
-
-        @Override
         public VertexConsumer setColor(int red, int green, int blue, int ignored) {
-            delegate.setColor(
-                    Math.min(255, Math.round(red * redMul)),
-                    Math.min(255, Math.round(green * greenMul)),
-                    Math.min(255, Math.round(blue * blueMul)),
-                    alpha);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv(float u, float v) {
-            delegate.setUv(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv1(int u, int v) {
-            delegate.setUv1(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv2(int u, int v) {
-            delegate.setUv2(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            delegate.setNormal(x, y, z);
-            return this;
+            return super.setColor(Math.min(255, Math.round(red * redMul)), Math.min(255, Math.round(green * greenMul)), Math.min(255, Math.round(blue * blueMul)), alpha);
         }
     }
 }

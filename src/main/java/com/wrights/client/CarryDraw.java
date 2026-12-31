@@ -10,21 +10,19 @@ import javax.annotation.Nullable;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.model.data.ModelData;
 
 import com.wrights.WrightsMod;
 import com.wrights.drone.carry.CarryLook;
 import com.wrights.entity.DroneEntity;
+import com.wrights.platform.client.Passing;
+import com.wrights.platform.Levels;
+import com.wrights.platform.client.Paint;
 
 /** The block a wright carries for a player, drawn as it stood in the world: its state, and what its block entity adds. */
 final class CarryDraw {
@@ -32,7 +30,8 @@ final class CarryDraw {
     private static final Set<BlockEntityType<?>> PLAIN = new HashSet<>();
     private static final Set<BlockState> HIDDEN = new HashSet<>();
     private static final Map<DroneEntity, CarryDraw> DRAWN = new WeakHashMap<>();
-    private static final MultiBufferSource NOWHERE = type -> Nothing.INSTANCE;
+    private static final VertexConsumer NOTHING = new Passing(null);
+    private static final MultiBufferSource NOWHERE = type -> NOTHING;
 
     private final CompoundTag look;
     @Nullable
@@ -72,7 +71,7 @@ final class CarryDraw {
             if (entity != null) {
                 entity.setLevel(wright.level());
                 if (data != null) {
-                    entity.handleUpdateTag(data.copy(), wright.level().registryAccess());
+                    Levels.show(entity, data.copy(), wright.level().registryAccess());
                 }
             }
             return entity;
@@ -98,7 +97,7 @@ final class CarryDraw {
         own.translate(-0.5F, -0.5F, -0.5F);
         boolean special = entity != null && !PLAIN.contains(entity.getType()) && special(entity, own, buffers, light);
         // A chest has no block model, only what its renderer draws.
-        if (!(special && state.getRenderShape() == RenderShape.ENTITYBLOCK_ANIMATED) && !HIDDEN.contains(state)) {
+        if (!(special && Paint.onlyDrawn(state)) && !HIDDEN.contains(state)) {
             try {
                 block(own, NOWHERE, light);
             } catch (RuntimeException | LinkageError broken) {
@@ -111,25 +110,24 @@ final class CarryDraw {
     }
 
     private void block(PoseStack pose, MultiBufferSource buffers, int light) {
-        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state, copy(pose), buffers, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+        Paint.block(state, copy(pose), buffers, light);
     }
 
     /** False when the block entity has no renderer, or one that fails. */
     private static <T extends BlockEntity> boolean special(T entity, PoseStack pose, MultiBufferSource buffers, int light) {
-        BlockEntityRenderer<T> renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(entity);
-        if (renderer == null) {
+        if (!Paint.hasRenderer(entity)) {
             return false;
         }
-        float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        float partial = Paint.partialTick();
         try {
             // First to nowhere: one that fails halfway through a corner would break everything drawn after it.
-            renderer.render(entity, partial, copy(pose), NOWHERE, light, OverlayTexture.NO_OVERLAY);
+            Paint.entity(entity, partial, copy(pose), NOWHERE, light);
         } catch (RuntimeException | LinkageError broken) {
             PLAIN.add(entity.getType());
             WrightsMod.LOGGER.warn("{} is drawn as a plain block while it is carried", entity.getBlockState(), broken);
             return false;
         }
-        renderer.render(entity, partial, copy(pose), buffers, light, OverlayTexture.NO_OVERLAY);
+        Paint.entity(entity, partial, copy(pose), buffers, light);
         return true;
     }
 
@@ -139,39 +137,5 @@ final class CarryDraw {
         copy.last().pose().set(pose.last().pose());
         copy.last().normal().set(pose.last().normal());
         return copy;
-    }
-
-    private enum Nothing implements VertexConsumer {
-        INSTANCE;
-
-        @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv(float u, float v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv1(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv2(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            return this;
-        }
     }
 }

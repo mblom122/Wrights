@@ -1,8 +1,8 @@
 package com.wrights.client;
 
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.OurContainerScreen;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -12,7 +12,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
  * shrunk at high GUI scales like the other Wrights screens ({@link WrightsGuiScale}). Mouse
  * coordinates handed to the subclass are already in the screen's own (unshrunk) space.
  */
-public abstract class PixelContainerScreen<T extends AbstractContainerMenu> extends AbstractContainerScreen<T> {
+public abstract class PixelContainerScreen<T extends AbstractContainerMenu> extends OurContainerScreen<T> {
     protected PixelContainerScreen(T menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
     }
@@ -86,7 +86,7 @@ public abstract class PixelContainerScreen<T extends AbstractContainerMenu> exte
         float factor = WrightsGuiScale.factor();
         float midX = this.width / 2F;
         float midY = this.height / 2F;
-        graphics.enableScissor(Math.round((x - midX) * factor + midX), Math.round((y - midY) * factor + midY),
+        Draw.clip(graphics, Math.round((x - midX) * factor + midX), Math.round((y - midY) * factor + midY),
                 Math.round((x + w - midX) * factor + midX), Math.round((y + h - midY) * factor + midY));
     }
 

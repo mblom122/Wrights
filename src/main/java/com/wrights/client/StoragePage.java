@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.platform.client.Keys;
 import com.wrights.platform.client.ToServer;
 import java.util.ArrayList;
 import java.util.List;
@@ -1352,7 +1353,7 @@ final class StoragePage implements MenuPage {
 
         @Override
         public int step() {
-            return net.minecraft.client.gui.screens.Screen.hasShiftDown() ? 16 : 1;
+            return Keys.shift() ? 16 : 1;
         }
 
         @Override

@@ -6,64 +6,52 @@ import com.wrights.WrightsMod;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 
-import net.minecraft.client.Minecraft;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.inventory.InventoryMenu;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.core.Direction;
-import net.minecraft.util.RandomSource;
-import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import com.wrights.platform.client.Part;
 
 /**
  * Standalone JSON models under {@code models/part}, drawn by the block entity renderers.
  * They come from the build scripts in tools and can be edited in Blockbench as Java block models.
  */
 public final class PartModels {
-    public static final ModelResourceLocation PORT_LAMPS = id("wrightport_lamps");
+    public static final Part PORT_LAMPS = id("wrightport_lamps");
     /** Wrightport roof iris, closed (0) to open (last), one model per animation frame. */
-    public static final List<ModelResourceLocation> PORT_IRIS = frames("wrightport_iris_", 14);
+    public static final List<Part> PORT_IRIS = frames("wrightport_iris_", 14);
     /** Index is the number of lit charge bars, 0..6. */
-    public static final List<ModelResourceLocation> PORT_BARS = gauge("wrightport_bars_");
+    public static final List<Part> PORT_BARS = gauge("wrightport_bars_");
     /** Research Lab light cone from the projector lens up to the hologram. */
-    public static final ModelResourceLocation LAB_BEAM = id("research_lab_beam");
+    public static final Part LAB_BEAM = id("research_lab_beam");
     /** Research Lab scan ring around the hologram, centred on the projector. */
-    public static final ModelResourceLocation LAB_SCAN = id("research_lab_scan");
+    public static final Part LAB_SCAN = id("research_lab_scan");
     /** The three small hologram blocks in the Research Lab's side window, front to back. */
-    public static final List<ModelResourceLocation> LAB_CELLS = frames("research_lab_cell_", 3);
+    public static final List<Part> LAB_CELLS = frames("research_lab_cell_", 3);
 
     /** The Resonance Crystal on a Crystal Grower, one model for each stage, where it stands on the block. */
-    public static final List<ModelResourceLocation> GROWER_CRYSTAL = frames("crystal_grower_stage_", com.wrights.block.CrystalDisplay.STAGES);
+    public static final List<Part> GROWER_CRYSTAL = frames("crystal_grower_stage_", com.wrights.block.CrystalDisplay.STAGES);
     /** The four lit lamps on its front, from left to right. */
-    public static final List<ModelResourceLocation> GROWER_LAMPS = frames("crystal_grower_lamp_", com.wrights.block.CrystalDisplay.FINISHED);
+    public static final List<Part> GROWER_LAMPS = frames("crystal_grower_lamp_", com.wrights.block.CrystalDisplay.FINISHED);
 
     /** The crystal that floats in a Crystal Generator's ring, where it stands over the block. */
-    public static final ModelResourceLocation CRYSTAL_GENERATOR_CRYSTAL = id("crystal_generator_crystal");
+    public static final Part CRYSTAL_GENERATOR_CRYSTAL = id("crystal_generator_crystal");
     /** What stands there instead while it burns amethyst: a cluster of shards, and a small Amethyst Block. */
-    public static final ModelResourceLocation CRYSTAL_GENERATOR_SHARDS = id("crystal_generator_shards");
-    public static final ModelResourceLocation CRYSTAL_GENERATOR_AMETHYST_BLOCK = id("crystal_generator_amethyst_block");
+    public static final Part CRYSTAL_GENERATOR_SHARDS = id("crystal_generator_shards");
+    public static final Part CRYSTAL_GENERATOR_AMETHYST_BLOCK = id("crystal_generator_amethyst_block");
     /** The ring that turns round it, and the lit faces of that ring while it burns and under Resonance Overdrive. */
-    public static final ModelResourceLocation CRYSTAL_GENERATOR_RING = id("crystal_generator_ring");
-    public static final ModelResourceLocation CRYSTAL_GENERATOR_RING_ON = id("crystal_generator_ring_on");
-    public static final ModelResourceLocation CRYSTAL_GENERATOR_RING_OVER = id("crystal_generator_ring_over");
+    public static final Part CRYSTAL_GENERATOR_RING = id("crystal_generator_ring");
+    public static final Part CRYSTAL_GENERATOR_RING_ON = id("crystal_generator_ring_on");
+    public static final Part CRYSTAL_GENERATOR_RING_OVER = id("crystal_generator_ring_over");
     /** What stands on it while an Overdrive Core is fitted: the capsules in its claws and the halo that turns, each with its violet light by itself. */
-    public static final ModelResourceLocation CRYSTAL_GENERATOR_DRIVE = id("crystal_generator_drive");
-    public static final ModelResourceLocation CRYSTAL_GENERATOR_DRIVE_LIT = id("crystal_generator_drive_lit");
-    public static final ModelResourceLocation CRYSTAL_GENERATOR_HALO = id("crystal_generator_halo");
-    public static final ModelResourceLocation CRYSTAL_GENERATOR_HALO_LIT = id("crystal_generator_halo_lit");
+    public static final Part CRYSTAL_GENERATOR_DRIVE = id("crystal_generator_drive");
+    public static final Part CRYSTAL_GENERATOR_DRIVE_LIT = id("crystal_generator_drive_lit");
+    public static final Part CRYSTAL_GENERATOR_HALO = id("crystal_generator_halo");
+    public static final Part CRYSTAL_GENERATOR_HALO_LIT = id("crystal_generator_halo_lit");
 
     /** One arm of a Beam Link, straight up, to the east of the crystal. */
-    public static final ModelResourceLocation BEAM_LINK_ARM = id("beam_link_arm");
+    public static final Part BEAM_LINK_ARM = id("beam_link_arm");
 
-    public static final List<ModelResourceLocation> ALL = all();
+    public static final List<Part> ALL = all();
 
     /** Full bright, for lamps and glowing parts drawn outside the chunk mesh. */
     public static final int FULL_BRIGHT = 0xF000F0;
@@ -71,16 +59,16 @@ public final class PartModels {
     private PartModels() {
     }
 
-    private static List<ModelResourceLocation> gauge(String prefix) {
-        List<ModelResourceLocation> ids = new java.util.ArrayList<>();
+    private static List<Part> gauge(String prefix) {
+        List<Part> ids = new java.util.ArrayList<>();
         for (int lit = 0; lit <= com.wrights.energy.EnergyBars.BARS; lit++) {
             ids.add(id(prefix + lit));
         }
         return List.copyOf(ids);
     }
 
-    private static List<ModelResourceLocation> frames(String prefix, int count) {
-        List<ModelResourceLocation> ids = new java.util.ArrayList<>();
+    private static List<Part> frames(String prefix, int count) {
+        List<Part> ids = new java.util.ArrayList<>();
         for (int i = 0; i < count; i++) {
             ids.add(id(prefix + i));
         }
@@ -88,17 +76,17 @@ public final class PartModels {
     }
 
     /** The frame of {@code frames} for {@code open} in 0..1. */
-    public static ModelResourceLocation frame(List<ModelResourceLocation> frames, float open) {
+    public static Part frame(List<Part> frames, float open) {
         return frames.get(Mth.clamp(Math.round(Mth.clamp(open, 0.0F, 1.0F) * (frames.size() - 1)), 0, frames.size() - 1));
     }
 
     /** The charge gauge for {@code lit} bars, from {@link #PORT_BARS}. */
-    public static void renderGauge(PoseStack pose, MultiBufferSource buffers, List<ModelResourceLocation> gauge, int lit) {
+    public static void renderGauge(PoseStack pose, MultiBufferSource buffers, List<Part> gauge, int lit) {
         render(pose, buffers, gauge.get(Mth.clamp(lit, 0, gauge.size() - 1)), FULL_BRIGHT, 0xFFFFFFFF);
     }
 
-    private static List<ModelResourceLocation> all() {
-        List<ModelResourceLocation> ids = new java.util.ArrayList<>(List.of(PORT_LAMPS, LAB_BEAM, LAB_SCAN, CRYSTAL_GENERATOR_CRYSTAL, CRYSTAL_GENERATOR_SHARDS, CRYSTAL_GENERATOR_AMETHYST_BLOCK,
+    private static List<Part> all() {
+        List<Part> ids = new java.util.ArrayList<>(List.of(PORT_LAMPS, LAB_BEAM, LAB_SCAN, CRYSTAL_GENERATOR_CRYSTAL, CRYSTAL_GENERATOR_SHARDS, CRYSTAL_GENERATOR_AMETHYST_BLOCK,
                 CRYSTAL_GENERATOR_RING, CRYSTAL_GENERATOR_RING_ON, CRYSTAL_GENERATOR_RING_OVER, CRYSTAL_GENERATOR_DRIVE, CRYSTAL_GENERATOR_DRIVE_LIT, CRYSTAL_GENERATOR_HALO,
                 CRYSTAL_GENERATOR_HALO_LIT, BEAM_LINK_ARM));
         ids.addAll(PORT_BARS);
@@ -109,51 +97,12 @@ public final class PartModels {
         return List.copyOf(ids);
     }
 
-    private static ModelResourceLocation id(String name) {
-        return ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "part/" + name));
+    private static Part id(String name) {
+        return new Part(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "part/" + name));
     }
 
     /** Draws a part in block units with its own 0..16 model space at the pose origin. Tinted faces take {@code color}. */
-    public static void render(PoseStack pose, MultiBufferSource buffers, ModelResourceLocation id, int light, int color) {
-        BakedModel model = Minecraft.getInstance().getModelManager().getModel(id);
-        float r = ((color >> 16) & 0xFF) / 255.0F;
-        float g = ((color >> 8) & 0xFF) / 255.0F;
-        float b = (color & 0xFF) / 255.0F;
-        var type = Sheets.cutoutBlockSheet();
-        Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(
-                pose.last(), buffers.getBuffer(type), null, model, r, g, b, light, OverlayTexture.NO_OVERLAY,
-                ModelData.EMPTY, type);
+    public static void render(PoseStack pose, MultiBufferSource buffers, Part part, int light, int color) {
+        part.draw(pose, buffers, light, color);
     }
-
-    /** As {@link #render}, but lit as the blocks round it are: for a part that must look the same as the still model it sits on. */
-    public static void renderAsBlock(PoseStack pose, MultiBufferSource buffers, ModelResourceLocation id, int light) {
-        BakedModel model = Minecraft.getInstance().getModelManager().getModel(id);
-        var type = RenderType.cutout();
-        Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(
-                pose.last(), buffers.getBuffer(type), null, model, 1.0F, 1.0F, 1.0F, light, OverlayTexture.NO_OVERLAY,
-                ModelData.EMPTY, type);
-    }
-
-    /**
-     * Draws a see-through part that gives its own light, such as a light cone: the texture's alpha is how strong
-     * it shines, {@code argb} tints it and its alpha fades the whole part. It does not hide what is behind it.
-     */
-    public static void renderGlow(PoseStack pose, MultiBufferSource buffers, ModelResourceLocation id, int argb) {
-        BakedModel model = Minecraft.getInstance().getModelManager().getModel(id);
-        var type = RenderType.entityTranslucentEmissive(InventoryMenu.BLOCK_ATLAS);
-        VertexConsumer out = buffers.getBuffer(type);
-        float a = ((argb >>> 24) & 0xFF) / 255.0F;
-        float r = ((argb >> 16) & 0xFF) / 255.0F;
-        float g = ((argb >> 8) & 0xFF) / 255.0F;
-        float b = (argb & 0xFF) / 255.0F;
-        RandomSource random = RandomSource.create(42L);
-        for (Direction side : SIDES) {
-            random.setSeed(42L);
-            for (BakedQuad quad : model.getQuads(null, side, random, ModelData.EMPTY, null)) {
-                out.putBulkData(pose.last(), quad, r, g, b, a, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-            }
-        }
-    }
-
-    private static final Direction[] SIDES = {Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, null};
 }

@@ -14,7 +14,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -50,7 +49,7 @@ final class FusionCoreWorn {
             return;
         }
         float out = WrightsClientConfig.FUSION_CORE_DISTANCE.get()
-                + (entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem ? ARMOUR : 0.0F);
+                + (armoured(entity.getItemBySlot(EquipmentSlot.CHEST)) ? ARMOUR : 0.0F);
         DroneMesh mesh = bent(DroneMeshes.gear(MESH), out);
         if (mesh == null) {
             return;
@@ -69,6 +68,16 @@ final class FusionCoreWorn {
         DroneDraw draw = lit ? new DroneDraw(seconds) : new DroneDraw(0.0D).unlit();
         mesh.draw(draw, stack, pose, light);
         draw.flush(buffers);
+    }
+
+    /** Whether that covers the chest as a chestplate does. Wings are worn there as well. */
+    private static boolean armoured(ItemStack worn) {
+        //? if >=26.1 {
+        /*var how = worn.get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
+        return how != null && how.slot() == EquipmentSlot.CHEST && !worn.has(net.minecraft.core.component.DataComponents.GLIDER);
+        *///?} else {
+        return worn.getItem() instanceof net.minecraft.world.item.ArmorItem;
+        //?}
     }
 
     private static DroneMesh bent(DroneMesh mesh, float out) {

@@ -3,7 +3,6 @@ package com.wrights.client;
 import javax.annotation.Nullable;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -11,13 +10,14 @@ import net.minecraft.world.item.ItemStack;
 
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.OurContainerScreen;
 import com.wrights.sound.ModSounds;
 
 /**
  * A screen with item places in the look of the menu: everything lies on the canvas of {@link MenuLayout}, the places too, and
  * what is on it is listed anew for each picture as {@link MenuParts}.
  */
-abstract class HoloContainerScreen<T extends AbstractContainerMenu> extends AbstractContainerScreen<T> implements JeiPreview {
+abstract class HoloContainerScreen<T extends AbstractContainerMenu> extends OurContainerScreen<T> implements JeiPreview {
     protected final MenuParts parts = new MenuParts();
     protected MenuLayout layout = MenuLayout.of(HoldMenuLayout.WIDTH, HoldMenuLayout.HEIGHT);
     /** The canvas stands at the left, with room for JEI beside it. */
@@ -99,14 +99,14 @@ abstract class HoloContainerScreen<T extends AbstractContainerMenu> extends Abst
         }
         ItemStack item = itemAt(x, y);
         if (!item.isEmpty()) {
-            graphics.renderTooltip(this.font, item, mouseX, mouseY);
+            Draw.tip(graphics, this.font, item, mouseX, mouseY);
             return;
         }
         Component tip = parts.tipAt(x, y);
         if (tip != null && !tip.getString().isEmpty()) {
             Draw.push(graphics);
             Draw.move(graphics, 0F, 0F, 100F);
-            graphics.renderTooltip(this.font, this.font.split(tip, 200), mouseX, mouseY);
+            Draw.tipLines(graphics, this.font, this.font.split(tip, 200), mouseX, mouseY);
             Draw.pop(graphics);
         }
     }

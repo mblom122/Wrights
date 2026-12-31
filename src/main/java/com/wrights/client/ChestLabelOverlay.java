@@ -28,6 +28,7 @@ import com.wrights.logistics.ChestSort;
 import com.wrights.logistics.ChestTag;
 import com.wrights.network.StoragePayloads;
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Keys;
 import com.wrights.platform.client.ToServer;
 import com.wrights.platform.Ids;
 
@@ -265,7 +266,7 @@ public final class ChestLabelOverlay {
                 Draw.move(graphics, 0.0F, 0.0F, 300.0F);
                 List<Component> tips = drawTakes(graphics, open, null, event.getMouseX(), event.getMouseY());
                 if (!tips.isEmpty()) {
-                    graphics.renderComponentTooltip(Minecraft.getInstance().font, tips, event.getMouseX(), event.getMouseY());
+                    Draw.tip(graphics, Minecraft.getInstance().font, tips, event.getMouseX(), event.getMouseY());
                 }
                 Draw.pop(graphics);
             }
@@ -301,7 +302,7 @@ public final class ChestLabelOverlay {
             Draw.outline(graphics, bar.iconX(), bar.y(), ChestLabelBar.HEIGHT, ChestLabelBar.HEIGHT, hover.part() == Part.ICON ? 0xFFFFFFFF : 0xFF3A4656);
             ResourceLocation shown = label.icon().or(label::proposed).orElse(null);
             if (shown != null) {
-                graphics.renderItem(new ItemStack(Ids.item(shown)), bar.iconX() + 1, bar.y() + 1);
+                Draw.item(graphics, new ItemStack(Ids.item(shown)), bar.iconX() + 1, bar.y() + 1);
                 if (label.icon().isEmpty()) {
                     Draw.push(graphics);
                     Draw.move(graphics, 0.0F, 0.0F, 200.0F);
@@ -316,11 +317,11 @@ public final class ChestLabelOverlay {
             int inner = bar.nameWidth() - 10;
             boolean slides = !name.isFocused() && Marquee.moves(minecraft.font, nameText, inner);
             if (slides) {
-                graphics.blitSprite(FIELD, name.getX(), name.getY(), name.getWidth(), name.getHeight());
+                Draw.sprite(graphics, FIELD, name.getX(), name.getY(), name.getWidth(), name.getHeight());
                 Marquee.draw(graphics, minecraft.font, nameText, bar.nameX() + 5, bar.y() + (ChestLabelBar.HEIGHT - 8) / 2, inner,
                         name.getValue().isEmpty() ? 0xFF707070 : ChestLabel.textColor(label.color(), role & 0xFFFFFF) | 0xFF000000, net.minecraft.Util.getMillis());
             } else {
-                name.render(graphics, event.getMouseX(), event.getMouseY(), event.getPartialTick());
+                Draw.widget(graphics, name, event.getMouseX(), event.getMouseY(), event.getPartialTick());
             }
             sort(graphics, bar.sortX(), bar.y() + 1, hover.part() == Part.SORT);
             mode(graphics, bar.modeX(), bar.y() + 1, hover.part() == Part.MODE, label.sort());
@@ -340,9 +341,9 @@ public final class ChestLabelOverlay {
         // The button that opens what the chest takes, with the line that says it where that has room.
         List<Component> takesTips = open == null ? List.of() : drawTakes(graphics, open, bar, event.getMouseX(), event.getMouseY());
         if (!takesTips.isEmpty()) {
-            graphics.renderComponentTooltip(minecraft.font, takesTips, event.getMouseX(), event.getMouseY());
+            Draw.tip(graphics, minecraft.font, takesTips, event.getMouseX(), event.getMouseY());
         } else if (tip != null) {
-            graphics.renderTooltip(minecraft.font, tip, event.getMouseX(), event.getMouseY());
+            Draw.tip(graphics, minecraft.font, tip, event.getMouseX(), event.getMouseY());
         }
         Draw.pop(graphics);
     }
@@ -428,7 +429,7 @@ public final class ChestLabelOverlay {
         colors = false;
         if (hit.part() == Part.NAME) {
             name.setFocused(true);
-            name.mouseClicked(event.getMouseX(), event.getMouseY(), event.getButton());
+            Keys.click(name, event.getMouseX(), event.getMouseY(), event.getButton());
             return;
         }
         leave();
@@ -463,7 +464,7 @@ public final class ChestLabelOverlay {
                 event.setCanceled(true);
             }
             case TYPE -> {
-                name.keyPressed(event.getKeyCode(), event.getScanCode(), event.getModifiers());
+                Keys.press(name, event.getKeyCode(), event.getScanCode(), event.getModifiers());
                 event.setCanceled(true);
             }
         }
@@ -472,7 +473,7 @@ public final class ChestLabelOverlay {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onChar(ScreenEvent.CharacterTyped.Pre event) {
         if (bar(event.getScreen()) != null && name != null && name.isFocused()) {
-            name.charTyped(event.getCodePoint(), event.getModifiers());
+            Keys.type(name, event.getCodePoint());
             event.setCanceled(true);
         }
     }

@@ -29,6 +29,8 @@ import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.TidyPayloads;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Keys;
 import com.wrights.platform.client.ToServer;
 import com.wrights.tidy.TidyRules;
 import com.wrights.platform.Ids;
@@ -123,7 +125,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
     protected void list() {
         ItemStack port = port();
         Swarm swarm = swarm();
-        boolean down = GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean down = GLFW.glfwGetMouseButton(Keys.window(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         view.parts(parts, new HangarView.Port(PortStock.wrights(swarm, home()), swarm.slots(), PortEnergy.itemCapacity(port) <= 0 ? 0F : Math.clamp(PortEnergy.itemStored(port) / (float) PortEnergy.itemCapacity(port), 0F, 1F),
                 true, PortChestLine.of(chest(), minecraft.player.blockPosition()), null, WrightportBounds.personalShowing(), com.wrights.item.ControllerItem.isReady(minecraft.player), false, null, false, notice(), PortStock.RESEARCH, PortStock::upgrade, PortStock.now()),
                 FusionCore.running(port), Util.getMillis(), down);
@@ -150,7 +152,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
             search.setX(at.x() + 4);
             search.setY(at.y() + 3);
             search.setWidth(at.w() - 8);
-            search.render(draw.graphics, 0, 0, 0F);
+            Draw.widget(draw.graphics, search, 0, 0, 0F);
         }
 
         @Override
@@ -242,7 +244,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
         if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
             setFocused(null);
         } else {
-            search.keyPressed(key, scan, modifiers);
+            Keys.press(search, key, scan, modifiers);
         }
         return true;
     }
@@ -278,8 +280,8 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
             int[] at = HangarLayout.personalModuleSlot(i);
             if (!stack.isEmpty()) {
                 parts.add("item", new Area(at[0], at[1], 16, 16), (draw, box, hover) -> {
-                    draw.graphics.renderItem(stack, box.x(), box.y());
-                    draw.graphics.renderItemDecorations(draw.font, stack, box.x(), box.y());
+                    Draw.item(draw.graphics, stack, box.x(), box.y());
+                    Draw.onItem(draw.graphics, draw.font, stack, box.x(), box.y(), null);
                 });
             }
         }
@@ -308,10 +310,10 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
     protected boolean own(double x, double y, int button) {
         int place = place(x, y);
         if (place >= 0 && button <= 1) {
-            ToServer.send(new BlueprintPayloads.PortItemClick(menu.kind(), menu.index(), place, button, hasShiftDown()));
+            ToServer.send(new BlueprintPayloads.PortItemClick(menu.kind(), menu.index(), place, button, Keys.shift()));
             return true;
         }
-        return view.clicked(x, y, button, hasControlDown(), hasShiftDown(), Util.getMillis());
+        return view.clicked(x, y, button, Keys.control(), Keys.shift(), Util.getMillis());
     }
 
     @Override

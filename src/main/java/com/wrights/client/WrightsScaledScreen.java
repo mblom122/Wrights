@@ -1,6 +1,7 @@
 package com.wrights.client;
 
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.OurScreen;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.gui.GuiGraphics;
@@ -18,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
  * <p>A page that calls {@link #fit} first in {@code init} is shrunk as much as it takes to show all of it. Its
  * {@code width} and {@code height} are then those of the larger page, and {@link #windowWidth} the window's own.
  */
-public abstract class WrightsScaledScreen extends Screen {
+public abstract class WrightsScaledScreen extends OurScreen {
     /** Free room round a page that fills the window. */
     static final int MARGIN = 8;
 
@@ -27,6 +28,8 @@ public abstract class WrightsScaledScreen extends Screen {
     /** What to show at the mouse once the page is drawn. */
     @Nullable
     private ItemStack itemTip;
+    @Nullable
+    private Component textTip;
 
     protected WrightsScaledScreen(Component title) {
         super(title);
@@ -97,7 +100,7 @@ public abstract class WrightsScaledScreen extends Screen {
 
     /** Shows this at the mouse, over the whole page and in its full size. */
     protected final void tip(Component text) {
-        setTooltipForNextRenderPass(this.font.split(text, WrightsUi.TIP_W));
+        textTip = text;
     }
 
     @Override
@@ -115,13 +118,16 @@ public abstract class WrightsScaledScreen extends Screen {
             Draw.scale(graphics, shrink, shrink, 1F);
         }
         itemTip = null;
+        textTip = null;
         try {
             renderScaled(graphics, localX, localY, partialTick);
         } finally {
             Draw.pop(graphics);
         }
-        if (itemTip != null) {
-            graphics.renderTooltip(this.font, itemTip, mouseX, mouseY);
+        if (textTip != null) {
+            Draw.tipLines(graphics, this.font, this.font.split(textTip, WrightsUi.TIP_W), mouseX, mouseY);
+        } else if (itemTip != null) {
+            Draw.tip(graphics, this.font, itemTip, mouseX, mouseY);
         }
     }
 
@@ -132,7 +138,7 @@ public abstract class WrightsScaledScreen extends Screen {
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(graphics, mouseX, mouseY, partialTick);
         for (Renderable renderable : this.renderables) {
-            renderable.render(graphics, mouseX, mouseY, partialTick);
+            Draw.widget(graphics, renderable, mouseX, mouseY, partialTick);
         }
     }
 

@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.phys.BlockHitResult;
+import com.wrights.platform.client.Eyes;
 
 /** Words over a block, turned to the player. */
 final class WorldLabel {
@@ -43,7 +44,7 @@ final class WorldLabel {
         Minecraft minecraft = Minecraft.getInstance();
         pose.pushPose();
         pose.translate(0.5F, height, 0.5F);
-        pose.mulPose(minecraft.getEntityRenderDispatcher().cameraOrientation());
+        pose.mulPose(Eyes.facing());
         pose.scale(scale, -scale, scale);
         List<FormattedCharSequence> lines = minecraft.font.split(text, WIDEST);
         for (int i = 0; i < lines.size(); i++) {

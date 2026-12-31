@@ -54,7 +54,7 @@ final class DevShotStepsMenus {
                 Minecraft game = Minecraft.getInstance();
                 game.getWindow().setWindowed(size[0], size[1]);
                 game.options.guiScale().set(size[2]);
-                game.resizeDisplay();
+                DevShotHands.resize();
                 recent();
                 WrightsInput.HOLD_MENU.openTop();
                 DevShotStepsChests.pick("info");

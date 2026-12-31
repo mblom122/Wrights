@@ -25,6 +25,7 @@ import com.wrights.drone.WrightModules;
 import com.wrights.item.WrightItem;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.UpgradePayloads;
+import com.wrights.platform.client.Keys;
 import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
 
@@ -275,7 +276,7 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
             } else if (key == GLFW.GLFW_KEY_ESCAPE) {
                 stopNaming();
             } else {
-                name.keyPressed(key, scan, modifiers);
+                Keys.press(name, key, scan, modifiers);
             }
             return true;
         }

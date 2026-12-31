@@ -449,6 +449,7 @@
   "message.wrights.other_dimension": "Build waiting. It is in another dimension.",
   "message.wrights.paused_chunk": "Wright waiting for the chunk to load",
   "key.categories.wrights": "Wrights",
+  "key.category.wrights.keys": "Wrights",
   "key.wrights.undo": "Undo Latest Build (Controller)",
   "hud.wrights.undo_next": "Undo %s (%s left)",
   "key.wrights.menu": "Open Wrights Menu",

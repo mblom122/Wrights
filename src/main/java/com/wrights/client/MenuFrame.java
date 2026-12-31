@@ -10,20 +10,21 @@ import org.lwjgl.glfw.GLFW;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Keys;
+import com.wrights.platform.client.OurScreen;
 import com.wrights.sound.ModSounds;
 
 /**
  * The window of the main menu. It draws the title, Back, the bright button and the page between them, and sends
  * the mouse and the keys to the page. What the page lists in {@link MenuParts} is both what is seen and what is clicked.
  */
-public final class MenuFrame extends Screen implements JeiPreview {
+public final class MenuFrame extends OurScreen implements JeiPreview {
     /** What a key does when the page itself has no use for it. */
     enum Press {
         CLOSE, BACK, ERASE, KEEP, DROP, NOTHING
@@ -300,7 +301,7 @@ public final class MenuFrame extends Screen implements JeiPreview {
         }
         for (var child : children()) {
             if (child instanceof EditBox box) {
-                box.render(graphics, (int) x, (int) y, partialTick);
+                Draw.widget(graphics, box, (int) x, (int) y, partialTick);
             }
         }
         Draw.flush(graphics);
@@ -309,14 +310,14 @@ public final class MenuFrame extends Screen implements JeiPreview {
         if (tip != null && !tip.getString().isEmpty()) {
             Draw.push(graphics);
             Draw.move(graphics, 0F, 0F, OVER);
-            graphics.renderTooltip(this.font, this.font.split(tip, 200), mouseX, mouseY);
+            Draw.tipLines(graphics, this.font, this.font.split(tip, 200), mouseX, mouseY);
             Draw.pop(graphics);
         }
     }
 
     /** The scissor counts screen units, not those of the canvas. */
     void clip(GuiGraphics graphics, Area clip) {
-        graphics.enableScissor((int) Math.floor(layout.toScreenX(clip.x())), (int) Math.floor(layout.toScreenY(clip.y())),
+        Draw.clip(graphics, (int) Math.floor(layout.toScreenX(clip.x())), (int) Math.floor(layout.toScreenY(clip.y())),
                 (int) Math.ceil(layout.toScreenX(clip.x() + clip.w())), (int) Math.ceil(layout.toScreenY(clip.y() + clip.h())));
     }
 
@@ -443,12 +444,12 @@ public final class MenuFrame extends Screen implements JeiPreview {
                     trail.now().entered();
                     return true;
                 }
-                if (field && getFocused().keyPressed(key, scanCode, modifiers)) {
+                if (field && Keys.press(getFocused(), key, scanCode, modifiers)) {
                     return true;
                 }
                 // The key that opens the menu closes it too, and so does the one that closes every other window, but not while something is being written.
-                if (!field && !parts.typing() && (WrightsInput.MENU.matches(key, scanCode)
-                        || net.minecraft.client.Minecraft.getInstance().options.keyInventory.matches(key, scanCode))) {
+                if (!field && !parts.typing() && (Keys.matches(WrightsInput.MENU, key, scanCode)
+                        || Keys.matches(net.minecraft.client.Minecraft.getInstance().options.keyInventory, key, scanCode))) {
                     onClose();
                     return true;
                 }

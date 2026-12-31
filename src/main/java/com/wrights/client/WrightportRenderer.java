@@ -6,21 +6,21 @@ import com.wrights.drone.Swarm;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
+import com.wrights.platform.client.Paint;
+import com.wrights.platform.client.OurBlockRenderer;
 
 /** Draws the roof iris, the antenna status light and the charge gauges. The dock itself is the block model. */
-public class WrightportRenderer implements BlockEntityRenderer<WrightportBlockEntity> {
+public class WrightportRenderer extends OurBlockRenderer<WrightportBlockEntity> {
     public WrightportRenderer(BlockEntityRendererProvider.Context context) {
     }
 
     @Override
     public void render(WrightportBlockEntity port, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        int roofLight = port.getLevel() == null ? light : LevelRenderer.getLightColor(port.getLevel(), port.getBlockPos().above());
+        int roofLight = port.getLevel() == null ? light : Paint.light(port.getLevel(), port.getBlockPos().above());
         PartModels.render(pose, buffers, PartModels.frame(PartModels.PORT_IRIS, port.hatchOpen(partialTick)), roofLight, 0xFFFFFFFF);
         PartModels.render(pose, buffers, PartModels.PORT_LAMPS, PartModels.FULL_BRIGHT, 0xFF000000 | colorOf(port));
         PartModels.renderGauge(pose, buffers, PartModels.PORT_BARS, port.energyBars());
@@ -42,16 +42,6 @@ public class WrightportRenderer implements BlockEntityRenderer<WrightportBlockEn
         if (port.energyStored() <= 0) {
             return WrightportLamp.AMBER;
         }
-        return WrightportLamp.color(swarm, id -> {
-            for (var job : WrightsClientState.jobs) {
-                if (job.finished() || job.saving()) {
-                    continue;
-                }
-                if (job.crew().contains(id)) {
-                    return true;
-                }
-            }
-            return false;
-        });
+        return WrightportLamp.color(swarm, WrightsClient::out);
     }
 }

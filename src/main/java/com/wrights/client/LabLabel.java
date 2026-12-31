@@ -18,6 +18,7 @@ import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.research.Ages;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.client.Eyes;
 
 /** The words over a lab the player looks at: what it works on and how far it is, or what it waits for. */
 final class LabLabel {
@@ -70,7 +71,7 @@ final class LabLabel {
         }
         pose.pushPose();
         pose.translate(0.5F, height, 0.5F);
-        pose.mulPose(minecraft.getEntityRenderDispatcher().cameraOrientation());
+        pose.mulPose(Eyes.facing());
         pose.scale(SCALE, -SCALE, SCALE);
         Component more = more(lab.shown());
         if (more != null) {

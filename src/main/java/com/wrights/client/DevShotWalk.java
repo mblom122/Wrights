@@ -14,6 +14,7 @@ import org.lwjgl.glfw.GLFW;
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsMod;
 import com.wrights.client.DevShotSteps.Step;
+import com.wrights.platform.client.Keys;
 
 /**
  * A row of pictures of screens in which one thing is done before each: a click on a part, or the pointer over it. The log says which
@@ -46,10 +47,10 @@ final class DevShotWalk {
             Minecraft game = Minecraft.getInstance();
             WrightsClientConfig.setMenuIntroSeen(true);
             game.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-            game.getToasts().clear();
+            DevShotHands.clearToasts();
             game.getWindow().setWindowed(scale == 2 ? 1280 : 1920, scale == 2 ? 720 : 1080);
             game.options.guiScale().set(scale);
-            game.resizeDisplay();
+            DevShotHands.resize();
             point(0, 0);
             open.run();
         }, () -> {
@@ -68,8 +69,8 @@ final class DevShotWalk {
         double[] at = find(part);
         var screen = Minecraft.getInstance().screen;
         if (at != null && screen != null) {
-            screen.mouseClicked(at[0], at[1], 0);
-            screen.mouseReleased(at[0], at[1], 0);
+            Keys.click(screen, at[0], at[1], 0);
+            Keys.release(screen, at[0], at[1], 0);
         }
     }
 
@@ -101,7 +102,7 @@ final class DevShotWalk {
         var screen = Minecraft.getInstance().screen;
         for (char letter : text.toCharArray()) {
             if (screen != null) {
-                screen.charTyped(letter, 0);
+                Keys.type(screen, letter);
             }
         }
     }
@@ -148,7 +149,6 @@ final class DevShotWalk {
 
     /** The left button goes down or up where the pointer is, and other mods hear it too. */
     static void button(boolean down) {
-        DevShotStepsControls.mouse("onPress", new Class<?>[] {long.class, int.class, int.class, int.class}, Minecraft.getInstance().getWindow().getWindow(), 0,
-                down ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE, 0);
+        DevShotHands.windowMouse(0, down ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE);
     }
 }

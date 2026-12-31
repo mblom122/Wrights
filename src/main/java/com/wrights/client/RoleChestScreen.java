@@ -6,11 +6,11 @@ import com.wrights.logistics.ChestSpace;
 import com.wrights.logistics.StackUpgrades;
 import com.wrights.menu.RoleChestMenu;
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.OurContainerScreen;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
@@ -22,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
  * chest. The rows research has not opened are dark and show a lock, and say which project opens them. On a tab to
  * the right is the slot for a Stack Upgrade. A slot that holds more than a stack writes its count short, as 1.0k.
  */
-public class RoleChestScreen extends AbstractContainerScreen<RoleChestMenu> {
+public class RoleChestScreen extends OurContainerScreen<RoleChestMenu> {
     private static final ResourceLocation BACKGROUND = ResourceLocation.withDefaultNamespace("textures/gui/container/generic_54.png");
     private static final int DARK = 0xFF2A2C33;
     private static final int LOCK = 0xFF7C828E;
@@ -52,9 +52,9 @@ public class RoleChestScreen extends AbstractContainerScreen<RoleChestMenu> {
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.blit(BACKGROUND, leftPos, topPos, 0, 0, imageWidth, RoleChestLayout.CUT_FROM);
-        graphics.blit(BACKGROUND, leftPos, topPos + RoleChestLayout.CUT_FROM, 0, RoleChestLayout.CUT_FROM + RoleChestLayout.CUT, imageWidth,
-                imageHeight - RoleChestLayout.CUT_FROM);
+        Draw.image(graphics, BACKGROUND, leftPos, topPos, 0F, 0F, imageWidth, RoleChestLayout.CUT_FROM, 256, 256);
+        Draw.image(graphics, BACKGROUND, leftPos, topPos + RoleChestLayout.CUT_FROM, 0F, RoleChestLayout.CUT_FROM + RoleChestLayout.CUT, imageWidth,
+                imageHeight - RoleChestLayout.CUT_FROM, 256, 256);
         tab(graphics);
         for (int index = 0; index < ChestSpace.SLOTS; index++) {
             if (menu.blocked(index)) {
@@ -120,8 +120,8 @@ public class RoleChestScreen extends AbstractContainerScreen<RoleChestMenu> {
         }
         Draw.push(graphics);
         Draw.move(graphics, 0.0F, 0.0F, 100.0F);
-        graphics.renderItem(stack, slot.x, slot.y, slot.x + slot.y * imageWidth);
-        graphics.renderItemDecorations(font, stack, slot.x, slot.y, "");
+        Draw.item(graphics, stack, slot.x, slot.y, slot.x + slot.y * imageWidth);
+        Draw.onItem(graphics, font, stack, slot.x, slot.y, "");
         String count = StackUpgrades.text(stack.getCount());
         int width = font.width(count);
         float scale = Math.min(1.0F, 16.0F / width);
@@ -161,17 +161,17 @@ public class RoleChestScreen extends AbstractContainerScreen<RoleChestMenu> {
     @Override
     protected void renderTooltip(GuiGraphics graphics, int x, int y) {
         if (hoveredSlot != null && menu.getCarried().isEmpty() && menu.blocked(menu.slots.indexOf(hoveredSlot))) {
-            graphics.renderComponentTooltip(font, List.of(Component.translatable("menu.wrights.chest_slot_unreadable"),
+            Draw.tip(graphics, font, List.of(Component.translatable("menu.wrights.chest_slot_unreadable"),
                     Component.translatable("menu.wrights.chest_slot_unreadable.hint").withStyle(net.minecraft.ChatFormatting.GRAY)), x, y);
             return;
         }
         ResearchNode needs = needed();
         if (needs != null) {
-            graphics.renderTooltip(font, Component.translatable("menu.wrights.chest_row_locked", Research.name(needs)), x, y);
+            Draw.tip(graphics, font, Component.translatable("menu.wrights.chest_row_locked", Research.name(needs)), x, y);
             return;
         }
         if (hoveredSlot != null && !hoveredSlot.hasItem() && menu.getCarried().isEmpty() && menu.slots.indexOf(hoveredSlot) == RoleChestMenu.UPGRADE) {
-            graphics.renderComponentTooltip(font, List.of(Component.translatable("menu.wrights.chest_upgrade_slot"),
+            Draw.tip(graphics, font, List.of(Component.translatable("menu.wrights.chest_upgrade_slot"),
                     Component.translatable("menu.wrights.chest_upgrade_slot.hint").withStyle(net.minecraft.ChatFormatting.GRAY)), x, y);
             return;
         }

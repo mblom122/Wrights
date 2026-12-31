@@ -1,3 +1,4 @@
+//? if <26.1 {
 package com.wrights.compat.rs;
 
 import java.util.Collection;
@@ -56,3 +57,4 @@ public record RsAssemblerSink(ServerLevel level, BlockPos pos) implements Platfo
         return assembler == null || assembler.done().isEmpty() && assembler.job() == null && assembler.orders().isEmpty();
     }
 }
+//?}

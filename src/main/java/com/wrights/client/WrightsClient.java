@@ -10,10 +10,12 @@ import com.wrights.entity.ModEntities;
 import com.wrights.item.ModItems;
 import com.wrights.menu.ModMenus;
 
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
-import net.minecraft.client.renderer.item.ItemProperties;
+import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.item.Item;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
@@ -22,16 +24,16 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 
 import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
+import com.wrights.platform.client.Part;
+import com.wrights.platform.client.DrawnItem;
 
 @Mod(value = WrightsMod.MOD_ID, dist = Dist.CLIENT)
 @EventBusSubscriber(modid = WrightsMod.MOD_ID, value = Dist.CLIENT)
@@ -41,89 +43,8 @@ public class WrightsClient {
     }
 
     @SubscribeEvent
-    public static void registerModels(ModelEvent.RegisterAdditional event) {
-        PartModels.ALL.forEach(event::register);
-    }
-
-    @SubscribeEvent
     public static void joinModels(ModelEvent.ModifyBakingResult event) {
-        JointModels.wrap(event);
-    }
-
-    @SubscribeEvent
-    public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener(DroneMeshes.INSTANCE);
-    }
-
-    @SubscribeEvent
-    public static void registerItemRenderers(RegisterClientExtensionsEvent event) {
-        event.registerItem(new IClientItemExtensions() {
-            private WrightItemRenderer renderer;
-
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (renderer == null) {
-                    renderer = new WrightItemRenderer();
-                }
-                return renderer;
-            }
-        }, ModItems.WRIGHT.get());
-
-        event.registerItem(new IClientItemExtensions() {
-            private PersonalPortItemRenderer renderer;
-
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (renderer == null) {
-                    renderer = new PersonalPortItemRenderer();
-                }
-                return renderer;
-            }
-        }, ModItems.PERSONAL_WRIGHTPORT.get());
-
-        event.registerItem(new IClientItemExtensions() {
-            private ControllerItemRenderer renderer;
-
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (renderer == null) {
-                    renderer = new ControllerItemRenderer();
-                }
-                return renderer;
-            }
-        }, ModItems.CONTROLLER.get(), ModItems.CREATIVE_CONTROLLER.get());
-
-        event.registerItem(new IClientItemExtensions() {
-            private GearItemRenderer renderer;
-
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (renderer == null) {
-                    renderer = new GearItemRenderer();
-                }
-                return renderer;
-            }
-        }, ModItems.FUEL_MODULE.get(), ModItems.SOLAR_MODULE.get(), ModItems.KINETIC_MODULE.get(), ModItems.FUSION_CORE_MODULE.get(), ModItems.SCANNING_MODULE.get(), ModItems.CARRY_MODULE.get(),
-                ModItems.FORTUNE_MODULE_1.get(), ModItems.FORTUNE_MODULE_2.get(), ModItems.FORTUNE_MODULE_3.get(), ModItems.SILK_TOUCH_MODULE.get(), ModItems.SURVEY_MODULE.get(),
-                ModItems.ENERGY_UPGRADE.get(), ModItems.BAY_UPGRADE.get(), ModItems.BLUEPRINT.get(), ModItems.BLUEPRINT_FOLDER.get(),
-                ModBlocks.BASIC_ASSEMBLER_ITEM.get(), ModBlocks.ADVANCED_ASSEMBLER_ITEM.get(), ModBlocks.BASIC_RESEARCH_LAB_ITEM.get());
-
-        IClientItemExtensions parts = new IClientItemExtensions() {
-            private PartItemRenderer renderer;
-
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (renderer == null) {
-                    renderer = new PartItemRenderer();
-                }
-                return renderer;
-            }
-        };
-        for (var list : java.util.List.of(ModItems.CHASSIS, ModItems.ROTORS, ModItems.FABRICATORS, ModItems.CORES)) {
-            for (var item : list) {
-                event.registerItem(parts, item.get());
-            }
-        }
+        JointBaking.wrap(event);
     }
 
     @SubscribeEvent
@@ -139,13 +60,6 @@ public class WrightsClient {
         event.registerBlockEntityRenderer(ModBlockEntities.BEAM_LINK.get(), BeamLinkRenderer::new);
         // Curios copies this map at the end of AddLayers. Registering there is too late, so the back model never draws.
         CuriosRendererRegistry.register(ModItems.PERSONAL_WRIGHTPORT.get(), PersonalWrightportRenderer::new);
-    }
-
-    @SubscribeEvent
-    public static void registerItemProperties(FMLClientSetupEvent event) {
-        ResourceLocation energy = ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "energy");
-        event.enqueueWork(() -> ItemProperties.register(ModBlocks.WRIGHTPORT_ITEM.get(), energy,
-                (stack, level, entity, seed) -> com.wrights.energy.PortEnergy.itemBars(stack) / (float) com.wrights.energy.EnergyBars.BARS));
     }
 
     @SubscribeEvent
@@ -173,32 +87,66 @@ public class WrightsClient {
         event.register(ModMenus.CRYSTAL_GENERATOR.get(), CrystalGeneratorScreen::new);
     }
 
+    /** Whether the wrights of a port are out, for the colour of its lamp. */
+    static boolean out(java.util.UUID wright) {
+        for (var job : WrightsClientState.jobs) {
+            if (!job.finished() && !job.saving() && job.crew().contains(wright)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static int lamp(@Nullable BlockGetter level, @Nullable BlockPos pos) {
+        return level != null && pos != null && level.getBlockEntity(pos) instanceof WrightportBlockEntity port ? WrightportRenderer.colorOf(port) : WrightportLamp.RED;
+    }
+
+    static int lamp(ItemStack port) { return WrightportLamp.color(Swarm.from(port), WrightsClient::out); }
+
+    /** How full it is, 0 to 1 in steps of one bar. */
+    static float bars(ItemStack port) { return com.wrights.energy.PortEnergy.itemBars(port) / (float) com.wrights.energy.EnergyBars.BARS; }
+
+    // Newer versions register these in another way: see ModernClient.
+    //? if <26.1 {
+    @SubscribeEvent
+    public static void registerModels(ModelEvent.RegisterAdditional event) {
+        Part.register(event, PartModels.ALL);
+    }
+
+    @SubscribeEvent
+    public static void registerReloadListeners(net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener(DroneMeshes.INSTANCE);
+    }
+
+    @SubscribeEvent
+    public static void registerItemRenderers(RegisterClientExtensionsEvent event) {
+        DrawnItem.register(event, WrightItemRenderer::new, ModItems.WRIGHT.get());
+        DrawnItem.register(event, PersonalPortItemRenderer::new, ModItems.PERSONAL_WRIGHTPORT.get());
+        DrawnItem.register(event, ControllerItemRenderer::new, ModItems.CONTROLLER.get(), ModItems.CREATIVE_CONTROLLER.get());
+        DrawnItem.register(event, GearItemRenderer::new,
+                ModItems.FUEL_MODULE.get(), ModItems.SOLAR_MODULE.get(), ModItems.KINETIC_MODULE.get(), ModItems.FUSION_CORE_MODULE.get(), ModItems.SCANNING_MODULE.get(), ModItems.CARRY_MODULE.get(),
+                ModItems.FORTUNE_MODULE_1.get(), ModItems.FORTUNE_MODULE_2.get(), ModItems.FORTUNE_MODULE_3.get(), ModItems.SILK_TOUCH_MODULE.get(), ModItems.SURVEY_MODULE.get(),
+                ModItems.ENERGY_UPGRADE.get(), ModItems.BAY_UPGRADE.get(), ModItems.BLUEPRINT.get(), ModItems.BLUEPRINT_FOLDER.get(),
+                ModBlocks.BASIC_ASSEMBLER_ITEM.get(), ModBlocks.ADVANCED_ASSEMBLER_ITEM.get(), ModBlocks.BASIC_RESEARCH_LAB_ITEM.get());
+        DrawnItem.register(event, PartItemRenderer::new, java.util.stream.Stream.of(ModItems.CHASSIS, ModItems.ROTORS, ModItems.FABRICATORS, ModItems.CORES)
+                .flatMap(java.util.List::stream).map(item -> (Item) item.get()).toArray(Item[]::new));
+    }
+
+    @SubscribeEvent
+    public static void registerItemProperties(FMLClientSetupEvent event) {
+        ResourceLocation energy = ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "energy");
+        event.enqueueWork(() -> net.minecraft.client.renderer.item.ItemProperties.register(ModBlocks.WRIGHTPORT_ITEM.get(), energy,
+                (stack, level, entity, seed) -> bars(stack)));
+    }
+
     @SubscribeEvent
     public static void registerBlockColors(RegisterColorHandlersEvent.Block event) {
-        event.register((state, level, pos, tintIndex) -> {
-            if (level == null || pos == null) {
-                return WrightportLamp.RED;
-            }
-            BlockEntity entity = level.getBlockEntity(pos);
-            if (entity instanceof WrightportBlockEntity port) {
-                return WrightportRenderer.colorOf(port);
-            }
-            return WrightportLamp.RED;
-        }, ModBlocks.WRIGHTPORT.get());
+        event.register((state, level, pos, tintIndex) -> lamp(level, pos), ModBlocks.WRIGHTPORT.get());
     }
 
     @SubscribeEvent
     public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
-        event.register((stack, tintIndex) -> WrightportLamp.color(Swarm.from(stack), id -> {
-            for (var job : WrightsClientState.jobs) {
-                if (job.finished() || job.saving()) {
-                    continue;
-                }
-                if (job.crew().contains(id)) {
-                    return true;
-                }
-            }
-            return false;
-        }), ModBlocks.WRIGHTPORT_ITEM.get());
+        event.register((stack, tintIndex) -> lamp(stack), ModBlocks.WRIGHTPORT_ITEM.get());
     }
+    //?}
 }

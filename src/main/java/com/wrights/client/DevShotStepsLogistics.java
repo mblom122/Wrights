@@ -125,10 +125,10 @@ final class DevShotStepsLogistics {
         steps.put(name, new Step(DevShotStepsLogistics::scene, () -> {
             Minecraft game = Minecraft.getInstance();
             game.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-            game.getToasts().clear();
+            DevShotHands.clearToasts();
             game.getWindow().setWindowed(width, height);
             game.options.guiScale().set(scale);
-            game.resizeDisplay();
+            DevShotHands.resize();
         }, () -> {
             var walk = walk();
             DevShots.burst(walk.size() + 1, EVERY, shot -> {

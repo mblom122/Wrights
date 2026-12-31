@@ -6,13 +6,13 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 
 import com.wrights.entity.DroneEntity;
 import com.wrights.research.Ages;
+import com.wrights.platform.client.Layers;
 
 /** The light under a wright that looks for ore: a cone down to the ground in the colour of its owner's age. All cones go in one batch. */
 final class SurveyBeam {
@@ -41,7 +41,7 @@ final class SurveyBeam {
         int rgb = Ages.color(wright.beam()) & 0xFFFFFF;
         int top = alpha(0.55F) | rgb;
         int low = alpha(0.14F + 0.05F * Mth.sin(time * 0.35F)) | rgb;
-        VertexConsumer out = buffers.getBuffer(RenderType.lightning());
+        VertexConsumer out = buffers.getBuffer(Layers.LIGHTNING);
         var at = pose.last();
         float turn = time * 0.06F;
         for (int side = 0; side < 4; side++) {

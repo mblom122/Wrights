@@ -13,9 +13,16 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
-import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+//? if >=26.1 {
+/*import com.wrights.platform.client.Paint;
+import com.wrights.platform.client.Recording;
+
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+*///?}
 
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.client.ICurioRenderer;
@@ -38,31 +45,38 @@ public class PersonalWrightportRenderer implements ICurioRenderer {
     private static final int ENERGY_GREEN = 0xFF3CDC5C;
     private static final int ENERGY_FUSION = 0xFFFFFFFF;
 
+    //? if >=26.1 {
+    /*@Override
+    public <S extends LivingEntityRenderState, M extends EntityModel<? super S>> void render(ItemStack stack, SlotContext slotContext, PoseStack poseStack, SubmitNodeCollector out, int light, S state,
+            RenderLayerParent<S, M> renderLayerParent, EntityRendererProvider.Context context, float yaw, float pitch) {
+        // The places of its parts are counted from the eyes here, so what comes out of it is not moved again.
+        Recording drawing = new Recording();
+        draw(stack, slotContext.entity(), renderLayerParent.getModel(), poseStack, drawing, light, Paint.partialTick());
+        drawing.submit(new PoseStack(), out);
+    }
+
+    private static boolean slim(AbstractClientPlayer player) { return player.getSkin().model() == net.minecraft.world.entity.player.PlayerModelType.SLIM; }
+    *///?} else {
     @Override
-    public <T extends LivingEntity, M extends EntityModel<T>> void render(
-            ItemStack stack,
-            SlotContext slotContext,
-            PoseStack poseStack,
-            RenderLayerParent<T, M> renderLayerParent,
-            MultiBufferSource buffer,
-            int light,
-            float limbSwing,
-            float limbSwingAmount,
-            float partialTicks,
-            float ageInTicks,
-            float netHeadYaw,
-            float headPitch) {
-        LivingEntity entity = slotContext.entity();
+    public <T extends LivingEntity, M extends EntityModel<T>> void render(ItemStack stack, SlotContext slotContext, PoseStack poseStack, RenderLayerParent<T, M> renderLayerParent, MultiBufferSource buffer,
+            int light, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
+        draw(stack, slotContext.entity(), renderLayerParent.getModel(), poseStack, buffer, light, partialTicks);
+    }
+
+    private static boolean slim(AbstractClientPlayer player) { return player.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM; }
+    //?}
+
+    private static void draw(ItemStack stack, LivingEntity entity, EntityModel<?> worn, PoseStack poseStack, MultiBufferSource buffer, int light, float partialTicks) {
         DroneMesh mesh = DroneMeshes.personalPort();
         if (entity == null || mesh == null) {
             return;
         }
-        HumanoidModel<?> humanoid = renderLayerParent.getModel() instanceof HumanoidModel<?> model ? model : null;
+        HumanoidModel<?> humanoid = worn instanceof HumanoidModel<?> model ? model : null;
         DroneDraw draw = new DroneDraw(PackPortal.seconds(entity, partialTicks));
         DroneMesh.Pose pose = mesh.pose();
 
         if (humanoid != null) {
-            boolean slim = entity instanceof AbstractClientPlayer player && player.getSkin().model() == PlayerSkin.Model.SLIM;
+            boolean slim = entity instanceof AbstractClientPlayer player && slim(player);
             sleeve(draw, poseStack, mesh, pose, humanoid.leftArm, SLEEVE_LEFT, 1.0F, slim, light);
             sleeve(draw, poseStack, mesh, pose, humanoid.rightArm, SLEEVE_RIGHT, -1.0F, slim, light);
         }

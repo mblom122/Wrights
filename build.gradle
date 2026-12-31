@@ -253,6 +253,7 @@ def modern = stonecutter.eval(stonecutter.current.version, '>=26.1')
 if (modern) {
     // Classes that only the newer versions need. They are written with the new names and are not changed.
     sourceSets.main.java.srcDir rootProject.file('src/modern/java')
+    sourceSets.main.resources.srcDir rootProject.file('src/modern/resources')
 }
 stonecutter {
     replacements {
@@ -275,6 +276,7 @@ stonecutter {
                 ['net.neoforged.neoforge.common.util.TriState', 'net.minecraft.util.TriState'],
                 ['net.minecraft.world.level.GameRules', 'net.minecraft.world.level.gamerules.GameRules'],
                 ['net.minecraft.advancements.critereon', 'net.minecraft.advancements.criterion'],
+                ['net.minecraft.client.gui.LayeredDraw.Layer', 'net.neoforged.neoforge.client.gui.GuiLayer'],
                 ['FarmBlock', 'FarmlandBlock']
         ].each { names ->
             def older = '\\b' + names[0].replace('.', '\\.') + '\\b'

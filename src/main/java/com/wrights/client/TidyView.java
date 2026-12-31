@@ -626,7 +626,7 @@ final class TidyView {
         }
         Function<Offer, ResourceLocation> id = one -> BuiltInRegistries.ITEM.getKey(one.item().getItem());
         List<ResourceLocation> sorted = order.of(kinds.stream().map(id).toList(), "",
-                item -> Ids.item(item).getDescription().getString());
+                item -> Ids.name(Ids.item(item)).getString());
         kinds.sort(Comparator.comparingInt(one -> sorted.indexOf(id.apply(one))));
         kinds.replaceAll(one -> new Offer(one.item(), one.name(), order.amount(id.apply(one))));
         return kinds;

@@ -1,15 +1,11 @@
 package com.wrights.client;
 
-import org.joml.Matrix4f;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -80,41 +76,28 @@ final class HoloDraw {
 
     private void texture(String name, float x, float y, float w, float h, int texW, int texH, float bright) {
         Draw.flush(graphics);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        // Above 1 the shader keeps multiplying and the screen cuts off at white, so the lines light up.
-        graphics.setColor(bright, bright, bright, fade);
         Draw.push(graphics);
         Draw.move(graphics, x, y, 0F);
         Draw.scale(graphics, w / texW, h / texH, 1F);
-        graphics.blit(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "textures/gui/holdmenu/" + name + ".png"),
-                0, 0, 0F, 0F, texW, texH, texW, texH);
+        Draw.image(graphics, ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "textures/gui/holdmenu/" + name + ".png"),
+                0, 0, 0F, 0F, texW, texH, texW, texH, bright, bright, bright, fade);
         Draw.pop(graphics);
-        graphics.setColor(1F, 1F, 1F, 1F);
-        RenderSystem.disableBlend();
     }
 
     /** A picture of a side of a block. */
     void sprite(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite, int x, int y, int size) {
         Draw.flush(graphics);
-        graphics.setColor(1F, 1F, 1F, fade);
-        graphics.blit(x, y, 0, size, size, sprite);
-        graphics.setColor(1F, 1F, 1F, 1F);
+        Draw.sprite(graphics, sprite, x, y, size, size, fade);
     }
 
     /** A green experience orb, as it lies in the world. */
     void experience(float x, float y, float size) {
         Draw.flush(graphics);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        graphics.setColor(0.55F, 1F, 0.2F, fade);
         Draw.push(graphics);
         Draw.move(graphics, x, y, 0F);
         Draw.scale(graphics, size / 16F, size / 16F, 1F);
-        graphics.blit(ResourceLocation.withDefaultNamespace("textures/entity/experience_orb.png"), 0, 0, 0F, 16F, 16, 16, 64, 64);
+        Draw.image(graphics, ResourceLocation.withDefaultNamespace("textures/entity/experience_orb.png"), 0, 0, 0F, 16F, 16, 16, 64, 64, 0.55F, 1F, 0.2F, fade);
         Draw.pop(graphics);
-        graphics.setColor(1F, 1F, 1F, 1F);
-        RenderSystem.disableBlend();
     }
 
     /** Light from the controller's screen, {@code bottom} up to {@code top}. */
@@ -264,7 +247,7 @@ final class HoloDraw {
         // Items are drawn 150 up.
         Draw.move(graphics, x - size / 2, y - size / 2, 30F - 150F * scale);
         Draw.scale(graphics, scale, scale, scale);
-        graphics.renderFakeItem(stack, 0, 0);
+        Draw.picture(graphics, stack, 0, 0);
         Draw.pop(graphics);
     }
 
@@ -427,18 +410,11 @@ final class HoloDraw {
 
     /** Four corners in order around the shape. The game hides quads that run clockwise, so those are turned around. */
     private void quad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int c1, int c2, int c3, int c4) {
-        Matrix4f pose = graphics.pose().last().pose();
-        VertexConsumer out = graphics.bufferSource().getBuffer(RenderType.gui());
         float turn = (x3 - x1) * (y4 - y2) - (y3 - y1) * (x4 - x2);
-        out.addVertex(pose, x1, y1, 0F).setColor(faded(c1));
         if (turn > 0) {
-            out.addVertex(pose, x4, y4, 0F).setColor(faded(c4));
-            out.addVertex(pose, x3, y3, 0F).setColor(faded(c3));
-            out.addVertex(pose, x2, y2, 0F).setColor(faded(c2));
+            Draw.quad(graphics, x1, y1, x4, y4, x3, y3, x2, y2, faded(c1), faded(c4), faded(c3), faded(c2));
         } else {
-            out.addVertex(pose, x2, y2, 0F).setColor(faded(c2));
-            out.addVertex(pose, x3, y3, 0F).setColor(faded(c3));
-            out.addVertex(pose, x4, y4, 0F).setColor(faded(c4));
+            Draw.quad(graphics, x1, y1, x2, y2, x3, y3, x4, y4, faded(c1), faded(c2), faded(c3), faded(c4));
         }
     }
 

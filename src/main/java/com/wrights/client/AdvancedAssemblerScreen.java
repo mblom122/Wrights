@@ -24,7 +24,9 @@ import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
 import com.wrights.item.WrightPartItem;
 import com.wrights.menu.AdvancedAssemblerMenu;
+import com.wrights.platform.Ids;
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Keys;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -647,7 +649,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
 
     /** The short name of so many of a part. */
     private static Component partName(Item item, int tier, int count) {
-        return item instanceof WrightPartItem part ? text((count == 1 ? "one_" : "many_") + key(part.slot(), tier)) : item.getDescription();
+        return item instanceof WrightPartItem part ? text((count == 1 ? "one_" : "many_") + key(part.slot(), tier)) : Ids.name(item);
     }
 
     /** @param comes too little now, but the rest comes by itself */
@@ -772,7 +774,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         boolean own = true;
         if (!plan.lacks().isEmpty()) {
             Map.Entry<Item, Integer> first = plan.lacks().entrySet().iterator().next();
-            missing = text("missing_item", first.getValue(), first.getKey().getDescription());
+            missing = text("missing_item", first.getValue(), Ids.name(first.getKey()));
             own = making.needs().containsKey(first.getKey());
         }
         if (menu.missingComponent(component) != null) {
@@ -930,7 +932,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         for (Slot slot : menu.slots) {
             ItemStack wanted = slot.hasItem() || !slot.isActive() ? ItemStack.EMPTY : wanted(slot);
             if (!wanted.isEmpty()) {
-                draw.graphics.renderFakeItem(wanted, leftPos + slot.x, topPos + slot.y);
+                Draw.picture(draw.graphics, wanted, leftPos + slot.x, topPos + slot.y);
                 Draw.push(draw.graphics);
                 Draw.move(draw.graphics, 0F, 0F, 200F);
                 draw.graphics.fill(leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, 0xB00A0C14);
@@ -1013,7 +1015,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     private Component waits(Order order) {
         Map<Item, Integer> missing = AdvancedAssemblerBlockEntity.missing(menu.stock(), menu.supplies(), order);
         if (!missing.isEmpty() && order.component() != null) {
-            return text("waits", missing.keySet().iterator().next().getDescription());
+            return text("waits", Ids.name(missing.keySet().iterator().next()));
         }
         if (!missing.isEmpty() && !order.last() && missing.keySet().iterator().next() instanceof WrightPartItem part) {
             return text("waits_step", name(order.target()), text(key(part.slot(), order.target())));
@@ -1145,22 +1147,22 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             return;
         }
         if (menu.network() != DigitalLink.Kind.NONE && digital().has(mouseX, mouseY)) {
-            graphics.renderComponentTooltip(font, List.of(linked(), text(menu.networkOnline() ? "digital_tip" : offline()).copy().withStyle(net.minecraft.ChatFormatting.GRAY)), mouseX, mouseY);
+            Draw.tip(graphics, font, List.of(linked(), text(menu.networkOnline() ? "digital_tip" : offline()).copy().withStyle(net.minecraft.ChatFormatting.GRAY)), mouseX, mouseY);
         }
         if (page == Page.BUILD) {
             buildTips(graphics, mouseX, mouseY);
         } else if (at.build().has(mouseX, mouseY)) {
-            graphics.renderComponentTooltip(font, List.of(text("put_all"), text("put_all_tip").copy().withStyle(net.minecraft.ChatFormatting.GRAY),
+            Draw.tip(graphics, font, List.of(text("put_all"), text("put_all_tip").copy().withStyle(net.minecraft.ChatFormatting.GRAY),
                     text("put_all_leaves").copy().withStyle(net.minecraft.ChatFormatting.GRAY)), mouseX, mouseY);
         } else if (at.help() == null && at.inventoryTitle().has(mouseX, mouseY)) {
-            graphics.renderTooltip(font, font.split(Component.empty().append(text("where_shift")).append(" ").append(text("pipes")), 200), mouseX, mouseY);
+            Draw.tipLines(graphics, font, font.split(Component.empty().append(text("where_shift")).append(" ").append(text("pipes")), 200), mouseX, mouseY);
         }
         if (hoveredSlot != null && !hoveredSlot.hasItem()) {
             ItemStack wanted = wanted(hoveredSlot);
             if (hoveredSlot.index == AdvancedAssemblerMenu.wrightSlot(0)) {
-                graphics.renderTooltip(font, text(toUpgrade() ? "put_wright" : "put_wright_none"), mouseX, mouseY);
+                Draw.tip(graphics, font, text(toUpgrade() ? "put_wright" : "put_wright_none"), mouseX, mouseY);
             } else if (!wanted.isEmpty()) {
-                graphics.renderTooltip(font, wanted.getHoverName(), mouseX, mouseY);
+                Draw.tip(graphics, font, wanted.getHoverName(), mouseX, mouseY);
             }
         }
     }
@@ -1170,7 +1172,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         int tiles = making == null ? BuildGrid.PARTS.size() : making.takes().size();
         for (int i = 0; i < tiles; i++) {
             if ((making == null ? at.tile(i) : at.ingredient(i, tiles)).has(mouseX, mouseY)) {
-                graphics.renderComponentTooltip(font, where(making == null ? BuildGrid.PARTS.get(i).item(tier) : making.takes().get(i).getItem()), mouseX, mouseY);
+                Draw.tip(graphics, font, where(making == null ? BuildGrid.PARTS.get(i).item(tier) : making.takes().get(i).getItem()), mouseX, mouseY);
             }
         }
         if (making != null && at.keep().has(mouseX, mouseY)) {
@@ -1178,14 +1180,14 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             List<Component> tip = List.of(text("keep"), text("keep_tip").copy().withStyle(net.minecraft.ChatFormatting.GRAY), text("keep_orders").copy().withStyle(net.minecraft.ChatFormatting.GRAY),
                     text("keep_shift", batch, batch * AdvancedAssemblerMenu.KEEP_MANY).copy().withStyle(net.minecraft.ChatFormatting.GRAY));
             // Over the box, so that the number is seen while it is changed.
-            graphics.renderComponentTooltip(font, tip, mouseX, at.keep().y() + 6 - tip.size() * 10);
+            Draw.tip(graphics, font, tip, mouseX, at.keep().y() + 6 - tip.size() * 10);
         }
         if (making == null && at.starts().has(mouseX, mouseY) && hoveredSlot == null) {
-            graphics.renderComponentTooltip(font, steps(way()), mouseX, mouseY);
+            Draw.tip(graphics, font, steps(way()), mouseX, mouseY);
         }
         BuildGrid.Cell cell = tileAt(mouseX, mouseY);
         if (cell != null) {
-            graphics.renderComponentTooltip(font, tip(cell), mouseX, mouseY);
+            Draw.tip(graphics, font, tip(cell), mouseX, mouseY);
         }
     }
 
@@ -1299,7 +1301,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         if (making() != null && at.keep().has(mouseX, mouseY)) {
             boolean more = at.keepMore().has(mouseX, mouseY);
             if (more ? keepsMore() : keepsFewer() && at.keepFewer().has(mouseX, mouseY)) {
-                button(AdvancedAssemblerMenu.keep(component, more, hasShiftDown()));
+                button(AdvancedAssemblerMenu.keep(component, more, Keys.shift()));
             }
             return true;
         }

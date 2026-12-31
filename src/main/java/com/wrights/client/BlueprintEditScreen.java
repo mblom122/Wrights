@@ -278,7 +278,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         renderBackground(graphics, mouseX, mouseY, partialTick);
         WrightsUi.clip(graphics, panelX + 1, bodyTop, panelX + panelW - 1, bodyTop + bodyViewH);
         for (Renderable renderable : this.renderables) {
-            renderable.render(graphics, mouseX, mouseY, partialTick);
+            Draw.widget(graphics, renderable, mouseX, mouseY, partialTick);
         }
         column.render(graphics);
         int side = 12;

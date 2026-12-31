@@ -6,15 +6,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 
-import org.joml.Matrix4f;
-
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
@@ -24,7 +22,8 @@ import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.ShapeMaterials;
 import com.wrights.blueprint.Shapes;
-import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Scene;
+import com.wrights.platform.client.Layers;
 
 /** The quick settings hologram: what the tool would build now, in the chosen blocks, turning slowly. */
 final class QuickEditModel {
@@ -239,32 +238,31 @@ final class QuickEditModel {
         double pitch = Math.toRadians(PITCH);
         float tall = (float) (box.sizeY() * Math.cos(pitch) + around * Math.sin(pitch));
         float scale = Math.min(MAX_BLOCK, Math.min(radius / around, room / tall));
-        // A rim of light: the outline a little to every side, behind the blocks.
-        for (int i = 0; i < (faces.isEmpty() ? 0 : 16); i++) {
-            float away = i < 8 ? 2.6F : 1.3F;
-            double angle = i * Math.PI / 4;
-            outline(graphics, x + (float) Math.cos(angle) * away, floor + (float) Math.sin(angle) * away, 20F + i, scale, yaw,
-                    HoloDraw.alpha(HoloStyle.CYAN, i < 8 ? 0.10F : 0.22F));
-        }
-        Draw.flush(graphics);
-        Draw.push(graphics);
-        place(graphics.pose(), x, floor, 150F, scale, scale, yaw);
-        BlueprintModelView.renderHere(graphics, ghosts);
-        Draw.pop(graphics);
+        Scene.draw(graphics, x - around * scale - 4F, floor - tall * scale - 4F, around * scale * 2F + 8F, tall * scale + around * scale + 8F, Scene.Light.MODEL, (pose, buffers) -> {
+            // A rim of light: the outline a little to every side, behind the blocks.
+            for (int i = 0; i < (faces.isEmpty() ? 0 : 16); i++) {
+                float away = i < 8 ? 2.6F : 1.3F;
+                double angle = i * Math.PI / 4;
+                outline(pose, buffers, x + (float) Math.cos(angle) * away, floor + (float) Math.sin(angle) * away, Scene.near(150F) - 130F + i, scale, yaw,
+                        HoloDraw.alpha(HoloStyle.CYAN, i < 8 ? 0.10F : 0.22F));
+            }
+            buffers.endBatch();
+            place(pose, x, floor, Scene.near(150F), scale, scale, yaw);
+            BlueprintModelView.renderHere(pose, ghosts);
+        });
     }
 
-    private void outline(GuiGraphics graphics, float x, float y, float z, float scale, float yaw, int color) {
-        Draw.push(graphics);
+    private void outline(PoseStack pose, MultiBufferSource buffers, float x, float y, float z, float scale, float yaw, int color) {
+        pose.pushPose();
         // Flattened, so all of it stays behind the blocks.
-        place(graphics.pose(), x, y, z, scale, 0.004F, yaw);
-        Matrix4f pose = graphics.pose().last().pose();
-        VertexConsumer out = graphics.bufferSource().getBuffer(RenderType.gui());
+        place(pose, x, y, z, scale, 0.004F, yaw);
+        VertexConsumer out = buffers.getBuffer(Layers.FLAT);
         for (float[] face : faces) {
             for (int i = 0; i < 12; i += 3) {
-                out.addVertex(pose, face[i], face[i + 1], face[i + 2]).setColor(color);
+                out.addVertex(pose.last(), face[i], face[i + 1], face[i + 2]).setColor(color);
             }
         }
-        Draw.pop(graphics);
+        pose.popPose();
     }
 
     private void place(PoseStack pose, float x, float floor, float z, float scale, float depth, float yaw) {

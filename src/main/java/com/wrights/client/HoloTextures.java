@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.client.Pixels;
 
 /**
  * Hologram copies of drone textures for the Research Lab projector: a faint white fill that follows the original's
@@ -151,8 +152,8 @@ final class HoloTextures {
             return;
         }
         // Keep the brighter line where a face's inner line meets a neighbour's edge.
-        if (((image.getPixelRGBA(x, y) >>> 24) & 0xFF) < ((abgr >>> 24) & 0xFF)) {
-            image.setPixelRGBA(x, y, abgr);
+        if (((Pixels.get(image, x, y) >>> 24) & 0xFF) < ((abgr >>> 24) & 0xFF)) {
+            Pixels.set(image, x, y, abgr);
         }
     }
 
@@ -172,7 +173,7 @@ final class HoloTextures {
             boolean[] painted = new boolean[image.getWidth() * image.getHeight()];
             for (int y = 0; y < image.getHeight(); y++) {
                 for (int x = 0; x < image.getWidth(); x++) {
-                    int abgr = image.getPixelRGBA(x, y);
+                    int abgr = Pixels.get(image, x, y);
                     int a = (abgr >>> 24) & 0xFF;
                     int b = (abgr >> 16) & 0xFF;
                     int g = (abgr >> 8) & 0xFF;
@@ -180,12 +181,12 @@ final class HoloTextures {
                     painted[y * image.getWidth() + x] = a > 8;
                     float lum = 0.3F * r + 0.59F * g + 0.11F * b;
                     int alpha = a == 0 ? 0 : Math.min(255, Math.round((FILL_BASE + lum * FILL_LUMA) * a / 255.0F));
-                    image.setPixelRGBA(x, y, (alpha << 24) | (FILL_GREY << 16) | (FILL_GREY << 8) | FILL_GREY);
+                    Pixels.set(image, x, y, (alpha << 24) | (FILL_GREY << 16) | (FILL_GREY << 8) | FILL_GREY);
                 }
             }
             ResourceLocation id = ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID,
                     "holo/" + source.getNamespace() + "/" + source.getPath());
-            DynamicTexture texture = new DynamicTexture(image);
+            DynamicTexture texture = Pixels.texture(id.toString(), image);
             minecraft.getTextureManager().register(id, texture);
             holo = new Holo(id, texture, Math.max(1, frames), image.getWidth(), image.getHeight(), painted);
             HOLO.put(source, holo);

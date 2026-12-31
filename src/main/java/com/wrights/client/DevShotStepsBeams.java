@@ -3,7 +3,6 @@ package com.wrights.client;
 import java.util.HashMap;
 import java.util.Map;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -47,7 +46,7 @@ final class DevShotStepsBeams {
     private static void scene(ServerPlayer player, int time) {
         ServerLevel level = Players.level(player);
         Levels.setTime(level, time);
-        level.setWeatherParameters(6000, 0, false, false);
+        DevShotHands.clearSky(level, 6000);
         if (base == null) {
             base = player.blockPosition().atY(Math.max(120, player.blockPosition().getY() + 40));
         }

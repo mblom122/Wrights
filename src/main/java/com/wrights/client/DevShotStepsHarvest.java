@@ -103,7 +103,7 @@ final class DevShotStepsHarvest {
 
     private static void scale(int scale) {
         Minecraft.getInstance().options.guiScale().set(scale);
-        Minecraft.getInstance().resizeDisplay();
+        DevShotHands.resize();
         WrightsClientConfig.setHarvestCorners(false);
     }
 

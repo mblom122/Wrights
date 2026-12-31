@@ -9,7 +9,6 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
@@ -28,6 +27,7 @@ import com.wrights.item.ModItems;
 import com.wrights.item.ResearchSampleItem;
 import com.wrights.menu.ResearchLabMenu;
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Keys;
 import com.wrights.research.Ages;
 import com.wrights.research.Breakthrough;
 import com.wrights.research.Research;
@@ -279,7 +279,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     @Override
     public void clip(GuiGraphics graphics, Area area) {
         float factor = WrightsGuiScale.factor();
-        graphics.enableScissor(
+        Draw.clip(graphics,
                 Math.round((area.x() - this.width / 2F) * factor + this.width / 2F),
                 Math.round((area.y() - this.height / 2F) * factor + this.height / 2F),
                 Math.round((area.x() + area.w() - this.width / 2F) * factor + this.width / 2F),
@@ -829,7 +829,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     protected void renderSlot(GuiGraphics graphics, Slot slot) {
         if (isSample(slot) && !slot.hasItem()) {
             // A faint picture of what goes here.
-            graphics.renderFakeItem(new ItemStack(ModItems.sample(slot.index + 1)), slot.x, slot.y);
+            Draw.picture(graphics, new ItemStack(ModItems.sample(slot.index + 1)), slot.x, slot.y);
             Draw.push(graphics);
             Draw.move(graphics, 0F, 0F, 320F);
             graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, slot.index + 1 > rules.age() ? 0xD80A0C14 : 0xA80A0C14);
@@ -905,7 +905,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         for (Component line : tip) {
             lines.addAll(font.split(line, TIP_W));
         }
-        graphics.renderTooltip(font, lines, mouseX, mouseY);
+        Draw.tipLines(graphics, font, lines, mouseX, mouseY);
     }
 
     private List<Component> tip(int mouseX, int mouseY) {
@@ -1255,7 +1255,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         ResearchNode node = nodeAt(mouseX, mouseY);
         if (node != null) {
             lastEmptyClick = 0;
-            if (Screen.hasShiftDown()) {
+            if (Keys.shift()) {
                 if (rules.canQueue(node)) {
                     send(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
                 } else if (rules.act(node) == Act.REMOVE) {

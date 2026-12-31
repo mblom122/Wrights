@@ -36,6 +36,14 @@ public final class ApexTips {
     }
 
     @SubscribeEvent
+    //? if >=26.1 {
+    /*public static void frame(RenderTooltipEvent.Texture event) {
+        if (drawing) {
+            // Two pictures in the same colours: tooltip/page_background and tooltip/page_frame.
+            event.setTexture(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "page"));
+        }
+    }
+    *///?} else {
     public static void frame(RenderTooltipEvent.Color event) {
         if (drawing) {
             event.setBackground(HoloStyle.TIP_FILL);
@@ -43,4 +51,5 @@ public final class ApexTips {
             event.setBorderEnd(HoloStyle.TIP_EDGE_END);
         }
     }
+    //?}
 }

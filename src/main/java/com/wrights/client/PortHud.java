@@ -5,6 +5,7 @@ import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -161,8 +162,8 @@ final class PortHud {
     private static List<int[]> taken(Minecraft minecraft, int screenW, int screenH) {
         List<int[]> taken = game(screenW, screenH, Math.max(minecraft.gui.leftHeight, minecraft.gui.rightHeight));
         taken.addAll(WrightsHud.taken());
-        var chat = minecraft.gui.getChat();
-        taken.add(new int[] {0, screenH - CHAT - chat.getHeight(), chat.getWidth() + 12, screenH - CHAT});
+        int chat = ChatComponent.getHeight((minecraft.gui.getChat().isChatFocused() ? minecraft.options.chatHeightFocused() : minecraft.options.chatHeightUnfocused()).get());
+        taken.add(new int[] {0, screenH - CHAT - chat, ChatComponent.getWidth(minecraft.options.chatWidth().get()) + 12, screenH - CHAT});
         if (LessonCard.shown(minecraft)) {
             taken.add(new int[] {0, 0, LessonCard.W + 8, LessonCard.H + 6});
         }

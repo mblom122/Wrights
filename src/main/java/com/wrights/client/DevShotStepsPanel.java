@@ -59,14 +59,14 @@ final class DevShotStepsPanel {
                 steps.put("panel_corner" + corner + "_" + scale, new Step((player, pos) -> {
                     wear(player, pos, 230_000, true, new ItemStack(ModItems.CONTROLLER.get()));
                     dig(player);
-                    player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 400));
+                    player.addEffect(new MobEffectInstance(DevShotHands.SPEED, 400));
                     player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 400));
                 }, () -> {
                     view(scale, at);
                     WrightsHud.wakeKeyHints();
                 }, () -> {
                     for (int i = 0; i < 12; i++) {
-                        Minecraft.getInstance().gui.getChat().addMessage(Component.literal("Line " + i + " of the chat, about as long as people write here"));
+                        DevShotHands.say(Component.literal("Line " + i + " of the chat, about as long as people write here"));
                     }
                     Minecraft.getInstance().gui.setOverlayMessage(Component.translatable("message.wrights.port_wrights_out"), false);
                 }));
@@ -128,7 +128,7 @@ final class DevShotStepsPanel {
     private static void view(int scale, int corner) {
         Minecraft game = Minecraft.getInstance();
         game.options.guiScale().set(scale);
-        game.resizeDisplay();
+        DevShotHands.resize();
         game.options.setCameraType(CameraType.FIRST_PERSON);
         game.options.fov().set(70);
         game.options.hideGui = false;

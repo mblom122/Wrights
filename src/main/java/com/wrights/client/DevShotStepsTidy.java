@@ -49,8 +49,8 @@ final class DevShotStepsTidy {
                             move("the button under the pointer", DevShotStepsTidy::pointAtButton),
                             move("the recipe book beside it", () -> {
                                 if (Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inventory) {
-                                    inventory.getRecipeBookComponent().toggleVisibility();
-                                    inventory.resize(Minecraft.getInstance(), inventory.width, inventory.height);
+                                    TidyButton.book(inventory).ifPresent(book -> book.toggleVisibility());
+                                    DevShotHands.resize();
                                 }
                             }),
                             move("a click on it", () -> button().ifPresent(TidyButton::onPress)))));
@@ -70,7 +70,7 @@ final class DevShotStepsTidy {
                 room.setup().accept(player, pos);
                 var level = Players.level(player);
                 Levels.setTime(level, 6000L);
-                level.setWeatherParameters(20000, 0, false, false);
+                DevShotHands.clearSky(level, 20000);
                 var far = pos.offset(1, 0, 5);
                 for (var at : net.minecraft.core.BlockPos.betweenClosed(pos.offset(-6, -1, -4), pos.offset(6, 5, 9))) {
                     level.setBlockAndUpdate(at, (at.getY() < pos.getY() ? net.minecraft.world.level.block.Blocks.SMOOTH_STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState());
@@ -112,7 +112,7 @@ final class DevShotStepsTidy {
                 Minecraft game = Minecraft.getInstance();
                 game.setScreen(null);
                 game.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-                game.getToasts().clear();
+                DevShotHands.clearToasts();
                 game.options.setCameraType(behind ? net.minecraft.client.CameraType.THIRD_PERSON_BACK : net.minecraft.client.CameraType.FIRST_PERSON);
             }, () -> DevShots.burst(60, 4, shot -> {
                 if (shot == 1) {
@@ -139,7 +139,7 @@ final class DevShotStepsTidy {
         Minecraft game = Minecraft.getInstance();
         return List.of(
                 move("potion effects beside it", () -> DevShots.server((player, pos) -> {
-                    for (var effect : List.of(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, net.minecraft.world.effect.MobEffects.DIG_SPEED, net.minecraft.world.effect.MobEffects.NIGHT_VISION)) {
+                    for (var effect : List.of(DevShotHands.SPEED, DevShotHands.HASTE, net.minecraft.world.effect.MobEffects.NIGHT_VISION)) {
                         player.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, 2000));
                     }
                 })),

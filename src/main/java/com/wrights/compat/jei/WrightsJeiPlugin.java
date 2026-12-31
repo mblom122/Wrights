@@ -56,6 +56,7 @@ public class WrightsJeiPlugin implements IModPlugin {
                 return WrightItem.parts(stack);
             }
 
+            //? if <26.1 {
             @Override
             @SuppressWarnings("deprecation")
             public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext context) {
@@ -63,6 +64,7 @@ public class WrightsJeiPlugin implements IModPlugin {
                 String id = parts.chassis() + ":" + parts.rotor() + ":" + parts.fabricator() + ":" + parts.core();
                 return parts.rotors() == Loadout.ROTORS ? id : id + ":" + parts.rotors();
             }
+            //?}
         });
     }
 

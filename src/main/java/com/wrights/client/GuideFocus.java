@@ -38,13 +38,12 @@ record GuideFocus(String image, int x, int y, int start, int end, String text, S
     private static void region(HoloDraw d, ResourceLocation image, int x, int y,
                                int u, int v, int width, int height, float scale) {
         var g = d.graphics;
-        var pose = g.pose();
         Draw.flush(g);
-        pose.pushPose();
-        pose.translate(x, y, 0);
-        pose.scale(scale/2, scale/2, 1);
-        g.blit(image, 0, 0, 2F*u, 2F*v, 2*width, 2*height, 854, 480);
-        pose.popPose();
+        Draw.push(g);
+        Draw.move(g, x, y, 0);
+        Draw.scale(g, scale/2, scale/2, 1);
+        Draw.image(g, image, 0, 0, 2F*u, 2F*v, 2*width, 2*height, 854, 480);
+        Draw.pop(g);
     }
 
     private static void mark(HoloDraw d, float x, float y, float r, float weight) {

@@ -43,6 +43,7 @@ import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.platform.Ids;
+import com.wrights.platform.client.Keys;
 
 /**
  * Wrights sorting chests, as a row of pictures and a line in the log for each. Development only, see {@link DevShots}.
@@ -331,7 +332,7 @@ final class DevShotStepsChests {
 
     private static void scale(net.minecraft.client.Minecraft minecraft, int scale) {
         minecraft.options.guiScale().set(scale);
-        minecraft.resizeDisplay();
+        DevShotHands.resize();
     }
 
     /**
@@ -393,7 +394,7 @@ final class DevShotStepsChests {
         player.setGameMode(GameType.SURVIVAL);
         player.getInventory().clearContent();
         Levels.setTime(level, 6000L);
-        level.setWeatherParameters(20000, 0, false, false);
+        DevShotHands.clearSky(level, 20000);
         for (BlockPos at : BlockPos.betweenClosed(base.offset(-8, -1, -4), base.offset(8, 9, 13))) {
             level.setBlockAndUpdate(at, (at.getY() < base.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState());
         }
@@ -458,7 +459,7 @@ final class DevShotStepsChests {
         player.getInventory().clearContent();
         DevShotSteps.research(player, true, ResearchNode.values());
         Levels.setTime(level, 6000L);
-        level.setWeatherParameters(20000, 0, false, false);
+        DevShotHands.clearSky(level, 20000);
         for (BlockPos at : BlockPos.betweenClosed(base.offset(-9, -1, -4), base.offset(9, 9, 13))) {
             level.setBlockAndUpdate(at, (at.getY() < base.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState());
         }
@@ -514,7 +515,7 @@ final class DevShotStepsChests {
         player.getInventory().clearContent();
         DevShotSteps.research(player, true, ResearchNode.values());
         Levels.setTime(level, 6000L);
-        level.setWeatherParameters(20000, 0, false, false);
+        DevShotHands.clearSky(level, 20000);
         for (BlockPos at : BlockPos.betweenClosed(base.offset(-9, -1, -4), base.offset(9, 9, 13))) {
             level.setBlockAndUpdate(at, (at.getY() < base.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState());
         }
@@ -846,19 +847,19 @@ final class DevShotStepsChests {
     /** One press of a mouse button on the open screen as the mouse sends it: down, perhaps a pixel of movement, and up. */
     private static void gesture(double x, double y, int button, boolean moving) {
         var screen = net.minecraft.client.Minecraft.getInstance().screen;
-        if (!net.neoforged.neoforge.client.ClientHooks.onScreenMouseClickedPre(screen, x, y, button)) {
-            screen.mouseClicked(x, y, button);
+        if (!DevShotHands.clickTaken(screen, x, y, button)) {
+            Keys.click(screen, x, y, button);
         }
         double upX = x;
         if (moving) {
             // A hand is seldom still for a whole click: the mouse moves a little while the button is down.
             upX = x + 0.4D;
-            if (!net.neoforged.neoforge.client.ClientHooks.onScreenMouseDragPre(screen, upX, y, button, 0.4D, 0.0D)) {
-                screen.mouseDragged(upX, y, button, 0.4D, 0.0D);
+            if (!DevShotHands.dragTaken(screen, upX, y, button, 0.4D, 0.0D)) {
+                Keys.drag(screen, upX, y, button, 0.4D, 0.0D);
             }
         }
-        if (!net.neoforged.neoforge.client.ClientHooks.onScreenMouseReleasedPre(screen, upX, y, button)) {
-            screen.mouseReleased(upX, y, button);
+        if (!DevShotHands.releaseTaken(screen, upX, y, button)) {
+            Keys.release(screen, upX, y, button);
         }
     }
 
@@ -941,7 +942,7 @@ final class DevShotStepsChests {
             case 4 -> press(2);
             case 5 -> press(2);
             // Shift-click on the stack in the player's own slots: it goes to the slot that holds the same kind.
-            case 6 -> minecraft.gameMode.handleInventoryMouseClick(minecraft.player.containerMenu.containerId, 54 + 27, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, minecraft.player);
+            case 6 -> DevShotHands.clickSlot(minecraft.player.containerMenu.containerId, 54 + 27, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE);
             case 7 -> {
                 pointAt(60);
                 DevShots.server((player, pos) -> {
@@ -967,7 +968,7 @@ final class DevShotStepsChests {
     /** A click on a slot of the open chest, as the game sends it. */
     private static void press(int slot) {
         net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
-        minecraft.gameMode.handleInventoryMouseClick(minecraft.player.containerMenu.containerId, slot, 0, net.minecraft.world.inventory.ClickType.PICKUP, minecraft.player);
+        DevShotHands.clickSlot(minecraft.player.containerMenu.containerId, slot, 0, net.minecraft.world.inventory.ClickType.PICKUP);
     }
 
     /** Moves the game's own pointer over a slot of the open chest, so that the picture shows what the slot says. */
@@ -1165,12 +1166,12 @@ final class DevShotStepsChests {
     /** A press and release of the mouse at a place on the screen, through the same events the mouse itself goes through. */
     private static void press(double x, double y) {
         var screen = net.minecraft.client.Minecraft.getInstance().screen;
-        boolean taken = net.neoforged.neoforge.client.ClientHooks.onScreenMouseClickedPre(screen, x, y, 0);
+        boolean taken = DevShotHands.clickTaken(screen, x, y, 0);
         if (!taken) {
-            screen.mouseClicked(x, y, 0);
+            Keys.click(screen, x, y, 0);
         }
-        if (!net.neoforged.neoforge.client.ClientHooks.onScreenMouseReleasedPre(screen, x, y, 0)) {
-            screen.mouseReleased(x, y, 0);
+        if (!DevShotHands.releaseTaken(screen, x, y, 0)) {
+            Keys.release(screen, x, y, 0);
         }
         WrightsMod.LOGGER.info("QA labels: press at {}, {} taken by the bar {}", (int) x, (int) y, taken);
     }
@@ -1179,9 +1180,9 @@ final class DevShotStepsChests {
     private static void key(int key) {
         var minecraft = net.minecraft.client.Minecraft.getInstance();
         var screen = minecraft.screen;
-        boolean taken = net.neoforged.neoforge.client.ClientHooks.onScreenKeyPressedPre(screen, key, 0, 0);
+        boolean taken = DevShotHands.keyTaken(screen, key);
         if (!taken) {
-            screen.keyPressed(key, 0, 0);
+            Keys.press(screen, key, 0, 0);
         }
         WrightsMod.LOGGER.info("QA labels: key {} taken by the bar {}, screen after {}", key, taken, minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName());
     }
@@ -1191,8 +1192,8 @@ final class DevShotStepsChests {
         for (char letter : text.toCharArray()) {
             // The key of the letter first, as the keyboard sends both.
             key(Character.toUpperCase(letter));
-            if (net.minecraft.client.Minecraft.getInstance().screen == screen && !net.neoforged.neoforge.client.ClientHooks.onScreenCharTypedPre(screen, letter, 0)) {
-                screen.charTyped(letter, 0);
+            if (net.minecraft.client.Minecraft.getInstance().screen == screen && !DevShotHands.letterTaken(screen, letter)) {
+                Keys.type(screen, letter);
             }
         }
     }
@@ -1308,7 +1309,7 @@ final class DevShotStepsChests {
                 .flatMap(handler -> handler.findFirstCurio(ModItems.PERSONAL_WRIGHTPORT.get())).ifPresent(found -> found.stack().setCount(0));
         DevShotSteps.research(player, true, ResearchNode.values());
         Levels.setTime(level, 6000L);
-        level.setWeatherParameters(20000, 0, false, false);
+        DevShotHands.clearSky(level, 20000);
         for (BlockPos at : BlockPos.betweenClosed(base.offset(-8, -1, -2), base.offset(8, 9, 13))) {
             level.setBlockAndUpdate(at, (at.getY() < base.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState());
         }

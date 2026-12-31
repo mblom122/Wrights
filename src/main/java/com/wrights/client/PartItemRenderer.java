@@ -6,8 +6,6 @@ import java.util.WeakHashMap;
 import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -15,13 +13,14 @@ import net.minecraft.world.item.ItemStack;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightPartItem;
+import com.wrights.platform.client.DrawnItem;
 
 /**
  * Draws a part item (chassis or upgrade kit, rotor, Fabricator Head, Power Core) as its own drone mesh, fitted into the item's
  * block-sized box. The head stands emitter up so the icon shows the claw or emitter, not the mounting plate; its
  * claw is open and its effects hidden.
  */
-public final class PartItemRenderer extends BlockEntityWithoutLevelRenderer {
+public final class PartItemRenderer extends DrawnItem {
     /** Largest edge of a part inside the 16-pixel item box. */
     private static final float FIT = 14.0F;
     /** Rotor rest angle, so the blades read as a cross like on the wright icon. */
@@ -33,12 +32,8 @@ public final class PartItemRenderer extends BlockEntityWithoutLevelRenderer {
     /** Rest-pose bounds per mesh; meshes are replaced on resource reload, so old keys fall away. */
     private final Map<DroneMesh, float[]> bounds = new WeakHashMap<>();
 
-    public PartItemRenderer() {
-        super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
-    }
-
     @Override
-    public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+    public void draw(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         if (!(stack.getItem() instanceof WrightPartItem part)) {
             return;
         }

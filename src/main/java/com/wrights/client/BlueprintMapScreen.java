@@ -5,13 +5,13 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.blueprint.LayerAxis;
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Widgets;
 
 public class BlueprintMapScreen extends WrightsScaledScreen implements JeiPreview {
     public interface Pick {
@@ -236,7 +236,7 @@ public class BlueprintMapScreen extends WrightsScaledScreen implements JeiPrevie
         }
     }
 
-    private final class AxisSlider extends AbstractSliderButton {
+    private final class AxisSlider extends Widgets.Slider {
         private final int max;
         private final boolean horizontal;
 

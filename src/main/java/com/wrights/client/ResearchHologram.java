@@ -7,13 +7,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
 import com.wrights.WrightsMod;
 import com.wrights.drone.PartSlot;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.client.Layers;
 
 /** A research project as a hologram in the world: the thing it unlocks, see-through and made to fill the same space as any other. */
 final class ResearchHologram {
@@ -81,7 +81,7 @@ final class ResearchHologram {
     private static void picture(String name, PoseStack pose, MultiBufferSource buffers, float toEyes, int argb) {
         pose.pushPose();
         pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(toEyes));
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucentEmissive(
+        VertexConsumer out = buffers.getBuffer(Layers.shining(
                 ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "textures/gui/holdmenu/" + name + "_c.png")));
         float w = PICTURE_WIDTH / 2.0F;
         float h = HEIGHT / 2.0F;

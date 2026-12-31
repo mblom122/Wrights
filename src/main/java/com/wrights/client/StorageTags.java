@@ -13,8 +13,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -24,6 +22,9 @@ import net.minecraft.world.phys.Vec3;
 import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.SideTag;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.client.Eyes;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Paint;
 
 /**
  * The small tag over each of the player's tagged chests while the controller is held: the name the player gave
@@ -71,10 +72,9 @@ final class StorageTags {
         // The lines of the Storage mode say all this about the block looked at, so it is not said over the block as well.
         BlockPos told = StorageTool.aimed(minecraft);
         // First every tag that shows, with where its text would be on the screen. Then they are given room.
-        var eye = minecraft.gameRenderer.getMainCamera();
-        Vec3 look = new Vec3(eye.getLookVector());
-        Vec3 up = new Vec3(eye.getUpVector());
-        Vec3 left = new Vec3(eye.getLeftVector());
+        Vec3 look = Eyes.forward();
+        Vec3 up = Eyes.up();
+        Vec3 left = Eyes.left();
         List<Vec3> tops = new ArrayList<>();
         List<Float> scales = new ArrayList<>();
         List<List<Line>> texts = new ArrayList<>();
@@ -137,7 +137,7 @@ final class StorageTags {
             }
             pose.pushPose();
             pose.translate(top.x - camera.x, top.y - camera.y + 0.3D, top.z - camera.z);
-            pose.mulPose(minecraft.getEntityRenderDispatcher().cameraOrientation());
+            pose.mulPose(Eyes.facing());
             // Up on the screen, whichever way the player looks: the text's own height, and what it was moved to be free.
             pose.translate(0.0D, LINE * scale * lines.size() + where.lift() * Math.max(asks.get(at).depth(), 0.0D), 0.0D);
             pose.scale(scale, -scale, scale);
@@ -307,7 +307,7 @@ final class StorageTags {
 
     /** The picture before a line, on the same dark strip as its text: the item as it lies in a menu, or a star. */
     private static void picture(Minecraft minecraft, Sign sign, float left, float y, PoseStack pose, MultiBufferSource buffers) {
-        var strip = buffers.getBuffer(RenderType.textBackground());
+        var strip = buffers.getBuffer(Layers.PLATE);
         var matrix = pose.last().pose();
         float[][] corners = {{left - 1, y - 1}, {left - 1, y + LINE - 1}, {left + PICTURE + 1, y + LINE - 1}, {left + PICTURE + 1, y - 1}};
         for (float[] corner : corners) {
@@ -325,7 +325,7 @@ final class StorageTags {
         pose.translate(left + PICTURE / 2.0F, y + (LINE - 2) / 2.0F, 0.5F);
         // Flat, and the right way up: text runs down and items up.
         pose.scale(PICTURE, -PICTURE, 0.01F);
-        minecraft.getItemRenderer().renderStatic(sign.item(), ItemDisplayContext.GUI, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, pose, buffers, minecraft.level, 0);
+        Paint.item(sign.item(), ItemDisplayContext.GUI, LightTexture.FULL_BRIGHT, pose, buffers, minecraft.level, 0);
         pose.popPose();
     }
 }

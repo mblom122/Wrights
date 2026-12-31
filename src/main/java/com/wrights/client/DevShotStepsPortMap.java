@@ -58,7 +58,7 @@ final class DevShotStepsPortMap {
         steps.put("ports_scale_4", new Step((player, pos) -> {
         }, () -> {
             Minecraft.getInstance().options.guiScale().set(4);
-            Minecraft.getInstance().resizeDisplay();
+            DevShotHands.resize();
         }, () -> {
         }));
         steps.put("ports_hold", hold(0));

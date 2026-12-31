@@ -10,7 +10,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -24,6 +23,7 @@ import com.wrights.logistics.SideClicks;
 import com.wrights.logistics.SideTag;
 import com.wrights.logistics.StorageEdits;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.client.Layers;
 
 /**
  * A block with sides, as a furnace has, under the Storage tool: which side is looked at, what a click there does, and the
@@ -112,7 +112,7 @@ final class StorageSides {
         if (lit.isEmpty() && aim == null) {
             return;
         }
-        VertexConsumer quads = buffers.getBuffer(RenderType.debugQuads());
+        VertexConsumer quads = buffers.getBuffer(Layers.QUADS);
         for (StoragePayloads.TagView tag : lit) {
             for (Direction side : Direction.values()) {
                 List<SideTag> here = tag.tags().stream().filter(one -> one.on(side)).toList();
@@ -126,8 +126,8 @@ final class StorageSides {
             // The side looked at, over whatever colours it has.
             face(pose, quads, camera, aim.pos(), aim.face(), 0F, 1F, 0x38FFFFFF);
         }
-        buffers.endBatch(RenderType.debugQuads());
-        VertexConsumer lines = buffers.getBuffer(OreRenderType.LINES);
+        buffers.endBatch(Layers.QUADS);
+        VertexConsumer lines = Layers.through(buffers);
         for (StoragePayloads.TagView tag : lit) {
             if (!tag.sided()) {
                 continue;
@@ -144,7 +144,7 @@ final class StorageSides {
             int sides = step == null || step.sides() == 0 ? SideTag.bit(aim.face()) : step.sides();
             edges(pose, lines, camera, aim.pos(), sides, step == null ? HoloStyle.TEXT : StorageTool.color(role), 1.0F, 0.0D);
         }
-        buffers.endBatch(OreRenderType.LINES);
+        buffers.endBatch(Layers.THROUGH);
     }
 
     /** Lights the sides a route is to use, while they are chosen in the world. */
@@ -153,7 +153,7 @@ final class StorageSides {
         if (ends.isEmpty()) {
             return;
         }
-        VertexConsumer quads = buffers.getBuffer(RenderType.debugQuads());
+        VertexConsumer quads = buffers.getBuffer(Layers.QUADS);
         for (com.wrights.logistics.HaulRoute.End end : ends) {
             for (Direction side : Direction.values()) {
                 if ((end.sides() & SideTag.bit(side)) != 0) {
@@ -161,14 +161,18 @@ final class StorageSides {
                 }
             }
         }
-        buffers.endBatch(RenderType.debugQuads());
-        VertexConsumer lines = buffers.getBuffer(OreRenderType.LINES);
+        buffers.endBatch(Layers.QUADS);
+        VertexConsumer lines = Layers.through(buffers);
         ends.forEach(end -> edges(pose, lines, camera, end.pos().pos(), end.sides(), HoloStyle.CYAN, 1.0F, 0.0D));
-        buffers.endBatch(OreRenderType.LINES);
+        buffers.endBatch(Layers.THROUGH);
+    }
+
+    private static Vec3 out(Direction side) {
+        return new Vec3(side.getStepX(), side.getStepY(), side.getStepZ());
     }
 
     private static Vec3 across(Direction side) {
-        return side.getAxis().isVertical() ? new Vec3(1, 0, 0) : Vec3.atLowerCornerOf(side.getClockWise().getNormal());
+        return side.getAxis().isVertical() ? new Vec3(1, 0, 0) : out(side.getClockWise());
     }
 
     private static Vec3 along(Direction side) {
@@ -176,7 +180,7 @@ final class StorageSides {
     }
 
     private static void face(PoseStack pose, VertexConsumer quads, Vec3 camera, BlockPos pos, Direction side, float from, float to, int color) {
-        Vec3 middle = pos.getCenter().add(Vec3.atLowerCornerOf(side.getNormal()).scale(0.506D)).subtract(camera);
+        Vec3 middle = pos.getCenter().add(out(side).scale(0.506D)).subtract(camera);
         Vec3 u = across(side);
         Vec3 v = along(side);
         double[][] corners = {{from, 0}, {from, 1}, {to, 1}, {to, 0}};
@@ -191,7 +195,7 @@ final class StorageSides {
             if ((sides & SideTag.bit(side)) == 0) {
                 continue;
             }
-            Vec3 middle = pos.getCenter().add(Vec3.atLowerCornerOf(side.getNormal()).scale(0.508D));
+            Vec3 middle = pos.getCenter().add(out(side).scale(0.508D));
             Vec3 half = across(side).add(along(side)).scale(0.5D - in);
             half = new Vec3(Math.abs(half.x), Math.abs(half.y), Math.abs(half.z));
             SelectionRenderer.drawBox(pose, lines, new net.minecraft.world.phys.AABB(middle.subtract(half), middle.add(half)), camera, (color >> 16 & 255) / 255F, (color >> 8 & 255) / 255F,

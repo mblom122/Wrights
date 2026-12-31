@@ -136,7 +136,7 @@ abstract class GeneratorScreen<T extends GeneratorMenu> extends PixelContainerSc
     @Override
     protected void renderTips(GuiGraphics graphics, int mouseX, int mouseY) {
         if (menu.getCarried().isEmpty() && hoveredSlot != null && menu.own(hoveredSlot) && !hoveredSlot.hasItem()) {
-            graphics.renderComponentTooltip(font, List.of(emptyTip(hoveredSlot)), mouseX, mouseY);
+            Draw.tip(graphics, font, List.of(emptyTip(hoveredSlot)), mouseX, mouseY);
         } else {
             super.renderTips(graphics, mouseX, mouseY);
         }

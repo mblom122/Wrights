@@ -1,7 +1,5 @@
 package com.wrights.client;
 
-import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
 import net.minecraft.Util;
@@ -11,7 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.item.WrightItem;
-import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Scene;
 
 /** A wright with the parts it really has, as the two port screens show it. */
 final class WrightPicture {
@@ -37,25 +35,20 @@ final class WrightPicture {
     }
 
     private static void draw(HoloDraw draw, Loadout parts, float x, float y, float size, int hologram) {
-        var graphics = draw.graphics;
-        Draw.flush(graphics);
         double seconds = Util.getMillis() / 1000.0;
-        PoseStack pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(x, y + Math.sin(seconds * 2) * 1.5, 80F);
-        // Half as deep as it is wide, so it stays below what lies on top.
-        pose.scale(size, -size, size * 0.5F);
-        pose.mulPose(Axis.XP.rotationDegrees(26F));
-        pose.mulPose(Axis.YP.rotationDegrees(-32F + (float) Math.sin(seconds * 0.5) * 8F));
-        pose.translate(-0.5F, -0.35F, -0.5F);
-        Lighting.setupFor3DItems();
-        WrightModel.State state = WrightModel.State.idle((float) (seconds * ROTOR_SPIN % 360));
-        if (hologram == 0) {
-            WrightModel.render(pose, graphics.bufferSource(), parts, state, LightTexture.FULL_BRIGHT);
-        } else {
-            WrightModel.renderHologram(pose, graphics.bufferSource(), parts, state, hologram);
-        }
-        Draw.flush(graphics);
-        pose.popPose();
+        Scene.draw(draw.graphics, x - size, y - size, size * 2F, size * 2F, Scene.Light.MODEL, (pose, buffers) -> {
+            pose.translate(x, y + Math.sin(seconds * 2) * 1.5, Scene.near(80F));
+            // Half as deep as it is wide, so it stays below what lies on top.
+            pose.scale(size, -size, size * 0.5F);
+            pose.mulPose(Axis.XP.rotationDegrees(26F));
+            pose.mulPose(Axis.YP.rotationDegrees(-32F + (float) Math.sin(seconds * 0.5) * 8F));
+            pose.translate(-0.5F, -0.35F, -0.5F);
+            WrightModel.State state = WrightModel.State.idle((float) (seconds * ROTOR_SPIN % 360));
+            if (hologram == 0) {
+                WrightModel.render(pose, buffers, parts, state, LightTexture.FULL_BRIGHT);
+            } else {
+                WrightModel.renderHologram(pose, buffers, parts, state, hologram);
+            }
+        });
     }
 }

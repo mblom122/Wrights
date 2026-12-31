@@ -8,7 +8,6 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
@@ -24,6 +23,7 @@ import net.neoforged.neoforge.client.event.RenderTooltipEvent;
 import com.wrights.WrightsMod;
 import com.wrights.item.BlueprintItem;
 import com.wrights.item.PersonalWrightportItem;
+import com.wrights.platform.client.Keys;
 
 @EventBusSubscriber(modid = WrightsMod.MOD_ID, value = Dist.CLIENT)
 public final class BlueprintTips {
@@ -37,7 +37,7 @@ public final class BlueprintTips {
     public static void gather(RenderTooltipEvent.GatherComponents event) {
         nameMod(event);
         wrapWrightsLines(event);
-        if (!Screen.hasShiftDown()) {
+        if (!Keys.shift()) {
             return;
         }
         ItemStack stack = event.getItemStack();

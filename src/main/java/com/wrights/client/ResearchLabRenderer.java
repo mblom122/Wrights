@@ -4,13 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -23,13 +18,17 @@ import com.wrights.block.ResearchLabBlock;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.item.ModItems;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.client.OurBlockRenderer;
+import com.wrights.platform.client.Eyes;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Paint;
 
 /**
  * What moves in a lab, each where the block's {@link LabLook} has it. On the Research Lab's Holo-Forge: over the projector a see-through hologram of what is being researched right now, with
  * the light cone and scan ring under it. They are off while the lab is not working. Then the three small hologram blocks floating in the side window, and the sample canisters in the Analysis Bay,
  * which roll and get scanned while the lab works. The lab itself is the block model.
  */
-public class ResearchLabRenderer implements BlockEntityRenderer<ResearchLabBlockEntity> {
+public class ResearchLabRenderer extends OurBlockRenderer<ResearchLabBlockEntity> {
     /** How high the label is, in blocks: over the hologram. */
     private static final float LABEL = 1.72F;
     private static final float HOLOGRAM_BOB = 0.25F;
@@ -76,18 +75,18 @@ public class ResearchLabRenderer implements BlockEntityRenderer<ResearchLabBlock
         double now = (lab.getLevel() == null ? 0L : lab.getLevel().getGameTime()) + (double) partialTick;
         float on = lab.hologram().light(now) * flicker;
         if (projector != null && on > 0.0F) {
-            PartModels.renderGlow(pose, buffers, PartModels.LAB_BEAM, argb(on * 0.85F, 0xFFFFFF));
+            PartModels.LAB_BEAM.drawGlow(pose, buffers, argb(on * 0.85F, 0xFFFFFF));
             pose.pushPose();
             pose.translate(projector.x() / 16.0F, 0.0F, projector.z() / 16.0F);
             pose.mulPose(Axis.YP.rotationDegrees(seconds * 40.0F));
             pose.translate(-projector.x() / 16.0F, 0.0F, -projector.z() / 16.0F);
-            PartModels.renderGlow(pose, buffers, PartModels.LAB_SCAN, argb(on, 0xFFFFFF));
+            PartModels.LAB_SCAN.drawGlow(pose, buffers, argb(on, 0xFFFFFF));
             pose.popPose();
         }
 
         cells(pose, buffers, seconds, working);
         if (projector != null) {
-            float toEyes = quarterTurns(facing) * 90.0F + 180.0F - Minecraft.getInstance().gameRenderer.getMainCamera().getYRot();
+            float toEyes = quarterTurns(facing) * 90.0F + 180.0F - Eyes.yaw();
             hologram(lab.hologram().leaving(), projector, pose, buffers, seconds, lab.hologram().leavingStrength(now), flicker, toEyes);
             hologram(lab.hologram().project(), projector, pose, buffers, seconds, lab.hologram().strength(now), flicker, toEyes);
         }
@@ -98,7 +97,7 @@ public class ResearchLabRenderer implements BlockEntityRenderer<ResearchLabBlock
         if (lab.shownScan(partialTick) > 0.0F) {
             // The tubes have to be on screen before the light that shines over them, or it cuts them away.
             if (buffers instanceof MultiBufferSource.BufferSource source) {
-                source.endBatch(Sheets.translucentCullBlockSheet());
+                source.endBatch(Layers.CLEAR_PARTS);
             }
             for (int holder = 0; holder < holders; holder++) {
                 scanRing(lab, look.samples().get(holder), pose, buffers, holder, lab.shownSample(holder, partialTick), partialTick);
@@ -114,7 +113,7 @@ public class ResearchLabRenderer implements BlockEntityRenderer<ResearchLabBlock
             float alpha = (working ? 1.0F : 0.7F) * (0.86F + 0.14F * Mth.sin(phase * 1.7F));
             pose.pushPose();
             pose.translate(0.0F, CELL_BOB * Mth.sin(phase) / 16.0F, 0.0F);
-            PartModels.renderGlow(pose, buffers, PartModels.LAB_CELLS.get(i), argb(alpha, 0xFFFFFF));
+            PartModels.LAB_CELLS.get(i).drawGlow(pose, buffers, argb(alpha, 0xFFFFFF));
             pose.popPose();
         }
     }
@@ -149,8 +148,7 @@ public class ResearchLabRenderer implements BlockEntityRenderer<ResearchLabBlock
         pose.mulPose(Axis.YP.rotationDegrees(way * lab.shownTurning(partialTick) * CANISTER_DEGREES_PER_SECOND % 360.0F));
         // The item renderer puts the model's centre at the origin; the canister's own middle is a little lower.
         pose.translate(0.0F, (8.0F - CANISTER_MIDDLE) / 16.0F, 0.0F);
-        Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(ModItems.sample(lab.shownSampleAge(holder))), ItemDisplayContext.NONE,
-                light, OverlayTexture.NO_OVERLAY, pose, buffers, lab.getLevel(), holder);
+        Paint.item(new ItemStack(ModItems.sample(lab.shownSampleAge(holder))), ItemDisplayContext.NONE, light, pose, buffers, lab.getLevel(), holder);
         pose.popPose();
     }
 
@@ -174,7 +172,7 @@ public class ResearchLabRenderer implements BlockEntityRenderer<ResearchLabBlock
         float going = Mth.cos(phase);
         pose.pushPose();
         toHolder(pose, spot, shown);
-        VertexConsumer out = buffers.getBuffer(RenderType.lightning());
+        VertexConsumer out = buffers.getBuffer(Layers.LIGHTNING);
         int bright = argb(0.75F * strength, SCAN);
         int clear = argb(0.0F, SCAN);
         float up = RING_FADE * (0.35F + 0.65F * Math.max(0.0F, -going));

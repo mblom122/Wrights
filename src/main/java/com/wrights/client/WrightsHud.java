@@ -14,7 +14,6 @@ import net.minecraft.world.phys.HitResult;
 
 import org.lwjgl.glfw.GLFW;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -27,6 +26,7 @@ import com.wrights.blueprint.BoxEdits;
 import com.wrights.blueprint.Shapes;
 import com.wrights.platform.Ids;
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Keys;
 
 import net.minecraft.core.Direction;
 
@@ -354,7 +354,7 @@ public final class WrightsHud {
             note = null;
         }
         String away = ControllerAim.menuAway(minecraft.player.isShiftKeyDown(), WrightsInput.overBlockOfItsOwn(minecraft), ControllerAim.choosing(),
-                net.minecraft.client.gui.screens.Screen.hasControlDown());
+                Keys.control());
         if (away != null) {
             line = Component.translatable(away);
             look = List.of();
@@ -574,10 +574,9 @@ public final class WrightsHud {
         }
         mode = new int[] {x, y, x + Math.round(width * scale), y + Math.round(height * scale)};
         float fade = Math.min(1.0F, keyHintTicks / (float) KEY_HINT_FADE);
-        var pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(x, y, 0.0F);
-        pose.scale(scale, scale, 1.0F);
+        Draw.push(graphics);
+        Draw.move(graphics, x, y, 0.0F);
+        Draw.scale(graphics, scale, scale, 1.0F);
         WrightsUi.hudPanel(graphics, 0, 0, width, height, HoloStyle.EDGE, fade);
         Draw.text(graphics, minecraft.font, title, 10, 5, faded(HoloStyle.TEXT, fade), false);
         int rowY = 18;
@@ -587,7 +586,7 @@ public final class WrightsHud {
             rowY += 11;
         }
         Draw.text(graphics, minecraft.font, off, 10, height - 11, faded(HoloStyle.MUTED, fade), false);
-        pose.popPose();
+        Draw.pop(graphics);
     }
 
     private static void keyRow(List<Component[]> rows, String key, String action) {
@@ -689,8 +688,8 @@ public final class WrightsHud {
     }
 
     private static boolean controlDown(Minecraft minecraft) {
-        return InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_LEFT_CONTROL)
-                || InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_RIGHT_CONTROL);
+        return Keys.down(GLFW.GLFW_KEY_LEFT_CONTROL)
+                || Keys.down(GLFW.GLFW_KEY_RIGHT_CONTROL);
     }
 
     /** Ctrl alone — shortcuts for the current capture/build tool. */

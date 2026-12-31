@@ -6,6 +6,7 @@ import com.wrights.WrightsMod;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.Keys;
 import com.wrights.platform.client.ToServer;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -35,34 +36,14 @@ import net.neoforged.api.distmarker.Dist;
 
 @EventBusSubscriber(modid = WrightsMod.MOD_ID, value = Dist.CLIENT)
 public final class WrightsInput {
-    public static final KeyMapping MENU = new KeyMapping(
-            "key.wrights.menu",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_B,
-            "key.categories.wrights");
+    public static final KeyMapping MENU = Keys.key("key.wrights.menu", KeyConflictContext.UNIVERSAL, KeyModifier.NONE, key(GLFW.GLFW_KEY_B));
     /** Shift + the menu key. With Shift held the game gives the press to this one alone. */
-    static final KeyMapping PORT = new KeyMapping(
-            "key.wrights.personal_port",
-            KeyConflictContext.IN_GAME,
-            KeyModifier.SHIFT,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_B,
-            "key.categories.wrights");
-    static final KeyMapping UNDO = new KeyMapping(
-            "key.wrights.undo",
-            KeyConflictContext.IN_GAME,
-            KeyModifier.SHIFT,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_Z,
-            "key.categories.wrights");
+    static final KeyMapping PORT = Keys.key("key.wrights.personal_port", KeyConflictContext.IN_GAME, KeyModifier.SHIFT, key(GLFW.GLFW_KEY_B));
+    static final KeyMapping UNDO = Keys.key("key.wrights.undo", KeyConflictContext.IN_GAME, KeyModifier.SHIFT, key(GLFW.GLFW_KEY_Z));
     private static final UndoHistory.Press UNDO_PRESS = new UndoHistory.Press();
 
     /** Does what the pick key does while Shift is held, for a player who wants a key of its own for it. Bound to nothing at first. */
-    static final KeyMapping LAST_TOOL = new KeyMapping(
-            "key.wrights.last_tool",
-            KeyConflictContext.IN_GAME,
-            InputConstants.UNKNOWN,
-            "key.categories.wrights");
+    static final KeyMapping LAST_TOOL = Keys.key("key.wrights.last_tool", KeyConflictContext.IN_GAME, KeyModifier.NONE, InputConstants.UNKNOWN);
 
     /** Ticks Shift is held before its menu opens, so a quick sneak shows nothing. */
     private static final int HOLD_MENU_TICKS = 5;
@@ -100,8 +81,13 @@ public final class WrightsInput {
     private WrightsInput() {
     }
 
+    private static InputConstants.Key key(int number) {
+        return InputConstants.Type.KEYSYM.getOrCreate(number);
+    }
+
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
+        Keys.start(event);
         event.register(MENU);
         event.register(PORT);
         event.register(LAST_TOOL);
@@ -554,11 +540,11 @@ public final class WrightsInput {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.options.keyAttack.matchesMouse(event.getButton())) {
+        if (Keys.matchesMouse(minecraft.options.keyAttack, event.getButton())) {
             ATTACK_PRESS.pressed();
             BACK_PRESS.pressed();
         }
-        if (minecraft.options.keyUse.matchesMouse(event.getButton())) {
+        if (Keys.matchesMouse(minecraft.options.keyUse, event.getButton())) {
             USE_PRESS.pressed();
         }
     }
@@ -1001,14 +987,14 @@ public final class WrightsInput {
 
     private static boolean controlHeld() {
         Minecraft minecraft = Minecraft.getInstance();
-        return InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_LEFT_CONTROL)
-                || InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_RIGHT_CONTROL);
+        return Keys.down(GLFW.GLFW_KEY_LEFT_CONTROL)
+                || Keys.down(GLFW.GLFW_KEY_RIGHT_CONTROL);
     }
 
     private static boolean altHeld() {
         Minecraft minecraft = Minecraft.getInstance();
-        return InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_LEFT_ALT)
-                || InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_RIGHT_ALT);
+        return Keys.down(GLFW.GLFW_KEY_LEFT_ALT)
+                || Keys.down(GLFW.GLFW_KEY_RIGHT_ALT);
     }
 
     private static boolean menuChord(net.minecraft.world.entity.player.Player player) {
@@ -1220,8 +1206,8 @@ public final class WrightsInput {
             return;
         }
         boolean shift = shiftHeld(minecraft);
-        boolean control = InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_LEFT_CONTROL)
-                || InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_RIGHT_CONTROL);
+        boolean control = Keys.down(GLFW.GLFW_KEY_LEFT_CONTROL)
+                || Keys.down(GLFW.GLFW_KEY_RIGHT_CONTROL);
         if (shift && HOLD_MENU.isOpen() && RECENT.marked() != null) {
             event.setCanceled(true);
             stepRecent(event.getScrollDeltaY() > 0.0D ? -1 : 1);

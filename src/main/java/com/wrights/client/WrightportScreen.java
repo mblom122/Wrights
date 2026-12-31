@@ -19,8 +19,8 @@ import com.wrights.logistics.PortStorage.Place;
 import com.wrights.logistics.PortStorage.Look;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.PortStorePayloads;
+import com.wrights.platform.client.Keys;
 import com.wrights.platform.client.ToServer;
-import com.wrights.research.Research;
 /** The Wright Hangar of a placed wrightport. What is on it is listed by {@link HangarView}; this tells it what there is, and does what is clicked. */
 public class WrightportScreen extends PortScreen<WrightportMenu> {
     private final HangarView view = new HangarView(this);
@@ -46,7 +46,7 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
 
     @Override
     protected boolean own(double x, double y, int button) {
-        return (button == 1 || button == 0 && hasShiftDown()) && view.second(x, y);
+        return (button == 1 || button == 0 && Keys.shift()) && view.second(x, y);
     }
 
     // ------------------------------------------------------------------ what there is
@@ -148,7 +148,7 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
         switch (tool) {
             case AREA -> WrightportBounds.toggle(minecraft.level.dimension(), menu.pos());
             case LINK -> {
-                if (hasShiftDown()) {
+                if (Keys.shift()) {
                     ToServer.send(new BlueprintPayloads.BindPortChest(menu.pos(), BlockPos.ZERO, true));
                 } else if (WrightsClientState.beginPortChest(menu.pos())) {
                     onClose();

@@ -2,8 +2,6 @@ package com.wrights.client;
 
 import org.jetbrains.annotations.Nullable;
 
-import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
 import net.minecraft.client.gui.GuiGraphics;
@@ -21,6 +19,7 @@ import com.wrights.research.Breakthrough;
 import com.wrights.research.Breakthrough.Status;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.client.Scene;
 
 /** The lab screen's page about the ages: the five wrights, the goals of the player's age, and what the next one costs. */
 final class AgePage {
@@ -159,20 +158,16 @@ final class AgePage {
 
     /** The same, or standing still when it is turned to {@code still} degrees. */
     static void wright(GuiGraphics graphics, int tier, float x, float y, float size, int light, @Nullable Float still) {
-        Draw.flush(graphics);
         Loadout parts = WrightItem.parts(WrightItem.tierStack(tier));
         double seconds = net.minecraft.Util.getMillis() / 1000.0;
-        PoseStack pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(x, y + (still == null ? Math.sin(seconds * 2 + tier) * 1.2 : 0), 80F);
-        pose.scale(size, -size, size);
-        pose.mulPose(Axis.XP.rotationDegrees(22F));
-        pose.mulPose(Axis.YP.rotationDegrees(still == null ? (float) (seconds * 24 % 360) + tier * 40 : still));
-        pose.translate(-0.5F, -0.35F, -0.5F);
-        Lighting.setupFor3DItems();
-        WrightModel.render(pose, graphics.bufferSource(), parts, WrightModel.State.idle(still == null ? (float) (seconds * ROTOR_SPIN % 360) : 0F), light);
-        Draw.flush(graphics);
-        pose.popPose();
+        Scene.draw(graphics, x - size, y - size, size * 2F, size * 2F, Scene.Light.MODEL, (pose, buffers) -> {
+            pose.translate(x, y + (still == null ? Math.sin(seconds * 2 + tier) * 1.2 : 0), Scene.near(80F));
+            pose.scale(size, -size, size);
+            pose.mulPose(Axis.XP.rotationDegrees(22F));
+            pose.mulPose(Axis.YP.rotationDegrees(still == null ? (float) (seconds * 24 % 360) + tier * 40 : still));
+            pose.translate(-0.5F, -0.35F, -0.5F);
+            WrightModel.render(pose, buffers, parts, WrightModel.State.idle(still == null ? (float) (seconds * ROTOR_SPIN % 360) : 0F), light);
+        });
     }
 
     private static void goals(HoloDraw draw, Area at, Status status) {

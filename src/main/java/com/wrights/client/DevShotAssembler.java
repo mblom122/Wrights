@@ -98,7 +98,7 @@ final class DevShotAssembler {
             steps.put("scale_" + scale, new Step((player, pos) -> {
             }, () -> {
                 Minecraft.getInstance().options.guiScale().set(scale);
-                Minecraft.getInstance().resizeDisplay();
+                DevShotHands.resize();
             }, NOTHING));
         }
         // JEI's pages of how a wright and a part are made.
@@ -625,7 +625,7 @@ final class DevShotAssembler {
     /** Nothing in front of the menu. */
     private static void noToasts() {
         Minecraft.getInstance().getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-        Minecraft.getInstance().getToasts().clear();
+        DevShotHands.clearToasts();
     }
 
     private static Step menu(int tier, boolean parts, java.util.function.BiConsumer<ServerPlayer, AdvancedAssemblerBlockEntity> change) {
@@ -704,7 +704,7 @@ final class DevShotAssembler {
     }
 
     private static BlockPos at(ServerPlayer player) {
-        return Players.level(player).getSharedSpawnPos().offset(-24, 0, 12).atY(262);
+        return DevShotHands.spawn(Players.level(player)).offset(-24, 0, 12).atY(262);
     }
 
     /** An Advanced Assembler with full power, every part and the wright that tier begins with, the player in front of it. */

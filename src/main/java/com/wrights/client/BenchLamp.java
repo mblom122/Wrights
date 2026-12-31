@@ -1,39 +1,19 @@
 package com.wrights.client;
 
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 
 import org.joml.Vector3f;
 
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
+import com.wrights.platform.client.Layers;
 
 /**
  * The light from the Basic Assembler's desk lamp: a yellow pool on the bench and a very faint cone down to it, in the bench
- * model's pixels. It is added to what is there and leaves no depth, so nothing behind it goes missing. Extends
- * {@link RenderType} only to reach the render state pieces; it is never instantiated.
+ * model's pixels. It is added to what is there and leaves no depth, so nothing behind it goes missing.
  */
-final class BenchLamp extends RenderType {
-    /** Light added to what is there. */
-    static final RenderType LIGHT = create("wrights_bench_lamp", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 4096, false, false,
-            CompositeState.builder()
-                    .setShaderState(RENDERTYPE_LIGHTNING_SHADER)
-                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
-                    .setWriteMaskState(COLOR_WRITE)
-                    .setCullState(NO_CULL)
-                    .setLayeringState(VIEW_OFFSET_Z_LAYERING)
-                    .createCompositeState(false));
-
-    /** Small solid things that shine by themselves. */
-    static final RenderType SPARKS = create("wrights_bench_sparks", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 4096, false, false,
-            CompositeState.builder()
-                    .setShaderState(POSITION_COLOR_SHADER)
-                    .setCullState(NO_CULL)
-                    .createCompositeState(false));
-
+final class BenchLamp {
     private static final int COLOR = 0xFFEE70;
     /** Middle of the lamp's glass, and of the pool of light on the mat. */
     private static final Vector3f GLASS = new Vector3f(3.37F, 14.6F, 2.3F);
@@ -47,13 +27,12 @@ final class BenchLamp extends RenderType {
     private static final int RINGS = 6;
     private static final int SHELLS = 5;
 
-    private BenchLamp(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize, boolean affectsCrumbling, boolean sortOnUpload, Runnable setup, Runnable clear) {
-        super(name, format, mode, bufferSize, affectsCrumbling, sortOnUpload, setup, clear);
+    private BenchLamp() {
     }
 
     /** @param strength 0 to 1, for when it comes on */
     static void draw(PoseStack.Pose pose, MultiBufferSource buffers, float strength) {
-        VertexConsumer out = buffers.getBuffer(LIGHT);
+        VertexConsumer out = buffers.getBuffer(Layers.LAMP);
         disc(out, pose, POOL, POOL_RADIUS, POOL_ALPHA * strength, COLOR);
         // Shells inside each other, so the cone has no hard edge.
         for (int shell = 1; shell <= SHELLS; shell++) {

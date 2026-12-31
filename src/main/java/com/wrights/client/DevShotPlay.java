@@ -37,6 +37,7 @@ import com.wrights.learn.Lessons;
 import com.wrights.platform.Players;
 import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.client.Keys;
 
 /**
  * Plays the screens of the ports as a player does: clicks where things are drawn, waits, and looks at what came of it. Writes
@@ -149,13 +150,13 @@ final class DevShotPlay {
                     Slot slot = slot(ModItems.CARRY_MODULE.get());
                     ((PortScreen<?>) screen()).slotClicked(slot, slot.index, 0, ClickType.QUICK_MOVE);
                 }, () -> module(placed) && inBag(ModItems.CARRY_MODULE.get()) == 1),
-                new Act("the bag shuts", () -> screen().keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0), () -> screen() instanceof PortScreen<?> port && !port.picks().bagOpen()),
+                new Act("the bag shuts", () -> Keys.press(screen(), GLFW.GLFW_KEY_ESCAPE, 0, 0), () -> screen() instanceof PortScreen<?> port && !port.picks().bagOpen()),
                 new Act("the wright gets a name", () -> {
                     click("name");
                     for (char letter : "Bolt".toCharArray()) {
-                        screen().charTyped(letter, 0);
+                        Keys.type(screen(), letter);
                     }
-                    screen().keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
+                    Keys.press(screen(), GLFW.GLFW_KEY_ENTER, 0, 0);
                 }, () -> swarm(placed).units().getFirst().name().equals("Bolt")),
                 new Act("the wright is taken out with its name and module", () -> click("take"), () -> swarm(placed).units().size() == 2 && inBag(ModItems.WRIGHT.get()) == 1
                         && WrightModules.of(slot(ModItems.WRIGHT.get()).getItem()).has(ModuleSlot.WORK) && PortScreen.notice() != null),
@@ -163,7 +164,7 @@ final class DevShotPlay {
                 new Act("the wright is put in again", () -> click("count_1"), () -> swarm(placed).units().size() == 3 && inBag(ModItems.WRIGHT.get()) == 0),
                 new Act("the window for adding is shut", () -> {
                     if (area("count_1") != null) {
-                        screen().keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+                        Keys.press(screen(), GLFW.GLFW_KEY_ESCAPE, 0, 0);
                     }
                 }, () -> screen() instanceof PortScreen<?> && area("count_1") == null),
                 new Act("a right click takes one out", () -> click("bay_1", 1), () -> swarm(placed).units().size() == 2),
@@ -172,7 +173,7 @@ final class DevShotPlay {
                     Slot slot = slot(ModItems.WRIGHT.get());
                     ((PortScreen<?>) screen()).slotClicked(slot, slot.index, 0, ClickType.QUICK_MOVE);
                 }, () -> swarm(placed).units().size() == 3),
-                new Act("the bag shuts again", () -> screen().keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0), () -> screen() instanceof PortScreen<?> port && !port.picks().bagOpen()),
+                new Act("the bag shuts again", () -> Keys.press(screen(), GLFW.GLFW_KEY_ESCAPE, 0, 0), () -> screen() instanceof PortScreen<?> port && !port.picks().bagOpen()),
                 new Act("the wright is sent to the assembler", () -> click("send"), () -> swarm(placed).units().size() == 2 && area("recall") != null),
                 new Act("the wright is called back", () -> click("recall"), () -> area("recall") == null && swarm(placed).units().size() == 3)));
         if (placed) {
@@ -247,8 +248,8 @@ final class DevShotPlay {
         }
         double x = at.x() + at.w() / 2.0;
         double y = at.y() + at.h() / 2.0;
-        screen().mouseClicked(x, y, button);
-        screen().mouseReleased(x, y, button);
+        Keys.click(screen(), x, y, button);
+        Keys.release(screen(), x, y, button);
     }
 
     private static Swarm swarm(boolean placed) {

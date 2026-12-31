@@ -2,7 +2,6 @@ package com.wrights.client;
 
 import java.util.Map;
 
-import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.wrights.drone.Loadout;
@@ -16,6 +15,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import com.wrights.platform.client.Scene;
+import com.wrights.platform.client.Paint;
 
 /** Renders into the menu's clipped viewport. Nothing is placed in the player's level. */
 final class GuideWorkshop {
@@ -30,12 +31,12 @@ final class GuideWorkshop {
     private final PoseStack pose;
     private final MultiBufferSource.BufferSource output;
 
-    GuideWorkshop(GuideScene scene, GuideOrbit camera, GuideRun run, PoseStack pose, Map<String, ItemStack> cache) {
+    GuideWorkshop(GuideScene scene, GuideOrbit camera, GuideRun run, PoseStack pose, MultiBufferSource.BufferSource output, Map<String, ItemStack> cache) {
         this.scene = scene;
         this.camera = camera;
         this.run = run;
         this.pose = pose;
-        this.output = client.renderBuffers().bufferSource();
+        this.output = output;
         this.models = cache;
     }
 
@@ -44,10 +45,9 @@ final class GuideWorkshop {
     }
 
     void render(int active) {
-        Lighting.setupForFlatItems();
         pose.pushPose();
         try {
-            pose.translate(GuideOrbit.CX, GuideOrbit.CY, 220);
+            pose.translate(GuideOrbit.CX, GuideOrbit.CY, Scene.near(220F));
             float s = camera.scale();
             pose.scale(s, -s, s);
             pose.mulPose(Axis.XP.rotationDegrees(camera.pitch));
@@ -132,7 +132,6 @@ final class GuideWorkshop {
                 output.endBatch();
             } finally {
                 pose.popPose();
-                Lighting.setupFor3DItems();
             }
         }
     }
@@ -142,8 +141,7 @@ final class GuideWorkshop {
         pose.translate(x, y, z);
         pose.scale(w, h, depth);
         pose.translate(-0.5, -0.5, -0.5);
-        client.getBlockRenderer().renderSingleBlock(state, pose, output, LIGHT, OVERLAY,
-                net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
+        Paint.block(state, pose, output, LIGHT);
         pose.popPose();
     }
 
@@ -158,7 +156,7 @@ final class GuideWorkshop {
             WrightModel.render(pose, output, tier == 1 ? Loadout.SCOUT : new Loadout(tier, tier, tier, tier),
                     new WrightModel.State(run.time() / 20.0, run.time() * 38F, 0, ItemStack.EMPTY, client.level, 0), LIGHT);
         } else {
-            client.getItemRenderer().renderStatic(model(name), ItemDisplayContext.NONE, LIGHT, OVERLAY, pose, output, client.level, 0);
+            Paint.item(model(name), ItemDisplayContext.NONE, LIGHT, pose, output, client.level, 0);
         }
         pose.popPose();
     }

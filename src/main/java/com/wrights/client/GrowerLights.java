@@ -6,12 +6,12 @@ import com.mojang.math.Axis;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 
 import com.wrights.block.CrystalDisplay;
 import com.wrights.block.CrystalGrowerBlockEntity;
 import com.wrights.client.GrowerMotes.Body;
+import com.wrights.platform.client.Layers;
 
 /**
  * The moving light on a Crystal Grower, all of it added on top of the model: the strips, the emitters and their beams, the
@@ -83,7 +83,7 @@ final class GrowerLights {
         if (work <= 0.0F && done <= 0.0F) {
             return;
         }
-        VertexConsumer out = buffers.getBuffer(RenderType.lightning());
+        VertexConsumer out = buffers.getBuffer(Layers.LIGHTNING);
         pose.pushPose();
         pose.translate(0.5F, 0.0F, 0.5F);
         pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
@@ -287,7 +287,7 @@ final class GrowerLights {
 
     /** A narrow glint that slides up over the crystal now and then, and small stars at its edges. More of both the bigger it is. */
     static void crystal(double now, int stage, Body body, long seed, Camera camera, PoseStack pose, MultiBufferSource buffers) {
-        VertexConsumer out = buffers.getBuffer(RenderType.lightning());
+        VertexConsumer out = buffers.getBuffer(Layers.LIGHTNING);
         pose.pushPose();
         pose.translate(0.5F, 0.0F, 0.5F);
         pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);

@@ -84,7 +84,7 @@ public class HudPlaceScreen extends WrightsScaledScreen {
         int sh = hints ? HINT_H : WrightsHud.sampleToastHeight();
         WrightsUi.border(graphics, sx - 2, sy - 2, sw + 4, sh + 4, HoloStyle.CYAN);
         for (Renderable renderable : this.renderables) {
-            renderable.render(graphics, mouseX, mouseY, partialTick);
+            Draw.widget(graphics, renderable, mouseX, mouseY, partialTick);
         }
         help(graphics, this.font, Component.translatable(hints ? "screen.wrights.hud_moving_hints" : "screen.wrights.hud_moving_toast"), Component.translatable("screen.wrights.hud_place_hint"));
     }

@@ -24,6 +24,7 @@ import com.wrights.network.StoragePayloads;
 import com.wrights.platform.Players;
 import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.client.Keys;
 
 /** The rules of a furnace and of chests as a player sets them, with what each thing says under the pointer, and the same blocks in Storage mode. */
 final class DevShotStepsRules {
@@ -214,7 +215,7 @@ final class DevShotStepsRules {
     private static void enter() {
         var screen = Minecraft.getInstance().screen;
         if (screen != null) {
-            screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0);
+            Keys.press(screen, org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0);
         }
     }
 
@@ -257,7 +258,7 @@ final class DevShotStepsRules {
                 move("a search there", () -> DevShotWalk.type("iron")),
                 move("the block picker", () -> BlockPickerScreen.openBlocks(null, List.of(), picked -> { })),
                 move("all blocks", () -> game.screen.children().stream().filter(one -> one instanceof WrightsButton button && button.getMessage().getString().startsWith("All"))
-                        .findFirst().ifPresent(one -> ((WrightsButton) one).onPress())),
+                        .findFirst().ifPresent(one -> Keys.click(one, ((WrightsButton) one).getX() + 1, ((WrightsButton) one).getY() + 1, 0))),
                 move("closed", () -> game.setScreen(null)));
     }
 

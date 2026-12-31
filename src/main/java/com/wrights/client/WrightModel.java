@@ -9,7 +9,6 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -20,6 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
+import com.wrights.platform.client.Paint;
 
 /**
  * A wright built from its fitted parts, from the meshes in {@link DroneMeshes}: the chassis, a rotor on each of
@@ -398,10 +398,9 @@ public final class WrightModel {
         BlockState block = block(cargo);
         if (block != null) {
             pose.translate(-0.5F, (grip(tier).turn() ? 1.0F - heightOf(block) : 0.0F) - 0.5F, -0.5F);
-            mc.getBlockRenderer().renderSingleBlock(block, pose, out, light, OverlayTexture.NO_OVERLAY,
-                        net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
+            Paint.block(block, pose, out, light);
         } else {
-            mc.getItemRenderer().renderStatic(cargo, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, pose, out,
+            Paint.item(cargo, ItemDisplayContext.FIXED, light, pose, out,
                     state.level(), state.seed());
         }
         if (ordered != null) {

@@ -5,16 +5,16 @@ import java.util.Set;
 
 import org.joml.Matrix4f;
 
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 
 import com.wrights.drone.WrightTier;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Paint;
 
 /**
  * The shell of light round a block that a Tempest or Apex wright holds. Tempest projects a hologram: a lined film with
@@ -74,7 +74,7 @@ final class HeldGlow {
     /** @param hold how far the fabricator has closed on the block, 0 to 1 */
     static void draw(PoseStack pose, MultiBufferSource buffers, int tier, double seconds, float hold) {
         if (wraps(tier) && hold > 0.01F) {
-            draw(pose, buffers.getBuffer(Light.TYPE), tier, seconds, hold);
+            draw(pose, buffers.getBuffer(Layers.HELD), tier, seconds, hold);
         }
     }
 
@@ -229,7 +229,7 @@ final class HeldGlow {
     }
 
     private static int mix(float t, int from, int to) {
-        return net.minecraft.util.FastColor.ARGB32.lerp(Mth.clamp(t, 0.0F, 1.0F), from, to);
+        return Paint.between(Mth.clamp(t, 0.0F, 1.0F), from, to);
     }
 
     private static int argb(float alpha, int rgb) {
@@ -259,23 +259,6 @@ final class HeldGlow {
                 this.used.forEach(source::endBatch);
             }
             this.used.clear();
-        }
-    }
-
-    /** Extends {@link RenderType} only to reach the render state pieces; it is never instantiated. */
-    private static final class Light extends RenderType {
-        /** Plain see-through colour, always full bright. Writes no depth, so nothing behind it goes missing. */
-        static final RenderType TYPE = create("wrights_held_glow", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
-                CompositeState.builder()
-                        .setShaderState(RENDERTYPE_LIGHTNING_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                        .setWriteMaskState(COLOR_WRITE)
-                        .setCullState(NO_CULL)
-                        .createCompositeState(false));
-
-        private Light(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize, boolean affectsCrumbling, boolean sortOnUpload,
-                Runnable setup, Runnable clear) {
-            super(name, format, mode, bufferSize, affectsCrumbling, sortOnUpload, setup, clear);
         }
     }
 }

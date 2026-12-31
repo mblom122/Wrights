@@ -1,13 +1,13 @@
 package com.wrights.client;
 
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Widgets;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
 /** A text field in the look of {@link HoloStyle}, used as the game's own. */
-class HoloBox extends EditBox {
+class HoloBox extends Widgets.Box {
     /** From the edge of the field to the text. */
     private static final int PAD = 4;
 

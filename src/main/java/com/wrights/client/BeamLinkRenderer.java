@@ -11,9 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,6 +26,9 @@ import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamMode;
 import com.wrights.power.BeamPath;
 import com.wrights.power.PowerJoint;
+import com.wrights.platform.client.OurBlockRenderer;
+import com.wrights.platform.client.Eyes;
+import com.wrights.platform.client.Layers;
 
 /**
  * What moves and shines on a Beam Link: its four arms, which lean in on a Send link and stand out on a Receive link and fold from one
@@ -38,7 +39,7 @@ import com.wrights.power.PowerJoint;
  * block on its way, with square turns when the two links are not in line. While a Send link sends, small blocks of light run up its
  * arms and into its crystal, and become the beam.
  */
-public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity> {
+public class BeamLinkRenderer extends OurBlockRenderer<BeamLinkBlockEntity> {
     private static final int CORE = 0x8FF6FF;
     private static final int SHELL = 0x5EE9FB;
     private static final int WHITE = 0xFFFFFF;
@@ -125,10 +126,10 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
             if (link.live(target)) {
                 beam(buffers, pose, path, ends, pulse, time);
             } else {
-                atRest(buffers, pose, path, ends, time, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(pos.getX(), pos.getY(), pos.getZ()).toVector3f());
+                atRest(buffers, pose, path, ends, time, Eyes.at().subtract(pos.getX(), pos.getY(), pos.getZ()).toVector3f());
             }
         }
-        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vec3 eye = Eyes.at();
         if (eye.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) < GLOW_SEEN * GLOW_SEEN) {
             boolean on = link.getBlockState().getValue(BeamLinkBlock.ACTIVE);
             pose.pushPose();
@@ -139,7 +140,7 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
                 gather(link.facing(), pose, buffers, time, pulse);
             }
             float strong = GLOW_STRONG * (on ? 0.75F + 0.25F * pulse : 0.5F);
-            glow(buffers.getBuffer(BeamLight.GLOW), pose, tip(link.facing()), CRYSTAL, strong);
+            glow(buffers.getBuffer(Layers.BEAM_GLOW), pose, tip(link.facing()), CRYSTAL, strong);
             pose.popPose();
         }
     }
@@ -187,7 +188,7 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
             pose.mulPose(Axis.ZP.rotation(lean));
             // The part is modelled in its place in the block.
             pose.translate(-0.5F - ARM_OUT, -ARM_UP, -0.5F);
-            PartModels.renderAsBlock(pose, buffers, PartModels.BEAM_LINK_ARM, light);
+            PartModels.BEAM_LINK_ARM.drawAsBlock(pose, buffers, light);
             pose.popPose();
         }
         pose.popPose();
@@ -199,7 +200,7 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
      */
     private static void atRest(MultiBufferSource buffers, PoseStack pose, List<int[]> path, List<Leg> ends, float time, Vector3f eye) {
         PoseStack.Pose at = pose.last();
-        VertexConsumer out = buffers.getBuffer(BeamLight.BODY);
+        VertexConsumer out = buffers.getBuffer(Layers.BEAM_BODY);
         line(out, at, path, IDLE_HALF, argb(CORE, IDLE_LINE));
         ends.forEach(end -> bar(out, at, end, 0.0F, end.length, IDLE_HALF, argb(CORE, IDLE_LINE), false, false));
         float first = time * IDLE_BLOCK_SPEED % IDLE_BLOCKS_APART;
@@ -222,7 +223,7 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
     /** One beam, from the middle of the link's block that gives to the middle of the other's. The clear bar is drawn last, over what is inside it. */
     private static void beam(MultiBufferSource buffers, PoseStack pose, List<int[]> path, List<Leg> ends, float pulse, float time) {
         PoseStack.Pose at = pose.last();
-        VertexConsumer out = buffers.getBuffer(BeamLight.BODY);
+        VertexConsumer out = buffers.getBuffer(Layers.BEAM_BODY);
         float wide = 1.0F + PULSE_WIDTH * (2.0F * pulse - 1.0F);
         line(out, at, path, CORE_HALF * wide, argb(CORE, 0.85F));
         ends.forEach(end -> bar(out, at, end, 0.0F, end.length, CORE_HALF * wide, argb(CORE, 0.85F), false, false));
@@ -241,7 +242,7 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
             }
             gone += leg.length;
         }
-        VertexConsumer clear = buffers.getBuffer(BeamLight.SHELL);
+        VertexConsumer clear = buffers.getBuffer(Layers.BEAM_SHELL);
         line(clear, at, path, SHELL_HALF * wide, argb(SHELL, 0.18F + 0.14F * pulse));
         ends.forEach(end -> bar(clear, at, end, 0.0F, end.length, SHELL_HALF * wide, argb(SHELL, 0.18F + 0.14F * pulse), false, false));
     }
@@ -319,7 +320,7 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
         pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
         PoseStack.Pose at = pose.last();
         float turn = time / PULSE_TICKS;
-        VertexConsumer solid = buffers.getBuffer(BeamLight.BODY);
+        VertexConsumer solid = buffers.getBuffer(Layers.BEAM_BODY);
         for (int n = 0; n < ON_AN_ARM; n++) {
             float gone = Mth.frac(turn + (float) n / ON_AN_ARM);
             for (int k = 0; k < TAIL; k++) {
@@ -339,7 +340,7 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
                 }
             }
         }
-        VertexConsumer glow = buffers.getBuffer(BeamLight.GLOW);
+        VertexConsumer glow = buffers.getBuffer(Layers.BEAM_GLOW);
         for (int n = 0; n < RINGS; n++) {
             float t = Mth.frac(turn + (float) n / RINGS);
             ring(glow, at, 3.4F - 2.3F * t, CRYSTAL_UP + 0.9F * t, argb(CRYSTAL, 0.75F * Mth.sin(Mth.PI * t)));
@@ -390,7 +391,7 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
     private static void glow(VertexConsumer out, PoseStack pose, Vector3f middle, int rgb, float strong) {
         pose.pushPose();
         pose.translate(middle.x, middle.y, middle.z);
-        pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+        pose.mulPose(Eyes.facing());
         PoseStack.Pose at = pose.last();
         float[] rings = {0.0F, 0.25F, 0.6F, 1.0F};
         float[] light = {1.0F, 0.45F, 0.24F, 0.0F};
@@ -413,8 +414,8 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
 
     /** Its beams are seen when the link itself is not. */
     @Override
-    public boolean shouldRenderOffScreen(BeamLinkBlockEntity link) {
-        return !link.targets().isEmpty();
+    protected boolean offScreen() {
+        return true;
     }
 
     @Override

@@ -12,7 +12,6 @@ import org.lwjgl.glfw.GLFW;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
@@ -24,6 +23,7 @@ import com.wrights.client.PlanShelf.View;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Keys;
 import com.wrights.platform.client.ToServer;
 
 /** Every saved blueprint as a card with its picture. The chosen one stands at the right. */
@@ -241,7 +241,7 @@ final class BlueprintsPage implements MenuPage {
     }
 
     private static boolean held(boolean control) {
-        return Minecraft.getInstance() != null && (control ? Screen.hasControlDown() : Screen.hasShiftDown());
+        return Minecraft.getInstance() != null && (control ? Keys.control() : Keys.shift());
     }
 
     // ------------------------------------------------------------------ the page

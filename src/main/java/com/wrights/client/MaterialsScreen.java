@@ -258,7 +258,7 @@ public class MaterialsScreen extends WrightsScaledScreen {
             long total = line.player() + supply + digital;
             long missing = Math.max(0L, need - total);
             WrightsUi.slot(graphics, iconX, y, HoloStyle.INNER_EDGE);
-            graphics.renderItem(stack, iconX + 1, y + 1);
+            Draw.item(graphics, stack, iconX + 1, y + 1);
             WrightsUi.text(graphics, stack.getHoverName(), nameX, y + 5, nameW, HoloStyle.TEXT);
             drawCount(graphics, Integer.toString(line.player()), playerX, y + 5, COUNT_W, stockColor(creative, line.player(), need));
             drawCount(graphics, supplyBound ? Integer.toString(line.supply()) : "-", inventoryX, y + 5, inventoryW,

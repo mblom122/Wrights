@@ -21,6 +21,7 @@ import com.wrights.block.GrowerPrice;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.item.ModItems;
 import com.wrights.menu.CrystalGrowerMenu;
+import com.wrights.platform.Ids;
 import com.wrights.platform.client.Draw;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchCrafting;
@@ -93,7 +94,7 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
         if (tip.isEmpty()) {
             super.renderTips(graphics, mouseX, mouseY);
         } else {
-            graphics.renderComponentTooltip(font, tip, mouseX, mouseY);
+            Draw.tip(graphics, font, tip, mouseX, mouseY);
         }
     }
 
@@ -200,7 +201,7 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
         for (int i = 0; i < CrystalGrowth.RESULT; i++) {
             if (slot == menu.crystalSlot(i)) {
                 var part = CrystalGrowth.INGREDIENTS.get(i);
-                return List.of(text("tip_part", part.count(), part.item().get().getDescription()));
+                return List.of(text("tip_part", part.count(), Ids.name(part.item().get())));
             }
         }
         return List.of(text("tip_result"));

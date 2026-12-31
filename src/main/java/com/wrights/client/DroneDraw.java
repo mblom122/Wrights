@@ -16,7 +16,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FastColor;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Paint;
 
 /**
  * Collects the quads of one drone draw and sends them grouped by texture: first all solid and cut-out quads,
@@ -38,12 +39,12 @@ public final class DroneDraw {
     private record Key(ResourceLocation texture, int pass) {
         RenderType type() {
             return switch (this.pass) {
-                case TRANSLUCENT_PASS -> RenderType.entityTranslucent(this.texture);
-                case ADDITIVE_PASS -> RenderType.eyes(this.texture);
+                case TRANSLUCENT_PASS -> Layers.clear(this.texture);
+                case ADDITIVE_PASS -> Layers.added(this.texture);
                 // Writes no depth, so what lies behind the light still shows.
-                case LIGHT_PASS -> RenderType.entityTranslucentEmissive(this.texture);
-                case HOLOGRAM_PASS -> RenderType.entityTranslucentEmissive(HoloTextures.texture(this.texture));
-                default -> RenderType.entityCutoutNoCull(this.texture);
+                case LIGHT_PASS -> Layers.shining(this.texture);
+                case HOLOGRAM_PASS -> Layers.shining(HoloTextures.texture(this.texture));
+                default -> Layers.cutout(this.texture);
             };
         }
     }
@@ -96,7 +97,7 @@ public final class DroneDraw {
         this.buckets.computeIfAbsent(key, k -> new ArrayList<>()).add(new Entry(new Matrix4f(pose.pose()), new Matrix3f(pose.normal()),
                 batch.quads(), glow && !dark ? PartModels.FULL_BRIGHT : light,
                 (layer & DroneMesh.UNSHADED) != 0, (float) frame / frames, 1.0F / frames,
-                dark ? FastColor.ARGB32.multiply(color, UNLIT) : color));
+                dark ? Paint.times(color, UNLIT) : color));
     }
 
     /** Sends everything queued so far and empties the queue. */
@@ -130,7 +131,7 @@ public final class DroneDraw {
 
     private static void emit(VertexConsumer out, Entry entry, int color) {
         float[] q = entry.quads();
-        int tint = color == -1 ? entry.color() : FastColor.ARGB32.multiply(color, entry.color());
+        int tint = color == -1 ? entry.color() : Paint.times(color, entry.color());
         Vector3f normal = new Vector3f();
         for (int at = 0; at < q.length; at += DroneMesh.QUAD) {
             if (entry.unshaded()) {

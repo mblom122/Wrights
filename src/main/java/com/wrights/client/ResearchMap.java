@@ -590,12 +590,12 @@ final class ResearchMap {
             return;
         }
         if (light < 1F) {
-            draw.graphics.setColor(light, light, light, 1F);
+            Draw.light(draw.graphics, light);
         }
         // Items cannot be seen through, so they grow out of the platform instead of fading in.
         screen.picture(draw, node, x, y - r * 0.5F * near, r * 1.75F * near, on, look == Look.LATER);
         Draw.flush(draw.graphics);
-        draw.graphics.setColor(1F, 1F, 1F, 1F);
+        Draw.light(draw.graphics, 1F);
         over(draw, () -> {
             // Drawn at zoom 1 and scaled as one, so a sign stays in the middle of its box.
             Draw.move(draw.graphics, x, y, 0F);

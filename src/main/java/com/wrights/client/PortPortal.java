@@ -24,6 +24,10 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import com.wrights.platform.client.Eyes;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Paint;
+import com.wrights.platform.client.Passing;
 
 /**
  * The portals of a wrightport, one above the port and one where the wright works: a level pool of light like the one in
@@ -149,8 +153,15 @@ final class PortPortal {
 
     /** Portals whose wright is not drawn any more, as it is somewhere else by now. */
     @SubscribeEvent
+    //? if >=26.1 {
+    /*public static void onRender(RenderLevelStageEvent.AfterOpaqueFeatures event) {
+        *///?} else {
     public static void onRender(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || OPEN.isEmpty()) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            return;
+        }
+        //?}
+        if (OPEN.isEmpty()) {
             return;
         }
         Level level = Minecraft.getInstance().level;
@@ -158,8 +169,8 @@ final class PortPortal {
             OPEN.clear();
             return;
         }
-        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        Vec3 eyes = event.getCamera().getPosition();
+        float partialTick = Paint.partialTick();
+        Vec3 eyes = Eyes.at();
         PoseStack pose = event.getPoseStack();
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         OPEN.entrySet().removeIf(entry -> {
@@ -174,6 +185,8 @@ final class PortPortal {
             pose.popPose();
             return !open;
         });
+        // Not everything is drawn after this by itself in every version.
+        buffers.endBatch();
         picture++;
     }
 
@@ -204,7 +217,7 @@ final class PortPortal {
         float size = small(stage) ? SLIP_SIZE : 1.0F;
         int shells = small(stage) ? SLIP_SHELLS : SHELLS;
         if (open > 0.01F) {
-            VertexConsumer out = buffers.getBuffer(BenchLamp.LIGHT);
+            VertexConsumer out = buffers.getBuffer(Layers.LAMP);
             Vector3f middle = new Vector3f();
             BenchLamp.disc(out, pose.last(), middle, RADIUS * size * open, POOL_ALPHA * open, TEAL);
             Vector3f end = new Vector3f(0.0F, -BEAM * size, 0.0F);
@@ -234,41 +247,17 @@ final class PortPortal {
         return type -> new Below(buffers.getBuffer(type), top);
     }
 
-    private record Below(VertexConsumer out, float top) implements VertexConsumer {
+    private static final class Below extends Passing {
+        private final float top;
+
+        Below(VertexConsumer out, float top) {
+            super(out);
+            this.top = top;
+        }
+
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {
-            this.out.addVertex(x, Math.min(y, this.top), z);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
-            this.out.setColor(red, green, blue, alpha);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv(float u, float v) {
-            this.out.setUv(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv1(int u, int v) {
-            this.out.setUv1(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv2(int u, int v) {
-            this.out.setUv2(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            this.out.setNormal(x, y, z);
-            return this;
+            return super.addVertex(x, Math.min(y, top), z);
         }
     }
 }

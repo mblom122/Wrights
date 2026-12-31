@@ -117,7 +117,7 @@ final class DevShotStepsPorts {
                 Step plain = steps.get(name);
                 steps.put(name + "_scale" + scale, new Step(plain.setup(), () -> {
                     Minecraft.getInstance().options.guiScale().set(size);
-                    Minecraft.getInstance().resizeDisplay();
+                    DevShotHands.resize();
                     plain.open().run();
                 }, plain.after()));
             }
@@ -285,7 +285,7 @@ final class DevShotStepsPorts {
         }, plain.open(), () -> {
             // The hint on how to walk would lie over the page.
             Minecraft.getInstance().getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-            Minecraft.getInstance().getToasts().clear();
+            DevShotHands.clearToasts();
             press("tidy");
             for (int i = 0; i < clicks.length; i++) {
                 String click = clicks[i];

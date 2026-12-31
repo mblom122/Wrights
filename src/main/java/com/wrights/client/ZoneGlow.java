@@ -18,6 +18,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Eyes;
 
 /** Places with a name, outlined in the world for a few seconds and seen through everything. Any list can show its rows with it. */
 final class ZoneGlow {
@@ -69,13 +71,13 @@ final class ZoneGlow {
             return;
         }
         float pulse = 0.75F + 0.25F * (float) Math.sin(now / 160.0);
-        VertexConsumer lines = buffers.getBuffer(OreRenderType.LINES);
+        VertexConsumer lines = Layers.through(buffers);
         for (Zone zone : zones) {
             for (AABB box : zone.boxes()) {
                 SelectionRenderer.drawBox(pose, lines, box.inflate(0.03), camera, RED, GREEN, BLUE, pulse);
             }
         }
-        buffers.endBatch(OreRenderType.LINES);
+        buffers.endBatch(Layers.THROUGH);
         for (Zone zone : zones.subList(0, Math.min(NAMES, zones.size()))) {
             name(pose, buffers, camera, game, zone.whole(), zone.name(), 0xFFFFE27A);
         }
@@ -90,7 +92,7 @@ final class ZoneGlow {
         Vec3 at = new Vec3((box.minX + box.maxX) / 2, box.maxY + 0.5, (box.minZ + box.maxZ) / 2);
         if (box.contains(camera)) {
             // From inside, the top is over the player's head.
-            Vec3 look = game.gameRenderer.getMainCamera().getEntity().getViewVector(1F);
+            Vec3 look = Eyes.whose().getViewVector(1F);
             at = camera.add(look.scale(4)).add(0, 1, 0);
         }
         float size = 0.025F * (float) Math.max(1, at.distanceTo(camera) / 8);
@@ -98,7 +100,7 @@ final class ZoneGlow {
         List<FormattedCharSequence> rows = font.split(text, 220);
         pose.pushPose();
         pose.translate(at.x - camera.x, at.y - camera.y, at.z - camera.z);
-        pose.mulPose(game.getEntityRenderDispatcher().cameraOrientation());
+        pose.mulPose(Eyes.facing());
         pose.scale(size, -size, size);
         // The dark plate can be drawn after letters of the same call and dim them, so the words come once more on top.
         for (int plate : new int[] { 0xA0040810, 0 }) {

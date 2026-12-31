@@ -7,10 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -20,9 +17,13 @@ import com.wrights.block.CrystalDisplay;
 import com.wrights.block.CrystalGrowerBlock;
 import com.wrights.block.CrystalGrowerBlockEntity;
 import com.wrights.block.CrystalGrowth;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Paint;
+import com.wrights.platform.client.OurBlockRenderer;
+import com.wrights.platform.client.Eyes;
 
 /** What changes on a Crystal Grower: the crystal at its stage, a lamp for each quarter, and the lights of {@link GrowerLights}. */
-public class CrystalGrowerRenderer implements BlockEntityRenderer<CrystalGrowerBlockEntity> {
+public class CrystalGrowerRenderer extends OurBlockRenderer<CrystalGrowerBlockEntity> {
     /** How bright the crystal is by itself at each stage, and how strong the glow round it is. */
     private static final int[] LIGHT = {9, 7, 8, 9, 15};
     private static final float[] GLOW = {0.30F, 0.12F, 0.14F, 0.16F, 0.36F};
@@ -62,7 +63,7 @@ public class CrystalGrowerRenderer implements BlockEntityRenderer<CrystalGrowerB
             crystal(stage, within, now, Math.max(work, done), flash, pose, buffers, light);
         }
         var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
-        boolean near = camera.getPosition().closerThan(grower.getBlockPos().getCenter(), GrowerLights.FINE);
+        boolean near = Eyes.at().closerThan(grower.getBlockPos().getCenter(), GrowerLights.FINE);
         GrowerMotes.Body body = GrowerLights.body(Math.max(0, stage), within);
         GrowerLights.machine(now, Math.max(0, stage), body, work, done, flash, near ? motes(Minecraft.getInstance().options.particles().get()) : 0, camera, pose, buffers);
         if (stage >= 0 && (work > 0.0F || shown.finished()) && near) {
@@ -106,13 +107,13 @@ public class CrystalGrowerRenderer implements BlockEntityRenderer<CrystalGrowerB
         PartModels.render(pose, buffers, PartModels.GROWER_CRYSTAL.get(stage),
                 LightTexture.pack(Math.max(LightTexture.block(light), LIGHT[stage]), LightTexture.sky(light)), 0xFFFFFFFF);
         if (buffers instanceof MultiBufferSource.BufferSource source) {
-            source.endBatch(Sheets.cutoutBlockSheet());
+            source.endBatch(Layers.PARTS);
         }
         pose.translate(0.5F, foot, 0.5F);
         pose.scale(GLOW_SIZE, 1.0F + (GLOW_SIZE - 1.0F) / 3.0F, GLOW_SIZE);
         pose.translate(-0.5F, -foot, -0.5F);
         int alpha = Math.min(255, Math.round(255.0F * (GLOW[stage] * (1.0F + alive * (0.6F * GrowerTiming.breath(now, 70.0F) - 0.3F)) + 0.35F * flash)));
-        PartModels.renderGlow(pose, buffers, PartModels.GROWER_CRYSTAL.get(stage), alpha << 24 | VIOLET);
+        PartModels.GROWER_CRYSTAL.get(stage).drawGlow(pose, buffers, alpha << 24 | VIOLET);
         pose.popPose();
     }
 
@@ -131,8 +132,7 @@ public class CrystalGrowerRenderer implements BlockEntityRenderer<CrystalGrowerB
             pose.mulPose(Axis.YP.rotationDegrees(slot * 70.0F));
             pose.mulPose(Axis.XP.rotationDegrees(90.0F));
             pose.scale(LOOSE_SCALE, LOOSE_SCALE, LOOSE_SCALE);
-            Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(part.item().get()), ItemDisplayContext.NONE, light, OverlayTexture.NO_OVERLAY,
-                    pose, buffers, grower.getLevel(), slot);
+            Paint.item(new ItemStack(part.item().get()), ItemDisplayContext.NONE, light, pose, buffers, grower.getLevel(), slot);
             pose.popPose();
         }
     }

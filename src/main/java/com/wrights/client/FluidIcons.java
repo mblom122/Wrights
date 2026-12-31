@@ -1,13 +1,10 @@
 package com.wrights.client;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import com.wrights.platform.client.Paint;
+import com.wrights.platform.client.Draw;
 
 /** The still-fluid picture JEI uses, instead of the bucket item. */
 public final class FluidIcons {
@@ -22,13 +19,11 @@ public final class FluidIcons {
         if (fluid.isEmpty()) {
             return;
         }
-        IClientFluidTypeExtensions ext = IClientFluidTypeExtensions.of(fluid.getType());
-        ResourceLocation texture = fluid.isSource() ? ext.getStillTexture() : ext.getFlowingTexture();
-        if (texture == null) {
+        Paint.Fluid look = Paint.fluid(fluid);
+        if (look == null) {
             return;
         }
-        TextureAtlasSprite sprite = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS).getSprite(texture);
-        int tint = ext.getTintColor();
+        int tint = look.tint();
         float alpha = ((tint >>> 24) & 255) / 255.0F;
         if (alpha <= 0.0F) {
             alpha = 1.0F;
@@ -36,6 +31,6 @@ public final class FluidIcons {
         float red = ((tint >> 16) & 255) / 255.0F;
         float green = ((tint >> 8) & 255) / 255.0F;
         float blue = (tint & 255) / 255.0F;
-        graphics.blit(x, y, 0, size, size, sprite, red, green, blue, alpha);
+        Draw.sprite(graphics, look.picture(), x, y, size, size, red, green, blue, alpha);
     }
 }

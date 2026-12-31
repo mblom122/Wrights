@@ -84,7 +84,7 @@ final class DevShotStepsFusion {
     private static void world(ServerPlayer player, BlockPos pos) {
         ready();
         BlockPos at = Players.level(player).getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
-                Players.level(player).getSharedSpawnPos().offset(24, 0, 24));
+                DevShotHands.spawn(Players.level(player)).offset(24, 0, 24));
         // Facing the player, with stock for all it makes.
         DevShotAssembler.supply(DevShotAssembler.place(player, at.north(4), 5, false, 1000L, net.minecraft.core.Direction.SOUTH), 64);
         ItemStack port = port(player, pos, 9, false).copy();

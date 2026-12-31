@@ -342,7 +342,7 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
         if (choice.fluid() != null) {
             FluidIcons.draw(graphics, choice.fluid(), x + 1, y + 1, 16);
         } else if (!choice.icon().isEmpty()) {
-            graphics.renderItem(choice.icon(), x + 1, y + 1);
+            Draw.item(graphics, choice.icon(), x + 1, y + 1);
         }
     }
 

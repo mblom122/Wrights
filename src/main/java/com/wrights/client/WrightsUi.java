@@ -1,9 +1,9 @@
 package com.wrights.client;
 
 import com.wrights.platform.client.Draw;
+import com.wrights.platform.client.Keys;
 import java.text.NumberFormat;
 
-import org.joml.Vector3f;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -68,9 +68,9 @@ public final class WrightsUi {
         if (net.minecraft.client.Minecraft.getInstance() == null) {
             return 1;
         }
-        boolean control = net.minecraft.client.gui.screens.Screen.hasControlDown();
-        boolean shift = net.minecraft.client.gui.screens.Screen.hasShiftDown();
-        boolean alt = net.minecraft.client.gui.screens.Screen.hasAltDown();
+        boolean control = Keys.control();
+        boolean shift = Keys.shift();
+        boolean alt = Keys.alt();
         if (control && shift) {
             return 100;
         }
@@ -133,10 +133,7 @@ public final class WrightsUi {
 
     /** Shows only what is drawn in that area, until {@code disableScissor}. The game clips in window coordinates, whatever a page is shrunk to. */
     static void clip(GuiGraphics graphics, float left, float top, float right, float bottom) {
-        var pose = graphics.pose().last().pose();
-        Vector3f from = pose.transformPosition(left, top, 0F, new Vector3f());
-        Vector3f to = pose.transformPosition(right, bottom, 0F, new Vector3f());
-        graphics.enableScissor((int) Math.floor(from.x), (int) Math.floor(from.y), (int) Math.ceil(to.x), (int) Math.ceil(to.y));
+        Draw.clipHere(graphics, left, top, right, bottom);
     }
 
     /** Darkens the world behind a window. */

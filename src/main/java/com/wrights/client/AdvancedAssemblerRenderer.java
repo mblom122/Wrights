@@ -23,25 +23,24 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.recipe.AssemblerRecipe;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
+import com.wrights.platform.client.OurBlockRenderer;
+import com.wrights.platform.client.Layers;
+import com.wrights.platform.client.Paint;
 
 /**
  * The Advanced Assembler: its four arms, the wright they work on and what lies finished beside it. Parts from a storage network
  * come down out of the teleport ring, and so does a wright from a port, which leaves through it too. The arms fetch all other parts
  * out of hatches in the deck, and old ones go down there ({@link CellPlan}).
  */
-public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAssemblerBlockEntity> {
+public class AdvancedAssemblerRenderer extends OurBlockRenderer<AdvancedAssemblerBlockEntity> {
     static final String BONE = "advanced_assembler_";
     /** The deck under the wright, and the ring's opening. */
     private static final float DECK = 5.55F;
@@ -252,13 +251,13 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
         pose.mulPose(at);
         pose.scale(ITEM, ITEM, ITEM);
         pose.mulPose(Axis.XP.rotationDegrees(90.0F));
-        Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, pose, buffers, assembler.getLevel(), 0);
+        Paint.item(stack, ItemDisplayContext.FIXED, light, pose, buffers, assembler.getLevel(), 0);
         pose.popPose();
     }
 
     /** The hatch in the deck beside an arm's foot, that parts come up through. It opens from the middle. */
     private static void hatch(PoseStack pose, MultiBufferSource buffers, Vector3f at, float wide, float deep, float open, int light) {
-        VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
+        VertexConsumer out = buffers.getBuffer(Layers.QUADS);
         float x = wide / 2.0F;
         float z = deep / 2.0F;
         float lit = Math.max(LightTexture.block(light), LightTexture.sky(light)) / 15.0F * 0.8F + 0.2F;
@@ -327,7 +326,7 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
 
     /** The ring lights up, with a faint beam down from it. */
     private static void teleport(PoseStack pose, MultiBufferSource buffers, float strength) {
-        VertexConsumer out = buffers.getBuffer(BenchLamp.LIGHT);
+        VertexConsumer out = buffers.getBuffer(Layers.LAMP);
         BenchLamp.disc(out, pose.last(), RING, RING_RADIUS, RING_ALPHA * strength, TEAL);
         for (int shell = 1; shell <= 3; shell++) {
             float radius = RING_RADIUS * shell / 3.0F;

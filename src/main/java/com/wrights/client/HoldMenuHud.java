@@ -6,10 +6,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 
 import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -94,8 +92,7 @@ final class HoldMenuHud {
     /** Dims the screen, and sets the canvas up. The caller pops the pose. */
     private static HoloDraw begin(GuiGraphics graphics, HoldMenuLayout layout) {
         // Hotbar items sit in front of anything drawn flat after them; the menu goes over them.
-        Draw.flush(graphics);
-        RenderSystem.clear(256, Minecraft.ON_OSX);
+        Draw.overAll(graphics);
         graphics.fillGradient(0, 0, graphics.guiWidth(), graphics.guiHeight(), HoloStyle.DIM_TOP, HoloStyle.DIM_BOTTOM);
         Draw.push(graphics);
         Draw.move(graphics, layout.originX(), layout.originY(), 0F);

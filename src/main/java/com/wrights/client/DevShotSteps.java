@@ -210,7 +210,7 @@ final class DevShotSteps {
                 Step plain = STEPS.get(name);
                 STEPS.put(name + "_scale" + scale, new Step(plain.setup(), () -> {
                     net.minecraft.client.Minecraft.getInstance().options.guiScale().set(size);
-                    net.minecraft.client.Minecraft.getInstance().resizeDisplay();
+                    DevShotHands.resize();
                     plain.open().run();
                 }, plain.after()));
             }
@@ -802,8 +802,8 @@ final class DevShotSteps {
                 .ifPresent(handler -> handler.setEquippedCurio(com.wrights.drone.Wrightports.SLOT, 0, port));
         var level = Players.level(player);
         Levels.setTime(level, 6000L);
-        level.setWeatherParameters(6000, 0, false, false);
-        BlockPos at = level.getSharedSpawnPos().offset(-12, 0, -12).atY(260);
+        DevShotHands.clearSky(level, 6000);
+        BlockPos at = DevShotHands.spawn(level).offset(-12, 0, -12).atY(260);
         for (BlockPos clear : BlockPos.betweenClosed(at.offset(-5, 0, -5), at.offset(5, 4, 5))) {
             level.setBlockAndUpdate(clear, Blocks.AIR.defaultBlockState());
         }
@@ -821,7 +821,7 @@ final class DevShotSteps {
         player.getInventory().setItem(0, new ItemStack(ModItems.CONTROLLER.get()));
         player.getInventory().setItem(1, new ItemStack(ModItems.CREATIVE_CONTROLLER.get()));
         var level = Players.level(player);
-        BlockPos at = level.getSharedSpawnPos().offset(-12, 0, -12).atY(260);
+        BlockPos at = DevShotHands.spawn(level).offset(-12, 0, -12).atY(260);
         level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(at).inflate(8.0D),
                 entity -> !(entity instanceof net.minecraft.world.entity.player.Player)).forEach(net.minecraft.world.entity.Entity::discard);
         for (int side = -2; side <= 0; side++) {
@@ -857,7 +857,7 @@ final class DevShotSteps {
     private static void gear(ServerPlayer player, BlockPos pos, int first) {
         controllers(player, pos);
         var level = Players.level(player);
-        BlockPos at = level.getSharedSpawnPos().offset(-12, 0, -12).atY(260);
+        BlockPos at = DevShotHands.spawn(level).offset(-12, 0, -12).atY(260);
         level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(at).inflate(8.0D),
                 entity -> !(entity instanceof net.minecraft.world.entity.player.Player)).forEach(net.minecraft.world.entity.Entity::discard);
         for (int i = 0; i < 6; i++) {
@@ -1112,7 +1112,7 @@ final class DevShotSteps {
         // On the ground near spawn, so it does not depend on where the player last stood (or flew).
         var level = Players.level(player);
         BlockPos port = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                level.getSharedSpawnPos().offset(6, 0, 6));
+                DevShotHands.spawn(level).offset(6, 0, 6));
         while (level.getBlockState(port.below()).is(ModBlocks.WRIGHTPORT.get())) {
             port = port.below();
         }
@@ -1147,7 +1147,7 @@ final class DevShotSteps {
         research(player, true, ResearchNode.CHASSIS_RANGER);
         var level = Players.level(player);
         BlockPos at = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                level.getSharedSpawnPos().offset(-6, 0, 6));
+                DevShotHands.spawn(level).offset(-6, 0, 6));
         while (level.getBlockState(at.below()).is(ModBlocks.RESEARCH_LAB.get())) {
             at = at.below();
         }
@@ -1176,7 +1176,7 @@ final class DevShotSteps {
     /** The same with finished wrights of the tier below, and parts and kits to take them up to that tier. */
     private static void upgrade(ServerPlayer player, int tier, int count, boolean start) {
         assembler(player, tier, false);
-        BlockPos at = Players.level(player).getSharedSpawnPos().offset(-24, 0, 12).atY(262);
+        BlockPos at = DevShotHands.spawn(Players.level(player)).offset(-24, 0, 12).atY(262);
         if (Players.level(player).getBlockEntity(at) instanceof com.wrights.block.BasicAssemblerBlockEntity bench) {
             for (var slot : com.wrights.drone.PartSlot.values()) {
                 bench.items().setStackInSlot(com.wrights.block.BasicAssemblerBlockEntity.PARTS + slot.ordinal(),
@@ -1192,7 +1192,7 @@ final class DevShotSteps {
     /** A Basic Assembler in the sky with the parts of a wright of that tier. */
     private static void assembler(ServerPlayer player, int tier, boolean start) {
         var level = Players.level(player);
-        BlockPos at = level.getSharedSpawnPos().offset(-24, 0, 12).atY(262);
+        BlockPos at = DevShotHands.spawn(level).offset(-24, 0, 12).atY(262);
         for (BlockPos floor : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, -1, 3))) {
             level.setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
         }
@@ -1325,7 +1325,7 @@ final class DevShotSteps {
     }
 
     private static BlockPos bayLab(ServerPlayer player) {
-        return Players.level(player).getSharedSpawnPos().offset(-24, 0, -12).atY(262);
+        return DevShotHands.spawn(Players.level(player)).offset(-24, 0, -12).atY(262);
     }
 
     /** Starts or stops the project of the lab that {@link #bay} placed. */
@@ -1382,7 +1382,7 @@ final class DevShotSteps {
         BlockPos at = player.blockPosition();
         player.getInventory().clearContent();
         plans(player, pos);
-        BlockPos platform = level.getSharedSpawnPos().offset(-12, 0, -12).atY(259);
+        BlockPos platform = DevShotHands.spawn(level).offset(-12, 0, -12).atY(259);
         for (BlockPos floor : BlockPos.betweenClosed(platform.offset(-5, 0, -5), platform.offset(5, 0, 5))) {
             level.setBlockAndUpdate(floor, Blocks.AIR.defaultBlockState());
         }

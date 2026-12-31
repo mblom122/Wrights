@@ -91,7 +91,7 @@ final class DevShotStepsOreMap {
                 com.wrights.ore.OreBoard.order(player, new com.wrights.network.OrePayloads.MapOrder(port, 1, wants.entrySet().stream().map(each -> new com.wrights.network.OrePayloads.Want(each.getKey(), 0, each.getValue())).toList()));
             }, () -> {
                 Minecraft.getInstance().options.guiScale().set(scale);
-                Minecraft.getInstance().resizeDisplay();
+                DevShotHands.resize();
                 // The page shows what the map last heard.
                 DevShotSteps.menuPage(OreMapPage.live(port));
             }, () -> DevShotSteps.menuPage(new OreOrderPage(new OreMapPage.Live(), port))));
@@ -105,7 +105,7 @@ final class DevShotStepsOreMap {
             com.wrights.ore.OreBoard.order(player, new com.wrights.network.OrePayloads.MapOrder(port, 1, OreSight.picked(player).stream().map(kind -> new com.wrights.network.OrePayloads.Want(kind, 0, 64)).toList()));
         }, () -> {
             Minecraft.getInstance().options.guiScale().set(scale);
-            Minecraft.getInstance().resizeDisplay();
+            DevShotHands.resize();
             open.run();
         }, () -> {
         }));
@@ -118,7 +118,7 @@ final class DevShotStepsOreMap {
         }, () -> {
             if (scale > 0) {
                 Minecraft.getInstance().options.guiScale().set(scale);
-                Minecraft.getInstance().resizeDisplay();
+                DevShotHands.resize();
             }
             DevShotSteps.menuPage(OreMapPage.live(port));
         }, () -> {

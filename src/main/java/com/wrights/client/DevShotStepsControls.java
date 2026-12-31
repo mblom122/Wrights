@@ -7,11 +7,8 @@ import java.util.function.BooleanSupplier;
 
 import org.lwjgl.glfw.GLFW;
 
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.screens.DeathScreen;
-import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -175,7 +172,7 @@ final class DevShotStepsControls {
         moves.add(new Move("another screen comes", () -> game.setScreen(new ShapeTweakScreen(false)), () -> game.screen instanceof ShapeTweakScreen));
         moves.add(new Move("and is closed", () -> key(GLFW.GLFW_KEY_ESCAPE), () -> !(game.screen instanceof ShapeTweakScreen)));
         moves.add(again(HistoryPage.class));
-        moves.add(new Move("the player dies", () -> DevShots.server((player, pos) -> player.kill()), () -> game.screen instanceof DeathScreen));
+        moves.add(new Move("the player dies", () -> DevShots.server((player, pos) -> DevShotHands.kill(player)), () -> game.screen instanceof DeathScreen));
         moves.add(new Move("and comes back", () -> {
             game.player.respawn();
             game.setScreen(null);
@@ -215,9 +212,8 @@ final class DevShotStepsControls {
     private static void relog() {
         Minecraft game = Minecraft.getInstance();
         String world = game.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
-        game.tell(() -> {
-            game.level.disconnect();
-            game.disconnect(new TitleScreen());
+        game.execute(() -> {
+            DevShotHands.leave();
             game.createWorldOpenFlows().openWorld(world, () -> WrightsMod.LOGGER.error("QA controls: FAULT the world does not open again"));
         });
     }
@@ -234,31 +230,16 @@ final class DevShotStepsControls {
 
     /** Pressed and let go of at once, as the window tells it. */
     private static void click(int button) {
-        mouse("onPress", new Class<?>[] {long.class, int.class, int.class, int.class}, window(), button, GLFW.GLFW_PRESS, 0);
-        mouse("onPress", new Class<?>[] {long.class, int.class, int.class, int.class}, window(), button, GLFW.GLFW_RELEASE, 0);
+        DevShotHands.windowMouse(button, GLFW.GLFW_PRESS);
+        DevShotHands.windowMouse(button, GLFW.GLFW_RELEASE);
     }
 
     static void scroll(double way) {
-        mouse("onScroll", new Class<?>[] {long.class, double.class, double.class}, window(), 0.0D, way);
+        DevShotHands.windowScroll(way);
     }
 
     private static void key(int key) {
-        Minecraft.getInstance().keyboardHandler.keyPress(window(), key, 0, GLFW.GLFW_PRESS, 0);
-        Minecraft.getInstance().keyboardHandler.keyPress(window(), key, 0, GLFW.GLFW_RELEASE, 0);
-    }
-
-    private static long window() {
-        return Minecraft.getInstance().getWindow().getWindow();
-    }
-
-    static void mouse(String name, Class<?>[] kinds, Object... values) {
-        try {
-            var method = MouseHandler.class.getDeclaredMethod(name, kinds);
-            method.setAccessible(true);
-            method.invoke(Minecraft.getInstance().mouseHandler, values);
-        } catch (ReflectiveOperationException e) {
-            WrightsMod.LOGGER.error("QA controls: FAULT {}", name, e);
-        }
+        DevShotHands.windowKey(key);
     }
 
     private static void walk(Map<String, Step> steps, String name, List<Move> moves) {
@@ -270,7 +251,7 @@ final class DevShotStepsControls {
             shift(false);
             WrightsClientConfig.setMenuIntroSeen(true);
             Minecraft.getInstance().getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-            Minecraft.getInstance().getToasts().clear();
+            DevShotHands.clearToasts();
             Minecraft.getInstance().player.setYRot(0);
             Minecraft.getInstance().player.setXRot(4);
         }, () -> DevShots.burst(moves.size() + 2, EVERY, shot -> {

@@ -6,12 +6,9 @@ import org.joml.Vector3f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -25,12 +22,14 @@ import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
 import com.wrights.recipe.AssemblerRecipe;
+import com.wrights.platform.client.OurBlockRenderer;
+import com.wrights.platform.client.Paint;
 
 /**
  * The Basic Assembler: the bench, the wright on its clamps, the parts lying on the mat, and the arm that fetches them one
  * by one ({@link BenchArm}). A part in the hand is drawn from where the hand is, so the two never come apart.
  */
-public class BasicAssemblerRenderer implements BlockEntityRenderer<BasicAssemblerBlockEntity> {
+public class BasicAssemblerRenderer extends OurBlockRenderer<BasicAssemblerBlockEntity> {
     /** Start of every bone name in the model. */
     static final String BONE = "basic_assembler_";
     /** Degrees the crank turns a second while the bench works. */
@@ -141,15 +140,14 @@ public class BasicAssemblerRenderer implements BlockEntityRenderer<BasicAssemble
         if (stack.isEmpty() || size < 0.02F) {
             return;
         }
-        var items = Minecraft.getInstance().getItemRenderer();
         // A block is drawn half as wide as a flat item, and as high as it is wide.
-        boolean block = items.getModel(stack, bench.getLevel(), null, 0).isGui3d();
+        boolean block = Paint.solid(stack, bench.getLevel());
         pose.pushPose();
         pose.translate(under.x, under.y + size * (block ? 0.25F : 0.035F), under.z);
         pose.mulPose(Axis.YP.rotation(BenchLayout.YAW));
         pose.scale(size, size, size);
         pose.mulPose(Axis.XP.rotationDegrees(90.0F));
-        items.renderStatic(stack, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, pose, buffers, bench.getLevel(), 0);
+        Paint.item(stack, ItemDisplayContext.FIXED, light, pose, buffers, bench.getLevel(), 0);
         pose.popPose();
     }
 
