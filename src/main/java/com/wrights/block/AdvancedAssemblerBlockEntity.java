@@ -22,7 +22,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -64,6 +63,7 @@ import com.wrights.item.WrightPartItem;
 import com.wrights.menu.AdvancedAssemblerMenu;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Recipes;
 import com.wrights.platform.Stacks;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.recipe.ModRecipes;
@@ -75,7 +75,6 @@ import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
 import com.wrights.platform.SavedBlockEntity;
-import com.wrights.platform.Levels;
 import com.wrights.platform.KeptItems;
 import com.wrights.platform.Rollback;
 
@@ -177,7 +176,7 @@ public class AdvancedAssemblerBlockEntity extends SavedBlockEntity implements Me
         public Item belongs(int slot) {
             Level at = level.get();
             if (at != null) {
-                List<RecipeHolder<AssemblerRecipe>> now = Levels.recipes(at).getAllRecipesFor(ModRecipes.ASSEMBLER.get());
+                List<RecipeHolder<AssemblerRecipe>> now = Recipes.of(at, ModRecipes.ASSEMBLER.get());
                 boolean same = now.size() == read.size();
                 for (int i = 0; same && i < now.size(); i++) {
                     same = now.get(i) == read.get(i);

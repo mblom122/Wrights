@@ -36,7 +36,7 @@ public final class WrightBuilds {
             for (PartSlot slot : PartSlot.UPGRADE_ORDER) {
                 takes.add(new ItemStack(slot.item(tier), needs[slot.ordinal()]));
             }
-            all.add(new AssemblerRecipe(tier, maker, takes, WrightItem.tierStack(tier)));
+            all.add(AssemblerRecipe.of(tier, maker, takes, WrightItem.tierStack(tier)));
         }
         return all;
     }

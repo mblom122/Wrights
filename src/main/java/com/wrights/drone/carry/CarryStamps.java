@@ -15,12 +15,13 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import com.wrights.WrightsMod;
 import com.wrights.platform.Chunks;
+import com.wrights.platform.Registering;
 
 /** The numbers of lifts and drops, stored in the chunk they changed and written to the disk together with that change. */
 public final class CarryStamps {
     public static final DeferredRegister<AttachmentType<?>> TYPES = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, WrightsMod.MOD_ID);
     private static final Supplier<AttachmentType<List<Long>>> MOVES = TYPES.register("carry_moves",
-            () -> AttachmentType.<List<Long>>builder(() -> List.of()).serialize(Codec.LONG.listOf(), list -> !list.isEmpty()).build());
+            () -> Registering.saved(AttachmentType.<List<Long>>builder(() -> List.of()), Codec.LONG.listOf(), list -> !list.isEmpty()));
 
     private CarryStamps() {
     }

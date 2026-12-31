@@ -45,7 +45,7 @@ public final class WrightsGameTestsWear {
         private Wearer(GameTestHelper helper, GameType mode) {
             super(helper.getLevel(), new GameProfile(UUID.randomUUID(), "Wearer"));
             setGameMode(mode);
-            moveTo(helper.absoluteVec(new Vec3(1.5, 1, 1.5)));
+            com.wrights.platform.Entities.put(this, helper.absoluteVec(new Vec3(1.5, 1, 1.5)));
         }
 
         @Override
@@ -99,7 +99,7 @@ public final class WrightsGameTestsWear {
             player.setItemInHand(InteractionHand.MAIN_HAND, first);
             click(player, InteractionHand.MAIN_HAND);
             player.setItemInHand(InteractionHand.MAIN_HAND, second);
-            player.getCooldowns().removeCooldown(second.getItem());
+            com.wrights.platform.Players.unpause(player, second.getItem());
             click(player, InteractionHand.MAIN_HAND);
             helper.assertTrue(ItemStack.matches(Wrightports.worn(player), secondWas) && ItemStack.matches(player.getMainHandItem(), firstWas) && ports(player) == 2, mode + ": not swapped");
             // The button is still down.

@@ -10,7 +10,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
@@ -20,12 +19,13 @@ import com.wrights.dig.DigMode;
 import com.wrights.drone.ModuleHand;
 import com.wrights.drone.ModuleSlot;
 import com.wrights.energy.PortEnergy;
+import com.wrights.platform.OurItem;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.platform.Results;
 
 /** A module for one wright, whatever its tier. It goes in the {@link ModuleSlot} of its kind. */
-public class WrightModuleItem extends Item {
+public class WrightModuleItem extends OurItem {
     public enum Kind {
         /** Lets the wright lift a block. See {@link com.wrights.drone.carry.CarryActions}. */
         CARRY(ModuleSlot.WORK, ResearchNode.CARRY, null, 0),
@@ -101,7 +101,7 @@ public class WrightModuleItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void describe(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         switch (kind) {
             case CARRY -> {
                 tooltip.add(Component.translatable("item.wrights.carry_module.use").withStyle(ChatFormatting.GRAY));

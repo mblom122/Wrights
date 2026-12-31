@@ -15,6 +15,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.item.ModDataComponents;
+import com.wrights.platform.Stacks;
 
 /**
  * What is in a wright's {@link ModuleSlot}s. It is a component on the wright's item, left out when all are empty so that such
@@ -35,7 +36,7 @@ public record WrightModules(ItemStack mining, ItemStack tool, ItemStack work) {
             WrightModules::new);
 
     private static RecordCodecBuilder<WrightModules, Optional<ItemStack>> saved(ModuleSlot slot) {
-        MapCodec<Optional<ItemStack>> field = ItemStack.SINGLE_ITEM_CODEC.lenientOptionalFieldOf(slot.id());
+        MapCodec<Optional<ItemStack>> field = Stacks.SINGLE.lenientOptionalFieldOf(slot.id());
         return field.forGetter(modules -> Optional.of(modules.in(slot)).filter(stack -> !stack.isEmpty()));
     }
 
@@ -54,8 +55,7 @@ public record WrightModules(ItemStack mining, ItemStack tool, ItemStack work) {
     }
 
     public static WrightModules of(DataComponentPatch extra) {
-        Optional<? extends WrightModules> modules = extra.get(ModDataComponents.WRIGHT_MODULES.get());
-        return modules != null && modules.isPresent() ? modules.get() : NONE;
+        return Stacks.changed(extra, ModDataComponents.WRIGHT_MODULES.get()).orElse(NONE);
     }
 
     /** The same item with these modules. */

@@ -25,6 +25,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Ids;
 import com.wrights.platform.Players;
 
 /**
@@ -130,7 +131,7 @@ public final class StorageCommand {
     }
 
     private static ResourceLocation item(CommandContext<CommandSourceStack> context) {
-        return BuiltInRegistries.ITEM.getKey(ItemArgument.getItem(context, "item").getItem());
+        return BuiltInRegistries.ITEM.getKey(Ids.asked(ItemArgument.getItem(context, "item")));
     }
 
     private static int tag(CommandContext<CommandSourceStack> context, ChestRole role, ChestFilter filter) throws CommandSyntaxException {

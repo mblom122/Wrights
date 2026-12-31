@@ -15,8 +15,6 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.TicketType;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -29,6 +27,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.platform.Chunks;
+import com.wrights.platform.WakeTicket;
 
 /**
  * Loads the one chunk with a wrightport or a chest that something waits for, for a short time. The chunk does not tick: things in
@@ -51,7 +50,6 @@ public final class PortWake {
         NO
     }
 
-    private static final TicketType<Long> TICKET = TicketType.create("wrights:port_wake", Long::compareTo);
     /** Kept so long after somebody last asked for it. */
     static final int KEEP_TICKS = 200;
     /** One that is only waited for is forgotten sooner. */
@@ -223,7 +221,7 @@ public final class PortWake {
         ServerLevel level = ask == null || ask.ticket == 0 ? null : server.getLevel(place.dimension);
         if (level != null) {
             // Its own number, so no other ticket goes with it.
-            level.getChunkSource().removeRegionTicket(TICKET, Chunks.of(place.chunk), 0, ask.ticket);
+            WakeTicket.release(level, Chunks.of(place.chunk), ask.ticket);
             ask.ticket = 0;
             int now = server.getTickCount();
             LEFT.values().removeIf(left -> Math.abs(now - left) > LEFT_TICKS);
@@ -289,7 +287,7 @@ public final class PortWake {
             ask.ticket = ++numbers;
             ask.granted = now;
             ask.grantedNanos = System.nanoTime();
-            level.getChunkSource().addRegionTicket(TICKET, Chunks.of(entry.getKey().chunk), 0, ask.ticket);
+            WakeTicket.hold(level, Chunks.of(entry.getKey().chunk), ask.ticket);
             all++;
             each.merge(ask.owner, 1, Integer::sum);
         }

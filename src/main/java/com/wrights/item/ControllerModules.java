@@ -6,6 +6,8 @@ import java.util.List;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 
+import com.wrights.platform.Stacks;
+
 /**
  * The Scanning Modules that controllers from older worlds still hold. Scanning needs none, and none can be fitted any more, but
  * whoever has one in a controller can take it out.
@@ -37,7 +39,7 @@ public final class ControllerModules {
         if (contents == null) {
             return modules;
         }
-        for (ItemStack stack : contents.nonEmptyItems()) {
+        for (ItemStack stack : Stacks.inside(contents)) {
             if (stack.getItem() instanceof ControllerModuleItem && modules.size() < SLOTS) {
                 modules.add(stack);
             }

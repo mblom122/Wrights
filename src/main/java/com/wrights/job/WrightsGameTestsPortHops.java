@@ -70,9 +70,9 @@ public final class WrightsGameTestsPortHops {
     /** One of the player's own that is at that place, for its work. */
     private static DroneEntity working(Strip strip, int tier, Vec3 at) {
         var drone = strip.wright(tier, at);
-        var tag = drone.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+        var tag = WrightsGameTestsHelp.save(drone);
         Nbt.putUUID(tag, "WorksFor", strip.player.getUUID());
-        drone.load(tag);
+        WrightsGameTestsHelp.load(drone, tag);
         strip.seen.clear();
         return drone;
     }

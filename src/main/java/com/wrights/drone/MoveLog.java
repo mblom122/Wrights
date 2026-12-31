@@ -24,9 +24,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
-import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -34,12 +32,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.minecraft.world.level.chunk.storage.IOWorker;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkDataEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -47,6 +43,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import com.wrights.WrightsMod;
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.platform.ChunkFiles;
 import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
@@ -184,17 +181,14 @@ public final class MoveLog {
 
     private static boolean save(ServerLevel level, Collection<ChunkPos> chunks) {
         try {
-            var map = level.getChunkSource().chunkMap;
             for (ChunkPos pos : chunks) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(Chunks.x(pos), Chunks.z(pos));
                 // One that is not loaded was saved when it was put away.
                 if (chunk != null) {
-                    CompoundTag tag = ChunkSerializer.write(level, chunk);
-                    NeoForge.EVENT_BUS.post(new ChunkDataEvent.Save(chunk, level, tag));
-                    map.write(pos, tag);
+                    ChunkFiles.write(level, chunk);
                 }
             }
-            map.flushWorker();
+            ChunkFiles.await(level);
             return true;
         } catch (RuntimeException e) {
             WrightsMod.LOGGER.error("Could not save the ports a wright moved between", e);
@@ -434,7 +428,7 @@ public final class MoveLog {
         }
         for (int i = 0; i < lines.size(); i++) {
             try {
-                CompoundTag tag = TagParser.parseTag(lines.get(i));
+                CompoundTag tag = Nbt.parse(lines.get(i));
                 if (Nbt.hasUUID(tag, "done")) {
                     left.remove(Nbt.getUUID(tag, "done"));
                     continue;

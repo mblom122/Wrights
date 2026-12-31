@@ -28,11 +28,9 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -132,12 +130,11 @@ public final class WrightsGameTestsCarryPlayer {
     private static void die(GameTestHelper helper, boolean keep) {
         ServerPlayer player = carrying(helper);
         ServerPlayer again = player;
-        GameRules.BooleanValue rule = helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY);
-        boolean before = rule.get();
+        boolean before = WrightsGameTestsHelp.keepsInventory(helper.getLevel());
         // Set back before any other test runs: all of this is one tick.
-        rule.set(keep, null);
+        WrightsGameTestsHelp.keepInventory(helper.getLevel(), keep);
         try {
-            player.kill();
+            WrightsGameTestsHelp.kill(player);
             helper.assertTrue(player.isDeadOrDying(), "still alive");
             ticks(player, 5);
             WrightsGameTestsCarryFollow.none(helper, player);
@@ -163,7 +160,7 @@ public final class WrightsGameTestsCarryPlayer {
             WrightsGameTestsCarryFollow.near(helper, again, WrightsGameTestsCarryFollow.one(helper, again));
             setDown(helper, again);
         } finally {
-            rule.set(before, null);
+            WrightsGameTestsHelp.keepInventory(helper.getLevel(), before);
             list(helper).remove(again);
         }
         helper.succeed();
@@ -176,12 +173,12 @@ public final class WrightsGameTestsCarryPlayer {
             Vec3 home = player.position();
             ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
             nether.getChunk(0, 0);
-            helper.assertTrue(player.changeDimension(new DimensionTransition(nether, new Vec3(8, 70, 8), Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING)) != null
+            helper.assertTrue(WrightsGameTestsHelp.send(player, nether, new Vec3(8, 70, 8)) != null
                     && player.level() == nether, "not in the Nether");
             ticks(player, 5);
             DroneEntity there = CarryFollow.wright(player.getUUID());
             helper.assertTrue(there != null && there.level() == nether, "the wright did not come along");
-            player.changeDimension(new DimensionTransition(helper.getLevel(), home, Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING));
+            WrightsGameTestsHelp.send(player, helper.getLevel(), home);
             toTest(helper, player);
             ticks(player, 60);
             helper.assertTrue(there.isRemoved(), "one is left in the Nether");

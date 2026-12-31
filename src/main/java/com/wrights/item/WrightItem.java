@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -14,7 +15,6 @@ import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
@@ -29,6 +29,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightModules;
 import com.wrights.drone.WrightTier;
 import com.wrights.energy.PortEnergy;
+import com.wrights.platform.OurItem;
 import com.wrights.research.WorkLevels;
 import com.wrights.platform.Results;
 
@@ -40,7 +41,7 @@ import com.wrights.platform.Results;
  * or the same loadout). A custom name is also a stack key, so differently named wrights stay apart.
  * Hangar bays hold one wright per slot.
  */
-public class WrightItem extends Item {
+public class WrightItem extends OurItem {
     public WrightItem(Properties properties) {
         super(properties);
     }
@@ -126,8 +127,8 @@ public class WrightItem extends Item {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        if (!level.isClientSide() && stack.has(ModDataComponents.RETIRED_WRIGHT_TIER.get())) {
+    protected void carried(ItemStack stack, ServerLevel level, Entity carrier) {
+        if (stack.has(ModDataComponents.RETIRED_WRIGHT_TIER.get())) {
             writeParts(stack, parts(stack));
         }
     }
@@ -156,7 +157,7 @@ public class WrightItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void describe(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         Loadout parts = parts(stack);
         tooltip.add(WrightTier.called(parts.chassis()).copy().withColor(WrightTier.textColor(parts.chassis()) & 0xFFFFFF));
         for (PartSlot slot : PartSlot.UPGRADE_ORDER) {

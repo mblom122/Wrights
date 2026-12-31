@@ -350,7 +350,7 @@ public final class WrightsGameTestsTagging {
     public static void aFilterOfAThousandRulesIsReadFastEnoughForAFullChest(GameTestHelper helper) {
         List<ChestFilter.Rule> rules = new java.util.ArrayList<>();
         List<ItemStack> stacks = new java.util.ArrayList<>();
-        var tags = net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagNames().map(net.minecraft.tags.TagKey::location).toList();
+        var tags = WrightsGameTestsHelp.itemTags().map(net.minecraft.tags.TagKey::location).toList();
         int at = 0;
         for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
             if (item == Items.AIR) {

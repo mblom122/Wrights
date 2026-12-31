@@ -41,6 +41,7 @@ import com.wrights.menu.CrystalGrowerMenu;
 import com.wrights.platform.Entities;
 import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Recipes;
 import com.wrights.power.CoalGeneratorBlockEntity;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
@@ -392,7 +393,7 @@ public final class WrightsGameTestsGrower {
             work(grower, at[i] - done);
             done = at[i];
             var state = helper.getLevel().getBlockState(pos);
-            helper.assertTrue(state.getAnalogOutputSignal(helper.getLevel(), pos) == signal[i], "At tick " + at[i] + " it gives " + state.getAnalogOutputSignal(helper.getLevel(), pos));
+            helper.assertTrue(Levels.signal(state, helper.getLevel(), pos) == signal[i], "At tick " + at[i] + " it gives " + Levels.signal(state, helper.getLevel(), pos));
             helper.assertTrue(client(grower).shownStage(0) == i - 1, "At tick " + at[i] + " it shows stage " + client(grower).shownStage(0));
             helper.assertTrue(glow(helper) == (i == 0 ? 0 : i == 5 ? CrystalGrowerBlock.DONE : CrystalGrowerBlock.WORKS), "Lights " + glow(helper) + " at tick " + at[i]);
         }
@@ -454,8 +455,8 @@ public final class WrightsGameTestsGrower {
         var diamond = new ItemStack(Items.DIAMOND);
         var grid = CraftingInput.of(3, 3, java.util.List.of(gold, ItemStack.EMPTY, gold.copy(), diamond, new ItemStack(Items.AMETHYST_BLOCK), diamond.copy(),
                 diamond.copy(), new ItemStack(Items.REDSTONE_BLOCK), diamond.copy()));
-        var recipe = Levels.recipes(helper.getLevel()).getRecipeFor(RecipeType.CRAFTING, grid, helper.getLevel());
-        helper.assertTrue(recipe.isPresent() && recipe.get().value().assemble(grid, helper.getLevel().registryAccess()).is(ModBlocks.CRYSTAL_GROWER.get().asItem()), "No Crystal Grower");
+        var recipe = Recipes.find(helper.getLevel(), RecipeType.CRAFTING, grid);
+        helper.assertTrue(recipe.isPresent() && Recipes.make(recipe.get().value(), grid, helper.getLevel()).is(ModBlocks.CRYSTAL_GROWER.get().asItem()), "No Crystal Grower");
         helper.succeed();
     }
 
@@ -605,7 +606,7 @@ public final class WrightsGameTestsGrower {
     private static CrystalGrowerBlockEntity old(GameTestHelper helper, ServerPlayer owner, int shards, int diamonds, int thread, int crystals, int grown) {
         var grower = grower(helper, AT, owner);
         var registries = helper.getLevel().registryAccess();
-        var slots = new net.neoforged.neoforge.items.ItemStackHandler(4);
+        var slots = new com.wrights.platform.KeptItems(4);
         slots.setStackInSlot(0, new ItemStack(Items.AMETHYST_SHARD, shards));
         slots.setStackInSlot(1, new ItemStack(Items.DIAMOND, diamonds));
         slots.setStackInSlot(2, new ItemStack(ModItems.SWARM_THREAD.get(), thread));

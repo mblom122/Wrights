@@ -76,7 +76,11 @@ public final class WrightsGameTestsCarryFollow {
         }
 
         @Override
+        //? if >=26.1 {
+        /*public void sendSystemMessage(Component text, boolean actionBar) {
+        *///?} else {
         public void displayClientMessage(Component text, boolean actionBar) {
+        //?}
             if (text.getContents() instanceof TranslatableContents key) {
                 heard.add(key.getKey());
             }

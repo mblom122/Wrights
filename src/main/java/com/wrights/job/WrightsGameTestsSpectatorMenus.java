@@ -8,7 +8,6 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
@@ -42,7 +41,7 @@ public final class WrightsGameTestsSpectatorMenus {
 
     /** All that the block, the player and the mouse hold. */
     private static String state(BlockEntity block, ServerPlayer player, AbstractContainerMenu menu) {
-        return block.saveWithoutMetadata(player.registryAccess()) + " " + player.getInventory().save(new ListTag()) + " " + menu.getCarried();
+        return block.saveWithoutMetadata(player.registryAccess()) + " " + WrightsGameTestsHelp.save(player.getInventory()) + " " + menu.getCarried();
     }
 
     /** The button does nothing for a Spectator, and what it is for in Survival. */

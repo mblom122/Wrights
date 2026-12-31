@@ -49,6 +49,7 @@ import com.wrights.item.WrightItem;
 import com.wrights.item.WrightPartItem;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Players;
+import com.wrights.platform.Recipes;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchCrafting;
@@ -59,7 +60,6 @@ import com.wrights.storage.DigitalAccess.Trouble;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.platform.Sockets;
-import com.wrights.platform.Levels;
 
 /** The Advanced Assembler: its stock and queue, breaking and saving, digital storage, and wrights sent from their ports. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -1229,21 +1229,20 @@ public final class WrightsGameTestsAssembler {
      */
     @GameTest(template = "test_empty")
     public static void eightIngredientsMakeAModule(GameTestHelper helper) {
-        var recipes = Levels.recipes(helper.getLevel());
-        var before = List.copyOf(recipes.getRecipes());
+        var before = List.copyOf(Recipes.all(helper.getLevel()));
         Item module = ModItems.SCANNING_MODULE.get();
-        var eight = new AssemblerRecipe(5, List.of(new ItemStack(ModItems.SOLAR_MODULE.get()), new ItemStack(Items.CLOCK), new ItemStack(ModItems.KINETIC_MODULE.get()),
+        var eight = AssemblerRecipe.of(5, AssemblerRecipe.Maker.ADVANCED, List.of(new ItemStack(ModItems.SOLAR_MODULE.get()), new ItemStack(Items.CLOCK), new ItemStack(ModItems.KINETIC_MODULE.get()),
                 new ItemStack(PartSlot.CORE.item(5)), new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 4), new ItemStack(ModItems.LIFT_COIL.get(), 4),
                 new ItemStack(ModItems.PLATINGS.get(4).get(), 4), new ItemStack(Items.NETHER_STAR)), new ItemStack(module));
         try {
             var all = new java.util.ArrayList<>(before);
             // First in its tier, so that every slot of a later material moves.
-            all.add(new net.minecraft.world.item.crafting.RecipeHolder<>(ResourceLocation.fromNamespaceAndPath("wrights", "aaa_test"), eight));
+            all.add(Recipes.holder(ResourceLocation.fromNamespaceAndPath("wrights", "aaa_test"), eight));
             var player = fake(helper);
             var assembler = assembler(helper, player);
             charge(assembler, FULL);
             raw().forEach((item, count) -> feed(helper, assembler, item, count));
-            recipes.replaceRecipes(all);
+            WrightsGameTestsHelp.replaceRecipes(helper.getLevel(), all);
             run(assembler, 25);
             raw().forEach((item, count) -> helper.assertTrue(holds(assembler, item) == count, "Lost " + item + " when the recipes changed"));
             eight.takes().forEach(each -> {
@@ -1266,15 +1265,15 @@ public final class WrightsGameTestsAssembler {
                 helper.assertTrue(holds(assembler, each.getItem()) == (each.is(ModItems.PLATINGS.get(4).get()) ? 2 : 0), each + " is left over");
             }
             var buffer = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
-            new AssemblerRecipe.Serializer().streamCodec().encode(buffer, eight);
-            var sent = new AssemblerRecipe.Serializer().streamCodec().decode(buffer);
+            AssemblerRecipe.STREAM_CODEC.encode(buffer, eight);
+            var sent = AssemblerRecipe.STREAM_CODEC.decode(buffer);
             helper.assertTrue(sent.takes().size() == 8 && sent.needs().equals(eight.needs()) && ItemStack.matches(sent.makes(), eight.makes()), "Changed on the way to the player");
             feed(helper, assembler, Items.CLOCK, 1);
-            recipes.replaceRecipes(before);
+            WrightsGameTestsHelp.replaceRecipes(helper.getLevel(), before);
             run(assembler, 25);
             helper.assertTrue(AdvancedAssemblerBlockEntity.count(assembler.wrights(), Items.CLOCK) == 1, "A material of a recipe that is gone did not come out");
         } finally {
-            recipes.replaceRecipes(before);
+            WrightsGameTestsHelp.replaceRecipes(helper.getLevel(), before);
         }
         helper.succeed();
     }

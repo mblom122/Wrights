@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -150,10 +151,7 @@ public final class SurveyJob {
         if (choice != null) {
             tag.put("choice", choice.save());
         }
-        List<Long> chunks = new ArrayList<>();
-        left.forEach(chunk -> chunks.add(Chunks.key(chunk)));
-        flights.forEach(flight -> chunks.add(Chunks.key(flight.chunk)));
-        tag.putLongArray("left", chunks);
+        tag.putLongArray("left", Stream.concat(left.stream(), flights.stream().map(flight -> flight.chunk)).mapToLong(Chunks::key).toArray());
         return tag;
     }
 

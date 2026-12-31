@@ -11,7 +11,6 @@ import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.thread.BlockableEventLoop;
-import net.minecraft.world.level.ChunkPos;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -39,7 +38,11 @@ public final class WrightsGameTestsClosing {
         BlockableEventLoop<Runnable> main = ObfuscationReflectionHelper.getPrivateValue(ServerChunkCache.class, chunks, "mainThreadProcessor");
         ChunkHolder chunk = holders.get(Chunks.key(Chunks.at(helper.absolutePos(BlockPos.ZERO))));
         chunk.increaseGenerationRefCount();
+        //? if >=26.1 {
+        /*main.schedule(chunk::decreaseGenerationRefCount);
+        *///?} else {
         main.tell(chunk::decreaseGenerationRefCount);
+        //?}
         boolean[] over = {false};
         unloads.add(new Runnable() {
             @Override

@@ -40,7 +40,7 @@ public final class WrightsGameTestsCopycats {
     private static CompoundTag skin(Block looks, ItemStack put, GameTestHelper helper) {
         CompoundTag tag = new CompoundTag();
         tag.put("material", NbtUtils.writeBlockState(looks.defaultBlockState()));
-        tag.put("consumedItem", put.isEmpty() ? new CompoundTag() : put.save(helper.getLevel().registryAccess()));
+        tag.put("consumedItem", put.isEmpty() ? new CompoundTag() : com.wrights.platform.Stacks.save(put, helper.getLevel().registryAccess()));
         tag.putBoolean("enableCT", true);
         return tag;
     }

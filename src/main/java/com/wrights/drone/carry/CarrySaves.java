@@ -21,6 +21,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import com.wrights.WrightsMod;
 import com.wrights.drone.carry.CarryTrail.Area;
+import com.wrights.platform.ChunkFiles;
 import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
 
@@ -122,7 +123,7 @@ public final class CarrySaves {
             return worker.synchronize(true);
         }
         // Another mod writes the chunks.
-        chunks.flushWorker();
+        ChunkFiles.await(level);
         return CompletableFuture.completedFuture(null);
     }
 }

@@ -16,7 +16,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
-import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
@@ -248,7 +247,7 @@ public final class WrightsGameTestsStackUpgrade {
         // Through text and back, as a world on disk goes.
         CompoundTag read;
         try {
-            read = net.minecraft.nbt.TagParser.parseTag(saved.toString());
+            read = Nbt.parse(saved.toString());
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
             throw new IllegalStateException(e);
         }
@@ -263,8 +262,7 @@ public final class WrightsGameTestsStackUpgrade {
         for (int slot = 0; slot < 54; slot++) {
             old.set(slot, new ItemStack(slot % 2 == 0 ? Items.COBBLESTONE : Items.ENDER_PEARL, slot % 16 + 1));
         }
-        CompoundTag oldTag = new CompoundTag();
-        ContainerHelper.saveAllItems(oldTag, old, level.registryAccess());
+        CompoundTag oldTag = com.wrights.platform.Stacks.saveSlots(old, level.registryAccess());
         Nbt.putUUID(oldTag, "placer", owner.getUUID());
         var loaded = place(helper, owner, AT.east(4), ChestRole.STORAGE, 0);
         Levels.load(loaded, oldTag, level.registryAccess());
@@ -511,14 +509,14 @@ public final class WrightsGameTestsStackUpgrade {
         for (int slot = 0; slot < 27; slot++) {
             slots.setItem(slot, new ItemStack(Items.STONE, 128));
         }
-        helper.assertTrue(state.getAnalogOutputSignal(level, pos) == 8, "27 slots half full give " + state.getAnalogOutputSignal(level, pos));
+        helper.assertTrue(Levels.signal(state, level, pos) == 8, "27 slots half full give " + Levels.signal(state, level, pos));
         for (int slot = 0; slot < 27; slot++) {
             slots.setItem(slot, new ItemStack(Items.STONE, 256));
         }
-        helper.assertTrue(state.getAnalogOutputSignal(level, pos) == 15, "27 full slots give " + state.getAnalogOutputSignal(level, pos));
+        helper.assertTrue(Levels.signal(state, level, pos) == 15, "27 full slots give " + Levels.signal(state, level, pos));
         slots.clearContent();
         slots.setItem(0, new ItemStack(Items.STONE, 1));
-        helper.assertTrue(state.getAnalogOutputSignal(level, pos) == 1, "One item gives " + state.getAnalogOutputSignal(level, pos));
+        helper.assertTrue(Levels.signal(state, level, pos) == 1, "One item gives " + Levels.signal(state, level, pos));
         slots.clearContent();
         chest.upgrades().clearContent();
         tidy(helper);

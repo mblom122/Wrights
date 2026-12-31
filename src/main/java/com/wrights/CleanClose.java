@@ -11,6 +11,8 @@ import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 
+import com.wrights.platform.Chunks;
+
 /**
  * Keeps a world from hanging at "Saving worlds" when it is closed right after a far trip. Minecraft closes each level
  * with a tick that has no time limit. A chunk that was dropped and then wanted again still has its old unloading in the
@@ -64,7 +66,7 @@ public final class CleanClose {
         Runnable work = () -> {
             waiting.set(false);
             // An empty queue ends the tick by itself.
-            if (on.get() && !unloads.isEmpty() && chunks.values().stream().anyMatch(chunk -> chunk.getGenerationRefCount() > 0)) {
+            if (on.get() && !unloads.isEmpty() && chunks.values().stream().anyMatch(chunk -> Chunks.beingMade(chunk))) {
                 helped = true;
                 work(level);
             }

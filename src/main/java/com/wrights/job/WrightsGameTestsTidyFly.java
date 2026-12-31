@@ -13,7 +13,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -357,7 +356,7 @@ public final class WrightsGameTestsTidyFly {
         helper.runAfterDelay(10, () -> {
             trip.check(trip.holds(), "It is not on its way");
             var nether = trip.player.level().getServer().getLevel(Level.NETHER);
-            trip.player.changeDimension(new DimensionTransition(nether, new Vec3(8, 70, 8), Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING));
+            WrightsGameTestsHelp.send(trip.player, nether, new Vec3(8, 70, 8));
         });
         trip.once(() -> trip.player.level().dimension() == Level.NETHER && trip.idle(), () -> {
             trip.check(trip.count() == 8, "There are " + trip.count());

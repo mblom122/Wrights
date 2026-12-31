@@ -28,6 +28,7 @@ import com.wrights.block.ModBlockEntities;
 import com.wrights.block.ModParticles;
 import com.wrights.item.ModItems;
 import com.wrights.menu.CrystalGeneratorMenu;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Stacks;
 import com.wrights.research.Research;
@@ -77,8 +78,7 @@ public class CrystalGeneratorBlockEntity extends SavedBlockEntity implements Men
     private static final int SPARK_EVERY = 5;
     private static final float HUM_VOLUME = 0.16F;
     /** The second colour of the sparks under Resonance Overdrive: a small violet mote. */
-    private static final net.minecraft.core.particles.DustParticleOptions OVERDRIVE_SPARK =
-            new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.78F, 0.61F, 1.0F), 0.6F);
+    private static final net.minecraft.core.particles.DustParticleOptions OVERDRIVE_SPARK = Levels.dust(0.78F, 0.61F, 1.0F, 0.6F);
     /** How likely a splinter comes loose from the crystal in a tick. */
     private static final float SPLINTERS = 0.25F;
     /** The halo an Overdrive Core brings: degrees it turns in a tick at rest, while it burns, and under Resonance Overdrive; how high it hangs and how wide it is, in blocks. */

@@ -10,6 +10,7 @@ import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import com.mojang.authlib.GameProfile;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
@@ -17,6 +18,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public final class Players {
@@ -53,6 +56,9 @@ public final class Players {
     }
 
     public static boolean reaches(Player player, BlockPos pos, double more) { return player.isWithinBlockInteractionRange(pos, more); }
+    public static void pause(Player player, Item item, int ticks) { player.getCooldowns().addCooldown(new ItemStack(item), ticks); }
+    public static void unpause(Player player, Item item) { player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(new ItemStack(item))); }
+    public static Optional<String> knownName(MinecraftServer server, UUID id) { return server.services().nameToIdCache().get(id).map(known -> known.name()); }
     public static boolean mayCommand(CommandSourceStack source) { return Commands.<CommandSourceStack>hasPermission(Commands.LEVEL_GAMEMASTERS).test(source); }
     *///?} else {
     public static ServerLevel level(ServerPlayer player) { return player.serverLevel(); }
@@ -81,6 +87,11 @@ public final class Players {
 
     /** Whether the block is within the player's reach and that many blocks more. */
     public static boolean reaches(Player player, BlockPos pos, double more) { return player.canInteractWithBlock(pos, more); }
+    /** For so many ticks the item cannot be used. */
+    public static void pause(Player player, Item item, int ticks) { player.getCooldowns().addCooldown(item, ticks); }
+    public static void unpause(Player player, Item item) { player.getCooldowns().removeCooldown(item); }
+    /** The name of a player who has been here, also when they are away. */
+    public static Optional<String> knownName(MinecraftServer server, UUID id) { return server.getProfileCache().get(id).map(GameProfile::getName); }
     /** Whether they may use commands that change the world. */
     public static boolean mayCommand(CommandSourceStack source) { return source.hasPermission(2); }
     //?}

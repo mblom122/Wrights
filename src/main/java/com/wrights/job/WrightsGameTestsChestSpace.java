@@ -326,15 +326,15 @@ public final class WrightsGameTestsChestSpace {
         var none = player(helper, "None", 0);
         var chest = place(helper, none, AT, ChestRole.STORAGE);
         var state = level.getBlockState(helper.absolutePos(AT));
-        helper.assertTrue(state.getAnalogOutputSignal(level, helper.absolutePos(AT)) == 0, "An empty chest gives a signal");
+        helper.assertTrue(Levels.signal(state, level, helper.absolutePos(AT)) == 0, "An empty chest gives a signal");
         chest.inside().setItem(40, new ItemStack(Items.STONE, 64));
-        helper.assertTrue(state.getAnalogOutputSignal(level, helper.absolutePos(AT)) == 0, "Items in a locked row give a signal");
+        helper.assertTrue(Levels.signal(state, level, helper.absolutePos(AT)) == 0, "Items in a locked row give a signal");
         chest.inside().setItem(0, new ItemStack(Items.STONE, 1));
-        helper.assertTrue(state.getAnalogOutputSignal(level, helper.absolutePos(AT)) == 1, "One item gives " + state.getAnalogOutputSignal(level, helper.absolutePos(AT)));
+        helper.assertTrue(Levels.signal(state, level, helper.absolutePos(AT)) == 1, "One item gives " + Levels.signal(state, level, helper.absolutePos(AT)));
         for (int slot = 0; slot < 27; slot++) {
             chest.inside().setItem(slot, new ItemStack(Items.STONE, 64));
         }
-        helper.assertTrue(state.getAnalogOutputSignal(level, helper.absolutePos(AT)) == 15, "27 full slots of 27 give " + state.getAnalogOutputSignal(level, helper.absolutePos(AT)));
+        helper.assertTrue(Levels.signal(state, level, helper.absolutePos(AT)) == 15, "27 full slots of 27 give " + Levels.signal(state, level, helper.absolutePos(AT)));
         // The same 27 stacks in the chest of a player with every row: half full.
         var all = player(helper, "All", 3);
         var big = place(helper, all, AT.east(2), ChestRole.STORAGE);
@@ -342,7 +342,7 @@ public final class WrightsGameTestsChestSpace {
             big.inside().setItem(slot, new ItemStack(Items.STONE, 64));
         }
         var at = helper.absolutePos(AT.east(2));
-        helper.assertTrue(level.getBlockState(at).getAnalogOutputSignal(level, at) == 8, "27 full slots of 54 give " + level.getBlockState(at).getAnalogOutputSignal(level, at));
+        helper.assertTrue(Levels.signal(level.getBlockState(at), level, at) == 8, "27 full slots of 54 give " + Levels.signal(level.getBlockState(at), level, at));
         tidy(helper);
         helper.succeed();
     }

@@ -37,6 +37,7 @@ import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.ModItems;
 import com.wrights.menu.ResearchLabMenu;
 import com.wrights.platform.Levels;
+import com.wrights.platform.Recipes;
 import com.wrights.power.BeamLinkBlock;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamMode;
@@ -572,8 +573,8 @@ public final class WrightsGameTestsLabPower {
 
     private static ItemStack made(GameTestHelper helper, ServerPlayer player, int width, Item... items) {
         var grid = CraftingInput.of(width, items.length / width, java.util.Arrays.stream(items).map(ItemStack::new).toList());
-        ItemStack out = Levels.recipes(helper.getLevel()).getRecipeFor(RecipeType.CRAFTING, grid, helper.getLevel())
-                .map(recipe -> recipe.value().assemble(grid, helper.getLevel().registryAccess())).orElse(ItemStack.EMPTY);
+        ItemStack out = Recipes.find(helper.getLevel(), RecipeType.CRAFTING, grid)
+                .map(recipe -> Recipes.make(recipe.value(), grid, helper.getLevel())).orElse(ItemStack.EMPTY);
         helper.assertTrue(!out.isEmpty(), "No recipe for " + List.of(items));
         helper.assertTrue(ResearchCrafting.lockedFor(player, out, null) == null, out + " is locked behind " + ResearchCrafting.lockedFor(player, out, null));
         return out;

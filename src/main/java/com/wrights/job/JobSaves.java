@@ -16,6 +16,7 @@ import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.ChunkFiles;
 import com.wrights.platform.Chunks;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.SavedBook;
@@ -30,12 +31,10 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.minecraft.world.level.chunk.storage.IOWorker;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.IOUtilities;
-import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkDataEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -226,9 +225,7 @@ public final class JobSaves {
         try {
             level.getPoiManager().flush(chunk.getPos());
             Chunks.saved(chunk);
-            CompoundTag tag = ChunkSerializer.write(level, chunk);
-            NeoForge.EVENT_BUS.post(new ChunkDataEvent.Save(chunk, level, tag));
-            WRITES.add(level.getChunkSource().chunkMap.write(chunk.getPos(), tag));
+            WRITES.add(ChunkFiles.write(level, chunk));
             saved++;
         } catch (RuntimeException e) {
             // The game tries again, and says so if it cannot either.

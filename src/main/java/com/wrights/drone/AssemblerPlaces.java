@@ -2,6 +2,7 @@ package com.wrights.drone;
 
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.SavedBook;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -14,23 +15,20 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.saveddata.SavedData;
 
 /** Where each player's Advanced Assemblers stand, so a port can find one, also when its chunk is not loaded. */
-public final class AssemblerPlaces extends SavedData {
-    private static final String DATA_ID = "wrights_assemblers";
-    private static final Factory<AssemblerPlaces> FACTORY = new Factory<>(AssemblerPlaces::new, AssemblerPlaces::load, null);
+public final class AssemblerPlaces extends SavedBook {
+    private static final Kind<AssemblerPlaces> KIND = new Kind<>("wrights_assemblers", AssemblerPlaces::new, AssemblerPlaces::load);
 
     private final Map<UUID, Set<GlobalPos>> places = new HashMap<>();
 
     public static AssemblerPlaces get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     public List<GlobalPos> of(UUID owner) {

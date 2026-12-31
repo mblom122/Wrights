@@ -4,7 +4,6 @@ import java.util.List;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.block.Block;
@@ -12,8 +11,9 @@ import net.minecraft.world.level.block.Block;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.drone.Swarm;
 import com.wrights.energy.PortEnergy;
+import com.wrights.platform.OurBlockItem;
 
-public class WrightportBlockItem extends BlockItem {
+public class WrightportBlockItem extends OurBlockItem {
     public WrightportBlockItem(Block block, Properties properties) {
         super(block, properties);
     }
@@ -45,7 +45,7 @@ public class WrightportBlockItem extends BlockItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void describe(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         Swarm swarm = Swarm.from(stack);
         int bays = PortUpgrades.count(stack, PortUpgrades.Kind.BAYS);
         tooltip.add(Component.translatable("item.wrights.personal_wrightport.drones", swarm.units().size(), PortUpgrades.bays(bays)).withStyle(ChatFormatting.GRAY));

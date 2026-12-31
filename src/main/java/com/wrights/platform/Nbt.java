@@ -1,10 +1,13 @@
 package com.wrights.platform;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
 //? if >=26.1 {
 /*import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.DoubleTag;
@@ -27,7 +30,9 @@ public final class Nbt {
     private Nbt() {}
 
     //? if >=26.1 {
-    /*public static int getInt(CompoundTag tag, String key) { return tag.getIntOr(key, 0); }
+    /*public static CompoundTag parse(String text) throws CommandSyntaxException { return TagParser.parseCompoundFully(text); }
+
+    public static int getInt(CompoundTag tag, String key) { return tag.getIntOr(key, 0); }
     public static long getLong(CompoundTag tag, String key) { return tag.getLongOr(key, 0); }
     public static double getDouble(CompoundTag tag, String key) { return tag.getDoubleOr(key, 0); }
     public static float getFloat(CompoundTag tag, String key) { return tag.getFloatOr(key, 0); }
@@ -90,6 +95,9 @@ public final class Nbt {
         return list.stream().allMatch(each -> each.getId() == type) ? type : Tag.TAG_END;
     }
     *///?} else {
+    /** Reads a tag that was written with {@code toString}. */
+    public static CompoundTag parse(String text) throws CommandSyntaxException { return TagParser.parseTag(text); }
+
     public static int getInt(CompoundTag tag, String key) { return tag.getInt(key); }
     public static long getLong(CompoundTag tag, String key) { return tag.getLong(key); }
     public static double getDouble(CompoundTag tag, String key) { return tag.getDouble(key); }

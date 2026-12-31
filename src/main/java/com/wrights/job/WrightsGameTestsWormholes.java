@@ -19,7 +19,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -208,7 +207,7 @@ public final class WrightsGameTestsWormholes {
 
         DroneEntity reloaded(DroneEntity drone) {
             var loaded = unemployed();
-            loaded.load(drone.saveWithoutId(new CompoundTag()));
+            WrightsGameTestsHelp.load(loaded, WrightsGameTestsHelp.save(drone));
             check(loaded.portalStage() == drone.portalStage() && loaded.position().distanceTo(drone.position()) < 1.0E-6D, "Saved as " + drone.portalStage() + ", loaded as " + loaded);
             return loaded;
         }
@@ -732,12 +731,12 @@ public final class WrightsGameTestsWormholes {
                     continue;
                 }
                 CompoundTag saved = new CompoundTag();
-                if (!drone.saveAsPassenger(saved)) {
+                if (!WrightsGameTestsHelp.saveWithKind(drone, saved)) {
                     done.remove(yard);
                     continue;
                 }
                 drone.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                yard.level.addFreshEntity(EntityType.loadEntityRecursive(saved, yard.level, entity -> entity));
+                yard.level.addFreshEntity(WrightsGameTestsHelp.loadWithKind(saved, yard.level));
             }
         }, (yard, i) -> {
             WrightsGameTestsAssembler.logout(yard.player);

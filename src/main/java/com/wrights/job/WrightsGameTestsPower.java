@@ -35,6 +35,7 @@ import com.wrights.item.ModItems;
 import com.wrights.item.PortItems;
 import com.wrights.menu.CoalGeneratorMenu;
 import com.wrights.platform.Levels;
+import com.wrights.platform.Recipes;
 import com.wrights.power.CableNets;
 import com.wrights.power.CoalGeneratorBlock;
 import com.wrights.power.CoalGeneratorBlockEntity;
@@ -536,9 +537,9 @@ public final class WrightsGameTestsPower {
         var drops = Block.getDrops(cable, helper.getLevel(), helper.absolutePos(AT), null, null, new ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
         helper.assertTrue(drops.size() == 1 && drops.getFirst().is(ModBlocks.RESONANCE_CABLE_ITEM.get()) && cable.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE),
                 "A Resonance Cable dropped " + drops);
-        var recipe = Levels.recipes(helper.getLevel()).byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.wrights.WrightsMod.MOD_ID, "resonance_cable"));
+        var recipe = Recipes.named(helper.getLevel(), net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.wrights.WrightsMod.MOD_ID, "resonance_cable"));
         helper.assertTrue(recipe.isPresent(), "No recipe for the Resonance Cable");
-        ItemStack made = recipe.get().value().getResultItem(helper.getLevel().registryAccess());
+        ItemStack made = Recipes.result(recipe.get().value(), helper.getLevel());
         helper.assertTrue(made.is(ModBlocks.RESONANCE_CABLE_ITEM.get()) && made.getCount() == 8, "The recipe makes " + made);
         helper.succeed();
     }

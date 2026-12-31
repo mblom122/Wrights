@@ -1,6 +1,7 @@
 package com.wrights.item;
 
 import com.wrights.platform.Nbt;
+import com.wrights.platform.OurItem;
 import com.wrights.platform.Players;
 import com.wrights.platform.Results;
 import java.util.List;
@@ -12,12 +13,11 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
-public class BlueprintItem extends Item {
+public class BlueprintItem extends OurItem {
     public BlueprintItem(Properties properties) {
         super(properties);
     }
@@ -49,7 +49,7 @@ public class BlueprintItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void describe(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         CompoundTag tag = data(stack);
         if (tag == null || !tag.contains("blocks")) {
             tooltip.add(Component.translatable("item.wrights.blueprint.hint_empty").withStyle(ChatFormatting.GRAY));

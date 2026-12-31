@@ -49,6 +49,7 @@ import com.wrights.platform.Ids;
 import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Players;
+import com.wrights.platform.Recipes;
 import com.wrights.platform.Stacks;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
@@ -984,7 +985,7 @@ public final class WrightsGameTests {
             var rotor = new ItemStack(PartSlot.ROTOR.item(tier));
             var input = CraftingInput.of(3, 3, List.of(rotor, new ItemStack(PartSlot.CORE.item(tier)), rotor, ItemStack.EMPTY,
                     new ItemStack(PartSlot.CHASSIS.item(tier)), ItemStack.EMPTY, rotor, new ItemStack(PartSlot.FABRICATOR.item(tier)), rotor));
-            var made = Levels.recipes(helper.getLevel()).getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, helper.getLevel());
+            var made = Recipes.find(helper.getLevel(), net.minecraft.world.item.crafting.RecipeType.CRAFTING, input);
             helper.assertTrue(made.isEmpty(), "Tier " + tier + " in the grid: " + made);
         }
         helper.succeed();
@@ -1332,8 +1333,8 @@ public final class WrightsGameTests {
 
     private static ItemStack crafted(GameTestHelper helper, ItemStack... grid) {
         var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, List.of(grid));
-        return Levels.recipes(helper.getLevel()).getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, helper.getLevel())
-                .map(recipe -> recipe.value().assemble(input, helper.getLevel().registryAccess())).orElse(ItemStack.EMPTY);
+        return Recipes.find(helper.getLevel(), net.minecraft.world.item.crafting.RecipeType.CRAFTING, input)
+                .map(recipe -> Recipes.make(recipe.value(), input, helper.getLevel())).orElse(ItemStack.EMPTY);
     }
 
     @GameTest(template = "test_empty")

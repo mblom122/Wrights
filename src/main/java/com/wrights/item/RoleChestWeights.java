@@ -13,7 +13,6 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -56,11 +55,10 @@ public final class RoleChestWeights {
     /** What the chest item holds, as stacks that can lie on the ground, and the chest itself, empty and with its set-up. */
     public static List<ItemStack> opened(ItemStack chest, net.minecraft.core.RegistryAccess registries) {
         List<ItemStack> out = new ArrayList<>();
-        CustomData inside = chest.get(DataComponents.BLOCK_ENTITY_DATA);
+        CompoundTag inside = Stacks.blockData(chest);
         ListTag unreadable = new ListTag();
         if (inside != null) {
-            CompoundTag data = inside.copyTag();
-            ListTag slots = Nbt.getList(data, RoleChestBlockEntity.STORED, Tag.TAG_COMPOUND);
+            ListTag slots = Nbt.getList(inside, RoleChestBlockEntity.STORED, Tag.TAG_COMPOUND);
             for (int i = 0; i < slots.size(); i++) {
                 CompoundTag entry = Nbt.getCompound(slots, i);
                 ItemStack item = Stacks.parse(registries, Nbt.getCompound(entry, RoleChestBlockEntity.ITEM)).orElse(ItemStack.EMPTY);
@@ -73,8 +71,8 @@ public final class RoleChestWeights {
                     out.add(item.copyWithCount((int) Math.min(count, item.getMaxStackSize())));
                 }
             }
-            if (Nbt.contains(data, RoleChestBlockEntity.UPGRADE, Tag.TAG_COMPOUND)) {
-                Stacks.parse(registries, Nbt.getCompound(data, RoleChestBlockEntity.UPGRADE)).ifPresent(out::add);
+            if (Nbt.contains(inside, RoleChestBlockEntity.UPGRADE, Tag.TAG_COMPOUND)) {
+                Stacks.parse(registries, Nbt.getCompound(inside, RoleChestBlockEntity.UPGRADE)).ifPresent(out::add);
             }
         }
         // The chest keeps its set-up, and what could not be read as an item, which cannot lie on the ground as a stack.
@@ -83,8 +81,7 @@ public final class RoleChestWeights {
         if (!unreadable.isEmpty()) {
             CompoundTag kept = new CompoundTag();
             kept.put(RoleChestBlockEntity.STORED, unreadable);
-            net.minecraft.world.level.block.entity.BlockEntity.addEntityType(kept, com.wrights.block.ModBlockEntities.ROLE_CHEST.get());
-            empty.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(kept));
+            Stacks.setBlockData(empty, com.wrights.block.ModBlockEntities.ROLE_CHEST.get(), kept);
         }
         if (!RoleChestItem.filled(empty)) {
             // Back to what a plain chest has: it stacks again.

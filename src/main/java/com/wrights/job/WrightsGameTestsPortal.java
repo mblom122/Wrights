@@ -18,7 +18,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -255,12 +254,12 @@ public final class WrightsGameTestsPortal {
             for (DroneEntity drone : flyers(yard)) {
                 if (drone.portalStage() == at.get(yard) && done.add(yard)) {
                     CompoundTag saved = new CompoundTag();
-                    if (!drone.saveAsPassenger(saved)) {
+                    if (!WrightsGameTestsHelp.saveWithKind(drone, saved)) {
                         done.remove(yard);
                         return;
                     }
                     drone.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                    var loaded = EntityType.loadEntityRecursive(saved, yard.level, entity -> entity);
+                    var loaded = WrightsGameTestsHelp.loadWithKind(saved, yard.level);
                     helper.assertTrue(loaded instanceof DroneEntity same && same.portalStage() == at.get(yard), "The stage was not saved: " + at.get(yard));
                     yard.level.addFreshEntity(loaded);
                 }
@@ -302,9 +301,9 @@ public final class WrightsGameTestsPortal {
             if (!loaded[0] && stage == stages[at[0]] && flyer[0].isAlive()) {
                 loaded[0] = true;
                 CompoundTag saved = new CompoundTag();
-                helper.assertTrue(flyer[0].saveAsPassenger(saved), "Not saved");
+                helper.assertTrue(WrightsGameTestsHelp.saveWithKind(flyer[0], saved), "Not saved");
                 flyer[0].remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                flyer[0] = (DroneEntity) EntityType.loadEntityRecursive(saved, level, entity -> entity);
+                flyer[0] = (DroneEntity) WrightsGameTestsHelp.loadWithKind(saved, level);
                 helper.assertTrue(flyer[0].portalStage() == stage, "The stage was not saved: " + stage);
                 level.addFreshEntity(flyer[0]);
             }

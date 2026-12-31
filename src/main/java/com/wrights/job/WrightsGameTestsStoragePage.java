@@ -111,17 +111,14 @@ public final class WrightsGameTestsStoragePage {
         owner.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
 
         // Blocks the owner may not use, as under spawn protection: the world border is set far away and back within this tick.
-        var border = level.getWorldBorder();
-        var old = border.createSettings();
+        Runnable open = WrightsGameTestsHelp.shutOut(level, pos.pos());
         try {
-            border.setCenter(pos.pos().getX() + 5000.0D, pos.pos().getZ());
-            border.setSize(16.0D);
             helper.assertTrue(!level.mayInteract(owner, pos.pos()), "The chest can still be used");
             refused(helper, owner, pos, Outcome.NO_ACCESS, "An owner who may not use the block");
             // The tag is the player's own, and can always be taken away.
             helper.assertTrue(StorageBoards.set(owner, remove).ok() && ledger(helper).tag(pos) == null, "The owner cannot take their own tag away");
         } finally {
-            border.applySettings(old);
+            open.run();
         }
         helper.assertTrue(level.mayInteract(owner, pos.pos()), "The world border was not put back");
         tag(helper, owner, STORE, ChestRole.STORAGE, ChestFilter.pick(List.of(COBBLE), List.of()));

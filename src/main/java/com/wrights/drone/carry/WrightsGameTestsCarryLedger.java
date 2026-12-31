@@ -170,7 +170,7 @@ public final class WrightsGameTestsCarryLedger {
         }
         chest.clearContent();
         helper.setBlock(A, Blocks.SPAWNER);
-        ((net.minecraft.world.level.block.entity.SpawnerBlockEntity) WrightsGameTestsHelp.blockEntity(helper, A)).setEntityId(net.minecraft.world.entity.EntityType.BLAZE, helper.getLevel().random);
+        ((net.minecraft.world.level.block.entity.SpawnerBlockEntity) WrightsGameTestsHelp.blockEntity(helper, A)).setEntityId(net.minecraft.world.entity.EntityType.BLAZE, helper.getLevel().getRandom());
         everyPhaseThroughDisk(helper, Blocks.SPAWNER, null, data ->
                 helper.assertTrue(Nbt.getString(Nbt.getCompound(Nbt.getCompound(data, "SpawnData"), "entity"), "id").equals("minecraft:blaze"), "not a blaze: " + data));
         helper.succeed();

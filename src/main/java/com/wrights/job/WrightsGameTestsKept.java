@@ -692,7 +692,7 @@ public final class WrightsGameTestsKept {
         site.set(4, Blocks.BUDDING_AMETHYST);
         site.loot(5);
         site.set(6, Blocks.CAMPFIRE);
-        ((net.minecraft.world.level.block.entity.CampfireBlockEntity) site.level.getBlockEntity(site.at.east(6))).placeFood(site.player, new ItemStack(Items.BEEF), 100);
+        WrightsGameTestsHelp.cook((net.minecraft.world.level.block.entity.CampfireBlockEntity) site.level.getBlockEntity(site.at.east(6)), site.player, new ItemStack(Items.BEEF));
         List<Block> kept = List.of(Blocks.CHEST, Blocks.JUKEBOX, ModBlocks.WRIGHTPORT.get(), Blocks.SPAWNER, Blocks.BUDDING_AMETHYST, Blocks.BARREL, Blocks.CAMPFIRE);
         for (int x = 0; x < kept.size(); x++) {
             BuildJob job = site.build(x, STONE, null, true, true);

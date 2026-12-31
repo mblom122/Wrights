@@ -96,7 +96,7 @@ public class ResearchLabBlockEntity extends SavedBlockEntity implements MenuProv
     public static final int SAMPLE_PARTS = 100;
 
     /** One slot for each age the lab can do, the first age first. */
-    private final ItemStackHandler samples;
+    private final KeptItems samples;
     /** The same slots, as the work knows them. */
     private final LabWork.Samples stock = new LabWork.Samples() {
         @Override

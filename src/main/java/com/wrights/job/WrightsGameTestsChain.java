@@ -454,7 +454,7 @@ public final class WrightsGameTestsChain {
             var old = reload(helper, assembler, tag -> {
                 Nbt.getCompound(tag, "Job").remove("Goal");
                 Nbt.getList(tag, "Queue", Tag.TAG_COMPOUND).forEach(each -> ((CompoundTag) each).remove("Goal"));
-                var items = new net.neoforged.neoforge.items.ItemStackHandler(6);
+                var items = new com.wrights.platform.KeptItems(6);
                 items.setStackInSlot(0, WrightItem.tierStack(1));
                 items.setStackInSlot(1, new ItemStack(ModItems.CARRY_MODULE.get(), 2));
                 items.setStackInSlot(2, WrightItem.tierStack(4));

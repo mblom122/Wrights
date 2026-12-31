@@ -309,15 +309,12 @@ public final class WrightsGameTestsTidyPorts {
             home.check(theirs.countItem(Items.COAL) == 9 && theirs.countItem(Items.COBBLESTONE) == 0, "The chest of another player was used with all storage picked");
 
             Container own = home.chest(B, ChestRole.STORAGE, null, new ItemStack(Items.COAL, 9));
-            var border = home.level.getWorldBorder();
-            var old = border.createSettings();
+            Runnable open = WrightsGameTestsHelp.shutOut(home.level, home.port.getBlockPos());
             try {
-                border.setCenter(home.port.getBlockPos().getX() + 5000.0D, home.port.getBlockPos().getZ());
-                border.setSize(16.0D);
                 Result shut = home.tidy(keep(10, Items.COAL, 5));
                 home.check(shut.stored() + shut.fetched() == 0 && own.countItem(Items.COAL) == 9 && home.has(Items.COBBLESTONE) == 6, "Used where the player may not: " + shut);
             } finally {
-                border.applySettings(old);
+                open.run();
             }
             home.tidy(keep(10, Items.COAL, 5));
             home.check(own.countItem(Items.COAL) == 4 && own.countItem(Items.COBBLESTONE) == 6, "The player's own chest is not used");

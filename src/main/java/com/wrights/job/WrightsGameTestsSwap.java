@@ -16,10 +16,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
@@ -61,6 +59,7 @@ import com.wrights.platform.Ids;
 import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Players;
+import com.wrights.platform.Recipes;
 import com.wrights.recipe.AssemblerRecipe;
 
 import static com.wrights.job.WrightsGameTestsAssembler.*;
@@ -248,7 +247,7 @@ public final class WrightsGameTestsSwap {
                         ItemStack wright = WrightItem.stack(parts, "", 1);
                         ItemStack held = new ItemStack(part.item(tier), 8);
                         player.getInventory().setItem(0, wright);
-                        boolean done = wright.overrideOtherStackedOnMe(held, new Slot(player.getInventory(), 0, 0, 0), ClickAction.SECONDARY, player, SlotAccess.NULL);
+                        boolean done = wright.overrideOtherStackedOnMe(held, new Slot(player.getInventory(), 0, 0, 0), ClickAction.SECONDARY, player, WrightsGameTestsHelp.NO_SLOT);
                         helper.assertTrue(!done && held.getCount() == 8 && WrightItem.parts(wright).equals(parts), "Fitted " + held + " to " + parts);
                     }
                 }
@@ -259,8 +258,8 @@ public final class WrightsGameTestsSwap {
     @GameTest(template = "test_empty")
     public static void noCraftingGridMakesAWright(GameTestHelper helper) {
         var level = helper.getLevel();
-        for (var recipe : Levels.recipes(level).getAllRecipesFor(RecipeType.CRAFTING)) {
-            helper.assertTrue(!recipe.value().getResultItem(level.registryAccess()).is(ModItems.WRIGHT.get()), recipe.id() + " makes a wright");
+        for (var recipe : Recipes.of(level, RecipeType.CRAFTING)) {
+            helper.assertTrue(!Recipes.result(recipe.value(), level).is(ModItems.WRIGHT.get()), recipe.id() + " makes a wright");
         }
         helper.succeed();
     }
@@ -328,7 +327,7 @@ public final class WrightsGameTestsSwap {
 
     private static Swarm read(GameTestHelper helper, String text) {
         try {
-            return Swarm.CODEC.parse(helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE), TagParser.parseTag(text)).getOrThrow();
+            return Swarm.CODEC.parse(helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE), Nbt.parse(text)).getOrThrow();
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
             throw new IllegalStateException(e);
         }
@@ -450,7 +449,7 @@ public final class WrightsGameTestsSwap {
         ItemStack plain = WrightItem.stack(MIXED, "", 1);
         ItemStack other = tagged(MIXED, "");
         player.getInventory().setItem(0, plain);
-        boolean done = plain.overrideOtherStackedOnMe(other, new Slot(player.getInventory(), 0, 0, 0), ClickAction.PRIMARY, player, SlotAccess.NULL);
+        boolean done = plain.overrideOtherStackedOnMe(other, new Slot(player.getInventory(), 0, 0, 0), ClickAction.PRIMARY, player, WrightsGameTestsHelp.NO_SLOT);
         helper.assertTrue(!done && plain.getCount() == 1 && other.getCount() == 1, "They were stacked");
         helper.succeed();
     }
@@ -492,11 +491,10 @@ public final class WrightsGameTestsSwap {
         var drone = new DroneEntity(ModEntities.DRONE.get(), level);
         drone.setParts(MIXED);
         drone.strand(unit.id(), unit.name(), unit.extra());
-        var saved = new CompoundTag();
-        drone.saveWithoutId(saved);
+        var saved = WrightsGameTestsHelp.save(drone);
         Nbt.putUUID(saved, "Owner", owner.getUUID());
         var back = new DroneEntity(ModEntities.DRONE.get(), level);
-        back.load(saved);
+        WrightsGameTestsHelp.load(back, saved);
         var port = port(helper, owner);
         back.setHomePort(port.getBlockPos());
         back.recoverIfStranded();
@@ -626,10 +624,10 @@ public final class WrightsGameTestsSwap {
         int top = 0;
         for (int before = -1; before != had.size() + top;) {
             before = had.size() + top;
-            for (var recipe : Levels.recipes(level).getAllRecipesFor(RecipeType.CRAFTING)) {
-                if (!recipe.value().isSpecial() && recipe.value().getIngredients().stream()
-                        .allMatch(cell -> cell.isEmpty() || Arrays.stream(cell.getItems()).anyMatch(stack -> had.contains(stack.getItem())))) {
-                    had.add(recipe.value().getResultItem(level.registryAccess()).getItem());
+            for (var recipe : Recipes.of(level, RecipeType.CRAFTING)) {
+                if (!recipe.value().isSpecial() && Recipes.ingredients(recipe.value()).stream()
+                        .allMatch(cell -> cell.isEmpty() || Recipes.choices(cell).stream().anyMatch(stack -> had.contains(stack.getItem())))) {
+                    had.add(Recipes.result(recipe.value(), level).getItem());
                 }
             }
             if (had.contains(ModBlocks.CRYSTAL_GROWER_ITEM.get())) {

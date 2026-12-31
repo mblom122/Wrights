@@ -13,7 +13,6 @@ import com.mojang.authlib.GameProfile;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -45,12 +44,12 @@ import com.wrights.drone.WrightTier;
 import com.wrights.item.ModCreativeTabs;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
+import com.wrights.platform.Recipes;
 import com.wrights.research.Research;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
-import com.wrights.platform.Levels;
 import com.wrights.platform.Ids;
 
 /** Platings and the other part materials: what they are made of, and what opens them. */
@@ -71,8 +70,8 @@ public final class WrightsGameTestsParts {
 
     private static ItemStack craft(GameTestHelper helper, int width, List<Item> cells) {
         var input = CraftingInput.of(width, cells.size() / width, cells.stream().map(ItemStack::new).toList());
-        return Levels.recipes(helper.getLevel()).getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
-                .map(found -> found.value().assemble(input, helper.getLevel().registryAccess())).orElse(ItemStack.EMPTY);
+        return Recipes.find(helper.getLevel(), RecipeType.CRAFTING, input)
+                .map(found -> Recipes.make(found.value(), input, helper.getLevel())).orElse(ItemStack.EMPTY);
     }
 
     /** Fills a 3x3 grid from a pattern like "PRP/ A /PRP" and checks what comes out. */
@@ -99,7 +98,7 @@ public final class WrightsGameTestsParts {
             Item item = item(id);
             helper.assertTrue(item != Items.AIR, id + " is not registered");
             helper.assertTrue(item.getDefaultMaxStackSize() == 64, id + " does not stack to 64");
-            helper.assertTrue(item.components().has(DataComponents.FIRE_RESISTANT) == id.equals("netherite_plating"), id + " fire resistance");
+            helper.assertTrue(WrightsGameTestsHelp.standsFire(item) == id.equals("netherite_plating"), id + " fire resistance");
         }
         CreativeModeTab tab = ModCreativeTabs.WRIGHTS.get();
         tab.buildContents(new CreativeModeTab.ItemDisplayParameters(helper.getLevel().enabledFeatures(), true, helper.getLevel().registryAccess()));
@@ -122,8 +121,8 @@ public final class WrightsGameTestsParts {
         makes(helper, "swarm_thread", 2, "CSR/RSC", 'C', copper, 'S', Items.STRING, 'R', redstone);
         Item none = Items.AIR;
         helper.assertTrue(craft(helper, 3, List.of(none, diamond, none, shard, thread, shard, shard, thread, shard)).isEmpty()
-                && Levels.recipes(helper.getLevel()).getRecipes().stream().noneMatch(found ->
-                        found.value().getResultItem(helper.getLevel().registryAccess()).is(crystal)), "A Resonance Crystal can still be crafted");
+                && Recipes.all(helper.getLevel()).stream().noneMatch(found ->
+                        Recipes.result(found.value(), helper.getLevel()).is(crystal)), "A Resonance Crystal can still be crafted");
 
         makes(helper, "chassis_mk1", 1, "PRP/ A /PRP", 'P', item("copper_plating"), 'R', redstone, 'A', shard);
         makes(helper, "rotor_mk1", 1, "GPG/R R/GGG", 'G', pane, 'P', item("copper_plating"), 'R', redstone);
@@ -165,14 +164,14 @@ public final class WrightsGameTestsParts {
     private static void assembled(GameTestHelper helper, String id, int count, Map<Item, Integer> of) {
         AssemblerRecipe recipe = AssemblerRecipe.making(AssemblerRecipe.all(helper.getLevel()), item(id));
         helper.assertTrue(recipe != null && recipe.makes().getCount() == count && recipe.needs().equals(of), id + " is made with " + recipe);
-        helper.assertTrue(Levels.recipes(helper.getLevel()).getAllRecipesFor(RecipeType.CRAFTING).stream()
-                .noneMatch(found -> found.value().getResultItem(helper.getLevel().registryAccess()).is(item(id))), id + " can still be crafted");
+        helper.assertTrue(Recipes.of(helper.getLevel(), RecipeType.CRAFTING).stream()
+                .noneMatch(found -> Recipes.result(found.value(), helper.getLevel()).is(item(id))), id + " can still be crafted");
     }
 
     /** The recipe for one of our own items, by its id, or null for anything else. */
     private static CraftingRecipe recipe(GameTestHelper helper, Item item) {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
-        return !id.getNamespace().equals(WrightsMod.MOD_ID) ? null : Levels.recipes(helper.getLevel()).byKey(id)
+        return !id.getNamespace().equals(WrightsMod.MOD_ID) ? null : Recipes.named(helper.getLevel(), id)
                 .filter(found -> found.value() instanceof CraftingRecipe).map(found -> (CraftingRecipe) found.value()).orElse(null);
     }
 
@@ -194,14 +193,14 @@ public final class WrightsGameTestsParts {
             return new Making(uses, component.makes().getCount());
         }
         CraftingRecipe recipe = recipe(helper, item);
-        return recipe == null ? null : new Making(ingredients(recipe), recipe.getResultItem(helper.getLevel().registryAccess()).getCount());
+        return recipe == null ? null : new Making(ingredients(recipe), Recipes.result(recipe, helper.getLevel()).getCount());
     }
 
     private static List<Item> ingredients(CraftingRecipe recipe) {
         List<Item> items = new ArrayList<>();
-        for (Ingredient ingredient : recipe.getIngredients()) {
+        for (Ingredient ingredient : Recipes.ingredients(recipe)) {
             if (!ingredient.isEmpty()) {
-                items.add(ingredient.getItems()[0].getItem());
+                items.add(Recipes.choices(ingredient).getFirst().getItem());
             }
         }
         return items;
@@ -318,7 +317,6 @@ public final class WrightsGameTestsParts {
      */
     @GameTest(template = "test_empty")
     public static void aNewPlayerGetsToAnApexWithAssemblersAlone(GameTestHelper helper) {
-        var manager = Levels.recipes(helper.getLevel());
         var registries = helper.getLevel().registryAccess();
         Item basic = ModBlocks.BASIC_ASSEMBLER_ITEM.get(), advanced = ModBlocks.ADVANCED_ASSEMBLER_ITEM.get();
         Item firstLab = ModBlocks.BASIC_RESEARCH_LAB_ITEM.get(), lab = ModBlocks.RESEARCH_LAB_ITEM.get();
@@ -330,12 +328,12 @@ public final class WrightsGameTestsParts {
         int age = 1;
         for (boolean more = true; more;) {
             more = false;
-            for (var found : manager.getAllRecipesFor(RecipeType.CRAFTING)) {
-                Item made = found.value().getResultItem(registries).getItem();
+            for (var found : Recipes.of(helper.getLevel(), RecipeType.CRAFTING)) {
+                Item made = Recipes.result(found.value(), helper.getLevel()).getItem();
                 boolean ours = BuiltInRegistries.ITEM.getKey(made).getNamespace().equals(WrightsMod.MOD_ID);
                 boolean assemblerOnly = made instanceof com.wrights.item.WrightPartItem part && part.tier() > WrightTier.SCOUT;
-                if (ours && !assemblerOnly && open.test(made) && found.value().getIngredients().stream()
-                        .allMatch(each -> each.isEmpty() || java.util.Arrays.stream(each.getItems()).anyMatch(stack -> has.test(stack.getItem())))) {
+                if (ours && !assemblerOnly && open.test(made) && Recipes.ingredients(found.value()).stream()
+                        .allMatch(each -> each.isEmpty() || Recipes.choices(each).stream().anyMatch(stack -> has.test(stack.getItem())))) {
                     more |= have.add(made);
                 }
             }

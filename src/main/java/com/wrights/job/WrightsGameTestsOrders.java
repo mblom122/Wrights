@@ -19,7 +19,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -358,8 +357,7 @@ public final class WrightsGameTestsOrders {
                     camp.player.setGameMode(GameType.ADVENTURE);
                     if (tool) {
                         ItemStack pick = new ItemStack(Items.IRON_PICKAXE);
-                        pick.set(net.minecraft.core.component.DataComponents.CAN_BREAK, new net.minecraft.world.item.AdventureModePredicate(
-                                List.of(net.minecraft.advancements.critereon.BlockPredicate.Builder.block().of(Blocks.GOLD_ORE).build()), true));
+                        pick.set(net.minecraft.core.component.DataComponents.CAN_BREAK, WrightsGameTestsHelp.only(Blocks.GOLD_ORE));
                         camp.player.getInventory().setItem(30, held);
                         camp.player.setItemInHand(InteractionHand.MAIN_HAND, pick);
                     }

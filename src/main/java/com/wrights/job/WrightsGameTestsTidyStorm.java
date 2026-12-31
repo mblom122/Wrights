@@ -11,7 +11,6 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -23,13 +22,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -123,13 +120,13 @@ public final class WrightsGameTestsTidyStorm {
             kinds.put("torch", named(new ItemStack(Items.TORCH), id));
             ItemStack sword = named(new ItemStack(Items.DIAMOND_SWORD), id);
             sword.setDamageValue(77);
-            sword.enchant(level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SHARPNESS), 4);
+            sword.enchant(WrightsGameTestsHelp.enchantments(level).getOrThrow(Enchantments.SHARPNESS), 4);
             kinds.put("sword", sword);
             ItemStack box = named(new ItemStack(Items.SHULKER_BOX), id);
             box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND, 33), sword.copy())));
             kinds.put("box", box);
             ItemStack bundle = named(new ItemStack(Items.BUNDLE), id);
-            bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(new ItemStack(Items.EMERALD, 9))));
+            bundle.set(DataComponents.BUNDLE_CONTENTS, WrightsGameTestsHelp.bundle(new ItemStack(Items.EMERALD, 9)));
             kinds.put("bundle", bundle);
 
             clear();
@@ -429,7 +426,7 @@ public final class WrightsGameTestsTidyStorm {
     @GameTest(template = "test_empty", batch = ALONE, timeoutTicks = LONG)
     public static void thePlayerDies(GameTestHelper helper) {
         each(helper, storm -> {
-            storm.player.kill();
+            WrightsGameTestsHelp.kill(storm.player);
             storm.check(!storm.player.isAlive(), "Not dead");
             storm.later(8, storm::respawn);
         });
@@ -438,7 +435,7 @@ public final class WrightsGameTestsTidyStorm {
     @GameTest(template = "test_empty", batch = ALONE, timeoutTicks = LONG)
     public static void thePlayerDiesAndLeaves(GameTestHelper helper) {
         each(helper, storm -> {
-            storm.player.kill();
+            WrightsGameTestsHelp.kill(storm.player);
             storm.rejoin();
             storm.later(2, () -> {
                 if (!storm.player.isAlive()) {
@@ -466,7 +463,7 @@ public final class WrightsGameTestsTidyStorm {
     }
 
     private static void toNether(Storm storm) {
-        storm.player.changeDimension(new DimensionTransition(storm.player.level().getServer().getLevel(Level.NETHER), new Vec3(8, 70, 8), Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING));
+        WrightsGameTestsHelp.send(storm.player, storm.player.level().getServer().getLevel(Level.NETHER), new Vec3(8, 70, 8));
     }
 
     @GameTest(template = "test_empty", batch = ALONE, timeoutTicks = LONG)
@@ -698,7 +695,7 @@ public final class WrightsGameTestsTidyStorm {
     /** Reads the flyer as its chunk was saved: in the world again, and not known to anybody. */
     private static void readAgain(Storm storm, CompoundTag saved) {
         DroneEntity old = new DroneEntity(ModEntities.DRONE.get(), storm.level);
-        old.load(saved);
+        WrightsGameTestsHelp.load(old, saved);
         storm.check(storm.level.addFreshEntity(old), "The old flyer does not come back");
     }
 
@@ -707,8 +704,7 @@ public final class WrightsGameTestsTidyStorm {
     public static void theServerFallsWithTheFlyerAndTheBookSaved(GameTestHelper helper) {
         each(helper, storm -> {
             for (DroneEntity drone : storm.drones()) {
-                CompoundTag saved = new CompoundTag();
-                drone.saveWithoutId(saved);
+                CompoundTag saved = WrightsGameTestsHelp.save(drone);
                 drone.discard();
                 storm.later(1, () -> readAgain(storm, saved));
             }
@@ -732,8 +728,7 @@ public final class WrightsGameTestsTidyStorm {
         each(helper, storm -> {
             List<CompoundTag> saved = new ArrayList<>();
             storm.drones().forEach(drone -> {
-                CompoundTag tag = new CompoundTag();
-                drone.saveWithoutId(tag);
+                CompoundTag tag = WrightsGameTestsHelp.save(drone);
                 saved.add(tag);
                 drone.discard();
             });
@@ -884,7 +879,7 @@ public final class WrightsGameTestsTidyStorm {
             }
             case 1 -> {
                 if (near && !player.isSpectator()) {
-                    player.kill();
+                    WrightsGameTestsHelp.kill(player);
                     return "dies";
                 }
             }

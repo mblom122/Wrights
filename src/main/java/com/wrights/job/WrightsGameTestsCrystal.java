@@ -12,7 +12,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -79,7 +78,7 @@ public final class WrightsGameTestsCrystal {
         Visitor(GameTestHelper helper, boolean machine) {
             super(helper.getLevel(), new GameProfile(UUID.randomUUID(), "Visitor"));
             this.machine = machine;
-            moveTo(helper.absoluteVec(AT.getCenter().add(0, 1.5, 0)));
+            com.wrights.platform.Entities.put(this, helper.absoluteVec(AT.getCenter().add(0, 1.5, 0)));
         }
 
         @Override
@@ -99,7 +98,7 @@ public final class WrightsGameTestsCrystal {
 
     private static CompoundTag saved(String text) {
         try {
-            return TagParser.parseTag(text);
+            return Nbt.parse(text);
         } catch (CommandSyntaxException e) {
             throw new IllegalStateException(e);
         }
@@ -284,7 +283,7 @@ public final class WrightsGameTestsCrystal {
         helper.setBlock(at, block);
         ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, at);
         var tag = new CompoundTag();
-        var items = new net.neoforged.neoforge.items.ItemStackHandler(1);
+        var items = new com.wrights.platform.KeptItems(1);
         items.setStackInSlot(0, new ItemStack(ModItems.sample(age), count));
         tag.put("Samples", items.serializeNBT(helper.getLevel().registryAccess()));
         Nbt.putUUID(tag, "Owner", owner);

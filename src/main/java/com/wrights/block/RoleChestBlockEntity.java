@@ -16,6 +16,8 @@ import com.wrights.menu.ChestSlots;
 import com.wrights.menu.RoleChestMenu;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Stacks;
+import com.wrights.platform.Texts;
+import com.wrights.platform.WatchedSlots;
 import com.wrights.research.Research;
 import com.wrights.platform.SavedBlockEntity;
 
@@ -32,7 +34,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.Nameable;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -73,7 +74,7 @@ public class RoleChestBlockEntity extends SavedBlockEntity implements MenuProvid
     private final CompoundTag[] unreadable = new CompoundTag[SLOTS];
     private final ChestSlots slots = new ChestSlots(this::stacks, this::open, this::setChanged, player -> Container.stillValidBlockEntity(this, player));
     /** The upgrade slot: one Stack Upgrade or nothing. */
-    private final SimpleContainer upgrades = new SimpleContainer(1) {
+    private final WatchedSlots upgrades = new WatchedSlots(1) {
         @Override
         public int getMaxStackSize() {
             return 1;
@@ -97,7 +98,7 @@ public class RoleChestBlockEntity extends SavedBlockEntity implements MenuProvid
 
     public RoleChestBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ROLE_CHEST.get(), pos, state);
-        upgrades.addListener(changed -> setChanged());
+        upgrades.whenChanged(this::setChanged);
     }
 
     /**
@@ -305,9 +306,8 @@ public class RoleChestBlockEntity extends SavedBlockEntity implements MenuProvid
     }
 
     @Override
-    public void removeComponentsFromTag(CompoundTag tag) {
-        super.removeComponentsFromTag(tag);
-        tag.remove(NAME);
+    protected List<String> saidByComponents() {
+        return List.of(NAME);
     }
 
     @Override
@@ -357,7 +357,7 @@ public class RoleChestBlockEntity extends SavedBlockEntity implements MenuProvid
         slots.load(loaded);
         changes++;
         placer = Nbt.hasUUID(tag, PLACER) ? Nbt.getUUID(tag, PLACER) : null;
-        name = Nbt.contains(tag, NAME, Tag.TAG_STRING) ? parseCustomNameSafe(Nbt.getString(tag, NAME), registries) : null;
+        name = Nbt.contains(tag, NAME, Tag.TAG_STRING) ? Texts.load(Nbt.getString(tag, NAME), registries) : null;
         openAt = Long.MIN_VALUE;
     }
 
@@ -386,7 +386,7 @@ public class RoleChestBlockEntity extends SavedBlockEntity implements MenuProvid
             Nbt.putUUID(tag, PLACER, placer);
         }
         if (name != null) {
-            tag.putString(NAME, Component.Serializer.toJson(name, registries));
+            tag.putString(NAME, Texts.save(name, registries));
         }
     }
 

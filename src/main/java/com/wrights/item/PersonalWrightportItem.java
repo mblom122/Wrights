@@ -14,7 +14,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
@@ -24,6 +23,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.drone.Wrightports;
 import com.wrights.energy.PortEnergy;
+import com.wrights.platform.OurItem;
 import com.wrights.platform.Players;
 import com.wrights.util.Messages;
 import com.wrights.platform.Results;
@@ -31,7 +31,7 @@ import com.wrights.platform.Results;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
 
-public class PersonalWrightportItem extends Item implements ICurioItem {
+public class PersonalWrightportItem extends OurItem implements ICurioItem {
     private static final int WARN = 0xFFFF5555;
 
     public PersonalWrightportItem(Properties properties) {
@@ -81,7 +81,7 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
     private void worn(ServerPlayer player) {
         player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
         // A button that is held down would swap them back and forth.
-        player.getCooldowns().addCooldown(this, 10);
+        Players.pause(player, this, 10);
     }
 
     /**
@@ -144,7 +144,7 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void describe(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         Swarm swarm = Swarm.from(stack);
         tooltip.add(Component.translatable("item.wrights.personal_wrightport.drones", swarm.units().size(), swarm.slots()).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.wrights.personal_wrightport.modules", PortItems.kinds(stack).size(), PortItems.MODULE_SLOTS)

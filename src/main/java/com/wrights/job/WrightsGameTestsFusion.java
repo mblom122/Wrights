@@ -333,7 +333,7 @@ public final class WrightsGameTestsFusion {
             PortEnergy.writeItem(port(other), PortEnergy.itemCapacity(port(other)));
             is(helper, port(other), State.OFF, "Filled while turned off");
             var lines = new java.util.ArrayList<net.minecraft.network.chat.Component>();
-            new ItemStack(ModItems.FUSION_CORE_MODULE.get()).getItem().appendHoverText(ItemStack.EMPTY, Item.TooltipContext.EMPTY, lines,
+            ((com.wrights.platform.OurItem) ModItems.FUSION_CORE_MODULE.get()).describe(ItemStack.EMPTY, Item.TooltipContext.EMPTY, lines,
                     net.minecraft.world.item.TooltipFlag.NORMAL);
             helper.assertTrue(lines.contains(FusionCore.line(State.OFF, 0)), "The tooltip does not say it is turned off");
         } finally {

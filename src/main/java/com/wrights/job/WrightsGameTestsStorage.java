@@ -379,8 +379,8 @@ public final class WrightsGameTestsStorage {
         barrel(helper, new BlockPos(0, 1, 2));
         String at = pos.getX() + " " + pos.getY() + " " + pos.getZ();
         String second = other.getX() + " " + other.getY() + " " + other.getZ();
-        var operator = owner.createCommandSourceStack().withPermission(2).withSuppressedOutput();
-        var guest = owner.createCommandSourceStack().withPermission(0).withSuppressedOutput();
+        var operator = WrightsGameTestsHelp.withRights(owner.createCommandSourceStack(), 2).withSuppressedOutput();
+        var guest = WrightsGameTestsHelp.withRights(owner.createCommandSourceStack(), 0).withSuppressedOutput();
 
         commands.performPrefixedCommand(guest, "wrights storage tag " + at + " dump");
         helper.assertTrue(StorageNets.tagAt(level, pos) == null, "A player without operator rights used the command");

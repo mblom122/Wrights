@@ -6,7 +6,6 @@ import java.util.Map;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.entity.Entity;
@@ -106,10 +105,17 @@ record WithoutBlock(Level level, Map<BlockPos, BlockState> gone) implements Leve
         return level.enabledFeatures();
     }
 
+    //? if >=26.1 {
+    /*@Override
+    public net.minecraft.world.attribute.EnvironmentAttributeReader environmentAttributes() {
+        return level.environmentAttributes();
+    }
+    *///?} else {
     @Override
-    public float getShade(Direction direction, boolean shade) {
+    public float getShade(net.minecraft.core.Direction direction, boolean shade) {
         return level.getShade(direction, shade);
     }
+    //?}
 
     @Override
     public LevelLightEngine getLightEngine() {

@@ -226,7 +226,7 @@ public final class WrightsGameTestsCarry {
         helper.assertTrue(energy(player) == 0, "paid once, at the pick up");
         BlockPos to = helper.absolutePos(TO);
         for (int i = 0; i < 2_000; i++) {
-            helper.getLevel().getBlockState(to).randomTick(helper.getLevel(), to, helper.getLevel().random);
+            helper.getLevel().getBlockState(to).randomTick(helper.getLevel(), to, helper.getLevel().getRandom());
         }
         helper.assertTrue(helper.getBlockState(TO.above()).is(Blocks.AMETHYST_CLUSTER), "crystals grow on it");
         helper.succeed();
@@ -236,7 +236,7 @@ public final class WrightsGameTestsCarry {
     public static void carryKeepsTheMobOfASpawner(GameTestHelper helper) {
         ServerPlayer player = carrier(helper, PRICE);
         helper.setBlock(AT, Blocks.SPAWNER);
-        ((SpawnerBlockEntity) WrightsGameTestsHelp.blockEntity(helper, AT)).setEntityId(EntityType.BLAZE, helper.getLevel().random);
+        ((SpawnerBlockEntity) WrightsGameTestsHelp.blockEntity(helper, AT)).setEntityId(EntityType.BLAZE, helper.getLevel().getRandom());
         move(helper, player);
         var data = WrightsGameTestsHelp.blockEntity(helper, TO).saveWithFullMetadata(helper.getLevel().registryAccess());
         helper.assertTrue(data.toString().contains("minecraft:blaze"), "still a blaze: " + data);

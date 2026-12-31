@@ -11,14 +11,12 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
@@ -36,12 +34,14 @@ import com.wrights.drone.WrightTier;
 import com.wrights.job.BuildJob;
 import com.wrights.platform.Entities;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.OurEntity;
 import com.wrights.platform.Stacks;
+import com.wrights.platform.SyncedTag;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.sound.ModSounds;
 import com.wrights.sound.WrightSounds;
 
-public class DroneEntity extends Entity {
+public class DroneEntity extends OurEntity {
     private static final EntityDataAccessor<String> JOB_ID = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> ROTOR = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FABRICATOR = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
@@ -65,7 +65,7 @@ public class DroneEntity extends Entity {
     private static final EntityDataAccessor<Integer> PORTAL_STAGE = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
 
     /** What a wright that carries a block for its player shows, see {@link com.wrights.drone.carry.CarryLook}; else empty. */
-    private static final EntityDataAccessor<CompoundTag> CARRY = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> CARRY = SynchedEntityData.defineId(DroneEntity.class, SyncedTag.TAG);
 
     /** Not waiting — actively flying to or placing the current block. */
     public static final int WAIT_NONE = 0;
@@ -192,8 +192,8 @@ public class DroneEntity extends Entity {
 
     /** The light is seen when the wright itself is above the view. */
     @Override
-    public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
-        var box = super.getBoundingBoxForCulling();
+    public net.minecraft.world.phys.AABB seen(net.minecraft.world.phys.AABB body) {
+        var box = body;
         if (this.openedAt != null && this.level().getGameTime() - this.openedSince < 20) {
             // The portal lies above it, and stays for a moment where it was.
             box = box.inflate(0.6D).expandTowards(0.0D, PortalTrip.PORTAL_Y, 0.0D);
@@ -1632,16 +1632,6 @@ public class DroneEntity extends Entity {
 
     @Override
     public boolean isPickable() {
-        return false;
-    }
-
-    @Override
-    public boolean hurt(DamageSource source, float amount) {
-        return false;
-    }
-
-    @Override
-    public boolean canBeCollidedWith() {
         return false;
     }
 

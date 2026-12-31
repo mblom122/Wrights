@@ -4,14 +4,14 @@ import java.util.List;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
+import com.wrights.platform.OurItem;
 import com.wrights.research.Ages;
 
 /** A Research Sample. A Research Lab works through them one at a time. It works for projects of its own age and every earlier one. */
-public class ResearchSampleItem extends Item {
+public class ResearchSampleItem extends OurItem {
     private final int age;
 
     public ResearchSampleItem(Properties properties, int age) {
@@ -25,7 +25,7 @@ public class ResearchSampleItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void describe(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.wrights.research_sample.use").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable(age == Ages.FIRST ? "item.wrights.research_sample.age_first" : age == Ages.LAST
                 ? "item.wrights.research_sample.age_all" : "item.wrights.research_sample.age", Component.translatable(Ages.nameKey(age)))

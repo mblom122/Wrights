@@ -242,7 +242,7 @@ public final class WrightsGameTestsChestKept {
         // A command that replaces the block clears it first, as with any chest: nothing is thrown.
         var doomed = (RoleChestBlockEntity) level.getBlockEntity(pos);
         doomed.inside().setItem(0, new ItemStack(Items.DIRT, 5));
-        net.minecraft.world.Clearable.tryClear(doomed);
+        doomed.clearContent();
         level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         helper.assertTrue(WrightsGameTestsStackUpgrade.droppedOfAnyKind(helper).isEmpty(), "A chest replaced by a command threw " + WrightsGameTestsStackUpgrade.droppedOfAnyKind(helper).size() + " items");
         WrightsGameTestsStackUpgrade.tidy(helper);
@@ -265,7 +265,7 @@ public final class WrightsGameTestsChestKept {
         var sources = level.damageSources();
         for (var source : List.of(sources.inFire(), sources.onFire(), sources.lava(), sources.cactus(), sources.explosion(null, null), sources.generic(), sources.fellOutOfWorld())) {
             boolean kills = source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY);
-            helper.assertTrue(entity.hurt(source, 1000.0F) == false || kills, source.type().msgId() + " hurt the item");
+            helper.assertTrue(WrightsGameTestsHelp.hurt(entity, source, 1000.0F) == false || kills, source.type().msgId() + " hurt the item");
             helper.assertTrue(entity.isAlive() != kills, source.type().msgId() + ": the item is " + (entity.isAlive() ? "still there" : "gone"));
             if (kills) {
                 // Only the void takes it. Put one back for the rest of the test.
@@ -276,7 +276,7 @@ public final class WrightsGameTestsChestKept {
         helper.assertTrue(entity.lifespan == Integer.MAX_VALUE, "The item fades after " + entity.lifespan + " ticks");
         // A plain chest item is an item like any other.
         ItemEntity plain = new ItemEntity(level, pos.getX() + 0.5D, pos.getY() + 3.5D, pos.getZ() + 0.5D, new ItemStack(ModBlocks.roleChest(ChestRole.STORAGE).get()));
-        helper.assertTrue(plain.lifespan == 6000 && plain.hurt(sources.cactus(), 1000.0F) && !plain.isAlive(), "A plain chest item is not an ordinary item");
+        helper.assertTrue(plain.lifespan == 6000 && WrightsGameTestsHelp.hurt(plain, sources.cactus(), 1000.0F) && !plain.isAlive(), "A plain chest item is not an ordinary item");
         // Lying in lava and in fire, with an explosion beside it, for a few seconds.
         level.setBlockAndUpdate(pos, Blocks.LAVA.defaultBlockState());
         ItemEntity lying = entity;
@@ -343,9 +343,9 @@ public final class WrightsGameTestsChestKept {
         }
         helper.assertTrue(slots == 2, "Two filled chests lie in " + slots + " slots");
         // A player's slots with a filled chest in them are saved and read again unchanged.
-        ListTag saved = owner.getInventory().save(new ListTag());
+        var saved = WrightsGameTestsHelp.save(owner.getInventory());
         owner.getInventory().clearContent();
-        owner.getInventory().load(saved);
+        WrightsGameTestsHelp.load(owner.getInventory(), saved);
         helper.assertTrue(ItemStack.matches(owner.getInventory().getItem(0), filled) && ItemStack.matches(owner.getInventory().getItem(1), filled), "The saved slots came back changed");
         chest.give();
         level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
@@ -364,7 +364,7 @@ public final class WrightsGameTestsChestKept {
         // 54 slots of 16 swords each, every sword with every enchantment there is and a long name: heavy, and still one item.
         ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
         var enchantments = new net.minecraft.world.item.enchantment.ItemEnchantments.Mutable(net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
-        level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).holders().forEach(each -> enchantments.set(each, 5));
+        WrightsGameTestsHelp.enchantments(level).listElements().forEach(each -> enchantments.set(each, 5));
         sword.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
         sword.set(DataComponents.CUSTOM_NAME, Component.literal("A sword with a long name of fifty signs, more or less"));
         for (int slot = 0; slot < 54; slot++) {

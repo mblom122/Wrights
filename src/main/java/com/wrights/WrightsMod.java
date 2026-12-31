@@ -21,6 +21,7 @@ import com.wrights.entity.ModEntities;
 import com.wrights.menu.ModMenus;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.platform.Game;
+import com.wrights.platform.Registering;
 import com.wrights.recipe.ModRecipes;
 import com.wrights.sound.ModSounds;
 import com.wrights.platform.Sockets;
@@ -46,6 +47,7 @@ public class WrightsMod {
         ModSounds.SOUNDS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
         com.wrights.drone.carry.CarryStamps.TYPES.register(modBus);
+        Registering.start(modBus);
         ModRecipes.SERIALIZERS.register(modBus);
         ModRecipes.TYPES.register(modBus);
         com.wrights.block.ModParticles.TYPES.register(modBus);

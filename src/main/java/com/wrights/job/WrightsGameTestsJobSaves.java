@@ -26,11 +26,9 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.PalettedContainer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -196,7 +194,7 @@ public final class WrightsGameTestsJobSaves {
     }
 
     private static BlockState onDisk(ServerLevel level, BlockPos pos) {
-        var codec = PalettedContainer.codecRW(Block.BLOCK_STATE_REGISTRY, BlockState.CODEC, PalettedContainer.Strategy.SECTION_STATES, Blocks.AIR.defaultBlockState());
+        var codec = WrightsGameTestsHelp.chunkBlocks(level.registryAccess());
         for (Tag each : Nbt.getList(chunk(level, pos), "sections", Tag.TAG_COMPOUND)) {
             CompoundTag section = (CompoundTag) each;
             if (Nbt.getByte(section, "Y") == pos.getY() >> 4 && section.contains("block_states")) {

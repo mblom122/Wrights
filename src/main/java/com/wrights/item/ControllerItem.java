@@ -14,7 +14,6 @@ import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
@@ -28,12 +27,13 @@ import com.wrights.WrightsMod;
 import com.wrights.blueprint.BlueprintClientFlags;
 import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.job.JobManager;
+import com.wrights.platform.OurItem;
 import com.wrights.platform.Players;
 import com.wrights.util.Messages;
 import com.wrights.platform.Results;
 
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
-public class ControllerItem extends Item {
+public class ControllerItem extends OurItem {
     public ControllerItem(Properties properties) {
         super(properties);
     }
@@ -103,7 +103,7 @@ public class ControllerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void describe(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.wrights.controller.hint.menu").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.wrights.controller.hint.tool").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.wrights.controller.hint.modes").withStyle(ChatFormatting.GRAY));

@@ -4,11 +4,11 @@ import java.util.List;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
 import com.wrights.logistics.StackUpgrades;
+import com.wrights.platform.OurItem;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
@@ -16,7 +16,7 @@ import com.wrights.research.ResearchNode;
  * A Stack Upgrade of a tier, I to IV. It goes into the upgrade slot of a Dump, Storage, Supply or Request Chest,
  * and every slot of that chest then holds 2, 4, 8 or 16 stacks.
  */
-public class StackUpgradeItem extends Item {
+public class StackUpgradeItem extends OurItem {
     private final int tier;
 
     public StackUpgradeItem(Properties properties, int tier) {
@@ -39,7 +39,7 @@ public class StackUpgradeItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void describe(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.wrights.stack_upgrade.gives", stacks()).withStyle(ChatFormatting.GRAY));
         if (!Research.knownToClient(node())) {
             tooltip.add(Component.translatable("item.wrights.stack_upgrade.locked", Component.translatable(node().nameKey())).withStyle(ChatFormatting.RED));

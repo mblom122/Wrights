@@ -18,7 +18,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -333,7 +332,7 @@ public final class WrightsGameTestsHomes {
         BlockPos one = helper.absolutePos(new BlockPos(1, 1, 1));
         // Another test may stand there: this is well above it, and its land stays awake afterwards.
         BlockPos two = one.offset(32, 40, 0);
-        boolean awake = level.getForcedChunks().contains(Chunks.key(two));
+        boolean awake = Chunks.forced(level).contains(Chunks.key(two));
         level.setChunkForced(two.getX() >> 4, two.getZ() >> 4, true);
         level.getChunk(two);
         List<WrightportBlockEntity> ports = new ArrayList<>();

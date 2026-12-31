@@ -9,7 +9,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
@@ -17,6 +16,7 @@ import net.minecraft.world.level.Level;
 import com.wrights.WrightsConfig;
 import com.wrights.ore.OreLens;
 import com.wrights.ore.OreSight;
+import com.wrights.platform.OurItem;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchLedger;
 import com.wrights.util.Messages;
@@ -24,7 +24,7 @@ import com.wrights.platform.Results;
 import com.wrights.platform.Players;
 
 /** A lens for the ore scanner. Used once: from then on the player's scans tell more ores apart, with any controller. */
-public class OreLensItem extends Item {
+public class OreLensItem extends OurItem {
     private final OreLens lens;
 
     public OreLensItem(Properties properties, OreLens lens) {
@@ -72,7 +72,7 @@ public class OreLensItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void describe(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.wrights.ore_lens." + lens.id()).withStyle(ChatFormatting.GRAY));
         if (!Research.knownToClient(lens.node())) {
             tooltip.add(Component.translatable("item.wrights.ore_lens.locked", Component.translatable(lens.node().nameKey())).withStyle(ChatFormatting.RED));

@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -12,7 +13,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -23,9 +23,7 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
@@ -33,16 +31,15 @@ import net.minecraft.world.level.Level;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.PartMaterialItem;
 import com.wrights.item.WrightPartItem;
-import com.wrights.platform.Levels;
+import com.wrights.platform.MachineRecipe;
+import com.wrights.platform.Recipes;
+import com.wrights.platform.Stacks;
 
 /**
  * A component that is made in an assembler, of up to {@link #MOST} different ingredients. The result can be any item: in an Advanced
  * Assembler a wright part goes to the parts stock, and everything else to the output slots.
- *
- * @param tier the tier of wright it is for, which sets the energy and its place in the list
- * @param maker the simplest assembler that can make it
  */
-public record AssemblerRecipe(int tier, Maker maker, List<ItemStack> takes, ItemStack makes) implements Recipe<RecipeInput> {
+public final class AssemblerRecipe implements MachineRecipe {
     public static final int MOST = 8;
 
     public enum Maker implements StringRepresentable {
@@ -66,20 +63,58 @@ public record AssemblerRecipe(int tier, Maker maker, List<ItemStack> takes, Item
         }
     }
 
-    public AssemblerRecipe(int tier, List<ItemStack> takes, ItemStack makes) {
-        this(tier, Maker.ADVANCED, takes, makes);
+    private final int tier;
+    private final Maker maker;
+    private final List<Supplier<ItemStack>> takes;
+    private final Supplier<ItemStack> makes;
+
+    private AssemblerRecipe(int tier, Maker maker, List<Supplier<ItemStack>> takes, Supplier<ItemStack> makes) {
+        this.tier = tier;
+        this.maker = maker;
+        this.takes = List.copyOf(takes);
+        this.makes = makes;
+    }
+
+    public static AssemblerRecipe of(int tier, Maker maker, List<ItemStack> takes, ItemStack makes) {
+        return new AssemblerRecipe(tier, maker, takes.stream().<Supplier<ItemStack>>map(stack -> () -> stack).toList(), () -> makes);
+    }
+
+    /** The tier of wright it is for, which sets the energy and its place in the list. */
+    public int tier() {
+        return tier;
+    }
+
+    /** The simplest assembler that can make it. */
+    public Maker maker() {
+        return maker;
+    }
+
+    /** What it is made of. Not to be changed. */
+    public List<ItemStack> takes() {
+        return takes.stream().map(Supplier::get).toList();
+    }
+
+    @Override
+    public ItemStack makes() {
+        return makes.get();
     }
 
     public static final MapCodec<AssemblerRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.intRange(WrightTier.SCOUT, WrightTier.APEX).fieldOf("tier").forGetter(AssemblerRecipe::tier),
             Maker.CODEC.optionalFieldOf("assembler", Maker.ADVANCED).forGetter(AssemblerRecipe::maker),
-            ItemStack.STRICT_CODEC.listOf(1, MOST).fieldOf("ingredients").forGetter(AssemblerRecipe::takes),
-            ItemStack.STRICT_CODEC.fieldOf("result").forGetter(AssemblerRecipe::makes)).apply(instance, AssemblerRecipe::new));
+            Stacks.IN_RECIPE.listOf(1, MOST).fieldOf("ingredients").forGetter(recipe -> recipe.takes),
+            Stacks.IN_RECIPE.fieldOf("result").forGetter(recipe -> recipe.makes)).apply(instance, AssemblerRecipe::new));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, AssemblerRecipe> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, AssemblerRecipe::tier,
+            Maker.STREAM_CODEC, AssemblerRecipe::maker,
+            ItemStack.STREAM_CODEC.apply(ByteBufCodecs.collection(ArrayList::new)), recipe -> new ArrayList<>(recipe.takes()),
+            ItemStack.STREAM_CODEC, AssemblerRecipe::makes, AssemblerRecipe::of);
 
     /** All of them, in the order the screen lists them. */
     public static List<AssemblerRecipe> all(@Nullable Level level) {
-        return level == null ? List.of() : Levels.recipes(level).getAllRecipesFor(ModRecipes.ASSEMBLER.get()).stream()
-                .sorted(Comparator.comparingInt((RecipeHolder<AssemblerRecipe> each) -> each.value().tier()).thenComparing(RecipeHolder::id))
+        return level == null ? List.of() : Recipes.of(level, ModRecipes.ASSEMBLER.get()).stream()
+                .sorted(Comparator.comparingInt((RecipeHolder<AssemblerRecipe> each) -> each.value().tier()).thenComparing(Recipes::id))
                 .map(RecipeHolder::value).toList();
     }
 
@@ -100,18 +135,18 @@ public record AssemblerRecipe(int tier, Maker maker, List<ItemStack> takes, Item
     /** The one that makes that item, or null. */
     @Nullable
     public static AssemblerRecipe making(List<AssemblerRecipe> all, Item item) {
-        return all.stream().filter(each -> each.makes.is(item)).findFirst().orElse(null);
+        return all.stream().filter(each -> each.makes().is(item)).findFirst().orElse(null);
     }
 
     /** What an assembler keeps for them beside the parts of wrights: each item once. */
     public static List<Item> materials(@Nullable Level level) {
-        return all(level).stream().flatMap(each -> each.takes.stream()).map(ItemStack::getItem).filter(item -> !(item instanceof WrightPartItem)).distinct().toList();
+        return all(level).stream().flatMap(each -> each.takes().stream()).map(ItemStack::getItem).filter(item -> !(item instanceof WrightPartItem)).distinct().toList();
     }
 
     /** Whether a crafting grid makes it too. Our crafting recipes are named after what they make. */
     public static boolean craftable(Level level, Item item) {
-        return Levels.recipes(level).byKey(BuiltInRegistries.ITEM.getKey(item))
-                .filter(found -> found.value() instanceof CraftingRecipe recipe && recipe.getResultItem(level.registryAccess()).is(item)).isPresent();
+        return Recipes.named(level, BuiltInRegistries.ITEM.getKey(item))
+                .filter(found -> found.value() instanceof CraftingRecipe recipe && Recipes.result(recipe, level).is(item)).isPresent();
     }
 
     /** Says on an item which assembler makes it: the only place, one of two, or the one that gives more. */
@@ -125,68 +160,22 @@ public record AssemblerRecipe(int tier, Maker maker, List<ItemStack> takes, Item
 
     /** Whether it makes something that parts are made of. That is quicker than a part or a module. */
     public boolean material() {
-        return makes.getItem() instanceof PartMaterialItem;
+        return makes().getItem() instanceof PartMaterialItem;
     }
 
     public Map<Item, Integer> needs() {
         Map<Item, Integer> out = new LinkedHashMap<>();
-        takes.forEach(each -> out.merge(each.getItem(), each.getCount(), Integer::sum));
+        takes().forEach(each -> out.merge(each.getItem(), each.getCount(), Integer::sum));
         return out;
     }
 
-    // Nothing but the assembler looks for these, and it never asks with a grid.
-
     @Override
-    public boolean matches(RecipeInput input, Level level) {
-        return false;
-    }
-
-    @Override
-    public ItemStack assemble(RecipeInput input, HolderLookup.Provider registries) {
-        return makes.copy();
-    }
-
-    @Override
-    public boolean canCraftInDimensions(int width, int height) {
-        return false;
-    }
-
-    @Override
-    public ItemStack getResultItem(HolderLookup.Provider registries) {
-        return makes;
-    }
-
-    /** Keeps it out of the recipe book. */
-    @Override
-    public boolean isSpecial() {
-        return true;
-    }
-
-    @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<AssemblerRecipe> getSerializer() {
         return ModRecipes.ASSEMBLER_SERIALIZER.get();
     }
 
     @Override
-    public RecipeType<?> getType() {
+    public RecipeType<AssemblerRecipe> getType() {
         return ModRecipes.ASSEMBLER.get();
-    }
-
-    public static final class Serializer implements RecipeSerializer<AssemblerRecipe> {
-        private static final StreamCodec<RegistryFriendlyByteBuf, AssemblerRecipe> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, AssemblerRecipe::tier,
-                Maker.STREAM_CODEC, AssemblerRecipe::maker,
-                ItemStack.STREAM_CODEC.apply(ByteBufCodecs.collection(ArrayList::new)), recipe -> new ArrayList<>(recipe.takes()),
-                ItemStack.STREAM_CODEC, AssemblerRecipe::makes, AssemblerRecipe::new);
-
-        @Override
-        public MapCodec<AssemblerRecipe> codec() {
-            return CODEC;
-        }
-
-        @Override
-        public StreamCodec<RegistryFriendlyByteBuf, AssemblerRecipe> streamCodec() {
-            return STREAM_CODEC;
-        }
     }
 }

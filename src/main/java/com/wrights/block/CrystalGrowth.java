@@ -58,7 +58,7 @@ public final class CrystalGrowth {
     /** Ticks it has waited for power. A weak supply that pays now and then still counts as growing. */
     private int dry = DRY;
     private static final int DRY = 40;
-    private final ItemStackHandler items = new Slots() {
+    private final KeptItems items = new Slots() {
         @Override
         protected void onContentsChanged(int slot) {
             if (!stocked()) {
@@ -285,8 +285,8 @@ public final class CrystalGrowth {
     }
 
     /** Everything in the slot it belongs in now: a saved one may be from when crystals took other things. */
-    private static ItemStackHandler sorted(ItemStackHandler saved) {
-        ItemStackHandler sorted = new Slots();
+    private static KeptItems sorted(KeptItems saved) {
+        KeptItems sorted = new Slots();
         for (int slot = 0; slot < saved.getSlots(); slot++) {
             ItemStack stack = saved.getStackInSlot(slot);
             if (!stack.isEmpty()) {

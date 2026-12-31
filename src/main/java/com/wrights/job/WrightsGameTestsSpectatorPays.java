@@ -380,8 +380,7 @@ public final class WrightsGameTestsSpectatorPays {
 
     private static void hold(Trial trial, Block... breaks) {
         ItemStack tool = new ItemStack(Items.IRON_PICKAXE);
-        tool.set(net.minecraft.core.component.DataComponents.CAN_BREAK, new net.minecraft.world.item.AdventureModePredicate(
-                List.of(net.minecraft.advancements.critereon.BlockPredicate.Builder.block().of(breaks).build()), true));
+        tool.set(net.minecraft.core.component.DataComponents.CAN_BREAK, WrightsGameTestsHelp.only(breaks));
         ServerPlayer player = trial.player();
         // What was in the hand is still carried.
         player.getInventory().setItem(30, player.getMainHandItem());
@@ -585,7 +584,7 @@ public final class WrightsGameTestsSpectatorPays {
         try {
             player.setGameMode(SPECTATOR);
             helper.assertTrue(EarlierMode.of(player) == CREATIVE, "from Creative: " + EarlierMode.of(player));
-            CompoundTag saved = player.saveWithoutId(new CompoundTag());
+            CompoundTag saved = WrightsGameTestsHelp.save(player);
             ServerPlayer again = new FakePlayer(helper.getLevel(), player.getGameProfile());
             again.restoreFrom(player, false);
             helper.assertTrue(Nbt.getCompound(again.getPersistentData(), Player.PERSISTED_NBT_TAG).equals(Nbt.getCompound(player.getPersistentData(), Player.PERSISTED_NBT_TAG))

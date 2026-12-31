@@ -5,7 +5,6 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -35,15 +34,17 @@ import com.wrights.item.PortUpgrades;
 import com.wrights.menu.WrightportMenu;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Players;
+import com.wrights.platform.Stacks;
+import com.wrights.platform.WatchedSlots;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.platform.SavedBlockEntity;
 
 public class WrightportBlockEntity extends SavedBlockEntity implements MenuProvider {
     /** Written on every save since ports took upgrades. A save without it is from when ports had tiers. */
     private static final int UPGRADE_LAYOUT = 2;
-    private final SimpleContainer items = new SimpleContainer(1);
+    private final WatchedSlots items = new WatchedSlots(1);
     /** Generator modules, fuel and upgrades, laid out like a personal wrightport's ({@link PortItems}). */
-    private final SimpleContainer modules = new SimpleContainer(PortItems.SIZE);
+    private final WatchedSlots modules = new WatchedSlots(PortItems.SIZE);
     /** Energy and Wright Bay Upgrades in {@link #modules}, as last counted. */
     private boolean loading;
     private int energyUpgrades;
@@ -77,12 +78,12 @@ public class WrightportBlockEntity extends SavedBlockEntity implements MenuProvi
 
     public WrightportBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.WRIGHTPORT.get(), pos, state);
-        items.addListener(ignored -> {
+        items.whenChanged(() -> {
             if (!loading) {
                 jobChanged();
             }
         });
-        modules.addListener(ignored -> {
+        modules.whenChanged(() -> {
             if (!loading) {
                 setChanged();
                 countUpgrades();
@@ -497,7 +498,7 @@ public class WrightportBlockEntity extends SavedBlockEntity implements MenuProvi
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        tag.put("Wrights", items.createTag(registries));
+        tag.put("Wrights", items.save(registries));
         tag.putInt("Lamp", lamp);
         if (owner != null) {
             Nbt.putUUID(tag, "Owner", owner);
@@ -519,9 +520,7 @@ public class WrightportBlockEntity extends SavedBlockEntity implements MenuProvi
         }
         energy.save(tag);
         tag.putInt("PortLayout", UPGRADE_LAYOUT);
-        CompoundTag held = new CompoundTag();
-        net.minecraft.world.ContainerHelper.saveAllItems(held, moduleList(), registries);
-        tag.put("Modules", held);
+        tag.put("Modules", Stacks.saveSlots(moduleList(), registries));
         if (burnLeft > 0) {
             tag.putInt("BurnLeft", burnLeft);
             tag.putInt("BurnTotal", burnTotal);
@@ -542,7 +541,7 @@ public class WrightportBlockEntity extends SavedBlockEntity implements MenuProvi
     }
 
     private void readContents(CompoundTag tag, HolderLookup.Provider registries) {
-        items.fromTag(Nbt.getList(tag, "Wrights", Tag.TAG_COMPOUND), registries);
+        items.load(Nbt.getList(tag, "Wrights", Tag.TAG_COMPOUND), registries);
         lamp = tag.contains("Lamp") ? Nbt.getInt(tag, "Lamp") : WrightportLamp.RED;
         owner = Nbt.hasUUID(tag, "Owner") ? Nbt.getUUID(tag, "Owner") : null;
         ownerName = owner == null ? "" : Nbt.getString(tag, "OwnerName");
@@ -552,7 +551,7 @@ public class WrightportBlockEntity extends SavedBlockEntity implements MenuProvi
         joins = !Nbt.getBoolean(tag, "Alone");
         net.minecraft.core.NonNullList<ItemStack> held = net.minecraft.core.NonNullList.withSize(modules.getContainerSize(), ItemStack.EMPTY);
         if (Nbt.contains(tag, "Modules", Tag.TAG_COMPOUND)) {
-            net.minecraft.world.ContainerHelper.loadAllItems(Nbt.getCompound(tag, "Modules"), held, registries);
+            Stacks.loadSlots(Nbt.getCompound(tag, "Modules"), held, registries);
         }
         if (Nbt.getInt(tag, "PortLayout") < UPGRADE_LAYOUT) {
             // Saved when ports had tiers (none written: from before tiers, so the top one). The tier becomes upgrades.
@@ -595,11 +594,7 @@ public class WrightportBlockEntity extends SavedBlockEntity implements MenuProvi
             assignOwner(owner, Players.name(online.getGameProfile()));
             return;
         }
-        server.getServer().getProfileCache().get(owner).ifPresent(profile -> {
-            if (Players.name(profile) != null && !Players.name(profile).isBlank()) {
-                assignOwner(owner, Players.name(profile));
-            }
-        });
+        Players.knownName(server.getServer(), owner).filter(name -> !name.isBlank()).ifPresent(name -> assignOwner(owner, name));
     }
 
     /** Lamp updates reuse this packet. It has to carry the crew, or the client forgets who is in the port. */

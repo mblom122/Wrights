@@ -48,10 +48,10 @@ import com.wrights.ore.SurveyFleet.State;
 import com.wrights.ore.SurveyJob;
 import com.wrights.platform.Chunks;
 import com.wrights.platform.Players;
+import com.wrights.platform.Recipes;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
-import com.wrights.platform.Levels;
 
 /** Wrights that look for ore in the chunks round their port. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -427,8 +427,8 @@ public final class WrightsGameTestsSurvey {
     public static void theModuleHasItsPlaceAndItsRecipe(GameTestHelper helper) {
         var module = ModItems.SURVEY_MODULE.get();
         helper.assertTrue(module.kind().slot() == ModuleSlot.MINING && module.kind().research() == ResearchNode.SURVEY && module.kind().digs() == null, "It is another kind");
-        var recipes = Levels.recipes(helper.getLevel()).getRecipes().stream().filter(each -> each.value().getResultItem(helper.getLevel().registryAccess()).is(module)).toList();
-        helper.assertTrue(!recipes.isEmpty() && recipes.stream().anyMatch(each -> each.value().getIngredients().stream().anyMatch(need -> need.test(new ItemStack(ModItems.PLATINGS.get(2).get())))), "No recipe with Gold Plating");
+        var recipes = Recipes.all(helper.getLevel()).stream().filter(each -> Recipes.result(each.value(), helper.getLevel()).is(module)).toList();
+        helper.assertTrue(!recipes.isEmpty() && recipes.stream().anyMatch(each -> Recipes.ingredients(each.value()).stream().anyMatch(need -> need.test(new ItemStack(ModItems.PLATINGS.get(2).get())))), "No recipe with Gold Plating");
         helper.assertTrue(Map.of(1, 400, 2, 280, 3, 200, 4, 120, 5, 80).entrySet().stream().allMatch(each -> WrightsConfig.surveyTicks(each.getKey()) == each.getValue()), "Other times");
         helper.succeed();
     }

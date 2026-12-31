@@ -1,6 +1,7 @@
 package com.wrights.recipe;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Recipes;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -13,7 +14,7 @@ public final class ModRecipes {
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, WrightsMod.MOD_ID);
 
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<ControllerModuleExtractRecipe>> CONTROLLER_MODULE_EXTRACT =
-            SERIALIZERS.register("controller_module_extract", ControllerModuleExtractRecipe.Serializer::new);
+            SERIALIZERS.register("controller_module_extract", () -> Recipes.serializer(ControllerModuleExtractRecipe.CODEC, ControllerModuleExtractRecipe.STREAM_CODEC));
 
     public static final DeferredRegister<RecipeType<?>> TYPES = DeferredRegister.create(Registries.RECIPE_TYPE, WrightsMod.MOD_ID);
 
@@ -22,7 +23,7 @@ public final class ModRecipes {
             TYPES.register("advanced_assembler", id -> RecipeType.simple(id));
 
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<AssemblerRecipe>> ASSEMBLER_SERIALIZER =
-            SERIALIZERS.register("advanced_assembler", AssemblerRecipe.Serializer::new);
+            SERIALIZERS.register("advanced_assembler", () -> Recipes.serializer(AssemblerRecipe.CODEC, AssemblerRecipe.STREAM_CODEC));
 
     private ModRecipes() {
     }

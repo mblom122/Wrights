@@ -272,7 +272,10 @@ stonecutter {
                 ['ClickType', 'ContainerInput'],
                 ['LightTexture', 'LightCoordsUtil'],
                 ['DimensionTransition', 'TeleportTransition'],
-                ['net.neoforged.neoforge.common.util.TriState', 'net.minecraft.util.TriState']
+                ['net.neoforged.neoforge.common.util.TriState', 'net.minecraft.util.TriState'],
+                ['net.minecraft.world.level.GameRules', 'net.minecraft.world.level.gamerules.GameRules'],
+                ['net.minecraft.advancements.critereon', 'net.minecraft.advancements.criterion'],
+                ['FarmBlock', 'FarmlandBlock']
         ].each { names ->
             def older = '\\b' + names[0].replace('.', '\\.') + '\\b'
             def newer = '\\b' + names[1].replace('.', '\\.') + '\\b'
@@ -287,7 +290,9 @@ stonecutter {
                     ['InteractionResultHolder<ItemStack>', 'InteractionResult'],
                     ['InteractionResultHolder;', 'InteractionResult;'],
                     ['ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION', 'InteractionResult.TRY_WITH_EMPTY_HAND'],
-                    ['ItemInteractionResult', 'InteractionResult']
+                    ['ItemInteractionResult', 'InteractionResult'],
+                    ['BlockEntity.DataComponentInput', 'net.minecraft.core.component.DataComponentGetter'],
+                    ['BlockEvent.BreakEvent', 'net.neoforged.neoforge.event.level.block.BreakBlockEvent']
             ].each { names ->
                 regex {
                     direction = true

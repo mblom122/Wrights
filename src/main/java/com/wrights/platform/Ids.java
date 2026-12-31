@@ -1,5 +1,6 @@
 package com.wrights.platform;
 
+import net.minecraft.commands.arguments.item.ItemInput;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.Item;
 import net.minecraft.tags.TagKey;
@@ -23,6 +24,7 @@ public final class Ids {
 
     public static Item item(ResourceLocation id) { return BuiltInRegistries.ITEM.getValue(id); }
     public static Block block(ResourceLocation id) { return BuiltInRegistries.BLOCK.getValue(id); }
+    public static Item asked(ItemInput input) { return input.item().value(); }
     public static Optional<HolderSet.Named<Item>> tagged(TagKey<Item> tag) { return BuiltInRegistries.ITEM.get(tag); }
     *///?} else {
     /** The id of a registry entry or dimension, such as {@code minecraft:overworld}. */
@@ -37,6 +39,8 @@ public final class Ids {
     public static Item item(ResourceLocation id) { return BuiltInRegistries.ITEM.get(id); }
     /** Air when there is no such block. */
     public static Block block(ResourceLocation id) { return BuiltInRegistries.BLOCK.get(id); }
+    /** The item somebody has named in a command. */
+    public static Item asked(ItemInput input) { return input.getItem(); }
     public static Optional<HolderSet.Named<Item>> tagged(TagKey<Item> tag) { return BuiltInRegistries.ITEM.getTag(tag); }
     //?}
 }

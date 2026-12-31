@@ -35,6 +35,7 @@ import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageNets.Outcome;
 import com.wrights.network.StoragePayloads;
 import com.wrights.network.StoragePayloads.PageSet;
+import com.wrights.platform.Levels;
 import com.wrights.platform.Sockets;
 
 /** The mod's own chests with a role built in, and the rule that a spectator changes nothing. Uses live Minecraft registries. */
@@ -205,14 +206,14 @@ public final class WrightsGameTestsChests {
         BlockPos middle = new BlockPos(1, 3, 1);
         var chest = place(helper, owner, middle, ChestRole.SUPPLY);
         var state = level.getBlockState(helper.absolutePos(middle));
-        helper.assertTrue(state.hasAnalogOutputSignal() && state.getAnalogOutputSignal(level, helper.absolutePos(middle)) == 0, "An empty chest gives a signal");
+        helper.assertTrue(state.hasAnalogOutputSignal() && Levels.signal(state, level, helper.absolutePos(middle)) == 0, "An empty chest gives a signal");
         chest.inside().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
-        int some = state.getAnalogOutputSignal(level, helper.absolutePos(middle));
+        int some = Levels.signal(state, level, helper.absolutePos(middle));
         for (int i = 0; i < chest.inside().getContainerSize(); i++) {
             chest.inside().setItem(i, new ItemStack(Items.COBBLESTONE, 64));
         }
-        helper.assertTrue(some == 1 && state.getAnalogOutputSignal(level, helper.absolutePos(middle)) == 15, "Signals: " + some + " for one stack, "
-                + state.getAnalogOutputSignal(level, helper.absolutePos(middle)) + " when full");
+        helper.assertTrue(some == 1 && Levels.signal(state, level, helper.absolutePos(middle)) == 15, "Signals: " + some + " for one stack, "
+                + Levels.signal(state, level, helper.absolutePos(middle)) + " when full");
         chest.inside().clearContent();
         // Pipes of other mods use the item capability, from any side.
         var pipe = Sockets.items(level, helper.absolutePos(middle), Direction.EAST);

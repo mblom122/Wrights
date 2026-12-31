@@ -42,9 +42,9 @@ import com.wrights.ore.OreSight;
 import com.wrights.ore.OreSurvey;
 import com.wrights.platform.Chunks;
 import com.wrights.platform.Players;
+import com.wrights.platform.Recipes;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
-import com.wrights.platform.Levels;
 import com.wrights.platform.Entities;
 import com.wrights.platform.Ids;
 
@@ -186,13 +186,12 @@ public final class WrightsGameTestsOres {
 
     @GameTest(template = "test_empty")
     public static void aLensHasARecipeAndItsResearch(GameTestHelper helper) {
-        var recipes = Levels.recipes(helper.getLevel());
         for (OreLens lens : OreLens.values()) {
             var item = ModItems.lens(lens);
             helper.assertTrue(com.wrights.research.ResearchCrafting.nodeFor(new ItemStack(item)) == lens.node(), lens + " opens with something else");
-            var recipe = recipes.byKey(BuiltInRegistries.ITEM.getKey(item)).orElse(null);
-            helper.assertTrue(recipe != null && recipe.value().getResultItem(helper.getLevel().registryAccess()).is(item), lens + " has no recipe");
-            boolean crystal = recipe.value().getIngredients().stream().anyMatch(each -> each.test(new ItemStack(ModItems.RESONANCE_CRYSTAL.get())));
+            var recipe = Recipes.named(helper.getLevel(), BuiltInRegistries.ITEM.getKey(item)).orElse(null);
+            helper.assertTrue(recipe != null && Recipes.result(recipe.value(), helper.getLevel()).is(item), lens + " has no recipe");
+            boolean crystal = Recipes.ingredients(recipe.value()).stream().anyMatch(each -> each.test(new ItemStack(ModItems.RESONANCE_CRYSTAL.get())));
             helper.assertTrue(crystal == (lens.level() >= 3), lens + ", crystal " + crystal);
         }
         helper.succeed();

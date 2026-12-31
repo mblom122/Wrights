@@ -680,7 +680,7 @@ public final class WrightsGameTestsPortWake {
                     helper.assertTrue(places.stream().allMatch(place -> "null".equals(level.getChunkSource().getChunkDebugData(Chunks.at(place)))), "Still in memory: " + level.getChunkSource().getChunkDebugData(Chunks.at(places.getFirst())));
                 })
                 .thenExecute(() -> {
-                    level.getChunkSource().chunkMap.flushWorker();
+                    com.wrights.platform.ChunkFiles.await(level);
                     quiet[0] = System.nanoTime();
                 })
                 .thenWaitUntil(() -> helper.assertTrue(System.nanoTime() - quiet[0] > 3_000_000_000L, "Not quiet yet"))

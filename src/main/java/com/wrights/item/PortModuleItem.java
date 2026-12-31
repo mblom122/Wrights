@@ -4,17 +4,17 @@ import java.util.List;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
 import com.wrights.WrightsConfig;
 import com.wrights.energy.FusionCore;
 import com.wrights.energy.PortEnergy;
+import com.wrights.platform.OurItem;
 import com.wrights.research.ResearchNode;
 
 /** A module for a wrightport. The generators charge the port's own buffer; the Fusion Core makes the work free. */
-public class PortModuleItem extends Item {
+public class PortModuleItem extends OurItem {
     public enum Kind {
         /** Daylight under open sky. */
         SOLAR,
@@ -54,7 +54,7 @@ public class PortModuleItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void describe(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         switch (kind) {
             case SOLAR -> {
                 tooltip.add(Component.translatable("item.wrights.solar_module.use").withStyle(ChatFormatting.GRAY));

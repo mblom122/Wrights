@@ -202,7 +202,7 @@ public final class WrightsGameTestsCrew {
         Site site = new Site(helper);
         BuildJob job = site.quarry(0, 1);
         var bag = site.player.getInventory();
-        ItemStack controller = bag.getSelected().copy();
+        ItemStack controller = site.player.getMainHandItem().copy();
         site.library.setSupply(site.player.getUUID(), net.minecraft.core.GlobalPos.of(site.level.dimension(), site.first));
         for (boolean with : new boolean[] {false, true}) {
             bag.clearContent();
@@ -224,7 +224,7 @@ public final class WrightsGameTestsCrew {
             site.check((site.library.supply(site.player.getUUID()) == null) == with, said + " its chest is " + site.library.supply(site.player.getUUID()));
         }
         bag.clearContent();
-        bag.offhand.set(0, controller);
+        site.player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, controller);
         JobManager.control(site.player, job.id(), com.wrights.network.BlueprintPayloads.JobControl.STOP);
         site.check(job.finished(), "In the off hand it does not stop the job");
         helper.succeed();

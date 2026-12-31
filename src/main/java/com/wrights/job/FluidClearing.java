@@ -14,6 +14,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.block.state.BlockState;
+import com.wrights.platform.Levels;
 import com.wrights.util.BlockFilters;
 
 /** Clears leftover fluid when an undo or removal exposes it and it starts to spread. */
@@ -31,7 +32,7 @@ public final class FluidClearing {
      * a body of water that continues outside the build.
      */
     static void clearFluidSpread(ServerLevel level, BlockPos origin, Fluid fluid, BuildJob job) {
-        int reach = fluid.isSame(Fluids.LAVA) && !level.dimensionType().ultraWarm() ? 4 : 8;
+        int reach = fluid.isSame(Fluids.LAVA) && !Levels.fastLava(level) ? 4 : 8;
         Set<Long> kept = new HashSet<>();
         BlockPos base = job.min();
         for (BuildJob.Refund refund : job.refunds()) {

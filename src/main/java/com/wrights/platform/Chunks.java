@@ -2,7 +2,16 @@ package com.wrights.platform;
 
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ChunkHolder;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import it.unimi.dsi.fastutil.longs.LongSet;
+//? if >=26.1 {
+/*import net.minecraft.server.level.GenerationChunkHolder;
+import net.neoforged.fml.util.ObfuscationReflectionHelper;
+
+import java.util.concurrent.atomic.AtomicInteger;
+*///?}
 
 public final class Chunks {
     private Chunks() {}
@@ -16,6 +25,11 @@ public final class Chunks {
     public static long key(int x, int z) { return ChunkPos.pack(x, z); }
     public static long key(BlockPos pos) { return ChunkPos.pack(pos); }
 
+    public static boolean beingMade(ChunkHolder chunk) {
+        return ObfuscationReflectionHelper.<AtomicInteger, GenerationChunkHolder>getPrivateValue(GenerationChunkHolder.class, chunk, "generationRefCount").get() > 0;
+    }
+
+    public static LongSet forced(ServerLevel level) { return level.getForceLoadedChunks(); }
     public static void changed(ChunkAccess chunk) { chunk.markUnsaved(); }
     public static void saved(ChunkAccess chunk) { chunk.tryMarkSaved(); }
     *///?} else {
@@ -30,6 +44,11 @@ public final class Chunks {
     public static long key(int x, int z) { return ChunkPos.asLong(x, z); }
     public static long key(BlockPos pos) { return ChunkPos.asLong(pos); }
 
+    /** Whether some part of making it is not done. */
+    public static boolean beingMade(ChunkHolder chunk) { return chunk.getGenerationRefCount() > 0; }
+
+    /** Those kept awake by command. */
+    public static LongSet forced(ServerLevel level) { return level.getForcedChunks(); }
     /** It has to be saved. */
     public static void changed(ChunkAccess chunk) { chunk.setUnsaved(true); }
     /** Nothing in it has to be saved. */

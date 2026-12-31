@@ -15,7 +15,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -75,7 +74,11 @@ public final class WrightsGameTestsPortOpen {
         }
 
         @Override
+        //? if >=26.1 {
+        /*public void sendSystemMessage(Component message, boolean bar) {
+        *///?} else {
         public void displayClientMessage(Component message, boolean bar) {
+        //?}
             told.add(message);
         }
 

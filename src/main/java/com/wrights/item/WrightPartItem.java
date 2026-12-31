@@ -5,7 +5,6 @@ import java.util.List;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
@@ -14,13 +13,14 @@ import com.wrights.drone.AssemblyText;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.energy.PortEnergy;
+import com.wrights.platform.OurItem;
 import com.wrights.research.WorkLevels;
 
 /**
  * One drone part, or a chassis. A chassis above Scout is an upgrade kit: it needs a finished wright of the tier below. Fitted into its {@link PartSlot} on a wright, from Manage or by right-clicking it
  * onto a wright item (four at a time for rotors). A wright is first built from a chassis and all its parts.
  */
-public class WrightPartItem extends Item {
+public class WrightPartItem extends OurItem {
     private final PartSlot slot;
     private final int tier;
 
@@ -44,7 +44,7 @@ public class WrightPartItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void describe(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         for (Component line : stats(slot, tier)) {
             tooltip.add(line.copy().withStyle(ChatFormatting.GRAY));
         }

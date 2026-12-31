@@ -22,6 +22,7 @@ import com.wrights.WrightsMod;
 import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.platform.Levels;
+import com.wrights.platform.Recipes;
 import com.wrights.power.SolarMath;
 import com.wrights.power.SolarMath.Sun;
 import com.wrights.power.SolarPanelBlock;
@@ -340,15 +341,14 @@ public final class WrightsGameTestsSolar {
 
     @GameTest(template = "test_empty")
     public static void everyPanelHasARecipe(GameTestHelper helper) {
-        var recipes = Levels.recipes(helper.getLevel());
         for (SolarTier tier : SolarTier.values()) {
             var id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, tier.id());
-            var recipe = recipes.byKey(id);
-            helper.assertTrue(recipe.isPresent() && recipe.get().value().getResultItem(helper.getLevel().registryAccess()).is(ModBlocks.solarPanelItem(tier).get()),
+            var recipe = Recipes.named(helper.getLevel(), id);
+            helper.assertTrue(recipe.isPresent() && Recipes.result(recipe.get().value(), helper.getLevel()).is(ModBlocks.solarPanelItem(tier).get()),
                     "No recipe makes the " + tier + " panel");
             if (tier != SolarTier.SCOUT) {
                 var before = ModBlocks.solarPanelItem(SolarTier.values()[tier.ordinal() - 1]).get();
-                helper.assertTrue(recipe.get().value().getIngredients().stream().anyMatch(part -> part.test(new ItemStack(before))), tier + " is not made from the panel before it");
+                helper.assertTrue(Recipes.ingredients(recipe.get().value()).stream().anyMatch(part -> part.test(new ItemStack(before))), tier + " is not made from the panel before it");
             }
         }
         helper.succeed();

@@ -9,12 +9,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
 import com.wrights.energy.PortEnergy;
+import com.wrights.platform.OurItem;
 
 /**
  * An Energy Upgrade or a Wright Bay Upgrade. It goes in the upgrade slot of its kind on a
  * Wrightport or a Personal Wrightport, and stacks there up to what the owner has researched.
  */
-public class PortUpgradeItem extends Item {
+public class PortUpgradeItem extends OurItem {
     private final PortUpgrades.Kind kind;
 
     public PortUpgradeItem(Properties properties, PortUpgrades.Kind kind) {
@@ -32,7 +33,7 @@ public class PortUpgradeItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void describe(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         if (kind == PortUpgrades.Kind.ENERGY) {
             int step = PortUpgrades.energy(1) - PortUpgrades.energy(0);
             tooltip.add(Component.translatable("item.wrights.energy_upgrade.gives", PortEnergy.fe(step)).withStyle(ChatFormatting.GRAY));

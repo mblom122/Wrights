@@ -5,8 +5,8 @@ import java.util.Arrays;
 import javax.annotation.Nullable;
 
 import com.wrights.block.RoleChestBlockEntity;
+import com.wrights.platform.Recipes;
 import com.wrights.platform.Sockets;
-import com.wrights.platform.Levels;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -229,7 +229,7 @@ public final class MachineAccess {
     }
 
     private static boolean cooks(Level level, AbstractFurnaceBlockEntity furnace, ItemStack stack) {
-        return Levels.recipes(level).getRecipeFor(cooking(furnace), new SingleRecipeInput(stack), level).isPresent();
+        return Recipes.find(level, cooking(furnace), new SingleRecipeInput(stack)).isPresent();
     }
 
     private static RecipeType<? extends AbstractCookingRecipe> cooking(AbstractFurnaceBlockEntity furnace) {
@@ -264,7 +264,7 @@ public final class MachineAccess {
 
     /** Whether a furnace of any kind can make something of this item. True for every other machine: only it knows. */
     public static boolean makes(Level level, Sides sides, ItemStack stack) {
-        return sides.cooks() == null || Levels.recipes(level).getRecipeFor(sides.cooks(), new SingleRecipeInput(stack), level).isPresent();
+        return sides.cooks() == null || Recipes.find(level, sides.cooks(), new SingleRecipeInput(stack)).isPresent();
     }
 
     /** How many of this stack the side would take now. Asked without changing anything. */
