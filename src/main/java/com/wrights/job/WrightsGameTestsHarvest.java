@@ -54,6 +54,7 @@ public final class WrightsGameTestsHarvest {
     /** A budding block high over the test's floor, a port with a chest and power, and a player who has done the research. */
     private static final class Site {
         private static final java.util.concurrent.atomic.AtomicInteger SITES = new java.util.concurrent.atomic.AtomicInteger();
+        private static final java.util.Set<String> TAKEN = new java.util.HashSet<>();
         private final GameTestHelper helper;
         private final ServerLevel level;
         private final ServerPlayer player;
@@ -69,7 +70,7 @@ public final class WrightsGameTestsHarvest {
             library = SchematicLibrary.get(level.getServer());
             // Everything in the middle of one chunk, which the test keeps awake. Tests beside each other can get the same
             // chunk, so each has a height of its own.
-            BlockPos corner = helper.absolutePos(new BlockPos(0, 40 + SITES.getAndIncrement() % 15 * 20, 0));
+            BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(height(helper.absolutePos(BlockPos.ZERO)));
             bud = new BlockPos((corner.getX() & ~15) + 5, corner.getY(), (corner.getZ() & ~15) + 5);
             level.getChunkAt(bud);
             player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Harvester"));
@@ -93,6 +94,15 @@ public final class WrightsGameTestsHarvest {
             for (Direction side : Direction.values()) {
                 level.setBlockAndUpdate(bud.relative(side), Blocks.AIR.defaultBlockState());
             }
+        }
+
+        /** The next height, or the one after it when another test has had that one in this chunk. */
+        private static int height(BlockPos corner) {
+            int next = SITES.getAndIncrement();
+            for (int i = 0; i < 15 && !TAKEN.add((corner.getX() >> 4) + " " + (corner.getZ() >> 4) + " " + next % 15); i++) {
+                next = SITES.getAndIncrement();
+            }
+            return 40 + next % 15 * 20;
         }
 
         void grow(Direction side, Block crystal) {
