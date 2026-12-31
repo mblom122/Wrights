@@ -1,12 +1,20 @@
 package com.wrights.platform;
 
+import net.minecraft.core.Direction;
+import net.minecraft.world.Container;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.wrapper.InvWrapper;
+import net.neoforged.neoforge.items.wrapper.SidedInvWrapper;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemUtil;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
@@ -21,8 +29,27 @@ final class Reached {
     private Reached() {
     }
 
-    static @Nullable IItemHandler items(@Nullable ResourceHandler<ItemResource> there) {
-        return there == null ? null : there instanceof OfferedItems own ? own.ours() : new Items(there);
+    /**
+     * The game's own containers are read slot by slot, as they always were. Their transfers hand out a copy of what lies in a
+     * slot, so nobody can tell that two sides of a furnace show the same fuel, and only asking cuts a slot that holds too many.
+     * While a transfer is under way it has to go through that all the same, or it could not be called off.
+     */
+    static @Nullable IItemHandler items(@Nullable ResourceHandler<ItemResource> there, @Nullable BlockEntity entity, @Nullable Direction side) {
+        if (there == null) {
+            return null;
+        }
+        if (there instanceof OfferedItems own) {
+            return own.ours();
+        }
+        if (Transaction.getLifecycle() == Transaction.Lifecycle.NONE && entity instanceof Container container) {
+            if (container instanceof WorldlyContainer sided && there.getClass() == WorldlyContainerWrapper.class) {
+                return new SidedInvWrapper(sided, side);
+            }
+            if (there instanceof VanillaContainerWrapper && there == VanillaContainerWrapper.of(container)) {
+                return new InvWrapper(container);
+            }
+        }
+        return new Items(there);
     }
 
     static @Nullable IEnergyStorage energy(@Nullable EnergyHandler there) {

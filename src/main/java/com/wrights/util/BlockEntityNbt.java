@@ -7,6 +7,7 @@ import java.util.Set;
 
 import javax.annotation.Nullable;
 
+import net.minecraft.world.item.Item;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -21,6 +22,7 @@ public final class BlockEntityNbt {
             "Items", "items", "Inventory", "inventory", "Item", "item", "Contents", "contents",
             "Storage", "storage", "Slots", "slots", "Slot", "slot", "Stacks", "stacks",
             "Fuel", "fuel", "BurnTime", "burnTime", "CookTime", "cookTime",
+            "lit_time_remaining", "lit_total_time", "cooking_time_spent", "cooking_total_time",
             "BurnLeft", "BurnTotal", "Burning", "OverdriveCore", "CoreItem", "ChargeItem",
             "Energy", "energy", "EnergyContainer", "energyContainer", "EnergyContainers", "energyContainers",
             "Mana", "mana", "FE", "fe", "Power", "power",

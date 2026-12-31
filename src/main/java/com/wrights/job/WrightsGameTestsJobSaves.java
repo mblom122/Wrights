@@ -105,12 +105,14 @@ public final class WrightsGameTestsJobSaves {
                 change(level, spots, Blocks.GOLD_BLOCK.defaultBlockState());
                 library.setSupply(new UUID(76, 1), net.minecraft.core.GlobalPos.of(level.dimension(), spots.getFirst()));
                 save(level, false);
-                helper.assertTrue(JobSaves.waiting() && !supplyOnDisk(1), "the list did not wait for its chunks");
+                // A game that saves every chunk at once leaves nothing to wait for.
+                boolean waits = WrightsGameTestsHelp.LEAVES_CHUNKS_OUT;
+                helper.assertTrue(JobSaves.waiting() == waits && supplyOnDisk(1) != waits, "the list did not wait for its chunks");
             } else if (now == 3) {
-                helper.assertTrue(JobSaves.waiting() && !supplyOnDisk(1), "all chunks were saved in three ticks");
+                helper.assertTrue(!WrightsGameTestsHelp.LEAVES_CHUNKS_OUT || JobSaves.waiting() && !supplyOnDisk(1), "all chunks were saved in three ticks");
             } else if (now == 20) {
                 DiskQueue.await();
-                helper.assertTrue(!JobSaves.waiting() && JobSaves.lastCost().chunks() >= spots.size(), "waiting " + JobSaves.waiting() + ", " + JobSaves.lastCost());
+                helper.assertTrue(!JobSaves.waiting() && (!WrightsGameTestsHelp.LEAVES_CHUNKS_OUT || JobSaves.lastCost().chunks() >= spots.size()), "waiting " + JobSaves.waiting() + ", " + JobSaves.lastCost());
                 helper.assertTrue(supplyOnDisk(1) && spots.stream().allMatch(pos -> onDisk(level, pos).is(Blocks.GOLD_BLOCK)), "something is not on the disk");
                 // Nothing has changed since, so no chunk is saved again.
                 library.setDirty();
@@ -120,7 +122,7 @@ public final class WrightsGameTestsJobSaves {
                 change(level, spots, Blocks.IRON_BLOCK.defaultBlockState());
                 library.setSupply(new UUID(76, 2), net.minecraft.core.GlobalPos.of(level.dimension(), spots.getFirst()));
                 save(level, false);
-                helper.assertTrue(JobSaves.waiting(), "the list did not wait the second time");
+                helper.assertTrue(JobSaves.waiting() == WrightsGameTestsHelp.LEAVES_CHUNKS_OUT, "the list did not wait the second time");
                 save(level, true);
                 helper.assertTrue(!JobSaves.waiting() && supplyOnDisk(2), "the list is not on the disk after a full save");
             } else if (now == 21) {

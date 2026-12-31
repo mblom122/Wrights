@@ -121,7 +121,9 @@ public final class WrightsGameTestsDig {
             this.level = helper.getLevel();
             this.charge = charge;
             this.player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Digger"));
-            this.first = helper.absolutePos(new BlockPos(0, 30, 0));
+            // A long row reaches the test beside this one, eight blocks away. So rows lie over the places of all other tests, every other one higher.
+            BlockPos corner = helper.absolutePos(BlockPos.ZERO);
+            this.first = corner.above(along == net.minecraft.core.Direction.UP ? 30 : 302 + 6 * (Math.floorDiv(corner.getX(), 8) & 1));
             this.last = first.relative(along, blocks.length - 1);
             Entities.put(player, first.getX() + 0.5, first.getY(), first.getZ() + 2.5);
             // On the side that lies in the same chunk. The test wakes no other, and in one that sleeps a wright hangs still in the air.

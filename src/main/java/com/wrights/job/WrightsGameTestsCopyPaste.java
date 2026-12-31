@@ -13,7 +13,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -22,7 +21,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
@@ -33,6 +31,7 @@ import com.wrights.network.BlueprintPayloads.CapturePick;
 import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.platform.client.Later;
 
 /** Corner 1, corner 2, and the copy hangs at the crosshair: the whole chain, with a player who is really on the server. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -52,13 +51,9 @@ public final class WrightsGameTestsCopyPaste {
 
         Copier(GameTestHelper helper) {
             this.helper = helper;
-            var server = helper.getLevel().getServer();
-            CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "Copier"), false);
-            player = new ServerPlayer(server, helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
             Connection connection = new Connection(PacketFlow.SERVERBOUND);
             new EmbeddedChannel(connection);
-            NetworkRegistry.configureMockConnection(connection);
-            server.getPlayerList().placeNewPlayer(connection, player, cookie);
+            player = WrightsGameTestsHelp.join(helper, new GameProfile(UUID.randomUUID(), "Copier"), connection);
             player.setGameMode(GameType.CREATIVE);
             Vec3 at = helper.absoluteVec(new Vec3(1.5, 3, 1.5));
             Players.teleport(player, helper.getLevel(), at.x, at.y, at.z, 0, 0);

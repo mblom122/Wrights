@@ -22,7 +22,6 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -35,7 +34,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 import com.wrights.WrightsMod;
 import com.wrights.drone.Wrightports;
@@ -57,16 +55,12 @@ public final class WrightsGameTestsCarryPlayer {
 
     /** Logs in, with what was saved for them the last time. */
     static ServerPlayer join(GameTestHelper helper, GameProfile profile) {
-        CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
-        ServerPlayer player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), profile, cookie.clientInformation());
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
-        list(helper).placeNewPlayer(connection, player, cookie);
-        return player;
+        return WrightsGameTestsHelp.join(helper, profile, connection);
     }
 
-    private static void toTest(GameTestHelper helper, ServerPlayer player) {
+    static void toTest(GameTestHelper helper, ServerPlayer player) {
         Vec3 at = helper.absoluteVec(AT.getCenter().add(0, 1.5, 0));
         Players.teleport(player, helper.getLevel(), at.x, at.y, at.z, 0, 0);
     }

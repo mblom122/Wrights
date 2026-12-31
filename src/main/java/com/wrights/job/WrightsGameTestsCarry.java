@@ -275,13 +275,13 @@ public final class WrightsGameTestsCarry {
         furnace.setItem(0, new ItemStack(Items.RAW_IRON, 3));
         furnace.setItem(1, new ItemStack(Items.COAL, 2));
         helper.runAfterDelay(50, () -> {
-            int before = Nbt.getInt(data(helper, AT), "CookTime");
+            int before = Nbt.getInt(data(helper, AT), WrightsGameTestsHelp.COOKED);
             helper.assertTrue(before > 0, "it smelts");
             move(helper, player);
-            helper.assertTrue(Nbt.getInt(data(helper, TO), "CookTime") == before, "as far as it was");
+            helper.assertTrue(Nbt.getInt(data(helper, TO), WrightsGameTestsHelp.COOKED) == before, "as far as it was");
             helper.assertTrue(helper.getBlockState(TO).getValue(BlockStateProperties.LIT), "still lit");
             helper.runAfterDelay(20, () -> {
-                helper.assertTrue(Nbt.getInt(data(helper, TO), "CookTime") > before, "and goes on");
+                helper.assertTrue(Nbt.getInt(data(helper, TO), WrightsGameTestsHelp.COOKED) > before, "and goes on");
                 helper.succeed();
             });
         });

@@ -219,6 +219,8 @@ public final class WrightsGameTestsTidyFly {
         Trip trip = fetch(helper);
         Vec3 chest = Vec3.atBottomCenterOf(helper.absolutePos(CHEST));
         Vec3 away = chest.add(0, 0, 5);
+        // Something to stand on, or the player falls while it comes.
+        helper.getLevel().setBlockAndUpdate(helper.absolutePos(CHEST).offset(0, -1, 5), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
         trip.player.closeContainer();
         Entities.put(trip.player, away.x, away.y, away.z, 0F, 0F);
         trip.once(() -> trip.player.getInventory().countItem(Items.TORCH) == 16, () -> {

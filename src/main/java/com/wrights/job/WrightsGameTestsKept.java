@@ -142,7 +142,7 @@ public final class WrightsGameTestsKept {
             check(is(3, Blocks.BUDDING_AMETHYST), "The budding amethyst is gone");
             check(is(4, Blocks.FURNACE), "The furnace is gone");
             check(is(5, Blocks.REINFORCED_DEEPSLATE), "The reinforced deepslate is gone");
-            var fell = level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(12));
+            var fell = level.getEntitiesOfClass(ItemEntity.class, new AABB(at).expandTowards(7, 0, 0).inflate(4, 12, 4));
             check(fell.isEmpty(), "Something fell out at " + at.toShortString() + ": " + fell.stream().map(item -> item.getItem() + " at " + item.blockPosition().toShortString() + " age " + item.getAge()).toList());
         }
 

@@ -21,14 +21,20 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.event.entity.EntityEvent;
 import net.neoforged.neoforge.gametest.GameTestHooks;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 import com.wrights.WrightsMod;
+
+import top.theillusivec4.curios.api.CuriosApi;
+import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 
 /**
  * Finds the tests by their annotations and registers them, as NeoForge did before 26.1. Left out of the finished jar, like the tests.
@@ -38,6 +44,9 @@ import com.wrights.WrightsMod;
 public final class WrightsGameTestsSetup {
     private record Found(Identifier id, TestFunction test) {
     }
+
+    /** No lid on the box around a test, or no wright comes out of its port. */
+    private static final boolean OPEN_ABOVE = true;
 
     private static List<Found> tests;
 
@@ -61,7 +70,15 @@ public final class WrightsGameTestsSetup {
             var batch = batches.computeIfAbsent(each.test.batchName(), name -> event.registerEnvironment(id(WrightsMod.MOD_ID, name), new TestEnvironmentDefinition.AllOf()));
             ResourceKey<Consumer<GameTestHelper>> function = ResourceKey.create(Registries.TEST_FUNCTION, each.id);
             event.registerTest(each.id, new FunctionGameTestInstance(function, new TestData<>(batch, Identifier.parse(each.test.structureName()),
-                    each.test.maxTicks(), (int) each.test.setupTicks(), each.test.required())));
+                    each.test.maxTicks(), (int) each.test.setupTicks(), each.test.required(), Rotation.NONE, false, 1, 1, OPEN_ABOVE, 0)));
+        }
+    }
+
+    /** Curios gives a player their slots when they come into the world, and a player who is only made for a test never does. */
+    @SubscribeEvent
+    static void slots(EntityEvent.EntityConstructing event) {
+        if (event.getEntity() instanceof FakePlayer player) {
+            CuriosApi.getCuriosInventory(player).ifPresent(ICuriosItemHandler::reset);
         }
     }
 

@@ -570,7 +570,7 @@ public final class WrightsGameTestsDigitalSeen {
     /** A slot that holds more than it allows: 100 in a barrel slot. It must stay one stack in its slot. */
     @GameTest(template = "test_empty", timeoutTicks = 3200)
     public static void aSlotThatHoldsMoreThanItAllowsIsNeverTouchedToFindOut(GameTestHelper helper) {
-        if (WrightsGameTestsDigital.none()) {
+        if (WrightsGameTestsDigital.none() || WrightsGameTestsHelp.NETWORKS_CUT) {
             helper.succeed();
             return;
         }

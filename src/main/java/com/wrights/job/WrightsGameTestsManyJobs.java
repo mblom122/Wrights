@@ -270,7 +270,8 @@ public final class WrightsGameTestsManyJobs {
     @GameTest(template = "test_empty")
     public static void aBuildInUnloadedChunksWaitsForItsBlocks(GameTestHelper helper) {
         Site site = new Site(helper);
-        BlockPos away = site.first.east(4000);
+        // Where no other test has been.
+        BlockPos away = site.first.offset(-61_000, 0, 37_000);
         helper.assertTrue(!site.level.isLoaded(away), "The chunk is loaded");
         Schematic plan = site.library().schematic(site.job.schematicId()).orElseThrow();
         BuildJob far = BuildJob.paste(site.player.getUUID(), site.player.getUUID(), site.level.dimension(), away, plan.id(), 2);

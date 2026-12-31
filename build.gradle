@@ -254,6 +254,12 @@ if (modern) {
     // Classes that only the newer versions need. They are written with the new names and are not changed.
     sourceSets.main.java.srcDir rootProject.file('src/modern/java')
     sourceSets.main.resources.srcDir rootProject.file('src/modern/resources')
+    apply from: rootProject.file('gradle/newer-resources.gradle')
+    tasks.named('processResources') {
+        inputs.file rootProject.file('gradle/newer-resources.gradle')
+        def change = toNewerResources
+        doLast { change(destinationDir) }
+    }
 }
 stonecutter {
     replacements {

@@ -1,5 +1,6 @@
 package com.wrights.job;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.Codec;
 
 import net.minecraft.commands.CommandSourceStack;
@@ -16,6 +17,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -38,10 +40,14 @@ import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.network.Connection;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.minecraft.advancements.critereon.BlockPredicate;
 //? if >=26.1 {
-/*import net.minecraft.server.permissions.LevelBasedPermissionSet;
+/*import net.minecraft.network.protocol.configuration.ServerConfigurationPacketListener;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.ItemStackWithSlot;
 import net.minecraft.world.entity.EntityProcessor;
@@ -52,7 +58,13 @@ import net.minecraft.world.item.crafting.RecipeMap;
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.network.ConfigSync;
+
+import java.lang.reflect.Proxy;
+import java.util.Optional;
 *///?}
 
 import java.util.Collection;
@@ -98,7 +110,39 @@ public final class WrightsGameTestsHelp {
     }
 
     //? if >=26.1 {
-    /*public static final SlotAccess NO_SLOT = SlotAccess.of(() -> ItemStack.EMPTY, stack -> { });
+    /*public static ServerPlayer join(GameTestHelper helper, GameProfile profile, Connection connection) {
+        connect(connection);
+        var server = helper.getLevel().getServer();
+        var list = server.getPlayerList();
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+        // The game reads what was saved before it lets the player in.
+        Optional<ValueInput> saved = list.loadPlayerData(new NameAndId(profile)).map(tag -> TagValueInput.create(ProblemReporter.DISCARDING, server.registryAccess(), tag));
+        ServerLevel level = saved.flatMap(in -> in.read(ServerPlayer.SavedPosition.MAP_CODEC)).flatMap(ServerPlayer.SavedPosition::dimension).map(server::getLevel).orElse(helper.getLevel());
+        ServerPlayer player = new ServerPlayer(server, level, profile, cookie.clientInformation());
+        saved.ifPresent(player::load);
+        EventHooks.firePlayerLoadingEvent(player, list, player.getStringUUID());
+        list.placeNewPlayer(connection, player, cookie);
+        saved.ifPresent(in -> {
+            player.loadAndSpawnEnderPearls(in);
+            player.loadAndSpawnParentVehicle(in);
+        });
+        // Nothing can hurt a player whose own game has not said that it is ready.
+        player.connection.markClientLoaded();
+        return player;
+    }
+
+    public static final String COOKED = "cooking_time_spent";
+    public static final boolean LEAVES_CHUNKS_OUT = false;
+    public static final boolean NETWORKS_CUT = true;
+
+    private static void connect(Connection connection) {
+        NetworkRegistry.configureMockConnection(connection);
+        // The game wants to know which configs were sent when the player came. Nobody is there to get them.
+        ConfigSync.syncAllConfigs((ServerConfigurationPacketListener) Proxy.newProxyInstance(WrightsGameTestsHelp.class.getClassLoader(), new Class<?>[] {ServerConfigurationPacketListener.class},
+                (self, method, values) -> method.getName().equals("getConnection") ? connection : null));
+    }
+
+    public static final SlotAccess NO_SLOT = SlotAccess.of(() -> ItemStack.EMPTY, stack -> { });
 
     public static GameTestAssertException wrong(String message) { return new GameTestAssertException(net.minecraft.network.chat.Component.literal(message), 0); }
 
@@ -147,6 +191,23 @@ public final class WrightsGameTestsHelp {
     public static boolean standsFire(Item item) { return item.components().has(DataComponents.DAMAGE_RESISTANT); }
     public static AdventureModePredicate only(Block... blocks) { return new AdventureModePredicate(List.of(BlockPredicate.Builder.block().of(BuiltInRegistries.BLOCK, blocks).build())); }
     *///?} else {
+    /** Lets a player in as the game does, with what was saved for them the last time. */
+    public static ServerPlayer join(GameTestHelper helper, GameProfile profile, Connection connection) {
+        NetworkRegistry.configureMockConnection(connection);
+        var server = helper.getLevel().getServer();
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+        ServerPlayer player = new ServerPlayer(server, helper.getLevel(), profile, cookie.clientInformation());
+        server.getPlayerList().placeNewPlayer(connection, player, cookie);
+        return player;
+    }
+
+    /** Where a furnace saves how far it has come. */
+    public static final String COOKED = "CookTime";
+    /** Whether an ordinary save leaves out the chunks that were saved in the last ten seconds. */
+    public static final boolean LEAVES_CHUNKS_OUT = true;
+    /** Whether a network that looks into a barrel cuts a slot that holds too many, by itself and without any wright. */
+    public static final boolean NETWORKS_CUT = false;
+
     /** For when there is no mouse that holds something. */
     public static final SlotAccess NO_SLOT = SlotAccess.NULL;
 

@@ -1,5 +1,6 @@
 package com.wrights.util;
 
+import com.wrights.platform.BlockKinds;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -15,7 +16,6 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.CactusBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.EntityBlock;
@@ -253,11 +253,11 @@ public final class BlockFilters {
 
     /**
      * Plants that break unless the block under them (and sometimes beside them) is right.
-     * Cactus and sugar cane are not {@link BushBlock}s, but they pop the same way.
+     * Cactus and sugar cane are not {@link BlockKinds#plant plants} to the game, but they pop the same way.
      */
     public static boolean needsGround(BlockState state) {
         Block block = state.getBlock();
-        return block instanceof BushBlock
+        return BlockKinds.plant(block)
                 || block instanceof CactusBlock
                 || block instanceof SugarCaneBlock;
     }

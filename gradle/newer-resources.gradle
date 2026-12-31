@@ -1,0 +1,66 @@
+// The data and asset files in src/main/resources are written for Minecraft 1.21.1. This gives the copies in a newer
+// version's build the form that version reads, so that every file exists only once.
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+ext.toNewerResources = { File root ->
+    def read = { File file -> new JsonSlurper().parse(file, 'UTF-8') }
+    def write = { File file, Object json ->
+        file.parentFile.mkdirs()
+        file.setText(JsonOutput.toJson(json), 'UTF-8')
+    }
+    File assets = new File(root, 'assets/wrights')
+
+    // Every item says in a file of its own how it is drawn. The code draws those whose model had no shape.
+    new File(assets, 'models/item').listFiles().toList().each { File file ->
+        String name = file.name - '.json'
+        if (name.startsWith('wrightport_energy_')) {
+            return
+        }
+        def model = read(file)
+        def plain = { String which -> [type: 'minecraft:model', model: which] }
+        def shown = plain("wrights:item/$name")
+        if (model.parent == 'minecraft:builtin/entity' || name == 'creative_controller') {
+            String kind = name == 'wright' ? 'wright' : name == 'personal_wrightport' ? 'personal_port' : name.endsWith('controller') ? 'controller' :
+                    name ==~ /(chassis|rotor|fabricator|core)_mk\d/ ? 'part' : 'gear'
+            shown = [type: 'wrights:drawn', base: "wrights:item/$name".toString(), kind: kind]
+        } else if (model.overrides) {
+            def lamp = [tints: [[type: 'wrights:port_lamp']]]
+            shown = [type: 'minecraft:range_dispatch', property: 'wrights:energy', fallback: shown + lamp,
+                     entries: model.overrides.collect { [threshold: it.predicate['wrights:energy'], model: plain(it.model) + lamp] }]
+        }
+        if (model.parent == 'minecraft:builtin/entity' || model.overrides) {
+            if (model.parent == 'minecraft:builtin/entity') {
+                model.remove('parent')
+            }
+            model.remove('overrides')
+            write(file, model)
+        }
+        write(new File(assets, "items/${name}.json"), [model: shown])
+    }
+
+    // Pictures of items are no longer among those of blocks. Ours that are drawn on blocks have to be in both.
+    def used = new TreeSet<String>()
+    ['block', 'part'].each { kind ->
+        new File(assets, "models/$kind").listFiles().findAll { it.name.endsWith('.json') }.each { file ->
+            read(file).textures?.values()?.each { if (it instanceof String && it.startsWith('wrights:item/')) used.add(it) }
+        }
+    }
+    write(new File(root, 'assets/minecraft/atlases/blocks.json'), [sources: used.collect { [type: 'minecraft:single', resource: it] }])
+
+    // An ingredient is now only the name of an item, or of a tag after a hash.
+    def ingredient
+    ingredient = { it instanceof List ? it.collect(ingredient) : it instanceof Map ? (it.tag ? '#' + it.tag : it.item) : it }
+    new File(root, 'data/wrights/recipe').eachFile(groovy.io.FileType.FILES) { file ->
+        def recipe = read(file)
+        if (recipe.type.startsWith('minecraft:crafting_')) {
+            if (recipe.key) {
+                recipe.key = recipe.key.collectEntries { letter, what -> [letter, ingredient(what)] }
+            }
+            if (recipe.ingredients) {
+                recipe.ingredients = recipe.ingredients.collect(ingredient)
+            }
+            write(file, recipe)
+        }
+    }
+}

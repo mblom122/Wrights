@@ -25,7 +25,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -38,7 +37,6 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.neoforge.network.payload.AdvancedOpenScreenPayload;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 import com.wrights.WrightsMod;
 import com.wrights.block.ModBlocks;
@@ -85,13 +83,9 @@ public final class WrightsGameTestsSpectator {
 
         /** Somebody who was here before comes back as they left. */
         static Guest join(GameTestHelper helper, GameProfile profile) {
-            var server = helper.getLevel().getServer();
-            CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
-            ServerPlayer player = new ServerPlayer(server, helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
             Connection connection = new Connection(PacketFlow.SERVERBOUND);
             EmbeddedChannel channel = new EmbeddedChannel(connection);
-            NetworkRegistry.configureMockConnection(connection);
-            server.getPlayerList().placeNewPlayer(connection, player, cookie);
+            ServerPlayer player = WrightsGameTestsHelp.join(helper, profile, connection);
             Vec3 at = helper.absoluteVec(AT.getCenter().add(0, 1.5, 0));
             Players.teleport(player, helper.getLevel(), at.x, at.y, at.z, 0, 0);
             return new Guest(player, channel);

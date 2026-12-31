@@ -4,6 +4,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
+
+import com.wrights.platform.BlockKinds;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,7 +18,6 @@ import net.minecraft.world.level.block.BambooStalkBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BonemealableBlock;
-import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.GrowingPlantHeadBlock;
 import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,10 +33,10 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
  */
 public final class BlockCost {
     /** Each of these is one more of the same item in the same block. */
-    private static final List<IntegerProperty> AMOUNTS = List.of(BlockStateProperties.CANDLES, BlockStateProperties.PICKLES,
+    private static final List<IntegerProperty> AMOUNTS = with(BlockKinds.NEWER_AMOUNTS, BlockStateProperties.CANDLES, BlockStateProperties.PICKLES,
             BlockStateProperties.EGGS, BlockStateProperties.FLOWER_AMOUNT, BlockStateProperties.LAYERS);
     /** What a player filled in or waited for. The block's item does not pay for it. */
-    private static final List<IntegerProperty> CONTENTS = List.of(BlockStateProperties.RESPAWN_ANCHOR_CHARGES, BlockStateProperties.LEVEL_HONEY);
+    private static final List<IntegerProperty> CONTENTS = with(BlockKinds.NEWER_CONTENTS, BlockStateProperties.RESPAWN_ANCHOR_CHARGES, BlockStateProperties.LEVEL_HONEY);
     /** A drop can depend on luck. The least of these tries is what is always in the block. */
     private static final int TRIES = 6;
 
@@ -43,6 +45,10 @@ public final class BlockCost {
     private static final Map<BlockState, Integer> DROPS = new ConcurrentHashMap<>();
 
     private BlockCost() {
+    }
+
+    private static List<IntegerProperty> with(List<IntegerProperty> newer, IntegerProperty... all) {
+        return Stream.concat(Stream.of(all), newer.stream()).toList();
     }
 
     /** At least one. */
@@ -91,7 +97,7 @@ public final class BlockCost {
             return least(state, BlockStateProperties.LEVEL_COMPOSTER);
         }
         Block block = state.getBlock();
-        if (!(block instanceof BushBlock || block instanceof BonemealableBlock) || block instanceof GrowingPlantHeadBlock || block instanceof BambooStalkBlock) {
+        if (!(BlockKinds.plant(block) || block instanceof BonemealableBlock) || block instanceof GrowingPlantHeadBlock || block instanceof BambooStalkBlock) {
             return state;
         }
         for (Property<?> property : state.getProperties()) {

@@ -34,12 +34,12 @@ public final class Sockets {
     //? if >=26.1 {
     /*@Nullable
     public static IItemHandler items(Level level, BlockPos pos, @Nullable Direction side) {
-        return as(level.getCapability(Capabilities.Item.BLOCK, pos, side), Reached::items);
+        return Reached.items(level.getCapability(Capabilities.Item.BLOCK, pos, side), level.getBlockEntity(pos), side);
     }
 
     @Nullable
     public static IItemHandler items(Level level, BlockPos pos, @Nullable BlockState state, @Nullable BlockEntity entity, @Nullable Direction side) {
-        return as(level.getCapability(Capabilities.Item.BLOCK, pos, state, entity, side), Reached::items);
+        return Reached.items(level.getCapability(Capabilities.Item.BLOCK, pos, state, entity, side), entity, side);
     }
 
     @Nullable
@@ -77,7 +77,7 @@ public final class Sockets {
 
     public static Supplier<IItemHandler> itemsCache(ServerLevel level, BlockPos pos, @Nullable Direction side) {
         var cache = BlockCapabilityCache.create(Capabilities.Item.BLOCK, level, pos, side);
-        return () -> as(cache.getCapability(), Reached::items);
+        return () -> Reached.items(cache.getCapability(), level.getBlockEntity(pos), side);
     }
 
     public static <T extends BlockEntity> void offerItems(RegisterCapabilitiesEvent event, BlockEntityType<T> type, BiFunction<T, Direction, IItemHandler> ours) {

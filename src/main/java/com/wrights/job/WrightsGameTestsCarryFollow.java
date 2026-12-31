@@ -73,6 +73,8 @@ public final class WrightsGameTestsCarryFollow {
         private Listener(ServerLevel level, UUID id) {
             super(level, new GameProfile(id, "Carry"));
             setGameMode(GameType.SURVIVAL);
+            // Newer versions of the game let a new player look a little to one side, by chance.
+            setYRot(0F);
         }
 
         @Override

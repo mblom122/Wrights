@@ -366,7 +366,11 @@ public final class WrightsGameTestsChests {
     @GameTest(template = "test_empty")
     public static void aPlayerHoldingTheControllerOpensAChestWithAPlainRightClick(GameTestHelper helper) {
         var level = helper.getLevel();
-        var owner = WrightsGameTestsStorage.player(helper, "Opener");
+        // Really on the server: only then does a screen open.
+        var owner = WrightsGameTestsCarryPlayer.join(helper, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Opener"));
+        owner.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        WrightsGameTestsCarryPlayer.toTest(helper, owner);
+        WrightsGameTestsStorage.researched(helper, owner);
         WrightsGameTestsStorage.port(helper, owner);
         place(helper, owner, FIRST, ChestRole.STORAGE);
         level.setBlockAndUpdate(helper.absolutePos(SECOND), Blocks.CHEST.defaultBlockState());
@@ -379,14 +383,16 @@ public final class WrightsGameTestsChests {
             var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), Direction.UP, pos, false);
             owner.setShiftKeyDown(false);
             var result = owner.gameMode.useItemOn(owner, level, controller, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
-            helper.assertTrue(result == net.minecraft.world.InteractionResult.CONSUME,
+            helper.assertTrue(result.consumesAction() && owner.containerMenu != owner.inventoryMenu,
                     "A plain right-click with the controller on " + level.getBlockState(pos).getBlock() + " gave " + result + ", not the block's own answer");
+            owner.doCloseContainer();
             owner.setShiftKeyDown(true);
-            result = owner.gameMode.useItemOn(owner, level, controller, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
-            helper.assertTrue(result != net.minecraft.world.InteractionResult.CONSUME,
+            owner.gameMode.useItemOn(owner, level, controller, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+            helper.assertTrue(owner.containerMenu == owner.inventoryMenu,
                     "Shift + right-click with the controller opened " + level.getBlockState(pos).getBlock());
         }
         owner.setShiftKeyDown(false);
+        level.getServer().getPlayerList().remove(owner);
         tidy(helper);
         helper.succeed();
     }

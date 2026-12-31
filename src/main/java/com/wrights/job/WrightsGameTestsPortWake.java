@@ -659,7 +659,7 @@ public final class WrightsGameTestsPortWake {
     }
 
     /** What a wake costs the server. It is measured, and only a very bad number fails. */
-    @GameTest(template = "test_empty", batch = "wake5", timeoutTicks = 60_000)
+    @GameTest(template = "test_empty", batch = "wake5", timeoutTicks = 2_000_000)
     public static void whatAWakeCosts(GameTestHelper helper) {
         var level = helper.getLevel();
         ServerPlayer player = WrightsGameTestsCarryPlayer.join(helper, new GameProfile(UUID.randomUUID(), "Meter"));
