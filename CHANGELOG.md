@@ -10,6 +10,12 @@
 - The Scout Solar Panel and the Solar Module take an Amethyst Shard instead of a Daylight Detector, which needed Nether Quartz.
 - The Supply Chest takes 1 Redstone instead of an Emerald.
 
+### Building in Survival
+
+- Blocks can no longer be duplicated by building them. A double slab now costs two slabs, and candles, sea pickles, pink petals and snow layers cost as many as the block holds. The material list, swaps, undo and refunds count the same way. Blocks from other mods that hold several of an item, such as Copycats+ boards, follow what they drop.
+- Copied crops are planted young. Cauldrons, composters, respawn anchors and beehives are placed empty. Creative building still copies them exactly.
+- Undo leaves a block standing if somebody added to it or took from it, such as another slab or candle.
+
 ### JEI
 
 - Wrights now have recipe pages. Look up a Scout, Ranger, Vector, Tempest or Apex to see the parts it takes, on the tab of each assembler that can build it.

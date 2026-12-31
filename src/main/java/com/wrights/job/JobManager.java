@@ -54,6 +54,7 @@ import com.wrights.schematic.SchematicLibrary;
 import com.wrights.sound.ModSounds;
 import com.wrights.sound.WrightSounds;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.util.BlockCost;
 import com.wrights.util.BlockFilters;
 import com.wrights.util.KeptBlocks;
 import com.wrights.util.Messages;
@@ -1809,6 +1810,10 @@ public final class JobManager {
      * Undo data from older versions does not know how it was, so there a block that holds anything has changed.
      */
     private static boolean changed(ServerLevel level, BlockPos pos, BlockState current, BuildJob.Refund refund) {
+        // Another slab, candle or egg was put in or taken out, so the items that were paid are not what is here.
+        if (BlockCost.count(BlockCost.harvested(current)) != BlockCost.count(BlockCost.harvested(refund.state()))) {
+            return true;
+        }
         if (!current.hasBlockEntity()) {
             return false;
         }
@@ -1859,7 +1864,10 @@ public final class JobManager {
             job.restoreRefund(refund);
             return false;
         }
-        BlockState putBack = refund.restore() != null ? refund.restore() : Blocks.AIR.defaultBlockState();
+        // Non-void Exchange already paid out the original drops. Recreating the old
+        // block for free would let repeated exchange/undo manufacture ore and blocks.
+        boolean buysBack = refund.restore() != null && refund.paid() && !job.voidBlocks() && !CellPlacement.freePlace(player);
+        BlockState putBack = refund.restore() == null ? Blocks.AIR.defaultBlockState() : buysBack ? BlockCost.harvested(refund.restore()) : refund.restore();
         if (KeptBlocks.special(current) || changed(level, pos, current, refund)
                 || KeptBlocks.holdsUp(level, pos, putBack, putBack, there -> undoneToo(level, job, there))) {
             job.leftStanding(1);
@@ -1867,11 +1875,9 @@ public final class JobManager {
             return true;
         }
         try (JobSupply.Payment charge = new JobSupply.Payment()) {
-            // Non-void Exchange already paid out the original drops. Recreating the old
-            // block for free would let repeated exchange/undo manufacture ore and blocks.
-            if (refund.restore() != null && refund.paid() && !job.voidBlocks() && !CellPlacement.freePlace(player)) {
+            if (buysBack) {
                 Item original = BlockFilters.payment(putBack);
-                if (original == null || !charge.take(level, player, job, hand, original, List.of())) {
+                if (original == null || !charge.take(level, player, job, hand, original, BlockCost.more(putBack))) {
                     job.restoreRefund(refund);
                     freeCrew(level.getServer(), player, library, job);
                     archive(library, job, false);

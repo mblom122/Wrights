@@ -32,6 +32,7 @@ import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.sound.ModSounds;
 import com.wrights.sound.WrightSounds;
+import com.wrights.util.BlockCost;
 import com.wrights.util.BlockFilters;
 
 /** Wright flights for a job: launching and docking, retiring and lending, recalling and discarding, and what each crew is owed. */
@@ -994,6 +995,9 @@ public final class DroneFleet {
             if (payment != null && owed.items.size() < 64 && !owed.items.contains(payment)) {
                 owed.items.add(payment);
             }
+            if (payment != null) {
+                owed.least.merge(payment, BlockCost.count(BlockCost.placed(entry.state())), Math::min);
+            }
             if (WorkPicker.willApplyExtras(null, job, entry)) {
                 for (Item extra : com.wrights.util.BlockExtras.of(entry)) {
                     if (owed.items.size() >= 64) {
@@ -1012,6 +1016,8 @@ public final class DroneFleet {
         boolean open;
         boolean pending;
         final List<Item> items = new ArrayList<>();
+        /** The fewest of an item that some block needs, such as two slabs. With less a wright would come for nothing. */
+        final java.util.Map<Item, Integer> least = new java.util.HashMap<>();
         /** For places in chunks that are not loaded. Without any of these a wright would come, find that out and leave again, every tick. */
         final List<Item> far = new ArrayList<>();
         /** What {@link #allows} said about each home in this look. */
@@ -1045,7 +1051,7 @@ public final class DroneFleet {
             hand.homePort = home;
             if (!items.isEmpty()) {
                 for (Item item : items) {
-                    if (JobSupply.hasItem(player, level, job, hand, item)) {
+                    if (JobSupply.hasAmount(player, level, job, hand, item, least.getOrDefault(item, 1))) {
                         return true;
                     }
                 }

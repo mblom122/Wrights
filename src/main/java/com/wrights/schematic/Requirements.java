@@ -16,6 +16,7 @@ import net.minecraft.world.item.Item;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.ShapeSupply;
 import com.wrights.logistics.ItemAccess;
+import com.wrights.util.BlockCost;
 import com.wrights.util.BlockFilters;
 
 public final class Requirements {
@@ -61,7 +62,7 @@ public final class Requirements {
             }
             Item item = BlockFilters.payment(entry.state());
             if (item != null) {
-                counts.merge(item, 1, Integer::sum);
+                counts.merge(item, BlockCost.count(BlockCost.placed(entry.state())), Integer::sum);
             }
             // Skins only when Settings (or All) will restore NBT — not for empty framed/cable shells.
             if (!includeExtras) {

@@ -413,7 +413,7 @@ public final class ShapeLaunch {
                     }
                     Item payment = BlockFilters.payment(planned);
                     if (payment != null) {
-                        counts.merge(payment, 1, Integer::sum);
+                        counts.merge(payment, com.wrights.util.BlockCost.count(com.wrights.util.BlockCost.placed(planned)), Integer::sum);
                     }
                 }
             }

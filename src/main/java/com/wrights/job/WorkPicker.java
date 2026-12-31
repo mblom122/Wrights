@@ -733,7 +733,7 @@ public final class WorkPicker {
         java.util.LinkedHashMap<Item, Integer> costs = new java.util.LinkedHashMap<>();
         Item payment = BlockFilters.payment(entry.state());
         if (payment != null) {
-            costs.merge(payment, 1, Integer::sum);
+            costs.merge(payment, com.wrights.util.BlockCost.count(com.wrights.util.BlockCost.placed(entry.state())), Integer::sum);
         }
         if (willApplyExtras(player, job, entry)) {
             for (Item extra : com.wrights.util.BlockExtras.of(entry)) {

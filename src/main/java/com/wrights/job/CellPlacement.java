@@ -31,6 +31,7 @@ import com.wrights.entity.DroneEntity;
 import com.wrights.research.WorkLevels;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.util.BlockCost;
 import com.wrights.util.BlockFilters;
 import com.wrights.util.KeptBlocks;
 
@@ -335,13 +336,18 @@ public final class CellPlacement {
         if (!jobMayWork(player, level, pos)) {
             return skipCell(player, job, entry);
         }
-        BlockState state = entry.state();
+        boolean free = freePlace(player);
+        // What the items pay for. A copied crop is planted, and a copied cauldron comes empty.
+        BlockState state = free ? entry.state() : BlockCost.placed(entry.state());
+        boolean plain = !state.equals(entry.state());
         Item payment = BlockFilters.payment(state);
-        java.util.List<Item> extras = WorkPicker.willApplyExtras(player, job, entry)
-                ? com.wrights.util.BlockExtras.of(entry)
-                : java.util.List.of();
+        java.util.List<Item> extras = new java.util.ArrayList<>(BlockCost.more(state));
+        if (WorkPicker.willApplyExtras(player, job, entry)) {
+            extras.addAll(com.wrights.util.BlockExtras.of(entry));
+        }
         BlockState existing = level.getBlockState(pos);
-        if (existing.equals(state)) {
+        // The upper half of a plant grows by itself, and one that is growing there already is left alone.
+        if (existing.equals(state) || plain && (entry.secondary() || existing.is(state.getBlock()))) {
             // This block was already here. Applying default components or a settings-only
             // tag can empty a player's container even when replacing stored blocks is off.
             clearPlacedGhost(player, job, entry);
@@ -375,7 +381,7 @@ public final class CellPlacement {
         } else if (level.isLoaded(pos.below()) && !state.canSurvive(level, pos)) {
             // Wrong floor, or cactus against a neighbor — do not place (and do not retry forever).
             return skipCell(player, job, entry);
-        } else if (!freePlace(player) && (payment != null || !extras.isEmpty())) {
+        } else if (!free && (payment != null || !extras.isEmpty())) {
             if (!WorkPicker.hasPlaceCosts(player, level, job, hand, entry)) {
                 return PlaceResult.WAIT;
             }
@@ -398,7 +404,6 @@ public final class CellPlacement {
                 && !roomFor(level, player, job, hand, pos, job.exchangeSilk() ? JobManager.silkTouchPick(level.getServer()) : ItemStack.EMPTY, true)) {
             return PlaceResult.FULL;
         }
-        boolean free = freePlace(player);
         boolean paid = !entry.secondary() && !free && (payment != null || !extras.isEmpty());
         BlockState after;
         BlockState restore;
