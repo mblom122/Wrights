@@ -24,6 +24,7 @@ import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamLinking;
 import com.wrights.power.BeamMode;
 import com.wrights.power.CoalGeneratorBlockEntity;
+import com.wrights.platform.Levels;
 
 /**
  * Beams with and without power side by side, by day and by night, and the texts while links are joined.
@@ -45,7 +46,7 @@ final class DevShotStepsBeams {
 
     private static void scene(ServerPlayer player, int time) {
         ServerLevel level = Players.level(player);
-        level.setDayTime(time);
+        Levels.setTime(level, time);
         level.setWeatherParameters(6000, 0, false, false);
         if (base == null) {
             base = player.blockPosition().atY(Math.max(120, player.blockPosition().getY() + 40));

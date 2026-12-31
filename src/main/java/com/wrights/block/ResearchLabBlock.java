@@ -1,6 +1,8 @@
 package com.wrights.block;
 
 import com.wrights.platform.Players;
+import com.wrights.platform.Results;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -32,7 +34,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -47,7 +48,7 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
  */
 public class ResearchLabBlock extends BaseEntityBlock {
     /** The front: the side with the Analysis Bay, or the open side of the desk. The models are built with it to the south. */
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     private final MapCodec<ResearchLabBlock> codec;
     private final int highestAge;
@@ -171,7 +172,7 @@ public class ResearchLabBlock extends BaseEntityBlock {
                 giveOldCrystal(lab, server);
             }
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return Results.done(level.isClientSide());
     }
 
     /** Labs grew crystals once. The owner gets back what was in this one; what they have no room for lands at their feet. */

@@ -15,6 +15,7 @@ import com.wrights.energy.FusionCore;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.research.Research;
 import com.wrights.util.Messages;
+import com.wrights.platform.Players;
 
 /**
  * What a wrightport holds besides wrights: three module slots, one fuel slot, and one
@@ -129,7 +130,7 @@ public final class PortItems {
             FusionCore.removed(port, fitted);
             Messages.actionBar(player, TIP_TAKE, "message.wrights.port_module_removed", fitted.getHoverName());
             hand(player, menu, fitted, shift);
-            player.playNotifySound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, player.getSoundSource(), 0.8F, 1.2F);
+            Players.hear(player, SoundEvents.ITEM_FRAME_REMOVE_ITEM, player.getSoundSource(), 0.8F, 1.2F);
             return true;
         }
         if (!(carried.getItem() instanceof PortModuleItem module)) {
@@ -157,7 +158,7 @@ public final class PortItems {
             menu.setCarried(carried.isEmpty() ? ItemStack.EMPTY : carried);
         }
         Messages.actionBar(player, TIP_ADD, "message.wrights.port_module_fitted", items.get(slot).getHoverName());
-        player.playNotifySound(SoundEvents.ARMOR_EQUIP_IRON.value(), player.getSoundSource(), 0.8F, 1.4F);
+        Players.hear(player, SoundEvents.ARMOR_EQUIP_IRON.value(), player.getSoundSource(), 0.8F, 1.4F);
         return true;
     }
 
@@ -175,7 +176,7 @@ public final class PortItems {
             ItemStack out = fitted.split(count);
             items.set(slot, fitted.isEmpty() ? ItemStack.EMPTY : fitted);
             hand(player, menu, out, shift);
-            player.playNotifySound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, player.getSoundSource(), 0.8F, 1.2F);
+            Players.hear(player, SoundEvents.ITEM_FRAME_REMOVE_ITEM, player.getSoundSource(), 0.8F, 1.2F);
             return true;
         }
         if (PortUpgrades.kindOf(carried) != kind) {
@@ -208,7 +209,7 @@ public final class PortItems {
         }
         items.set(kind.slot(), new ItemStack(PortUpgradeItem.item(kind), have + moved));
         Messages.actionBar(player, TIP_ADD, "message.wrights.port_upgrade_fitted", have + moved, limit);
-        player.playNotifySound(SoundEvents.ARMOR_EQUIP_IRON.value(), player.getSoundSource(), 0.8F, 1.4F);
+        Players.hear(player, SoundEvents.ARMOR_EQUIP_IRON.value(), player.getSoundSource(), 0.8F, 1.4F);
         return moved;
     }
 
@@ -301,7 +302,7 @@ public final class PortItems {
         write(port, items);
         WrightportPlaces.touch(player, kind, index);
         Messages.actionBar(player, TIP_ADD, "message.wrights.port_module_fitted", items.get(free).getHoverName());
-        player.playNotifySound(SoundEvents.ARMOR_EQUIP_IRON.value(), player.getSoundSource(), 0.8F, 1.4F);
+        Players.hear(player, SoundEvents.ARMOR_EQUIP_IRON.value(), player.getSoundSource(), 0.8F, 1.4F);
         return true;
     }
 

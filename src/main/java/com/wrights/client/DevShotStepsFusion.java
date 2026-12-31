@@ -10,6 +10,7 @@ import com.wrights.item.PortItems;
 import com.wrights.platform.Entities;
 import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Levels;
 
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -101,7 +102,7 @@ final class DevShotStepsFusion {
             player.getInventory().setItem(slot++, stack);
         }
         Players.teleport(player, Players.level(player), at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, 180.0F, 10.0F);
-        Players.level(player).setDayTime(1000L);
+        Levels.setTime(Players.level(player), 1000L);
         player.level().getServer().saveEverything(true, true, true);
     }
 
@@ -135,7 +136,7 @@ final class DevShotStepsFusion {
         player.getInventory().clearContent();
         CuriosApi.getCuriosInventory(player).ifPresent(handler -> handler.setEquippedCurio(Wrightports.SLOT, 0, port));
         player.setItemSlot(EquipmentSlot.CHEST, chest == null ? ItemStack.EMPTY : new ItemStack(chest));
-        Players.level(player).setDayTime(night ? 18000L : 6000L);
+        Levels.setTime(Players.level(player), night ? 18000L : 6000L);
         ready();
     }
 

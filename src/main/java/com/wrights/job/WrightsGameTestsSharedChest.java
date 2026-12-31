@@ -41,6 +41,7 @@ import com.wrights.platform.Ids;
 import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.platform.Entities;
 
 /** Several placed ports bound to one chest: each uses it as if it were the only one. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -71,7 +72,7 @@ public final class WrightsGameTestsSharedChest {
             BlockPos test = helper.absolutePos(BlockPos.ZERO);
             corner = Chunks.at(test).getBlockAt(2, test.getY() + 60 + floor * 12, 2);
             chest = corner.offset(0, 0, 8);
-            player.moveTo(corner.getX() + 0.5, corner.getY(), corner.getZ() + 5.5);
+            Entities.put(player, corner.getX() + 0.5, corner.getY(), corner.getZ() + 5.5);
             if (twice) {
                 WrightsGameTestsLogistics.doubleChest(level, chest);
             } else {

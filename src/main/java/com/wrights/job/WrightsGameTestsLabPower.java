@@ -572,7 +572,7 @@ public final class WrightsGameTestsLabPower {
 
     private static ItemStack made(GameTestHelper helper, ServerPlayer player, int width, Item... items) {
         var grid = CraftingInput.of(width, items.length / width, java.util.Arrays.stream(items).map(ItemStack::new).toList());
-        ItemStack out = helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid, helper.getLevel())
+        ItemStack out = Levels.recipes(helper.getLevel()).getRecipeFor(RecipeType.CRAFTING, grid, helper.getLevel())
                 .map(recipe -> recipe.value().assemble(grid, helper.getLevel().registryAccess())).orElse(ItemStack.EMPTY);
         helper.assertTrue(!out.isEmpty(), "No recipe for " + List.of(items));
         helper.assertTrue(ResearchCrafting.lockedFor(player, out, null) == null, out + " is locked behind " + ResearchCrafting.lockedFor(player, out, null));

@@ -1,5 +1,7 @@
 package com.wrights.block;
 
+import com.wrights.platform.Results;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import javax.annotation.Nullable;
 
 import com.mojang.serialization.MapCodec;
@@ -27,7 +29,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -41,7 +42,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class BasicAssemblerBlock extends BaseEntityBlock {
     public static final MapCodec<BasicAssemblerBlock> CODEC = simpleCodec(BasicAssemblerBlock::new);
     /** The side with the drawers. The model is built with it to the south. */
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     /** From the start of a run to its end, but not while it waits for room. The lamp is lit then. */
     public static final BooleanProperty WORKING = BooleanProperty.create("working");
@@ -138,7 +139,7 @@ public class BasicAssemblerBlock extends BaseEntityBlock {
         if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof BasicAssemblerBlockEntity bench) {
             server.openMenu(bench);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return Results.done(level.isClientSide());
     }
 
     @Override

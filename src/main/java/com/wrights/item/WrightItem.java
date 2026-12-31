@@ -30,6 +30,7 @@ import com.wrights.drone.WrightModules;
 import com.wrights.drone.WrightTier;
 import com.wrights.energy.PortEnergy;
 import com.wrights.research.WorkLevels;
+import com.wrights.platform.Results;
 
 /**
  * A wright stored as an item. It keeps its fitted parts ({@link Loadout}) and its name, so it comes back out
@@ -151,7 +152,7 @@ public class WrightItem extends Item {
         if (player instanceof ServerPlayer server) {
             ModuleHand.empty(server, hand);
         }
-        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
+        return Results.done(player.getItemInHand(hand), level.isClientSide());
     }
 
     @Override

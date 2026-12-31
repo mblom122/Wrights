@@ -26,6 +26,7 @@ import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Entities;
 
 /** The lessons, as the server decides them. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -37,7 +38,7 @@ public final class WrightsGameTestsLearn {
     private static ServerPlayer player(GameTestHelper helper) {
         ServerPlayer player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "Pupil"));
         BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
-        player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        Entities.put(player, at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         return player;
     }
 
@@ -156,7 +157,7 @@ public final class WrightsGameTestsLearn {
         port.assignOwner(player.getUUID(), "Pupil");
         port.setSwarm(port.swarm().addUnit(com.wrights.drone.Loadout.SCOUT, "One"));
         // Far enough off that the wright flies in.
-        player.moveTo(player.getX() + com.wrights.drone.HangarDock.CLOSE_BLOCKS * 2, player.getY(), player.getZ());
+        Entities.put(player, player.getX() + com.wrights.drone.HangarDock.CLOSE_BLOCKS * 2, player.getY(), player.getZ());
         com.wrights.drone.HangarDock.show(player, com.wrights.drone.CraftDeliveries.Hangar.placed(player.getUUID(), helper.getLevel().dimension(), helper.absolutePos(pos)),
                 java.util.List.of(com.wrights.drone.Loadout.SCOUT), true);
         var around = player.getBoundingBox().inflate(60, 200, 60);

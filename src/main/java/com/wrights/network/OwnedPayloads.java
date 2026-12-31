@@ -15,6 +15,7 @@ import com.wrights.WrightsMod;
 import com.wrights.logistics.OwnedCounts;
 import com.wrights.logistics.StorageBoard;
 import com.wrights.platform.Game;
+import com.wrights.platform.Ids;
 
 /** How many of each item the player has stored, asked when a list to pick an item from opens. */
 public final class OwnedPayloads {
@@ -41,7 +42,7 @@ public final class OwnedPayloads {
                 (buf, value) -> {
                     buf.writeVarInt(value.totals.size());
                     for (StorageBoard.Total total : value.totals) {
-                        buf.writeResourceLocation(total.item());
+                        Ids.write(buf, total.item());
                         buf.writeVarLong(total.count());
                     }
                 },
@@ -49,7 +50,7 @@ public final class OwnedPayloads {
                     int count = Math.min(MAX_KINDS, buf.readVarInt());
                     List<StorageBoard.Total> totals = new ArrayList<>(count);
                     for (int i = 0; i < count; i++) {
-                        totals.add(new StorageBoard.Total(buf.readResourceLocation(), buf.readVarLong()));
+                        totals.add(new StorageBoard.Total(Ids.read(buf), buf.readVarLong()));
                     }
                     return new Stored(totals);
                 });

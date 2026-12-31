@@ -28,6 +28,7 @@ import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.WrightportMenu;
 import com.wrights.platform.Ids;
+import com.wrights.platform.Entities;
 
 import static com.wrights.job.WrightsGameTestsAssembler.*;
 
@@ -41,7 +42,7 @@ public final class WrightsGameTestsNearAdd {
     }
 
     private static void standBy(ServerPlayer player, BlockPos port, double away) {
-        player.moveTo(port.getX() + 0.5D + away, port.getY(), port.getZ() + 0.5D);
+        Entities.put(player, port.getX() + 0.5D + away, port.getY(), port.getZ() + 0.5D);
     }
 
     private static void fill(ServerPlayer player) {

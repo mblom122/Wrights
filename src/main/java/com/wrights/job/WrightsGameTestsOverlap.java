@@ -29,6 +29,7 @@ import com.wrights.platform.Ids;
 import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.platform.Entities;
 
 /** Jobs of two players at the same place, when both wait in line. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -47,7 +48,7 @@ public final class WrightsGameTestsOverlap {
 
         Side(ServerLevel level, BlockPos at, String name) {
             player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), name));
-            player.moveTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5);
+            Entities.put(player, at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5);
             Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             level.setBlockAndUpdate(at, ModBlocks.WRIGHTPORT.get().defaultBlockState());
             level.setBlockAndUpdate(at.east(), Blocks.CHEST.defaultBlockState());

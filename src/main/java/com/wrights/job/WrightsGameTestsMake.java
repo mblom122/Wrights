@@ -148,7 +148,7 @@ public final class WrightsGameTestsMake {
         helper.assertTrue(AssemblerRecipe.Maker.ADVANCED.makes(level).equals(all) && all.containsAll(AssemblerRecipe.Maker.BASIC.makes(level)), "The Advanced Assembler's page lacks something");
         for (AssemblerRecipe recipe : all) {
             Item item = recipe.makes().getItem();
-            boolean crafted = level.getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING).stream()
+            boolean crafted = Levels.recipes(level).getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING).stream()
                     .anyMatch(found -> found.value().getResultItem(level.registryAccess()).is(item));
             var tooltip = new java.util.ArrayList<net.minecraft.network.chat.Component>();
             AssemblerRecipe.hint(item, level, tooltip);

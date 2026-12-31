@@ -38,6 +38,7 @@ import com.wrights.research.ResearchLedger;
 import com.wrights.research.WorkLevels;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.platform.Entities;
 
 /** How many blocks a wright of each tier does at a time, what research adds to that, and how fast the work goes. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -87,7 +88,7 @@ public final class WrightsGameTestsPace {
             var room = new net.minecraft.world.phys.AABB(chunk.getMinBlockX(), home.getY() - 1, chunk.getMinBlockZ(), chunk.getMaxBlockX() + 1, home.getY() + 7, chunk.getMaxBlockZ() + 1);
             level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, room.inflate(1)).forEach(net.minecraft.world.entity.Entity::discard);
             this.player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Pace"));
-            player.moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 1.5);
+            Entities.put(player, home.getX() + 0.5, home.getY(), home.getZ() + 1.5);
             level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
             level.setBlockAndUpdate(home.east(2), Blocks.CHEST.defaultBlockState());
             port = (WrightportBlockEntity) level.getBlockEntity(home);

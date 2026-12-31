@@ -32,7 +32,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.pathfinder.PathComputationType;
@@ -42,6 +41,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import com.wrights.block.ModBlockEntities;
+import com.wrights.platform.Results;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 
 /**
  * Burns furnace fuel into Forge Energy and hands it to the blocks that touch it. While it burns its fire glows, smoke rises from the
@@ -50,7 +51,7 @@ import com.wrights.block.ModBlockEntities;
 public class CoalGeneratorBlock extends BaseEntityBlock {
     public static final MapCodec<CoalGeneratorBlock> CODEC = simpleCodec(CoalGeneratorBlock::new);
     /** The side with the fire. The model is built with it to the south. */
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     /** The owner's Hotter Burn research, 0 to 3: that many lamps are lit. */
     public static final IntegerProperty LEVEL = IntegerProperty.create("level", 0, CoalBurn.TOP_LEVEL);
@@ -138,7 +139,7 @@ public class CoalGeneratorBlock extends BaseEntityBlock {
             generator.claim(player);
             server.openMenu(generator);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return Results.done(level.isClientSide());
     }
 
     /** Where a point of the model is in the world, for a block that faces {@code facing}. X and z in pixels. */

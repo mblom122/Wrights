@@ -536,7 +536,7 @@ public final class WrightsGameTestsPower {
         var drops = Block.getDrops(cable, helper.getLevel(), helper.absolutePos(AT), null, null, new ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
         helper.assertTrue(drops.size() == 1 && drops.getFirst().is(ModBlocks.RESONANCE_CABLE_ITEM.get()) && cable.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE),
                 "A Resonance Cable dropped " + drops);
-        var recipe = helper.getLevel().getRecipeManager().byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.wrights.WrightsMod.MOD_ID, "resonance_cable"));
+        var recipe = Levels.recipes(helper.getLevel()).byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.wrights.WrightsMod.MOD_ID, "resonance_cable"));
         helper.assertTrue(recipe.isPresent(), "No recipe for the Resonance Cable");
         ItemStack made = recipe.get().value().getResultItem(helper.getLevel().registryAccess());
         helper.assertTrue(made.is(ModBlocks.RESONANCE_CABLE_ITEM.get()) && made.getCount() == 8, "The recipe makes " + made);

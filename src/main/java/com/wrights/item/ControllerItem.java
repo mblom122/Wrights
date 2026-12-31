@@ -30,6 +30,7 @@ import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.job.JobManager;
 import com.wrights.platform.Players;
 import com.wrights.util.Messages;
+import com.wrights.platform.Results;
 
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
 public class ControllerItem extends Item {
@@ -86,10 +87,10 @@ public class ControllerItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer)) {
-            return InteractionResultHolder.success(stack);
+            return Results.success(stack);
         }
         if (BlueprintSessions.suppressController(serverPlayer)) {
-            return InteractionResultHolder.success(stack);
+            return Results.success(stack);
         }
         quietLegacy(serverPlayer);
         if (serverPlayer.isShiftKeyDown()) {
@@ -98,7 +99,7 @@ public class ControllerItem extends Item {
                 Messages.actionBar(serverPlayer, "message.wrights.nothing_to_stop");
             }
         }
-        return InteractionResultHolder.success(stack);
+        return Results.success(stack);
     }
 
     @Override

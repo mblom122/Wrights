@@ -34,7 +34,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
@@ -45,6 +44,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import com.wrights.block.ModBlockEntities;
+import com.wrights.platform.Results;
 
 /**
  * Power without cables. A small link that sits on any face of a block, as a button does. A Send link takes the Forge Energy of the
@@ -57,7 +57,7 @@ import com.wrights.block.ModBlockEntities;
 public class BeamLinkBlock extends BaseEntityBlock {
     public static final MapCodec<BeamLinkBlock> CODEC = simpleCodec(BeamLinkBlock::new);
     /** The way its tip points: away from the block it sits on. */
-    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     public static final EnumProperty<BeamMode> MODE = EnumProperty.create("mode", BeamMode.class);
     /** Whether power went through it a moment ago. */
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
@@ -165,7 +165,7 @@ public class BeamLinkBlock extends BaseEntityBlock {
                 BeamLinking.click(server, link);
             }
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return Results.done(level.isClientSide());
     }
 
     @Override

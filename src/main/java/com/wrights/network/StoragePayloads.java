@@ -21,6 +21,7 @@ import com.wrights.logistics.ChestSort;
 import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.SideTag;
 import com.wrights.logistics.StorageBoard;
+import com.wrights.platform.Ids;
 
 /** Tagging chests with the controller, and the player's tags near them sent back so they can be drawn. */
 public final class StoragePayloads {
@@ -161,7 +162,7 @@ public final class StoragePayloads {
         public static final StreamCodec<FriendlyByteBuf, SetWant> STREAM_CODEC = StreamCodec.of(
                 (buf, value) -> {
                     buf.writeBlockPos(value.pos);
-                    buf.writeResourceLocation(value.item);
+                    Ids.write(buf, value.item);
                     buf.writeVarInt(value.count);
                     buf.writeVarInt(value.part);
                 },
@@ -190,7 +191,7 @@ public final class StoragePayloads {
                     buf.writeGlobalPos(value.pos);
                     buf.writeVarInt(value.part);
                     buf.writeBoolean(value.tag);
-                    buf.writeResourceLocation(value.id);
+                    Ids.write(buf, value.id);
                     buf.writeVarInt(value.count);
                 },
                 buf -> new SetAmount(buf.readGlobalPos(), buf.readVarInt(), buf.readBoolean(), readId(buf), Math.clamp(buf.readVarInt(), 0, MAX_COUNT)));
@@ -351,14 +352,14 @@ public final class StoragePayloads {
                 }
             }
             if (value.role == ChestRole.MACHINE) {
-                buf.writeCollection(value.fuel, (out, item) -> out.writeResourceLocation(item));
+                buf.writeCollection(value.fuel, (out, item) -> Ids.write(out, item));
                 buf.writeVarInt(value.parts.size());
                 for (SideTag part : value.parts) {
                     buf.writeVarInt(part.id());
                     buf.writeByte(part.sides());
                     buf.writeByte(part.role().ordinal());
                     writeFilter(buf, part.filter(), side, side);
-                    buf.writeOptional(Optional.ofNullable(part.fuel()), (out, fuels) -> out.writeCollection(fuels, (to, item) -> to.writeResourceLocation(item)));
+                    buf.writeOptional(Optional.ofNullable(part.fuel()), (out, fuels) -> out.writeCollection(fuels, (to, item) -> Ids.write(to, item)));
                 }
             }
         }
@@ -372,7 +373,7 @@ public final class StoragePayloads {
             String name = buf.readUtf(ChestTag.MAX_NAME);
             boolean more = buf.readBoolean();
             Optional<ChestFilter> out = (role == ChestRole.DUMP || role == ChestRole.SUPPLY) && buf.readBoolean() ? Optional.of(readFilter(buf)) : Optional.empty();
-            List<ResourceLocation> fuel = role != ChestRole.MACHINE ? List.of() : buf.readList(in -> in.readResourceLocation());
+            List<ResourceLocation> fuel = role != ChestRole.MACHINE ? List.of() : buf.readList(in -> Ids.read(in));
             List<SideTag> parts = new ArrayList<>();
             int count = role != ChestRole.MACHINE ? 0 : buf.readVarInt();
             for (int i = 0; i < count; i++) {
@@ -380,7 +381,7 @@ public final class StoragePayloads {
                 int sides = buf.readByte();
                 ChestRole does = roleOf(buf.readByte());
                 ChestFilter told = readFilter(buf);
-                List<ResourceLocation> burns = buf.readOptional(in -> in.readList(from -> from.readResourceLocation())).orElse(null);
+                List<ResourceLocation> burns = buf.readOptional(in -> in.readList(from -> Ids.read(from))).orElse(null);
                 if (does != null && parts.size() < SideTag.MOST) {
                     parts.add(new SideTag(id, sides, does, told, null, null, burns));
                 }
@@ -410,7 +411,7 @@ public final class StoragePayloads {
                     for (WaitView wait : value.waits) {
                         buf.writeGlobalPos(wait.pos());
                         buf.writeByte(wait.reason().ordinal());
-                        buf.writeOptional(wait.item(), (out, item) -> out.writeResourceLocation(item));
+                        buf.writeOptional(wait.item(), (out, item) -> Ids.write(out, item));
                         buf.writeVarInt(wait.minutes());
                     }
                 },
@@ -420,7 +421,7 @@ public final class StoragePayloads {
                     for (int i = 0; i < count; i++) {
                         GlobalPos pos = buf.readGlobalPos();
                         com.wrights.logistics.WaitReason reason = com.wrights.logistics.WaitReason.byOrdinal(buf.readByte());
-                        Optional<ResourceLocation> item = buf.readOptional(in -> in.readResourceLocation());
+                        Optional<ResourceLocation> item = buf.readOptional(in -> Ids.read(in));
                         int minutes = buf.readVarInt();
                         // A reason this version does not know is left out, and so is what is past the most that is sent.
                         if (reason != null && waits.size() < com.wrights.logistics.StorageWaits.MAX_SENT) {
@@ -494,7 +495,7 @@ public final class StoragePayloads {
             buf.writeUtf(value.name, ChestTag.MAX_NAME);
             buf.writeBoolean(value.glow);
             buf.writeByte(value.color);
-            buf.writeOptional(value.icon, (out, item) -> out.writeResourceLocation(item));
+            buf.writeOptional(value.icon, (out, item) -> Ids.write(out, item));
         }
 
         static PlateView read(FriendlyByteBuf buf) {
@@ -555,8 +556,8 @@ public final class StoragePayloads {
                     buf.writeUtf(value.name, ChestTag.MAX_NAME);
                     buf.writeBoolean(value.glow);
                     buf.writeByte(value.color);
-                    buf.writeOptional(value.icon, (out, item) -> out.writeResourceLocation(item));
-                    buf.writeOptional(value.proposed, (out, item) -> out.writeResourceLocation(item));
+                    buf.writeOptional(value.icon, (out, item) -> Ids.write(out, item));
+                    buf.writeOptional(value.proposed, (out, item) -> Ids.write(out, item));
                     buf.writeByte(value.sort.ordinal());
                 },
                 buf -> {
@@ -597,7 +598,7 @@ public final class StoragePayloads {
                     buf.writeGlobalPos(value.pos);
                     buf.writeByte(value.action);
                     buf.writeVarInt(value.value + 1);
-                    buf.writeOptional(value.item, (out, item) -> out.writeResourceLocation(item));
+                    buf.writeOptional(value.item, (out, item) -> Ids.write(out, item));
                 },
                 buf -> new LabelSet(buf.readGlobalPos(), buf.readByte(), buf.readVarInt() - 1, buf.readOptional(StoragePayloads::readId)));
 
@@ -711,10 +712,10 @@ public final class StoragePayloads {
                 (buf, value) -> {
                     buf.writeGlobalPos(value.pos);
                     buf.writeByte(value.action);
-                    buf.writeOptional(value.item, (out, item) -> out.writeResourceLocation(item));
+                    buf.writeOptional(value.item, (out, item) -> Ids.write(out, item));
                     buf.writeVarInt(value.part);
                 },
-                buf -> new FuelEdit(buf.readGlobalPos(), buf.readByte(), buf.readOptional(in -> in.readResourceLocation()), buf.readVarInt()));
+                buf -> new FuelEdit(buf.readGlobalPos(), buf.readByte(), buf.readOptional(in -> Ids.read(in)), buf.readVarInt()));
 
         public FuelEdit(GlobalPos pos, int action, Optional<ResourceLocation> item) {
             this(pos, action, item, 0);
@@ -828,31 +829,31 @@ public final class StoragePayloads {
                 writeFilter(buf, row.filter(), rules);
                 buf.writeVarInt(row.priority());
                 buf.writeUtf(row.name(), ChestTag.MAX_NAME);
-                buf.writeResourceLocation(row.block());
+                Ids.write(buf, row.block());
                 buf.writeVarInt(row.used());
                 buf.writeVarInt(row.slots());
                 buf.writeByte((row.reachable() ? 1 : 0) | (row.digital() ? 2 : 0) | (row.stopped() ? 4 : 0) | (row.machine() ? 8 : 0));
                 buf.writeByte(row.color());
-                buf.writeOptional(Optional.ofNullable(row.icon()), (out, item) -> out.writeResourceLocation(item));
+                buf.writeOptional(Optional.ofNullable(row.icon()), (out, item) -> Ids.write(out, item));
                 buf.writeCollection(row.roles(), (out, does) -> out.writeByte(does.ordinal()));
             }
             buf.writeVarInt(value.carrying);
             buf.writeVarInt(value.wrights);
             buf.writeVarInt(value.totals.size());
             for (StorageBoard.Total total : value.totals) {
-                buf.writeResourceLocation(total.item());
+                Ids.write(buf, total.item());
                 buf.writeVarLong(total.count());
             }
             buf.writeVarInt(value.page);
             buf.writeVarInt(value.pages);
             buf.writeVarInt(value.noRoom.size());
             for (StorageBoard.Stuck stuck : value.noRoom) {
-                buf.writeResourceLocation(stuck.item());
+                Ids.write(buf, stuck.item());
                 buf.writeVarLong(stuck.count());
             }
             buf.writeOptional(value.digital, (out, digital) -> {
                 out.writeGlobalPos(digital.pos());
-                out.writeResourceLocation(digital.block());
+                Ids.write(out, digital.block());
                 out.writeBoolean(digital.on());
                 out.writeVarInt(digital.priority());
                 out.writeBoolean(digital.reachable());
@@ -863,7 +864,7 @@ public final class StoragePayloads {
             buf.writeVarInt(value.sharing);
             buf.writeVarInt(value.held.size());
             for (StorageBoard.Stuck stuck : value.held) {
-                buf.writeResourceLocation(stuck.item());
+                Ids.write(buf, stuck.item());
                 buf.writeVarLong(stuck.count());
             }
         }
@@ -906,7 +907,7 @@ public final class StoragePayloads {
             for (int i = 0; i < count; i++) {
                 noRoom.add(new StorageBoard.Stuck(readId(buf), buf.readVarLong()));
             }
-            Optional<StorageBoard.Digital> digital = buf.readOptional(in -> new StorageBoard.Digital(in.readGlobalPos(), in.readResourceLocation(),
+            Optional<StorageBoard.Digital> digital = buf.readOptional(in -> new StorageBoard.Digital(in.readGlobalPos(), Ids.read(in),
                     in.readBoolean(), in.readVarInt(), in.readBoolean(), in.readBoolean()));
             Optional<GlobalPos> heldPort = buf.readOptional(in -> in.readGlobalPos());
             int heldMore = buf.readVarInt();
@@ -1067,7 +1068,7 @@ public final class StoragePayloads {
                     buf.writeVarInt(value.pages);
                     buf.writeVarInt(value.totals.size());
                     for (StorageBoard.Total total : value.totals) {
-                        buf.writeResourceLocation(total.item());
+                        Ids.write(buf, total.item());
                         buf.writeVarLong(total.count());
                     }
                 },
@@ -1117,7 +1118,7 @@ public final class StoragePayloads {
         public static final StreamCodec<FriendlyByteBuf, PageToggle> STREAM_CODEC = StreamCodec.of(
                 (buf, value) -> {
                     buf.writeGlobalPos(value.pos);
-                    buf.writeResourceLocation(value.item);
+                    Ids.write(buf, value.item);
                     buf.writeVarInt(value.part);
                 },
                 buf -> new PageToggle(buf.readGlobalPos(), readId(buf), buf.readVarInt()));
@@ -1138,7 +1139,7 @@ public final class StoragePayloads {
         public static final StreamCodec<FriendlyByteBuf, PageWant> STREAM_CODEC = StreamCodec.of(
                 (buf, value) -> {
                     buf.writeGlobalPos(value.pos);
-                    buf.writeResourceLocation(value.item);
+                    Ids.write(buf, value.item);
                     buf.writeVarInt(value.count);
                 },
                 buf -> new PageWant(buf.readGlobalPos(), readId(buf), buf.readVarInt()));
@@ -1169,7 +1170,7 @@ public final class StoragePayloads {
             if (written++ == count) {
                 break;
             }
-            buf.writeResourceLocation(name);
+            Ids.write(buf, name);
         }
     }
 
@@ -1192,7 +1193,7 @@ public final class StoragePayloads {
 
     static void writeRule(FriendlyByteBuf buf, ChestFilter.Rule rule) {
         buf.writeByte((rule.take() ? 1 : 0) | (rule.tag() ? 2 : 0));
-        buf.writeResourceLocation(rule.id());
+        Ids.write(buf, rule.id());
     }
 
     static ChestFilter.Rule readRule(FriendlyByteBuf buf) {
@@ -1251,7 +1252,7 @@ public final class StoragePayloads {
             if (written++ == lines) {
                 break;
             }
-            buf.writeResourceLocation(line.getKey());
+            Ids.write(buf, line.getKey());
             buf.writeVarInt(line.getValue());
         }
         List<Map.Entry<ChestFilter.Rule, Integer>> amounts = filter.amounts().entrySet().stream().limit(Math.min(most, MAX_WIRE_RULES)).toList();

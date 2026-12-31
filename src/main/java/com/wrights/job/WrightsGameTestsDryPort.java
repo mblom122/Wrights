@@ -42,6 +42,7 @@ import com.wrights.platform.Ids;
 import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.platform.Entities;
 
 /** Wrights from several ports on one job, and a port that runs out on the way. The others go on, and nobody flies to and fro. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -102,7 +103,7 @@ public final class WrightsGameTestsDryPort {
         void ready() {
             // The world stays from one test run to the next, and a run that was cut short leaves everything behind.
             clear();
-            player.moveTo(corner.getX() + 8, corner.getY(), corner.getZ() + 5);
+            Entities.put(player, corner.getX() + 8, corner.getY(), corner.getZ() + 5);
             Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             level.setBlockAndUpdate(box(), Blocks.CHEST.defaultBlockState());
             chest().setItem(0, new ItemStack(work == Work.DIG ? Items.COBBLESTONE : Items.STONE, HAVE));

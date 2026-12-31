@@ -45,6 +45,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightLedger;
 import com.wrights.platform.Levels;
 import com.wrights.platform.Players;
+import com.wrights.platform.Results;
 
 /**
  * The lower half owns the block entity and draws the whole dock (about 1.2 blocks with the antennas);
@@ -197,7 +198,7 @@ public class WrightportBlock extends BaseEntityBlock {
         }
         InteractionResult opened = openPort(state, level, pos, player);
         return opened.consumesAction()
-                ? ItemInteractionResult.sidedSuccess(level.isClientSide())
+                ? Results.doneWithItem(level.isClientSide())
                 : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
@@ -231,7 +232,7 @@ public class WrightportBlock extends BaseEntityBlock {
             }
             server.openMenu(port);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return Results.done(level.isClientSide());
     }
 
     @Override

@@ -294,7 +294,7 @@ public final class WrightsGameTestsCarryFollow {
         Listener player = carrying(helper, Blocks.CHEST);
         Vec3 home = player.position();
         player.setServerLevel(helper.getLevel().getServer().getLevel(Level.NETHER));
-        player.moveTo(8, 70, 8);
+        Entities.put(player, 8, 70, 8);
         // Nothing is loaded there without a real player, and only loaded entities can be counted.
         Players.level(player).getChunk(0, 0);
         ticks(player, 1);

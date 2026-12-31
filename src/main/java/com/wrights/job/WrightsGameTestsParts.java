@@ -50,6 +50,7 @@ import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Levels;
 
 /** Platings and the other part materials: what they are made of, and what opens them. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -69,7 +70,7 @@ public final class WrightsGameTestsParts {
 
     private static ItemStack craft(GameTestHelper helper, int width, List<Item> cells) {
         var input = CraftingInput.of(width, cells.size() / width, cells.stream().map(ItemStack::new).toList());
-        return helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+        return Levels.recipes(helper.getLevel()).getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
                 .map(found -> found.value().assemble(input, helper.getLevel().registryAccess())).orElse(ItemStack.EMPTY);
     }
 
@@ -120,7 +121,7 @@ public final class WrightsGameTestsParts {
         makes(helper, "swarm_thread", 2, "CSR/RSC", 'C', copper, 'S', Items.STRING, 'R', redstone);
         Item none = Items.AIR;
         helper.assertTrue(craft(helper, 3, List.of(none, diamond, none, shard, thread, shard, shard, thread, shard)).isEmpty()
-                && helper.getLevel().getRecipeManager().getRecipes().stream().noneMatch(found ->
+                && Levels.recipes(helper.getLevel()).getRecipes().stream().noneMatch(found ->
                         found.value().getResultItem(helper.getLevel().registryAccess()).is(crystal)), "A Resonance Crystal can still be crafted");
 
         makes(helper, "chassis_mk1", 1, "PRP/ A /PRP", 'P', item("copper_plating"), 'R', redstone, 'A', shard);
@@ -163,14 +164,14 @@ public final class WrightsGameTestsParts {
     private static void assembled(GameTestHelper helper, String id, int count, Map<Item, Integer> of) {
         AssemblerRecipe recipe = AssemblerRecipe.making(AssemblerRecipe.all(helper.getLevel()), item(id));
         helper.assertTrue(recipe != null && recipe.makes().getCount() == count && recipe.needs().equals(of), id + " is made with " + recipe);
-        helper.assertTrue(helper.getLevel().getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING).stream()
+        helper.assertTrue(Levels.recipes(helper.getLevel()).getAllRecipesFor(RecipeType.CRAFTING).stream()
                 .noneMatch(found -> found.value().getResultItem(helper.getLevel().registryAccess()).is(item(id))), id + " can still be crafted");
     }
 
     /** The recipe for one of our own items, by its id, or null for anything else. */
     private static CraftingRecipe recipe(GameTestHelper helper, Item item) {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
-        return !id.getNamespace().equals(WrightsMod.MOD_ID) ? null : helper.getLevel().getRecipeManager().byKey(id)
+        return !id.getNamespace().equals(WrightsMod.MOD_ID) ? null : Levels.recipes(helper.getLevel()).byKey(id)
                 .filter(found -> found.value() instanceof CraftingRecipe).map(found -> (CraftingRecipe) found.value()).orElse(null);
     }
 
@@ -316,7 +317,7 @@ public final class WrightsGameTestsParts {
      */
     @GameTest(template = "test_empty")
     public static void aNewPlayerGetsToAnApexWithAssemblersAlone(GameTestHelper helper) {
-        var manager = helper.getLevel().getRecipeManager();
+        var manager = Levels.recipes(helper.getLevel());
         var registries = helper.getLevel().registryAccess();
         Item basic = ModBlocks.BASIC_ASSEMBLER_ITEM.get(), advanced = ModBlocks.ADVANCED_ASSEMBLER_ITEM.get();
         Item firstLab = ModBlocks.BASIC_RESEARCH_LAB_ITEM.get(), lab = ModBlocks.RESEARCH_LAB_ITEM.get();

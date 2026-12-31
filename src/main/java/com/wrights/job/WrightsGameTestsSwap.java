@@ -259,7 +259,7 @@ public final class WrightsGameTestsSwap {
     @GameTest(template = "test_empty")
     public static void noCraftingGridMakesAWright(GameTestHelper helper) {
         var level = helper.getLevel();
-        for (var recipe : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+        for (var recipe : Levels.recipes(level).getAllRecipesFor(RecipeType.CRAFTING)) {
             helper.assertTrue(!recipe.value().getResultItem(level.registryAccess()).is(ModItems.WRIGHT.get()), recipe.id() + " makes a wright");
         }
         helper.succeed();
@@ -626,7 +626,7 @@ public final class WrightsGameTestsSwap {
         int top = 0;
         for (int before = -1; before != had.size() + top;) {
             before = had.size() + top;
-            for (var recipe : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            for (var recipe : Levels.recipes(level).getAllRecipesFor(RecipeType.CRAFTING)) {
                 if (!recipe.value().isSpecial() && recipe.value().getIngredients().stream()
                         .allMatch(cell -> cell.isEmpty() || Arrays.stream(cell.getItems()).anyMatch(stack -> had.contains(stack.getItem())))) {
                     had.add(recipe.value().getResultItem(level.registryAccess()).getItem());

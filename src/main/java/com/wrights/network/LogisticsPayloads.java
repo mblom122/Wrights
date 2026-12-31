@@ -26,6 +26,7 @@ import com.wrights.logistics.HaulKind;
 import com.wrights.logistics.HaulRoute;
 import com.wrights.logistics.HaulRoutes;
 import com.wrights.logistics.RouteBook;
+import com.wrights.platform.Ids;
 
 /** What the Logistics page is sent and asks for: what is carried by itself, and the player's own routes. */
 public final class LogisticsPayloads {
@@ -182,12 +183,12 @@ public final class LogisticsPayloads {
             buf.writeOptional(value.other, (out, at) -> out.writeBlockPos(at));
             buf.writeByte(value.role.ordinal());
             buf.writeUtf(value.name, ChestTag.MAX_NAME);
-            buf.writeResourceLocation(value.block);
+            Ids.write(buf, value.block);
         }
 
         static Chest read(RegistryFriendlyByteBuf buf) {
             return new Chest(buf.readGlobalPos(), buf.readOptional(in -> in.readBlockPos()), ChestRole.values()[Math.clamp(buf.readByte(), 0, ChestRole.values().length - 1)],
-                    buf.readUtf(ChestTag.MAX_NAME), buf.readResourceLocation());
+                    buf.readUtf(ChestTag.MAX_NAME), Ids.read(buf));
         }
     }
 

@@ -20,6 +20,8 @@ import com.wrights.ore.OreSight;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchLedger;
 import com.wrights.util.Messages;
+import com.wrights.platform.Results;
+import com.wrights.platform.Players;
 
 /** A lens for the ore scanner. Used once: from then on the player's scans tell more ores apart, with any controller. */
 public class OreLensItem extends Item {
@@ -38,7 +40,7 @@ public class OreLensItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         return !(player instanceof ServerPlayer server) || fit(server, stack)
-                ? InteractionResultHolder.sidedSuccess(stack, level.isClientSide()) : InteractionResultHolder.fail(stack);
+                ? Results.done(stack, level.isClientSide()) : Results.fail(stack);
     }
 
     /** Fits it for good and uses one up. The player is told why when it cannot be. */
@@ -64,7 +66,7 @@ public class OreLensItem extends Item {
         ledger.fitLens(player.getUUID(), lens.level());
         stack.consume(1, player);
         OreSight.sync(player);
-        player.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, player.getSoundSource(), 1.0F, 1.0F);
+        Players.hear(player, SoundEvents.AMETHYST_BLOCK_CHIME, player.getSoundSource(), 1.0F, 1.0F);
         Messages.actionBar(player, "message.wrights.lens_fitted", name);
         return true;
     }

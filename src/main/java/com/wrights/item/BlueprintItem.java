@@ -2,6 +2,7 @@ package com.wrights.item;
 
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Players;
+import com.wrights.platform.Results;
 import java.util.List;
 
 import net.minecraft.ChatFormatting;
@@ -66,6 +67,6 @@ public class BlueprintItem extends Item {
         if (level.isClientSide()) {
             com.wrights.client.BlueprintSlipScreens.open(handSlot(player, hand), hasData(stack));
         }
-        return InteractionResultHolder.success(stack);
+        return Results.success(stack);
     }
 }

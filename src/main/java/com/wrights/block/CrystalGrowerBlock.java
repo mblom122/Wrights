@@ -1,5 +1,7 @@
 package com.wrights.block;
 
+import com.wrights.platform.Results;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import org.jetbrains.annotations.Nullable;
 
 import com.mojang.serialization.MapCodec;
@@ -31,7 +33,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.pathfinder.PathComputationType;
@@ -47,7 +48,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class CrystalGrowerBlock extends BaseEntityBlock {
     public static final MapCodec<CrystalGrowerBlock> CODEC = simpleCodec(CrystalGrowerBlock::new);
     /** The side with the lamps. The model is built with it to the south. */
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     /** What its lights show: 0 at rest, or one of the three below. */
     public static final IntegerProperty GLOW = IntegerProperty.create("glow", 0, 3);
     public static final int WORKS = 1;
@@ -173,7 +174,7 @@ public class CrystalGrowerBlock extends BaseEntityBlock {
                 server.openMenu(grower);
             }
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return Results.done(level.isClientSide());
     }
 
     @Override

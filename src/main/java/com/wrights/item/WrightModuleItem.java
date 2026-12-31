@@ -22,6 +22,7 @@ import com.wrights.drone.ModuleSlot;
 import com.wrights.energy.PortEnergy;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Results;
 
 /** A module for one wright, whatever its tier. It goes in the {@link ModuleSlot} of its kind. */
 public class WrightModuleItem extends Item {
@@ -96,7 +97,7 @@ public class WrightModuleItem extends Item {
                 ModuleHand.fit(server, hand);
             }
         }
-        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
+        return Results.done(player.getItemInHand(hand), level.isClientSide());
     }
 
     @Override

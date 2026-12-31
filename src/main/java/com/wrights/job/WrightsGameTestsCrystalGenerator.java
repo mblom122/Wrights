@@ -810,7 +810,7 @@ public final class WrightsGameTestsCrystalGenerator {
                 && ResearchCrafting.lockedFor(player(helper, ResearchNode.RESONANCE_OVERDRIVE_1), cable, null) == null, "Resonance Overdrive does not open the cable");
         helper.assertTrue(ResearchCrafting.lockedFor(stronger(player(helper)), core, null) == ResearchNode.STRONGER_OVERDRIVE
                 && ResearchCrafting.lockedFor(player(helper, ALL_THREE), core, null) == null, "The second level of Stronger Overdrive does not open the core");
-        var recipes = helper.getLevel().getRecipeManager();
+        var recipes = Levels.recipes(helper.getLevel());
         helper.assertTrue(recipes.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "resonance_cable")).isPresent()
                 && recipes.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "assembler/overdrive_core")).isPresent(), "A recipe is missing");
         helper.succeed();

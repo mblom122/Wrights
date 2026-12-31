@@ -1,5 +1,11 @@
 package com.wrights.platform;
 
+//? if >=26.1 {
+/*import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+*///?}
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import net.minecraft.core.NonNullList;
@@ -33,6 +39,15 @@ public final class Players {
     public static void teleport(ServerPlayer player, ServerLevel level, double x, double y, double z, float yaw, float pitch) {
         player.teleportTo(level, x, y, z, java.util.Set.of(), yaw, pitch, true);
     }
+
+    public static void hear(Player player, SoundEvent sound, SoundSource source, float volume, float pitch) {
+        if (player instanceof ServerPlayer server) {
+            server.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), source,
+                    player.getX(), player.getY(), player.getZ(), volume, pitch, player.getRandom().nextLong()));
+        } else {
+            player.level().playLocalSound(player.getX(), player.getY(), player.getZ(), sound, source, volume, pitch, false);
+        }
+    }
     *///?} else {
     public static ServerLevel level(ServerPlayer player) { return player.serverLevel(); }
 
@@ -51,6 +66,11 @@ public final class Players {
 
     public static void teleport(ServerPlayer player, ServerLevel level, double x, double y, double z, float yaw, float pitch) {
         player.teleportTo(level, x, y, z, yaw, pitch);
+    }
+
+    /** Only this player hears it. */
+    public static void hear(Player player, SoundEvent sound, SoundSource source, float volume, float pitch) {
+        player.playNotifySound(sound, source, volume, pitch);
     }
     //?}
 }

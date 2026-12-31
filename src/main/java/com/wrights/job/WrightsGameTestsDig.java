@@ -47,6 +47,7 @@ import com.wrights.platform.Nbt;
 import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.platform.Entities;
 
 /** Digging jobs from the port and back: the time they take, what they cost and what comes out. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -122,7 +123,7 @@ public final class WrightsGameTestsDig {
             this.player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Digger"));
             this.first = helper.absolutePos(new BlockPos(0, 30, 0));
             this.last = first.relative(along, blocks.length - 1);
-            player.moveTo(first.getX() + 0.5, first.getY(), first.getZ() + 2.5);
+            Entities.put(player, first.getX() + 0.5, first.getY(), first.getZ() + 2.5);
             // On the side that lies in the same chunk. The test wakes no other, and in one that sleeps a wright hangs still in the air.
             BlockPos home = (first.getZ() & 15) < 13 ? first.south(3) : first.north(3);
             level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());

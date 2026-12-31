@@ -57,6 +57,7 @@ import com.wrights.network.LogisticsPayloads.KindSet;
 import com.wrights.network.LogisticsPayloads.RoutesControl;
 import com.wrights.network.LogisticsPayloads.View;
 import com.wrights.platform.Chunks;
+import com.wrights.platform.Levels;
 
 /**
  * The player's own routes between two tagged chests, and the switches for what wrights carry by themselves. Every item
@@ -695,7 +696,7 @@ public final class WrightsGameTestsRoutes {
     }
 
     private static long day(GameTestHelper helper) {
-        return helper.getLevel().getServer().overworld().getDayTime() / 24000L;
+        return Levels.time(helper.getLevel().getServer().overworld()) / 24000L;
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 2400)

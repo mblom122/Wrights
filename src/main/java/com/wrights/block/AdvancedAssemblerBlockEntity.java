@@ -75,6 +75,7 @@ import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
 import com.wrights.platform.SavedBlockEntity;
+import com.wrights.platform.Levels;
 
 /**
  * An Advanced Assembler. It keeps a stock of parts, and works through a queue of wrights to build or upgrade, one at a
@@ -174,7 +175,7 @@ public class AdvancedAssemblerBlockEntity extends SavedBlockEntity implements Me
         public Item belongs(int slot) {
             Level at = level.get();
             if (at != null) {
-                List<RecipeHolder<AssemblerRecipe>> now = at.getRecipeManager().getAllRecipesFor(ModRecipes.ASSEMBLER.get());
+                List<RecipeHolder<AssemblerRecipe>> now = Levels.recipes(at).getAllRecipesFor(ModRecipes.ASSEMBLER.get());
                 boolean same = now.size() == read.size();
                 for (int i = 0; same && i < now.size(); i++) {
                     same = now.get(i) == read.get(i);

@@ -340,7 +340,7 @@ public final class WrightsGameTestsSolar {
 
     @GameTest(template = "test_empty")
     public static void everyPanelHasARecipe(GameTestHelper helper) {
-        var recipes = helper.getLevel().getRecipeManager();
+        var recipes = Levels.recipes(helper.getLevel());
         for (SolarTier tier : SolarTier.values()) {
             var id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, tier.id());
             var recipe = recipes.byKey(id);

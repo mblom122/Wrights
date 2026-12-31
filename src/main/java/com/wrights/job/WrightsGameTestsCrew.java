@@ -68,7 +68,7 @@ public final class WrightsGameTestsCrew {
             // and so on, and a row that is never done there would keep a harvest waiting for ever.
             int site = sites++ % 52;
             first = helper.absolutePos(new BlockPos(0, 46 + 20 * (site / 4) + 3 * (site % 4), 0));
-            player.moveTo(first.getX() + 0.5, first.getY(), first.getZ() + 6.5);
+            Entities.put(player, first.getX() + 0.5, first.getY(), first.getZ() + 6.5);
             Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             level.setBlockAndUpdate(first.south(8), ModBlocks.WRIGHTPORT.get().defaultBlockState());
             level.setBlockAndUpdate(first.south(8).east(2), Blocks.CHEST.defaultBlockState());
@@ -406,7 +406,7 @@ public final class WrightsGameTestsCrew {
                 Swarm swarm = site.port.swarm();
                 site.port.setSwarm(Swarm.EMPTY);
                 WrightsGameTestsCarryFollow.wear(site.player, portWith(swarm));
-                site.player.moveTo(site.first.getX() + 5000, site.first.getY(), site.first.getZ());
+                Entities.put(site.player, site.first.getX() + 5000, site.first.getY(), site.first.getZ());
             }, "Digger", "closer"));
 
     /** A job that nobody may start always says why, and what to do. Whoever is said to be able to go does go. */

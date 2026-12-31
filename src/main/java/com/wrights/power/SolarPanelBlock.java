@@ -29,7 +29,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
@@ -38,6 +37,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import com.wrights.block.ModBlockEntities;
+import com.wrights.platform.Results;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 
 /**
  * A Solar Panel of one of the five ages. In daylight under open sky it makes Forge Energy and hands it to the blocks that touch
@@ -45,7 +46,7 @@ import com.wrights.block.ModBlockEntities;
  */
 public class SolarPanelBlock extends BaseEntityBlock {
     /** The side its low edge is on. The model is built with it to the south. */
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     /** What a panel does now, for its window and for Jade. */
     public enum State {
         SUN, RAIN, NIGHT, COVERED, NO_SKY, OFF
@@ -130,7 +131,7 @@ public class SolarPanelBlock extends BaseEntityBlock {
         if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof SolarPanelBlockEntity panel) {
             server.openMenu(panel);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return Results.done(level.isClientSide());
     }
 
     /**

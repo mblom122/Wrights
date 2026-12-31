@@ -14,6 +14,7 @@ import com.wrights.item.WrightItem;
 import com.wrights.platform.Players;
 import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Levels;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -195,7 +196,7 @@ final class DevShotAssembler {
             }
             DevShotSteps.research(player, true, ResearchNode.values());
             makes(player, at, PartSlot.ROTOR.item(3), 1);
-            Players.level(player).setDayTime(6000L);
+            Levels.setTime(Players.level(player), 6000L);
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             Players.teleport(player, Players.level(player), at.getX() + 0.85D, at.getY(), at.getZ() + 1.6D, 168.0F, 40.0F);
         }, NOTHING, () -> {
@@ -749,7 +750,7 @@ final class DevShotAssembler {
         if (tier > 1) {
             bench.wrights().setStackInSlot(0, WrightItem.tierStack(tier - 1));
         }
-        level.setDayTime(time);
+        Levels.setTime(level, time);
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         player.getInventory().setItem(1, new ItemStack(ModBlocks.ADVANCED_ASSEMBLER_ITEM.get()));
         player.getInventory().setItem(2, new ItemStack(ModItems.CONTROLLER.get()));

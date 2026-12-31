@@ -73,7 +73,7 @@ public final class WrightsGameTestsHarvest {
             bud = new BlockPos((corner.getX() & ~15) + 5, corner.getY(), (corner.getZ() & ~15) + 5);
             level.getChunkAt(bud);
             player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Harvester"));
-            player.moveTo(bud.getX() + 0.5, bud.getY(), bud.getZ() + 4.5);
+            Entities.put(player, bud.getX() + 0.5, bud.getY(), bud.getZ() + 4.5);
             Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             var ledger = ResearchLedger.get(level.getServer());
             for (ResearchNode node : List.of(ResearchNode.MINING, ResearchNode.KEEP_BLOCKS, ResearchNode.HARVEST)) {

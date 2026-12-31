@@ -454,7 +454,7 @@ public final class WrightsGameTestsGrower {
         var diamond = new ItemStack(Items.DIAMOND);
         var grid = CraftingInput.of(3, 3, java.util.List.of(gold, ItemStack.EMPTY, gold.copy(), diamond, new ItemStack(Items.AMETHYST_BLOCK), diamond.copy(),
                 diamond.copy(), new ItemStack(Items.REDSTONE_BLOCK), diamond.copy()));
-        var recipe = helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid, helper.getLevel());
+        var recipe = Levels.recipes(helper.getLevel()).getRecipeFor(RecipeType.CRAFTING, grid, helper.getLevel());
         helper.assertTrue(recipe.isPresent() && recipe.get().value().assemble(grid, helper.getLevel().registryAccess()).is(ModBlocks.CRYSTAL_GROWER.get().asItem()), "No Crystal Grower");
         helper.succeed();
     }

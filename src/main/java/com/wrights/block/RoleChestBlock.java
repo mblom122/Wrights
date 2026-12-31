@@ -27,7 +27,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
@@ -46,6 +45,8 @@ import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageSync;
 import com.wrights.platform.Players;
+import com.wrights.platform.Results;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 
 /**
  * A chest of the mod's own with its role built in: a Dump, Storage, Supply or Request Chest. Placing one tags it
@@ -54,7 +55,7 @@ import com.wrights.platform.Players;
  */
 public class RoleChestBlock extends BaseEntityBlock {
     /** The side with the latch. The model is built with it to the south. */
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape SHAPE = Shapes.or(Block.box(1, 0, 1, 15, 14, 15), Block.box(0.75, 9.5, 0.75, 15.25, 10.5, 15.25)).optimize();
 
     /** Left of the limits for the chest's set-up, its label and its rules, when only its contents are weighed. */
@@ -128,7 +129,7 @@ public class RoleChestBlock extends BaseEntityBlock {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest) {
             player.openMenu(chest);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return Results.done(level.isClientSide());
     }
 
     /** Tags the chest for the player who placed it, by the same rule as tagging with the Storage task. */

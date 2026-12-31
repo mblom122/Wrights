@@ -19,6 +19,7 @@ import net.minecraft.server.MinecraftServer;
 
 import com.wrights.crew.CrewChoice;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Levels;
 
 /**
  * What the player has said about carrying: which kinds of it are paused and who does them, for each network of ports,
@@ -205,7 +206,7 @@ public final class RouteBook {
     // ------------------------------------------------------------------ trips today
 
     private static long day(MinecraftServer server) {
-        return server.overworld().getDayTime() / DAY;
+        return Levels.time(server.overworld()) / DAY;
     }
 
     private static Object key(HaulTrip trip, HaulKind kind) {

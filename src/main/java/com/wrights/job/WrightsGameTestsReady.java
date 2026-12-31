@@ -22,6 +22,7 @@ import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightTier;
 import com.wrights.energy.PortEnergy;
 import com.wrights.item.ModItems;
+import com.wrights.platform.Entities;
 
 import static com.wrights.job.WrightsGameTestsAssembler.online;
 
@@ -50,7 +51,7 @@ public final class WrightsGameTestsReady {
 
     private static void stand(GameTestHelper helper, ServerPlayer player) {
         var at = helper.absoluteVec(SITE.getCenter());
-        player.moveTo(at.x, at.y, at.z);
+        Entities.put(player, at.x, at.y, at.z);
         player.setGameMode(GameType.SURVIVAL);
         player.getInventory().clearContent();
     }

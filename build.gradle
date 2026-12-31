@@ -271,13 +271,28 @@ stonecutter {
                 ['GuiGraphics', 'GuiGraphicsExtractor'],
                 ['ClickType', 'ContainerInput'],
                 ['LightTexture', 'LightCoordsUtil'],
-                ['DimensionTransition', 'TeleportTransition']
+                ['DimensionTransition', 'TeleportTransition'],
+                ['net.neoforged.neoforge.common.util.TriState', 'net.minecraft.util.TriState']
         ].each { names ->
             def older = '\\b' + names[0].replace('.', '\\.') + '\\b'
             def newer = '\\b' + names[1].replace('.', '\\.') + '\\b'
             regex {
                 direction = modern
                 replace older, names[1], newer, names[0]
+            }
+        }
+        // Two types that are one now. This cannot be turned back, so it is only done for the newer versions.
+        if (modern) {
+            [
+                    ['InteractionResultHolder<ItemStack>', 'InteractionResult'],
+                    ['InteractionResultHolder;', 'InteractionResult;'],
+                    ['ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION', 'InteractionResult.TRY_WITH_EMPTY_HAND'],
+                    ['ItemInteractionResult', 'InteractionResult']
+            ].each { names ->
+                regex {
+                    direction = true
+                    replace '\\b' + java.util.regex.Pattern.quote(names[0]), names[1], '(?!)', ''
+                }
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.wrights.item;
 
+import com.wrights.platform.Results;
+import com.wrights.platform.Players;
 import java.util.List;
 
 import net.minecraft.ChatFormatting;
@@ -48,10 +50,10 @@ public class ControllerModuleItem extends Item {
             for (ItemStack each : materials()) {
                 player.getInventory().placeItemBackInInventory(each);
             }
-            player.playNotifySound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, player.getSoundSource(), 0.8F, 1.2F);
+            Players.hear(player, SoundEvents.ITEM_FRAME_REMOVE_ITEM, player.getSoundSource(), 0.8F, 1.2F);
         }
         // What is in the hand now: the game empties the hand after the last one, and an item given back may lie there.
-        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
+        return Results.done(player.getItemInHand(hand), level.isClientSide());
     }
 
     @Override

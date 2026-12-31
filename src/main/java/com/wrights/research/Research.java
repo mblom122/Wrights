@@ -20,6 +20,7 @@ import com.wrights.item.FreeWork;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.sound.ModSounds;
 import com.wrights.util.Messages;
+import com.wrights.platform.Players;
 
 /**
  * The one place that answers "may this player use that yet". Every feature and recipe that
@@ -212,7 +213,7 @@ public final class Research {
         sync(player);
         player.sendSystemMessage(Component.translatable("message.wrights.research_done", name(node, level))
                 .withStyle(ChatFormatting.GREEN));
-        player.playNotifySound(ModSounds.RESEARCH_COMPLETE.get(), player.getSoundSource(), 0.6F, 1.0F);
+        Players.hear(player, ModSounds.RESEARCH_COMPLETE.get(), player.getSoundSource(), 0.6F, 1.0F);
     }
 
     @SubscribeEvent

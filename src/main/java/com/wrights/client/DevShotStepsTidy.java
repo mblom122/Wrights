@@ -15,6 +15,7 @@ import com.wrights.WrightsMod;
 import com.wrights.client.DevShotSteps.Step;
 import com.wrights.client.DevShotWalk.Move;
 import com.wrights.platform.Players;
+import com.wrights.platform.Levels;
 
 /** An item picked for a slot on the Tidy page in each way there is: from the inventory, searched for, and dragged from JEI. */
 final class DevShotStepsTidy {
@@ -67,7 +68,7 @@ final class DevShotStepsTidy {
             steps.put(name, new Step((player, pos) -> {
                 room.setup().accept(player, pos);
                 var level = Players.level(player);
-                level.setDayTime(6000L);
+                Levels.setTime(level, 6000L);
                 level.setWeatherParameters(20000, 0, false, false);
                 var far = pos.offset(1, 0, 5);
                 for (var at : net.minecraft.core.BlockPos.betweenClosed(pos.offset(-6, -1, -4), pos.offset(6, 5, 9))) {

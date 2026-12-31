@@ -23,6 +23,7 @@ import com.wrights.WrightsMod;
 import com.wrights.network.LearnPayloads;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.SavedBook;
+import com.wrights.platform.Players;
 
 /** Every player's lessons, kept with the world. Only what really happens here ends a lesson. */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
@@ -123,7 +124,7 @@ public final class Lessons extends SavedBook {
 
     private static void finished(ServerPlayer player, Lesson lesson) {
         sync(player, lesson, pay(player));
-        player.playNotifySound(SoundEvents.PLAYER_LEVELUP, player.getSoundSource(), 0.6F, 1.3F);
+        Players.hear(player, SoundEvents.PLAYER_LEVELUP, player.getSoundSource(), 0.6F, 1.3F);
     }
 
     /** Gives the experience for what is finished and not paid for. Someone who is dead gets it when they are back, or it would be lost. */

@@ -33,6 +33,7 @@ import net.minecraft.world.level.Level;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.PartMaterialItem;
 import com.wrights.item.WrightPartItem;
+import com.wrights.platform.Levels;
 
 /**
  * A component that is made in an assembler, of up to {@link #MOST} different ingredients. The result can be any item: in an Advanced
@@ -77,7 +78,7 @@ public record AssemblerRecipe(int tier, Maker maker, List<ItemStack> takes, Item
 
     /** All of them, in the order the screen lists them. */
     public static List<AssemblerRecipe> all(@Nullable Level level) {
-        return level == null ? List.of() : level.getRecipeManager().getAllRecipesFor(ModRecipes.ASSEMBLER.get()).stream()
+        return level == null ? List.of() : Levels.recipes(level).getAllRecipesFor(ModRecipes.ASSEMBLER.get()).stream()
                 .sorted(Comparator.comparingInt((RecipeHolder<AssemblerRecipe> each) -> each.value().tier()).thenComparing(RecipeHolder::id))
                 .map(RecipeHolder::value).toList();
     }
@@ -109,7 +110,7 @@ public record AssemblerRecipe(int tier, Maker maker, List<ItemStack> takes, Item
 
     /** Whether a crafting grid makes it too. Our crafting recipes are named after what they make. */
     public static boolean craftable(Level level, Item item) {
-        return level.getRecipeManager().byKey(BuiltInRegistries.ITEM.getKey(item))
+        return Levels.recipes(level).byKey(BuiltInRegistries.ITEM.getKey(item))
                 .filter(found -> found.value() instanceof CraftingRecipe recipe && recipe.getResultItem(level.registryAccess()).is(item)).isPresent();
     }
 

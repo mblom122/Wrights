@@ -8,6 +8,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 
 import com.wrights.util.Messages;
+import com.wrights.platform.Players;
 
 /** The sounds the server plays for wrights, their ports and the jobs a player starts. */
 public final class WrightSounds {
@@ -42,7 +43,7 @@ public final class WrightSounds {
 
     /** Only this player hears it. */
     public static void tell(ServerPlayer player, SoundEvent sound, float volume) {
-        player.playNotifySound(sound, SoundSource.PLAYERS, volume, 1.0F);
+        Players.hear(player, sound, SoundSource.PLAYERS, volume, 1.0F);
     }
 
     /** A job of this player's was started or put in the queue. */

@@ -20,6 +20,7 @@ import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Levels;
 
 /** The screens {@link DevShots} knows how to set up and open. Development only. */
 final class DevShotSteps {
@@ -561,7 +562,7 @@ final class DevShotSteps {
                     () -> net.minecraft.client.Minecraft.getInstance().options.fov().set(30), () -> {
                         DevShots.server((player, pos) -> {
                             assembler(player, 1, true);
-                            Players.level(player).setDayTime(time);
+                            Levels.setTime(Players.level(player), time);
                         });
                         DevShots.burst(120, 1);
                     }));
@@ -585,9 +586,9 @@ final class DevShotSteps {
                     com.wrights.block.BasicAssemblerBlockEntity.WRIGHT, ItemStack.EMPTY);
         }, DevShots::use, () -> {
         }));
-        STEPS.put("assembler_night", new Step((player, pos) -> assembler(player, 1, false), () -> DevShots.server((player, pos) -> Players.level(player).setDayTime(18000L)), () -> {
+        STEPS.put("assembler_night", new Step((player, pos) -> assembler(player, 1, false), () -> DevShots.server((player, pos) -> Levels.setTime(Players.level(player), 18000L)), () -> {
         }));
-        STEPS.put("assembler_night_run", new Step((player, pos) -> assembler(player, 3, true), () -> DevShots.server((player, pos) -> Players.level(player).setDayTime(18000L)),
+        STEPS.put("assembler_night_run", new Step((player, pos) -> assembler(player, 3, true), () -> DevShots.server((player, pos) -> Levels.setTime(Players.level(player), 18000L)),
                 () -> DevShots.burst(16, 24)));
         for (boolean build : new boolean[] {false, true}) {
             STEPS.put(build ? "shift_menu_build" : "shift_menu", new Step((player, pos) -> {
@@ -800,7 +801,7 @@ final class DevShotSteps {
         top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player)
                 .ifPresent(handler -> handler.setEquippedCurio(com.wrights.drone.Wrightports.SLOT, 0, port));
         var level = Players.level(player);
-        level.setDayTime(6000L);
+        Levels.setTime(level, 6000L);
         level.setWeatherParameters(6000, 0, false, false);
         BlockPos at = level.getSharedSpawnPos().offset(-12, 0, -12).atY(260);
         for (BlockPos clear : BlockPos.betweenClosed(at.offset(-5, 0, -5), at.offset(5, 4, 5))) {
@@ -1118,7 +1119,7 @@ final class DevShotSteps {
         for (BlockPos clear : BlockPos.betweenClosed(port.offset(-2, 0, -2), port.offset(3, 3, 3))) {
             Players.level(player).setBlockAndUpdate(clear, Blocks.AIR.defaultBlockState());
         }
-        Players.level(player).setDayTime(6000L);
+        Levels.setTime(Players.level(player), 6000L);
         var state = ModBlocks.WRIGHTPORT.get().defaultBlockState();
         Players.level(player).setBlockAndUpdate(port, state);
         Players.level(player).setBlockAndUpdate(port.above(), state.setValue(com.wrights.block.WrightportBlock.HALF,
@@ -1158,7 +1159,7 @@ final class DevShotSteps {
         }
         level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(4.0D))
                 .forEach(net.minecraft.world.entity.Entity::discard);
-        level.setDayTime(time);
+        Levels.setTime(level, time);
         level.setBlockAndUpdate(at, ModBlocks.RESEARCH_LAB.get().defaultBlockState()
                 .setValue(com.wrights.block.ResearchLabBlock.FACING, net.minecraft.core.Direction.SOUTH));
         if (level.getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
@@ -1200,7 +1201,7 @@ final class DevShotSteps {
         if (start && level.getBlockEntity(at) instanceof com.wrights.block.BasicAssemblerBlockEntity bench) {
             bench.start(player);
         }
-        level.setDayTime(6000L);
+        Levels.setTime(level, 6000L);
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         Players.teleport(player, level, at.getX() + 0.85D, at.getY(), at.getZ() + 1.6D, 168.0F, 40.0F);
     }
@@ -1311,7 +1312,7 @@ final class DevShotSteps {
         level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(at, ModBlocks.RESEARCH_LAB.get().defaultBlockState()
                 .setValue(com.wrights.block.ResearchLabBlock.FACING, net.minecraft.core.Direction.SOUTH));
-        level.setDayTime(6000L);
+        Levels.setTime(level, 6000L);
         if (level.getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
             lab.assignOwner(player.getUUID(), Players.name(player.getGameProfile()));
             if (node != null) {

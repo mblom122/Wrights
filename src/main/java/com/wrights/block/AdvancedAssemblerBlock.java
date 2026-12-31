@@ -1,5 +1,7 @@
 package com.wrights.block;
 
+import com.wrights.platform.Results;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import javax.annotation.Nullable;
 
 import com.mojang.serialization.MapCodec;
@@ -27,7 +29,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -41,7 +42,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class AdvancedAssemblerBlock extends BaseEntityBlock {
     public static final MapCodec<AdvancedAssemblerBlock> CODEC = simpleCodec(AdvancedAssemblerBlock::new);
     /** The side with the console. The model is built with it to the south. */
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty WORKING = BooleanProperty.create("working");
     private static final int GLOW = 5;
     private static final int LAMP = 11;
@@ -153,7 +154,7 @@ public class AdvancedAssemblerBlock extends BaseEntityBlock {
             }
             server.openMenu(assembler);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return Results.done(level.isClientSide());
     }
 
     /** What pipes reach on that side: nothing where an Autocrafter of Refined Storage stands, which gives the assembler orders instead. */

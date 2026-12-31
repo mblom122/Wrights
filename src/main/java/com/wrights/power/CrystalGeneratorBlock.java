@@ -30,7 +30,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.MapColor;
@@ -44,6 +43,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import com.wrights.block.ModBlockEntities;
 import com.wrights.platform.Levels;
 import com.wrights.platform.Players;
+import com.wrights.platform.Results;
 
 /**
  * The late generator: a broad ring that turns, lying flat over a foot, two blocks high, that burns amethyst and
@@ -53,7 +53,7 @@ import com.wrights.platform.Players;
 public class CrystalGeneratorBlock extends BaseEntityBlock {
     public static final MapCodec<CrystalGeneratorBlock> CODEC = simpleCodec(CrystalGeneratorBlock::new);
     /** The side it was placed to face. It looks the same from all four. */
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     /** Whether it burns with any level of Resonance Overdrive. */
@@ -261,7 +261,7 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
             generator.claim(player);
             server.openMenu(generator);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return Results.done(level.isClientSide());
     }
 
     @Override

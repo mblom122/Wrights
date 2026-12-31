@@ -44,6 +44,8 @@ import com.wrights.platform.Chunks;
 import com.wrights.platform.Players;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Levels;
+import com.wrights.platform.Entities;
 
 /** Finding ores: what a kind is, the lenses, the ping and the scanner, the filter and the map. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -69,7 +71,7 @@ public final class WrightsGameTestsOres {
             ledger = ResearchLedger.get(level.getServer());
             player = FakePlayerFactory.get(level, new GameProfile(id, "Prospector"));
             player.setGameMode(GameType.SURVIVAL);
-            player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 1.5);
+            Entities.put(player, at.getX() + 0.5, at.getY(), at.getZ() + 1.5);
             Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             PortEnergy.writeItem(port, PortEnergy.itemCapacity(port));
             Players.items(player.getInventory()).set(9, port);
@@ -183,7 +185,7 @@ public final class WrightsGameTestsOres {
 
     @GameTest(template = "test_empty")
     public static void aLensHasARecipeAndItsResearch(GameTestHelper helper) {
-        var recipes = helper.getLevel().getRecipeManager();
+        var recipes = Levels.recipes(helper.getLevel());
         for (OreLens lens : OreLens.values()) {
             var item = ModItems.lens(lens);
             helper.assertTrue(com.wrights.research.ResearchCrafting.nodeFor(new ItemStack(item)) == lens.node(), lens + " opens with something else");
@@ -347,7 +349,7 @@ public final class WrightsGameTestsOres {
             put(site, chunk.getBlockAt(x, 100, 8), Blocks.IRON_ORE);
         }
         site.player.setGameMode(GameType.CREATIVE);
-        site.player.moveTo(chunk.getBlockX(8) + 0.5, 100, chunk.getBlockZ(5) + 0.5);
+        Entities.put(site.player, chunk.getBlockX(8) + 0.5, 100, chunk.getBlockZ(5) + 0.5);
         OreSurvey.survey(site.level, chunk, site.id, saved -> {
         });
         helper.startSequence()

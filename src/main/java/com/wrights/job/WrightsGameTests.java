@@ -984,7 +984,7 @@ public final class WrightsGameTests {
             var rotor = new ItemStack(PartSlot.ROTOR.item(tier));
             var input = CraftingInput.of(3, 3, List.of(rotor, new ItemStack(PartSlot.CORE.item(tier)), rotor, ItemStack.EMPTY,
                     new ItemStack(PartSlot.CHASSIS.item(tier)), ItemStack.EMPTY, rotor, new ItemStack(PartSlot.FABRICATOR.item(tier)), rotor));
-            var made = helper.getLevel().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, helper.getLevel());
+            var made = Levels.recipes(helper.getLevel()).getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, helper.getLevel());
             helper.assertTrue(made.isEmpty(), "Tier " + tier + " in the grid: " + made);
         }
         helper.succeed();
@@ -1332,7 +1332,7 @@ public final class WrightsGameTests {
 
     private static ItemStack crafted(GameTestHelper helper, ItemStack... grid) {
         var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, List.of(grid));
-        return helper.getLevel().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, helper.getLevel())
+        return Levels.recipes(helper.getLevel()).getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, helper.getLevel())
                 .map(recipe -> recipe.value().assemble(input, helper.getLevel().registryAccess())).orElse(ItemStack.EMPTY);
     }
 

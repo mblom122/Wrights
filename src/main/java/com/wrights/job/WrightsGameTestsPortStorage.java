@@ -49,6 +49,7 @@ import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalLink.Kind;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.platform.Entities;
 
 /** The player's choice of storage for each placed port. Every stone is counted all the way. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -82,7 +83,7 @@ public final class WrightsGameTestsPortStorage {
             corner = Chunks.at(test).getBlockAt(2, test.getY() + 60 + floor * 12, 2);
             beside = corner.offset(4, 0, 10);
             heart = corner.offset(11, 0, 9);
-            player.moveTo(corner.getX() + 0.5, corner.getY(), corner.getZ() + 5.5);
+            Entities.put(player, corner.getX() + 0.5, corner.getY(), corner.getZ() + 5.5);
             level.setBlockAndUpdate(beside, Blocks.CHEST.defaultBlockState());
             for (int i = 0; i < count; i++) {
                 BlockPos at = corner.offset(i * 4, 0, 4);

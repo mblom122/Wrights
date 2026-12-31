@@ -59,6 +59,7 @@ import com.wrights.storage.DigitalAccess.Trouble;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.platform.Sockets;
+import com.wrights.platform.Levels;
 
 /** The Advanced Assembler: its stock and queue, breaking and saving, digital storage, and wrights sent from their ports. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -1228,7 +1229,7 @@ public final class WrightsGameTestsAssembler {
      */
     @GameTest(template = "test_empty")
     public static void eightIngredientsMakeAModule(GameTestHelper helper) {
-        var recipes = helper.getLevel().getRecipeManager();
+        var recipes = Levels.recipes(helper.getLevel());
         var before = List.copyOf(recipes.getRecipes());
         Item module = ModItems.SCANNING_MODULE.get();
         var eight = new AssemblerRecipe(5, List.of(new ItemStack(ModItems.SOLAR_MODULE.get()), new ItemStack(Items.CLOCK), new ItemStack(ModItems.KINETIC_MODULE.get()),

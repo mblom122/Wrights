@@ -26,6 +26,7 @@ import com.wrights.drone.Wrightports;
 import com.wrights.energy.PortEnergy;
 import com.wrights.platform.Players;
 import com.wrights.util.Messages;
+import com.wrights.platform.Results;
 
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
@@ -52,7 +53,7 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player instanceof ServerPlayer server && !player.isSecondaryUseActive()) {
-            return InteractionResultHolder.success(wear(server, hand));
+            return Results.success(wear(server, hand));
         }
         if (player instanceof ServerPlayer server) {
             WrightportPlaces.Spot spot = hand == InteractionHand.OFF_HAND
@@ -60,7 +61,7 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
                     : new WrightportPlaces.Spot(WrightportPlaces.MAIN, Players.slot(player.getInventory()));
             PersonalHangars.open(server, spot);
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        return Results.done(stack, level.isClientSide());
     }
 
     /** Returns what is in the hand afterwards. */

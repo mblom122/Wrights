@@ -47,6 +47,7 @@ import com.wrights.platform.Ids;
 import com.wrights.platform.Players;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.platform.Entities;
 
 import static com.wrights.job.WrightsGameTestsAssembler.*;
 
@@ -74,7 +75,7 @@ public final class WrightsGameTestsFullBag {
                     player.getInventory().clearContent();
                     player.setGameMode(mode);
                     var at = helper.absoluteVec(AT.getCenter());
-                    player.moveTo(at.x, at.y, at.z);
+                    Entities.put(player, at.x, at.y, at.z);
                     ground(player, stack -> true).forEach(ItemEntity::discard);
                     check.run(player, free);
                 }

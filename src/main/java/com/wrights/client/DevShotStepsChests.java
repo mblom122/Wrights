@@ -391,7 +391,7 @@ final class DevShotStepsChests {
         CHESTS.clear();
         player.setGameMode(GameType.SURVIVAL);
         player.getInventory().clearContent();
-        level.setDayTime(6000L);
+        Levels.setTime(level, 6000L);
         level.setWeatherParameters(20000, 0, false, false);
         for (BlockPos at : BlockPos.betweenClosed(base.offset(-8, -1, -4), base.offset(8, 9, 13))) {
             level.setBlockAndUpdate(at, (at.getY() < base.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState());
@@ -423,13 +423,13 @@ final class DevShotStepsChests {
             case 2 -> stand(1.0D, 0.8D, 0.0F, 28.0F);
             case 3 -> stand(-1.6D, 1.2D, -52.0F, 24.0F);
             case 4 -> {
-                DevShots.server((player, pos) -> Players.level(player).setDayTime(18000L));
+                DevShots.server((player, pos) -> Levels.setTime(Players.level(player), 18000L));
                 stand(0.5D, -1.0D, 0.0F, 14.0F);
             }
             case 6 -> stand(1.0D, 0.8D, 0.0F, 28.0F);
             case 7 -> stand(-1.6D, 1.2D, -52.0F, 24.0F);
             case 8 -> {
-                DevShots.server((player, pos) -> Players.level(player).setDayTime(6000L));
+                DevShots.server((player, pos) -> Levels.setTime(Players.level(player), 6000L));
                 // Right in front of the dump chest, with the Storage task on: its row of roles is locked.
                 stand(-0.5D, 1.4D, 0.0F, 30.0F);
                 WrightsClientState.enterStorage();
@@ -456,7 +456,7 @@ final class DevShotStepsChests {
         player.setGameMode(GameType.SURVIVAL);
         player.getInventory().clearContent();
         DevShotSteps.research(player, true, ResearchNode.values());
-        level.setDayTime(6000L);
+        Levels.setTime(level, 6000L);
         level.setWeatherParameters(20000, 0, false, false);
         for (BlockPos at : BlockPos.betweenClosed(base.offset(-9, -1, -4), base.offset(9, 9, 13))) {
             level.setBlockAndUpdate(at, (at.getY() < base.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState());
@@ -512,7 +512,7 @@ final class DevShotStepsChests {
         player.setGameMode(GameType.SURVIVAL);
         player.getInventory().clearContent();
         DevShotSteps.research(player, true, ResearchNode.values());
-        level.setDayTime(6000L);
+        Levels.setTime(level, 6000L);
         level.setWeatherParameters(20000, 0, false, false);
         for (BlockPos at : BlockPos.betweenClosed(base.offset(-9, -1, -4), base.offset(9, 9, 13))) {
             level.setBlockAndUpdate(at, (at.getY() < base.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState());
@@ -1206,13 +1206,13 @@ final class DevShotStepsChests {
             case 3 -> stand(-6.5D, 0.5D, -62.0F, 10.0F);
             case 4 -> stand(0.5D, 7.0D, 180.0F, 14.0F);
             case 5 -> {
-                DevShots.server((player, pos) -> Players.level(player).setDayTime(18000L));
+                DevShots.server((player, pos) -> Levels.setTime(Players.level(player), 18000L));
                 stand(0.5D, -2.0D, 0.0F, 8.0F);
             }
             case 6 -> stand(-1.5D, 1.2D, 0.0F, 22.0F);
             case 7 -> stand(4.0D, 1.0D, 0.0F, 22.0F);
             case 8 -> {
-                DevShots.server((player, pos) -> Players.level(player).setDayTime(6000L));
+                DevShots.server((player, pos) -> Levels.setTime(Players.level(player), 6000L));
                 stand(-2.5D, 1.0D, 0.0F, 22.0F);
             }
             case 9 -> open("ours");
@@ -1272,7 +1272,7 @@ final class DevShotStepsChests {
                 minecraft.player.closeContainer();
                 stand(-1.5D, 1.2D, 0.0F, 22.0F);
             }
-            case 22 -> DevShots.server((player, pos) -> Players.level(player).setDayTime(18000L));
+            case 22 -> DevShots.server((player, pos) -> Levels.setTime(Players.level(player), 18000L));
             default -> {
             }
         }
@@ -1306,7 +1306,7 @@ final class DevShotStepsChests {
         top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player)
                 .flatMap(handler -> handler.findFirstCurio(ModItems.PERSONAL_WRIGHTPORT.get())).ifPresent(found -> found.stack().setCount(0));
         DevShotSteps.research(player, true, ResearchNode.values());
-        level.setDayTime(6000L);
+        Levels.setTime(level, 6000L);
         level.setWeatherParameters(20000, 0, false, false);
         for (BlockPos at : BlockPos.betweenClosed(base.offset(-8, -1, -2), base.offset(8, 9, 13))) {
             level.setBlockAndUpdate(at, (at.getY() < base.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState());

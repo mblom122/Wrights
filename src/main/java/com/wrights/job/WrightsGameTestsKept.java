@@ -48,6 +48,7 @@ import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.BlockFilters;
 import com.wrights.util.KeptBlocks;
+import com.wrights.platform.Entities;
 
 /** No job removes a block that holds something, or one that can never be moved. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -80,7 +81,7 @@ public final class WrightsGameTestsKept {
             this.at = helper.absolutePos(at);
             player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Keeper"));
             player.setGameMode(GameType.CREATIVE);
-            player.moveTo(this.at.getX() + 0.5, this.at.getY(), this.at.getZ() + 1.5);
+            Entities.put(player, this.at.getX() + 0.5, this.at.getY(), this.at.getZ() + 1.5);
             Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             BlueprintSessions.get(player).setInstantJobs(true);
         }
@@ -442,7 +443,7 @@ public final class WrightsGameTestsKept {
     @GameTest(template = "test_empty")
     public static void stairsTakeSandWithASign(GameTestHelper helper) {
         Site site = new Site(helper);
-        site.player.moveTo(site.at.getX() - 0.5, site.at.getY(), site.at.getZ() + 0.5);
+        Entities.put(site.player, site.at.getX() - 0.5, site.at.getY(), site.at.getZ() + 0.5);
         for (int x = 0; x < 4; x++) {
             for (int y = -4; y < 1 - x; y++) {
                 set(site, x, y, STONE);
@@ -465,7 +466,7 @@ public final class WrightsGameTestsKept {
     @GameTest(template = "test_empty")
     public static void mirrorMiningTakesSandWithASign(GameTestHelper helper) {
         Site site = new Site(helper);
-        site.player.moveTo(site.at.getX() + 2.5, site.at.getY(), site.at.getZ() + 1.5);
+        Entities.put(site.player, site.at.getX() + 2.5, site.at.getY(), site.at.getZ() + 1.5);
         site.set(0, Blocks.STONE);
         site.set(4, Blocks.STONE);
         site.set(1, Blocks.STONE);
@@ -561,7 +562,7 @@ public final class WrightsGameTestsKept {
     @GameTest(template = "test_empty")
     public static void stairsLeaveThem(GameTestHelper helper) {
         Site site = new Site(helper);
-        site.player.moveTo(site.at.getX() - 0.5, site.at.getY(), site.at.getZ() + 0.5);
+        Entities.put(site.player, site.at.getX() - 0.5, site.at.getY(), site.at.getZ() + 0.5);
         for (int x = 0; x < 4; x++) {
             for (int y = -4; y < 4; y++) {
                 level(site, x, y, Blocks.STONE);
@@ -584,7 +585,7 @@ public final class WrightsGameTestsKept {
     @GameTest(template = "test_empty")
     public static void theWayToAnOreLeavesThem(GameTestHelper helper) {
         Site site = new Site(helper);
-        site.player.moveTo(site.at.getX() - 0.5, site.at.getY(), site.at.getZ() + 0.5);
+        Entities.put(site.player, site.at.getX() - 0.5, site.at.getY(), site.at.getZ() + 0.5);
         for (int x = 0; x < 6; x++) {
             for (int y = 0; y < 3; y++) {
                 level(site, x, y, x == 2 ? Blocks.BUDDING_AMETHYST : x == 3 ? Blocks.CHEST : Blocks.STONE);
@@ -661,7 +662,7 @@ public final class WrightsGameTestsKept {
     public static void mirrorMiningLeavesTheOtherChest(GameTestHelper helper) {
         Site site = new Site(helper);
         site.chest(4);
-        site.player.moveTo(site.at.getX() + 2.5, site.at.getY(), site.at.getZ() + 1.5);
+        Entities.put(site.player, site.at.getX() + 2.5, site.at.getY(), site.at.getZ() + 1.5);
         site.set(3, Blocks.BUDDING_AMETHYST);
         for (Block block : List.of(Blocks.CHEST, Blocks.BUDDING_AMETHYST)) {
             int x = block == Blocks.CHEST ? 0 : 1;
@@ -905,7 +906,7 @@ public final class WrightsGameTestsKept {
     @GameTest(template = "test_empty")
     public static void mirrorMiningLeavesANamedBannerOnSand(GameTestHelper helper) {
         Site site = new Site(helper);
-        site.player.moveTo(site.at.getX() + 2.5, site.at.getY(), site.at.getZ() + 1.5);
+        Entities.put(site.player, site.at.getX() + 2.5, site.at.getY(), site.at.getZ() + 1.5);
         for (int x : new int[] {0, 1, 3, 4}) {
             site.set(x, Blocks.STONE);
         }
