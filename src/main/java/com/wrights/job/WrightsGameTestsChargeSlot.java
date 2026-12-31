@@ -23,7 +23,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -52,6 +51,7 @@ import com.wrights.power.SolarTier;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.util.BlockEntityNbt;
+import com.wrights.platform.Sockets;
 
 /** The charging slot of every machine that makes power, and the core slot of the Crystal Generator. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -247,7 +247,7 @@ public final class WrightsGameTestsChargeSlot {
         for (int i = 0; i < 5; i++) {
             tick(machine);
         }
-        int has = slot(machine).item().getCapability(Capabilities.EnergyStorage.ITEM).getEnergyStored();
+        int has = Sockets.energy(slot(machine).item()).getEnergyStored();
         helper.assertTrue(has > 0 && Math.abs(has + buffer(machine).getEnergyStored() - 100_000) <= 5, "It has " + has + ", the generator " + buffer(machine).getEnergyStored());
         helper.succeed();
     }
@@ -263,7 +263,7 @@ public final class WrightsGameTestsChargeSlot {
                 crystal.fitCore();
             }
             for (Direction side : Direction.values()) {
-                var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
+                var pipe = Sockets.items(helper.getLevel(), helper.absolutePos(AT), side);
                 if (pipe == null) {
                     helper.assertTrue(kind == Machine.SOLAR, kind + " has no way in");
                     continue;

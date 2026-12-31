@@ -1,10 +1,10 @@
 package com.wrights.power;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import com.wrights.WrightsConfig;
+import com.wrights.platform.Sockets;
 
 /**
  * The charging slot of a machine that makes power: an item in it is filled from what the machine holds, before the machine hands
@@ -23,7 +23,7 @@ public final class ChargeSlot extends MachineSlot {
         if (stack.isEmpty()) {
             return false;
         }
-        IEnergyStorage energy = (stack.getCount() == 1 ? stack : stack.copyWithCount(1)).getCapability(Capabilities.EnergyStorage.ITEM);
+        IEnergyStorage energy = Sockets.energy(stack.getCount() == 1 ? stack : stack.copyWithCount(1));
         return energy != null && energy.canReceive();
     }
 
@@ -34,7 +34,7 @@ public final class ChargeSlot extends MachineSlot {
         if (stack.isEmpty() || offer <= 0) {
             return 0;
         }
-        IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        IEnergyStorage energy = Sockets.energy(stack);
         if (energy == null || !energy.canReceive()) {
             return 0;
         }

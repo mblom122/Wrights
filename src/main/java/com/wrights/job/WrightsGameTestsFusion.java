@@ -20,7 +20,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -50,6 +49,7 @@ import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
+import com.wrights.platform.Sockets;
 
 /** The Fusion Core: starting it, free work, taking it out, saving, and what it must not do. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -171,7 +171,7 @@ public final class WrightsGameTestsFusion {
         ItemStack port = port(player);
         int start = start(player);
         helper.assertTrue(start == 50_000 && start < PortEnergy.itemCapacity(port), "It starts at " + start);
-        var storage = port.getCapability(Capabilities.EnergyStorage.ITEM);
+        var storage = Sockets.energy(port);
         PortEnergy.writeItem(port, start - 100);
         helper.assertTrue(storage.receiveEnergy(100, true) == 100, "It took no charge");
         is(helper, port, State.WAITING, "After a trial charge");
@@ -305,7 +305,7 @@ public final class WrightsGameTestsFusion {
         ServerPlayer player = lit(helper);
         ItemStack battery = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
         player.getInventory().setItem(3, battery);
-        var storage = port(player).getCapability(Capabilities.EnergyStorage.ITEM);
+        var storage = Sockets.energy(port(player));
         helper.assertTrue(storage.extractEnergy(1_000, false) == 0, "An empty port gave energy away");
         for (int i = 0; i < 60; i++) {
             player.tickCount++;

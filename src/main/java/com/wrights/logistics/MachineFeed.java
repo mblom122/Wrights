@@ -14,6 +14,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import com.wrights.WrightsMod;
+import com.wrights.platform.Sockets;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
@@ -197,7 +198,7 @@ public final class MachineFeed {
      */
     public static boolean safe(ItemStack stack) {
         return !stack.isEmpty() && !stack.hasCraftingRemainingItem() && !stack.has(net.minecraft.core.component.DataComponents.POTION_CONTENTS)
-                && stack.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM) == null;
+                && !Sockets.holdsFluid(stack);
     }
 
     /**

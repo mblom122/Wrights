@@ -5,6 +5,7 @@ import java.util.Arrays;
 import javax.annotation.Nullable;
 
 import com.wrights.block.RoleChestBlockEntity;
+import com.wrights.platform.Sockets;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,7 +21,6 @@ import net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SmokerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.items.wrapper.SidedInvWrapper;
@@ -248,7 +248,7 @@ public final class MachineAccess {
     /** What a side of the block lets through: the block's own answer, and for a vanilla machine without one, its slots for that face. */
     @Nullable
     private static IItemHandler side(Level level, BlockPos pos, BlockState state, BlockEntity entity, Direction side) {
-        IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, state, entity, side);
+        IItemHandler handler = Sockets.items(level, pos, state, entity, side);
         if (handler == null && entity instanceof WorldlyContainer worldly) {
             return new SidedInvWrapper(worldly, side);
         }

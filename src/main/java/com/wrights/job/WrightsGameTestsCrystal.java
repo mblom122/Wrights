@@ -23,7 +23,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -37,6 +36,7 @@ import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Players;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Sockets;
 
 /** Research Labs from when labs grew crystals: what was in them goes back to their owner, once. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -200,7 +200,7 @@ public final class WrightsGameTestsCrystal {
             }
             same(helper, has(other), NOTHING, "Another player opened lab " + i);
             helper.assertTrue(other.told.isEmpty(), "Another player was told " + other.told);
-            var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), Direction.DOWN);
+            var pipe = Sockets.items(helper.getLevel(), helper.absolutePos(AT), Direction.DOWN);
             helper.assertTrue(pipe.getSlots() == 5, "Pipes see " + pipe.getSlots() + " slots");
             open(helper, owner);
             same(helper, has(owner), HELD[i], "The owner came back to lab " + i);
@@ -406,7 +406,7 @@ public final class WrightsGameTestsCrystal {
             ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, AT);
             lab.assignOwner(owner.getUUID(), "Visitor");
             for (Direction side : Direction.values()) {
-                var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
+                var pipe = Sockets.items(helper.getLevel(), helper.absolutePos(AT), side);
                 helper.assertTrue(pipe.getSlots() == lab.highestAge(), "Pipes see " + pipe.getSlots() + " slots");
                 for (Item item : kinds()) {
                     helper.assertTrue(pipe.insertItem(0, new ItemStack(item), true).getCount() == 1, "A lab took " + item);
@@ -435,7 +435,7 @@ public final class WrightsGameTestsCrystal {
             ResearchLabBlockEntity lab = WrightsGameTestsHelp.blockEntity(helper, AT);
             for (Direction side : Direction.values()) {
                 lab.samples().setStackInSlot(0, ItemStack.EMPTY);
-                var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
+                var pipe = Sockets.items(helper.getLevel(), helper.absolutePos(AT), side);
                 helper.assertTrue(pipe.insertItem(0, new ItemStack(ModItems.sample(1), 5), false).isEmpty() && lab.samples().getStackInSlot(0).getCount() == 5,
                         side + " did not take the samples");
                 for (boolean simulate : new boolean[] {true, false}) {

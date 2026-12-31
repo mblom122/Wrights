@@ -19,7 +19,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -38,6 +37,7 @@ import com.wrights.research.ResearchLedger;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.platform.Sockets;
 
 /** The Advanced Assembler keeps a chosen number of things in stock, and makes new ones when there are fewer. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -336,8 +336,8 @@ public final class WrightsGameTestsKeepStock {
     public static void aPipeBelowEmptiesTheStock(GameTestHelper helper) {
         online(helper, player -> {
             var assembler = assembler(helper, player);
-            var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, assembler.getBlockPos(), Direction.DOWN);
-            var side = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, assembler.getBlockPos(), Direction.EAST);
+            var pipe = Sockets.items(helper.getLevel(), assembler.getBlockPos(), Direction.DOWN);
+            var side = Sockets.items(helper.getLevel(), assembler.getBlockPos(), Direction.EAST);
             feed(helper, assembler, Map.of(plating(), 24, Items.REDSTONE, 6, PartSlot.CHASSIS.item(2), 2, PartSlot.CORE.item(2), 1));
             helper.assertTrue(pull(pipe).isEmpty(), "It gives out parts with no number");
             keep(helper, assembler, PartSlot.CHASSIS.item(2), 1);
@@ -382,7 +382,7 @@ public final class WrightsGameTestsKeepStock {
     public static void aPipeDoesNotStarveWhatIsMadeOfTheSame(GameTestHelper helper) {
         online(helper, player -> {
             var assembler = assembler(helper, player);
-            var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, assembler.getBlockPos(), Direction.DOWN);
+            var pipe = Sockets.items(helper.getLevel(), assembler.getBlockPos(), Direction.DOWN);
             Item vector = PartSlot.ROTOR.item(3);
             feed(helper, assembler, Map.of(plating(), 60, ModItems.PLATINGS.get(2).get(), 8, coil(), 60, Items.REDSTONE, 64, PartSlot.ROTOR.item(1), 24));
             keep(helper, assembler, ROTOR, 4);
@@ -539,7 +539,7 @@ public final class WrightsGameTestsKeepStock {
             order(helper, assembler, coil());
         });
         helper.runAfterDelay(240, () -> {
-            var chest = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.above(2), Direction.UP);
+            var chest = Sockets.items(level, pos.above(2), Direction.UP);
             int stones = AdvancedAssemblerBlockEntity.count(chest, Items.STONE);
             boolean waits = assembler.job() == null && holds(assembler, PartSlot.CHASSIS.item(2)) == 0 && holds(assembler, Items.IRON_INGOT) == 8 && holds(assembler, Items.REDSTONE) == 2;
             // The order is gone, and with it the claim on the iron: now it makes the kit of just that.

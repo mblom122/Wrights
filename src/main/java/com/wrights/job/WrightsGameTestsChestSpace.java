@@ -20,7 +20,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -42,6 +41,7 @@ import com.wrights.platform.Levels;
 import com.wrights.platform.Stacks;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Sockets;
 
 /**
  * The mod's own chests have six rows, and research opens them. A locked row takes nothing in, from anyone, and gives
@@ -124,7 +124,7 @@ public final class WrightsGameTestsChestSpace {
                 String what = "A " + role + " chest at level " + have;
                 helper.assertTrue(chest.inside().getContainerSize() == 54, what + " has " + chest.inside().getContainerSize() + " slots");
                 helper.assertTrue(chest.open() == open, what + " has " + chest.open() + " open slots");
-                IItemHandler pipes = level.getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), null);
+                IItemHandler pipes = Sockets.items(level, helper.absolutePos(AT), null);
                 ItemAccess access = ItemAccess.at(level, helper.absolutePos(AT));
                 helper.assertTrue(pipes != null && pipes.getSlots() == 54 && access != null && access.slots() == 54, what + " is not seen with its 54 slots");
                 for (int slot = 0; slot < 54; slot++) {
@@ -235,7 +235,7 @@ public final class WrightsGameTestsChestSpace {
         var again = (RoleChestBlockEntity) level.getBlockEntity(helper.absolutePos(AT));
         Levels.load(again, chest.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
         helper.assertTrue(before.equals(counts(held(again.inside()))) && again.inside().getItem(53).getCount() == 64 && again.open() == 27, "Saving and loading changed the chest: " + counts(held(again.inside())));
-        IItemHandler pipes = level.getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), null);
+        IItemHandler pipes = Sockets.items(level, helper.absolutePos(AT), null);
         ItemAccess access = ItemAccess.at(level, helper.absolutePos(AT));
         // Nothing goes in, not even more of what lies there.
         helper.assertTrue(pipes.insertItem(30, new ItemStack(Items.DIAMOND, 5), false).getCount() == 5 && !chest.inside().canPlaceItem(30, new ItemStack(Items.DIAMOND)), "A locked slot took diamonds");

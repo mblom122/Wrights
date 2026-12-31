@@ -1,9 +1,9 @@
 package com.wrights.energy;
 
+import com.wrights.platform.Sockets;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import top.theillusivec4.curios.api.CuriosApi;
@@ -49,7 +49,7 @@ public final class CarriedEnergy {
         if (stack == null || stack.isEmpty()) {
             return new long[] {0L, 0L};
         }
-        IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        IEnergyStorage energy = Sockets.energy(stack);
         if (energy == null) {
             return new long[] {0L, 0L};
         }

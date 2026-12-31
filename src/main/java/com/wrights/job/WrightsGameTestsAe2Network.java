@@ -1,12 +1,12 @@
 package com.wrights.job;
 
+import com.wrights.platform.Sockets;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.capabilities.Capabilities;
 
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.GenericStack;
@@ -40,7 +40,7 @@ public final class WrightsGameTestsAe2Network {
         WrightsGameTestsAssembler.place(level, pos.west(), "ae2:1k_crafting_storage");
         WrightsGameTestsAssembler.place(level, pos.above(), "ae2:pattern_provider");
         WrightsGameTestsAssembler.place(level, pos.above(2), "minecraft:chest");
-        var drive = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.east(), Direction.UP);
+        var drive = Sockets.items(level, pos.east(), Direction.UP);
         boolean cell = drive.insertItem(0, new ItemStack(WrightsGameTestsAssembler.item("ae2:item_storage_cell_1k")), false).isEmpty();
         var provider = (PatternProviderBlockEntity) level.getBlockEntity(pos.above());
         for (var each : patterns.entrySet()) {

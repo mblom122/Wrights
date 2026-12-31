@@ -12,7 +12,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.ComponentEnergyStorage;
 import net.neoforged.neoforge.energy.EnergyStorage;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -23,6 +22,7 @@ import com.wrights.item.ModDataComponents;
 import com.wrights.item.ModItems;
 import com.wrights.job.BuildJob;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Sockets;
 
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
@@ -169,7 +169,7 @@ public final class PortEnergy {
     }
 
     private static void moveIntoPort(Player player, ItemStack destination, int rate) {
-        IEnergyStorage dest = destination.getCapability(Capabilities.EnergyStorage.ITEM);
+        IEnergyStorage dest = Sockets.energy(destination);
         if (dest == null || !dest.canReceive()) {
             return;
         }
@@ -476,7 +476,7 @@ public final class PortEnergy {
         if (stack == null || stack.isEmpty() || need <= 0) {
             return 0;
         }
-        IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        IEnergyStorage energy = Sockets.energy(stack);
         if (energy == null || !energy.canExtract()) {
             return 0;
         }
@@ -572,7 +572,7 @@ public final class PortEnergy {
         if (stack == null || stack.isEmpty() || need <= 0) {
             return 0;
         }
-        IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        IEnergyStorage energy = Sockets.energy(stack);
         if (energy == null) {
             return 0;
         }
@@ -583,7 +583,7 @@ public final class PortEnergy {
         if (stack == null || stack.isEmpty() || amount <= 0) {
             return 0;
         }
-        IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        IEnergyStorage energy = Sockets.energy(stack);
         if (energy == null) {
             return 0;
         }

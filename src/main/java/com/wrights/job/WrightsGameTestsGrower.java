@@ -21,7 +21,6 @@ import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -46,6 +45,7 @@ import com.wrights.power.CoalGeneratorBlockEntity;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Sockets;
 
 /** The Crystal Grower: growing, power, clicks, hoppers, saving and breaking. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -337,7 +337,7 @@ public final class WrightsGameTestsGrower {
     public static void cablesFillItFromBelowAndTakeNothingOut(GameTestHelper helper) {
         for (Direction side : Direction.values()) {
             var grower = grower(helper);
-            var cable = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(AT), side);
+            var cable = Sockets.energy(helper.getLevel(), helper.absolutePos(AT), side);
             if (side != Direction.DOWN) {
                 helper.assertTrue(cable == null, "There is a socket at " + side);
                 continue;
@@ -522,7 +522,7 @@ public final class WrightsGameTestsGrower {
     public static void pipesPutInIngredientsAndTakeOutCrystals(GameTestHelper helper) {
         for (Direction side : Direction.values()) {
             var grower = grower(helper);
-            var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
+            var pipe = Sockets.items(helper.getLevel(), helper.absolutePos(AT), side);
             if (side != Direction.DOWN) {
                 helper.assertTrue(pipe == null, "A pipe reaches in at " + side);
                 continue;
@@ -650,7 +650,7 @@ public final class WrightsGameTestsGrower {
         // By pipe, from below, and by breaking it.
         for (Direction side : new Direction[] {Direction.DOWN}) {
             var other = old(helper, player, 0, 7, 0, 0, 0);
-            var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
+            var pipe = Sockets.items(helper.getLevel(), helper.absolutePos(AT), side);
             int out = 0;
             for (int i = 0; i < pipe.getSlots(); i++) {
                 var got = pipe.extractItem(i, 64, false);

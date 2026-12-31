@@ -13,7 +13,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -32,6 +31,7 @@ import com.wrights.research.Research;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Sockets;
 
 /**
  * The five Solar Panels: what they make under each sky, their light, their buffer, how they hand power on, and their research.
@@ -246,7 +246,7 @@ public final class WrightsGameTestsSolar {
     public static void otherModsMayTakeItsPowerButNotPutAnyIn(GameTestHelper helper) {
         var panel = panel(helper, AT, SolarTier.RANGER);
         panel.buffer().set(100);
-        var storage = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(AT), Direction.DOWN);
+        var storage = Sockets.energy(helper.getLevel(), helper.absolutePos(AT), Direction.DOWN);
         helper.assertTrue(storage != null && storage.getEnergyStored() == 100 && storage.getMaxEnergyStored() == 5_000, "No power to take from below");
         helper.assertTrue(storage.receiveEnergy(50, false) == 0 && storage.extractEnergy(60, false) == 60 && stored(panel) == 40, "After taking 60 it holds " + stored(panel));
         helper.succeed();

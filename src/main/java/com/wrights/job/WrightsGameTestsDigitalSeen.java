@@ -17,7 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -36,6 +35,7 @@ import com.wrights.logistics.StorageLedger;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.platform.Sockets;
 
 /**
  * A tagged chest that the owner's digital storage network sees through the network's own block: an Applied
@@ -89,7 +89,7 @@ public final class WrightsGameTestsDigitalSeen {
             kind = DigitalLink.Kind.AE2;
             WrightsGameTestsAssembler.place(level, at, "ae2:controller");
             WrightsGameTestsAssembler.place(level, at.east(), "ae2:drive");
-            var drive = level.getCapability(Capabilities.ItemHandler.BLOCK, at.east(), Direction.UP);
+            var drive = Sockets.items(level, at.east(), Direction.UP);
             helper.assertTrue(drive != null && drive.insertItem(0, new ItemStack(WrightsGameTestsAssembler.item("ae2:item_storage_cell_1k")), false).isEmpty(),
                     "Could not install an AE2 storage cell");
             WrightsGameTestsAssembler.place(level, at.east(2), "ae2:creative_energy_cell");
@@ -354,7 +354,7 @@ public final class WrightsGameTestsDigitalSeen {
         if (rs) {
             WrightsGameTestsAssembler.place(level, core.east(), "refinedstorage:64k_storage_block");
         } else {
-            var drive = level.getCapability(Capabilities.ItemHandler.BLOCK, core.east(), Direction.UP);
+            var drive = Sockets.items(level, core.east(), Direction.UP);
             for (int slot = 1; slot < drive.getSlots(); slot++) {
                 drive.insertItem(slot, new ItemStack(WrightsGameTestsAssembler.item("ae2:item_storage_cell_1k")), false);
             }

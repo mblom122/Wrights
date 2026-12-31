@@ -7,9 +7,9 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.capabilities.Capabilities;
 
 import com.wrights.power.PowerFaces;
+import com.wrights.platform.Sockets;
 
 /**
  * Power for a lab from the Wrightports beside it, without a cable. It takes only from ports of its own owner, and only
@@ -53,7 +53,7 @@ public final class PortPower {
             }
             beside = true;
             int spare = port.energyStored() - port.energyCapacity() / 2;
-            var socket = spare > 0 ? level.getCapability(Capabilities.EnergyStorage.BLOCK, at, side.getOpposite()) : null;
+            var socket = spare > 0 ? Sockets.energy(level, at, side.getOpposite()) : null;
             if (socket != null) {
                 left = LASTS;
                 int room = power.receiveEnergy(spare, true);

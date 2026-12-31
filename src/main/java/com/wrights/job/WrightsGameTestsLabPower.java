@@ -22,7 +22,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -46,6 +45,7 @@ import com.wrights.research.Research;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Sockets;
 
 /** The power labs use for projects after the Scout age. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -400,7 +400,7 @@ public final class WrightsGameTestsLabPower {
         for (Block block : both()) {
             for (Direction side : Direction.values()) {
                 var lab = lab(helper, AT, block, player(helper).getUUID());
-                var cable = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(AT), side);
+                var cable = Sockets.energy(helper.getLevel(), helper.absolutePos(AT), side);
                 helper.assertTrue(cable != null && cable.canReceive() && !cable.canExtract() && cable.getMaxEnergyStored() == 200_000, "No socket at " + side);
                 helper.assertTrue(cable.receiveEnergy(50_000, true) == 10_000 && cable.getEnergyStored() == 0, "A trial run filled it");
                 helper.assertTrue(cable.receiveEnergy(6_000, false) == 6_000 && cable.receiveEnergy(6_000, false) == 4_000 && cable.receiveEnergy(1, false) == 0,

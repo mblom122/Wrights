@@ -23,7 +23,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -59,6 +58,7 @@ import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalAccess.Trouble;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.platform.Sockets;
 
 /** The Advanced Assembler: its stock and queue, breaking and saving, digital storage, and wrights sent from their ports. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -385,7 +385,7 @@ public final class WrightsGameTestsAssembler {
         var assembler = assembler(helper, fake(helper));
         BlockPos pos = assembler.getBlockPos();
         for (Direction side : Direction.values()) {
-            var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, pos, side);
+            var pipe = Sockets.items(helper.getLevel(), pos, side);
             ItemStack core = new ItemStack(PartSlot.CORE.item(4));
             ItemStack left = net.neoforged.neoforge.items.ItemHandlerHelper.insertItem(pipe, core, false);
             helper.assertTrue(left.isEmpty(), "No Core in from " + side);
@@ -396,14 +396,14 @@ public final class WrightsGameTestsAssembler {
         assembler.wrights().setStackInSlot(AdvancedAssemblerBlockEntity.OUT, WrightItem.tierStack(3));
         put(assembler, WrightItem.tierStack(1));
         for (Direction side : Direction.values()) {
-            var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, pos, side);
+            var pipe = Sockets.items(helper.getLevel(), pos, side);
             int out = 0;
             for (int slot = 0; slot < pipe.getSlots(); slot++) {
                 out += pipe.extractItem(slot, 64, true).getCount();
             }
             helper.assertTrue(out == (side == Direction.DOWN ? 1 : 0), side + " gives " + out);
         }
-        var cable = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, pos, Direction.NORTH);
+        var cable = Sockets.energy(helper.getLevel(), pos, Direction.NORTH);
         helper.assertTrue(cable.receiveEnergy(500, false) == 500 && cable.extractEnergy(500, false) == 0, "Energy does not only go in");
         helper.succeed();
     }
@@ -655,7 +655,7 @@ public final class WrightsGameTestsAssembler {
         WrightsGameTestsRsNetwork.build(helper, pos, new ItemStack(Items.STONE), new ItemStack(PartSlot.ROTOR.item(2)));
         // An ordinary controller, which starts empty and is filled through its energy side.
         noPower(helper, DigitalLink.Kind.RS, pos, () -> place(helper, pos, "refinedstorage:controller"),
-                () -> helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, pos, Direction.UP).receiveEnergy(1000, false));
+                () -> Sockets.energy(helper.getLevel(), pos, Direction.UP).receiveEnergy(1000, false));
     }
 
     /** Works, loses its power, and works again when it is back. */
@@ -806,7 +806,7 @@ public final class WrightsGameTestsAssembler {
         });
         helper.runAfterDelay(260, () -> {
             // About ten rounds of looking at the network have gone by.
-            var chest = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.above(2), Direction.UP);
+            var chest = Sockets.items(level, pos.above(2), Direction.UP);
             int stones = 0;
             for (int slot = 0; slot < chest.getSlots(); slot++) {
                 stones += chest.getStackInSlot(slot).getCount();
@@ -934,7 +934,7 @@ public final class WrightsGameTestsAssembler {
             assembler.order(1, 1);
         });
         helper.runAfterDelay(200, () -> {
-            var chest = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.above(2), Direction.UP);
+            var chest = Sockets.items(level, pos.above(2), Direction.UP);
             int stones = 0;
             for (int slot = 0; slot < chest.getSlots(); slot++) {
                 stones += chest.getStackInSlot(slot).getCount();
@@ -1365,7 +1365,7 @@ public final class WrightsGameTestsAssembler {
         charge(assembler, FULL);
         var level = helper.getLevel();
         AssemblerRecipe recipe = component(helper, ModItems.PLATINGS.get(4).get());
-        var side = level.getCapability(Capabilities.ItemHandler.BLOCK, assembler.getBlockPos(), Direction.WEST);
+        var side = Sockets.items(level, assembler.getBlockPos(), Direction.WEST);
         helper.assertTrue(ItemHandlerHelper.insertItem(side, new ItemStack(Items.DIRT), true).getCount() == 1, "Takes dirt");
         helper.assertTrue(ItemHandlerHelper.insertItem(side, new ItemStack(Items.NETHERITE_INGOT), false).isEmpty(), "No ingot by pipe");
         helper.assertTrue(ItemHandlerHelper.insertItem(side, new ItemStack(ModItems.RESONANCE_CRYSTAL.get()), false).isEmpty(), "No crystal by pipe");
@@ -1459,7 +1459,7 @@ public final class WrightsGameTestsAssembler {
             helper.assertTrue(assembler.order(recipe, 1) == 1, "Not ordered");
         });
         helper.runAfterDelay(260, () -> {
-            var chest = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.above(2), Direction.UP);
+            var chest = Sockets.items(level, pos.above(2), Direction.UP);
             int stones = AdvancedAssemblerBlockEntity.count(chest, Items.STONE);
             helper.assertTrue(stones == 4, kind + " was asked for " + stones + " threads, not 4");
             helper.assertTrue(assembler.job() == null && holds(assembler, Items.OBSIDIAN) == 8, "It holds " + holds(assembler, Items.OBSIDIAN) + " obsidian");
@@ -1561,7 +1561,7 @@ public final class WrightsGameTestsAssembler {
     }
 
     private static int power(WrightportBlockEntity port) {
-        return port.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, port.getBlockPos(), Direction.DOWN).getEnergyStored();
+        return Sockets.energy(port.getLevel(), port.getBlockPos(), Direction.DOWN).getEnergyStored();
     }
 
     static Hangar home(GameTestHelper helper, ServerPlayer owner, WrightportBlockEntity port) {

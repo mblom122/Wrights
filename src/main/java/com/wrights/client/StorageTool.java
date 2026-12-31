@@ -12,7 +12,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.neoforged.neoforge.capabilities.Capabilities;
 
 import com.wrights.WrightsConfig;
 import com.wrights.logistics.ChestRole;
@@ -21,6 +20,7 @@ import com.wrights.network.StoragePayloads;
 import com.wrights.platform.Players;
 import com.wrights.platform.client.ToServer;
 import com.wrights.sound.ModSounds;
+import com.wrights.platform.Sockets;
 
 /**
  * The Storage task of the controller: look at a chest, scroll to a role and click to tag it. Also keeps the
@@ -206,7 +206,7 @@ public final class StorageTool {
     }
 
     static boolean holdsItems(Level level, BlockPos pos) {
-        if (SelectionRenderer.isSupplyContainer(level, pos) || level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null) != null) {
+        if (SelectionRenderer.isSupplyContainer(level, pos) || Sockets.items(level, pos, null) != null) {
             return true;
         }
         // Some machines show their items only to one side or another.

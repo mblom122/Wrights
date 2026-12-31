@@ -25,7 +25,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -47,6 +46,7 @@ import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Sockets;
 
 /**
  * Stack Upgrades: with one in a chest of the mod, every slot holds 2, 4, 8 or 16 stacks. A stack that large exists
@@ -185,7 +185,7 @@ public final class WrightsGameTestsStackUpgrade {
             var chest = place(helper, owner, AT, ChestRole.STORAGE, tier);
             String what = "Tier " + tier;
             helper.assertTrue(chest.stacks() == stacks, what + " gives " + chest.stacks() + " stacks in a slot");
-            IItemHandler pipes = level.getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), null);
+            IItemHandler pipes = Sockets.items(level, helper.absolutePos(AT), null);
             ItemAccess access = ItemAccess.at(level, helper.absolutePos(AT));
             helper.assertTrue(pipes != null && pipes.getSlots() == 54 && access != null && access.slots() == 54 && access.stacks() == stacks, what + ": the chest shows other slots than its 54");
             Item[] kinds = {Items.COBBLESTONE, Items.ENDER_PEARL, Items.IRON_SWORD};
@@ -387,7 +387,7 @@ public final class WrightsGameTestsStackUpgrade {
         var slots = chest.inside();
         RoleChestMenu menu = (RoleChestMenu) chest.createMenu(4, owner.getInventory(), owner);
         int at = RoleChestMenu.UPGRADE;
-        IItemHandler pipes = level.getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), null);
+        IItemHandler pipes = Sockets.items(level, helper.absolutePos(AT), null);
         // A tier the player has not researched does not go in, by click or by shift-click.
         menu.setCarried(new ItemStack(ModItems.stackUpgrade(4)));
         menu.clicked(at, 0, ClickType.PICKUP, owner);

@@ -21,7 +21,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
@@ -41,6 +40,7 @@ import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.platform.Sockets;
 
 /** The Advanced Assembler knows which of its parts and materials came from a storage network: those come through the ring, and an arm fetches the others from the bench. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -90,7 +90,7 @@ public final class WrightsGameTestsBenchParts {
             var assembler = assembler(helper, player);
             charge(assembler, FULL);
             load(assembler, 1, 1);
-            var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, assembler.getBlockPos(), Direction.UP);
+            var pipe = Sockets.items(helper.getLevel(), assembler.getBlockPos(), Direction.UP);
             for (PartSlot part : PartSlot.values()) {
                 helper.assertTrue(ItemHandlerHelper.insertItem(pipe, new ItemStack(part.item(2), part.perWright()), false).isEmpty(), "The pipe cannot bring " + part);
             }

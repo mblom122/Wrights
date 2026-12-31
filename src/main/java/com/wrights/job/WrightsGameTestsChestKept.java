@@ -28,7 +28,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -50,6 +49,7 @@ import com.wrights.platform.Levels;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Players;
 import com.wrights.platform.Stacks;
+import com.wrights.platform.Sockets;
 
 /**
  * A chest of the mod that is broken keeps what it holds: it becomes one item with everything in it, and set down
@@ -303,7 +303,7 @@ public final class WrightsGameTestsChestKept {
         ItemStack plain = new ItemStack(ModBlocks.roleChest(ChestRole.STORAGE).get(), 3);
 
         var chest = WrightsGameTestsStackUpgrade.place(helper, owner, AT, ChestRole.STORAGE, 0);
-        var handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, Direction.UP);
+        var handler = Sockets.items(level, pos, Direction.UP);
         // A pipe or a hopper, which both go through the chest's item handler: pretending and for real.
         for (int slot = 0; slot < 27; slot++) {
             helper.assertTrue(!handler.isItemValid(slot, filled) && handler.insertItem(slot, filled.copy(), true).getCount() == 1 && handler.insertItem(slot, filled.copy(), false).getCount() == 1,
@@ -482,7 +482,7 @@ public final class WrightsGameTestsChestKept {
         }
 
         // Nothing goes into the slot and nothing comes out of it, however it is asked.
-        var handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, Direction.UP);
+        var handler = Sockets.items(level, pos, Direction.UP);
         ItemStack coal = new ItemStack(Items.COAL, 3);
         helper.assertTrue(!handler.isItemValid(5, coal) && handler.insertItem(5, coal.copy(), true).getCount() == 3 && handler.insertItem(5, coal.copy(), false).getCount() == 3
                 && handler.extractItem(5, 64, false).isEmpty() && handler.getStackInSlot(5).isEmpty(), "A pipe reached the unreadable slot");

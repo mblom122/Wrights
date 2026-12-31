@@ -14,10 +14,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import com.wrights.WrightsConfig;
+import com.wrights.platform.Sockets;
 
 /**
  * One run of Energy Cables and Resonance Cables that touch. It carries each tick what its weakest cable carries: a run of only
@@ -81,7 +81,7 @@ public final class CableNet {
                     if (seen.size() < MOST && seen.add(next.asLong())) {
                         open.add(next);
                     }
-                } else if (!state.isAir() && level.getCapability(Capabilities.EnergyStorage.BLOCK, next, side.getOpposite()) != null) {
+                } else if (!state.isAir() && Sockets.energy(level, next, side.getOpposite()) != null) {
                     ends.add(new End(next, side));
                 }
             }
@@ -145,7 +145,7 @@ public final class CableNet {
                 if (end.pos().equals(from) || !level.isLoaded(end.pos())) {
                     continue;
                 }
-                IEnergyStorage taker = level.getCapability(Capabilities.EnergyStorage.BLOCK, end.pos(), end.side().getOpposite());
+                IEnergyStorage taker = Sockets.energy(level, end.pos(), end.side().getOpposite());
                 if (taker != null && taker.canReceive()) {
                     takers.add(taker);
                 }

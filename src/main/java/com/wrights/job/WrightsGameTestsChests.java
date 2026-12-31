@@ -17,7 +17,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -36,6 +35,7 @@ import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageNets.Outcome;
 import com.wrights.network.StoragePayloads;
 import com.wrights.network.StoragePayloads.PageSet;
+import com.wrights.platform.Sockets;
 
 /** The mod's own chests with a role built in, and the rule that a spectator changes nothing. Uses live Minecraft registries. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -215,7 +215,7 @@ public final class WrightsGameTestsChests {
                 + state.getAnalogOutputSignal(level, helper.absolutePos(middle)) + " when full");
         chest.inside().clearContent();
         // Pipes of other mods use the item capability, from any side.
-        var pipe = level.getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(middle), Direction.EAST);
+        var pipe = Sockets.items(level, helper.absolutePos(middle), Direction.EAST);
         helper.assertTrue(pipe != null && pipe.getSlots() == RoleChestBlockEntity.SLOTS, "No item capability with 27 slots");
 
         // A hopper above with dirt fills the chest. Only then a hopper is set below, with a barrel under it to catch what it takes out.

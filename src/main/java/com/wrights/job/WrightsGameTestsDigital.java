@@ -17,7 +17,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -35,6 +34,7 @@ import com.wrights.network.StoragePayloads;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.platform.Sockets;
 
 /**
  * A placed port's digital storage network as a member of its storage net. The hauling tests need AE2 or Refined
@@ -87,7 +87,7 @@ public final class WrightsGameTestsDigital {
             if (storage) {
                 // The drive faces north by default. Its front panel cannot join an AE2 grid, its sides can.
                 WrightsGameTestsAssembler.place(level, at.east(), "ae2:drive");
-                var drive = level.getCapability(Capabilities.ItemHandler.BLOCK, at.east(), Direction.UP);
+                var drive = Sockets.items(level, at.east(), Direction.UP);
                 helper.assertTrue(drive != null && drive.insertItem(0, new ItemStack(WrightsGameTestsAssembler.item("ae2:item_storage_cell_1k")), false).isEmpty(),
                         "Could not install an AE2 storage cell");
             }

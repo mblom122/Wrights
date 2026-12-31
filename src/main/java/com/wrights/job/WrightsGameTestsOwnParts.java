@@ -15,7 +15,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -31,6 +30,7 @@ import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.platform.Sockets;
 
 /** The Advanced Assembler makes the parts itself that a wright in line lacks, and what those are made of. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -346,7 +346,7 @@ public final class WrightsGameTestsOwnParts {
             helper.assertTrue(stock(assembler, PartSlot.CHASSIS, 2) == 1, "It did not make the kit; job " + assembler.job());
         });
         helper.runAfterDelay(200, () -> {
-            var chest = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.above(2), Direction.UP);
+            var chest = Sockets.items(level, pos.above(2), Direction.UP);
             int stones = AdvancedAssemblerBlockEntity.count(chest, Items.STONE);
             logout(player);
             helper.assertTrue(stones == 0, kind + " was asked for " + stones + " kits as well");

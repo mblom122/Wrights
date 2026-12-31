@@ -37,6 +37,7 @@ import com.wrights.platform.Nbt;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.platform.SavedBlockEntity;
+import com.wrights.platform.Sockets;
 
 /**
  * A Beam Link. A Send link takes power from the block it sits on, and a Receive link gives power to the block it sits on. A Send
@@ -214,7 +215,7 @@ public class BeamLinkBlockEntity extends SavedBlockEntity {
             if (there.getBlock() instanceof EnergyCableBlock) {
                 return true;
             }
-            IEnergyStorage socket = level.getCapability(Capabilities.EnergyStorage.BLOCK, beside, side.getOpposite());
+            IEnergyStorage socket = Sockets.energy(level, beside, side.getOpposite());
             if (socket != null && socket.canExtract()) {
                 return true;
             }
@@ -554,7 +555,7 @@ public class BeamLinkBlockEntity extends SavedBlockEntity {
             return hostStore();
         }
         BlockPos on = hostPos();
-        return level.isLoaded(on) ? level.getCapability(Capabilities.EnergyStorage.BLOCK, on, facing()) : null;
+        return level.isLoaded(on) ? Sockets.energy(level, on, facing()) : null;
     }
 
     /** As {@link #host()}, on the server: the game keeps the answer until the block it sits on changes. */

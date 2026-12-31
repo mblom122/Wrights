@@ -19,7 +19,6 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -43,6 +42,7 @@ import com.wrights.power.CoalGeneratorBlockEntity.State;
 import com.wrights.power.EnergyCableBlock;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Sockets;
 
 /** The Coal Generator and the Energy Cable: burning, sharing, cable runs, research, and that no power is made or lost on the way. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -212,7 +212,7 @@ public final class WrightsGameTestsPower {
         for (Direction side : Direction.values()) {
             var generator = generator(helper, AT);
             generator.fuel().setStackInSlot(0, ItemStack.EMPTY);
-            var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
+            var pipe = Sockets.items(helper.getLevel(), helper.absolutePos(AT), side);
             helper.assertTrue(pipe != null, "No way in at " + side);
             helper.assertTrue(ItemHandlerHelper.insertItem(pipe, new ItemStack(Items.COBBLESTONE), false).getCount() == 1, side + " took a stone");
             helper.assertTrue(ItemHandlerHelper.insertItem(pipe, new ItemStack(Items.COAL, 3), false).isEmpty() && fuel(generator) == 3, side + " refused coal");
@@ -458,7 +458,7 @@ public final class WrightsGameTestsPower {
         var link = ModBlocks.BEAM_LINK.get().defaultBlockState();
         helper.assertTrue(!link.canSurvive(helper.getLevel(), helper.absolutePos(AT.above(2))), "A Beam Link sits on the hatch");
         // Without a side it still tells what it holds, for Jade.
-        helper.assertTrue(helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(AT.above()), null) != null, "The upper half says nothing");
+        helper.assertTrue(Sockets.energy(helper.getLevel(), helper.absolutePos(AT.above()), null) != null, "The upper half says nothing");
         helper.succeed();
     }
 

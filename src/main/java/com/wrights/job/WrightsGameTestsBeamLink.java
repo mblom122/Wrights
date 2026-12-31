@@ -21,7 +21,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -47,6 +46,7 @@ import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.storage.DigitalBinder;
+import com.wrights.platform.Sockets;
 
 /**
  * The Beam Link: what a Send link takes and where it goes, how links are joined by hand, its reach and what a beam carries at each
@@ -290,9 +290,9 @@ public final class WrightsGameTestsBeamLink {
         var receive = link(helper, new BlockPos(2, 3, 1), Direction.UP, BeamMode.RECEIVE, owner);
         send.connect(receive.getBlockPos());
         // The stone gives nothing: all that moves comes through the cable, which the generator fills by itself.
-        IEnergyStorage socket = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, send.getBlockPos(), Direction.SOUTH);
+        IEnergyStorage socket = Sockets.energy(helper.getLevel(), send.getBlockPos(), Direction.SOUTH);
         helper.assertTrue(socket != null && socket.canReceive() && !socket.canExtract(), "A Send link has no socket for a cable");
-        IEnergyStorage none = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, receive.getBlockPos(), Direction.DOWN);
+        IEnergyStorage none = Sockets.energy(helper.getLevel(), receive.getBlockPos(), Direction.DOWN);
         helper.assertTrue(none != null && !none.canReceive() && none.receiveEnergy(1_000, false) == 0, "A Receive link takes power from what is beside it");
         helper.assertTrue(socket.receiveEnergy(1_500, true) == 1_500 && send.carry() == 0, "Only looking moved power");
         // What is pushed in waits in the link, and goes out when its network next moves power.

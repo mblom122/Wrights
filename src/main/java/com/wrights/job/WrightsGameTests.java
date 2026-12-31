@@ -24,7 +24,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -57,6 +56,7 @@ import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.platform.Sockets;
 
 /** Uses live Minecraft registries. Run with the isolated runGameTestServer task. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -141,7 +141,7 @@ public final class WrightsGameTests {
         placeStorageBlock(helper, ae.above(), "ae2:creative_energy_cell");
         // The drive faces north by default. Its front panel cannot join an AE2 grid.
         placeStorageBlock(helper, ae.east(), "ae2:drive");
-        var drive = level.getCapability(Capabilities.ItemHandler.BLOCK, ae.east(), Direction.UP);
+        var drive = Sockets.items(level, ae.east(), Direction.UP);
         var cell = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:item_storage_cell_1k")));
         helper.assertTrue(drive != null && !cell.isEmpty() && drive.insertItem(0, cell, false).isEmpty(),
                 "Could not install an AE2 storage cell");
@@ -299,11 +299,11 @@ public final class WrightsGameTests {
         port.assignOwner(UUID.randomUUID(), "First");
         var kind = PortUpgrades.Kind.ENERGY;
         port.modules().setItem(kind.slot(), new ItemStack(PortUpgradeItem.item(kind), 2));
-        helper.assertTrue(level.getCapability(Capabilities.EnergyStorage.BLOCK, pos.above(), Direction.UP) == null, "Power goes in over the hatch");
+        helper.assertTrue(Sockets.energy(level, pos.above(), Direction.UP) == null, "Power goes in over the hatch");
         // Without a side the upper half still tells what the port holds.
-        var top = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos.above(), null);
-        var side = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, Direction.NORTH);
-        var bottom = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, Direction.DOWN);
+        var top = Sockets.energy(level, pos.above(), null);
+        var side = Sockets.energy(level, pos, Direction.NORTH);
+        var bottom = Sockets.energy(level, pos, Direction.DOWN);
         helper.assertTrue(top != null && side != null && bottom != null, "One half has no cable connection");
         helper.assertTrue(side.receiveEnergy(500, false) == 500 && top.getEnergyStored() == 500, "Could not charge through a side");
         helper.assertTrue(bottom.extractEnergy(7, false) == 7, "Tower halves do not share charge");

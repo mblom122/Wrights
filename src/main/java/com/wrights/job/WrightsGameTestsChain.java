@@ -22,7 +22,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -47,6 +46,7 @@ import com.wrights.research.ResearchLedger;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.platform.Sockets;
 
 /** One order for any tier: the Advanced Assembler takes a wright through every step up to it, and the wright stays on the bench. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -472,7 +472,7 @@ public final class WrightsGameTestsChain {
             helper.assertTrue(old.job() == null && all(old).get("wright 2") == 2, "The old orders were not finished: " + all(old));
             apart(helper, old);
             // Below, a pipe still gets all that is finished.
-            var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, old.getBlockPos(), Direction.DOWN);
+            var pipe = Sockets.items(helper.getLevel(), old.getBlockPos(), Direction.DOWN);
             Map<Item, Integer> out = new HashMap<>();
             for (int slot = 0; slot < pipe.getSlots(); slot++) {
                 ItemStack got = pipe.extractItem(slot, 64, false);
@@ -915,11 +915,11 @@ public final class WrightsGameTestsChain {
             helper.assertTrue(assembler.order(3, 1, player) == 1, "Not ordered");
         });
         helper.runAfterDelay(130, () -> {
-            var chest = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.above(2), Direction.UP);
+            var chest = Sockets.items(level, pos.above(2), Direction.UP);
             helper.assertTrue(AdvancedAssemblerBlockEntity.count(chest, Items.STONE) == 1, kind + " was not asked for the last core at the start, but for " + AdvancedAssemblerBlockEntity.count(chest, Items.STONE));
         });
         helper.runAfterDelay(330, () -> {
-            var chest = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.above(2), Direction.UP);
+            var chest = Sockets.items(level, pos.above(2), Direction.UP);
             helper.assertTrue(AdvancedAssemblerBlockEntity.count(chest, Items.STONE) == 1, kind + " was asked again");
             helper.assertTrue(assembler.job() == null && assembler.orders().size() == 1 && assembler.orders().getFirst().target() == 3, "It does not wait as a Ranger: " + assembler.job() + assembler.orders());
             into(player, link, new ItemStack(PartSlot.CORE.item(3)));

@@ -12,7 +12,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.capabilities.Capabilities;
 
 import com.wrights.WrightsMod;
 import com.wrights.client.DevShotSteps.Step;
@@ -20,6 +19,7 @@ import com.wrights.item.ModItems;
 import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.platform.Sockets;
 
 /** Every look of Storage in one walk, in three sizes: the front page, the Storage page, Logistics and the Shift menu. */
 final class DevShotStepsStorage {
@@ -119,7 +119,7 @@ final class DevShotStepsStorage {
         Map.of("dump", "Front door", "metals", "Metals", "stone", "Stone", "supply", "Glass", "request", "Workbench").forEach((chest, name) -> com.wrights.logistics.StorageBoards.rename(player,
                 new com.wrights.network.StoragePayloads.PageRename(GlobalPos.of(level.dimension(), DevShotStepsChests.chestAt(chest)), name)));
         DevShotStepsChests.smelter(player);
-        var drive = level.getCapability(Capabilities.ItemHandler.BLOCK, link.pos().pos().east(), net.minecraft.core.Direction.UP);
+        var drive = Sockets.items(level, link.pos().pos().east(), net.minecraft.core.Direction.UP);
         for (int slot = 0; drive != null && slot < 5; slot++) {
             drive.insertItem(slot, new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:item_storage_cell_16k"))), false);
         }

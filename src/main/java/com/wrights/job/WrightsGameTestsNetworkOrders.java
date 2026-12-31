@@ -33,6 +33,7 @@ import com.wrights.item.ModItems;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.platform.Sockets;
 
 /** AE2 and Refined Storage start work in an Advanced Assembler, and get what it made. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -229,7 +230,7 @@ public final class WrightsGameTestsNetworkOrders {
         helper.assertTrue(west.getCapability() != null, "No slots to begin with");
         for (String id : List.of("refinedstorage:autocrafter", "refinedstorage:red_autocrafter")) {
             place(helper, pos.west(), id);
-            helper.assertTrue(west.getCapability() == null && level.getCapability(Capabilities.ItemHandler.BLOCK, pos, Direction.EAST) != null, "Slots beside " + id);
+            helper.assertTrue(west.getCapability() == null && Sockets.items(level, pos, Direction.EAST) != null, "Slots beside " + id);
             level.setBlockAndUpdate(pos.west(), Blocks.AIR.defaultBlockState());
             helper.assertTrue(west.getCapability() != null, "The slots did not come back after " + id);
         }

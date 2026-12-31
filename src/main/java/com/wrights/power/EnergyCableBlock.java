@@ -24,10 +24,10 @@ import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import com.wrights.WrightsConfig;
+import com.wrights.platform.Sockets;
 
 /**
  * Carries Forge Energy. It joins other cables and every block beside it that has a socket for power. A cable holds nothing itself:
@@ -99,7 +99,7 @@ public class EnergyCableBlock extends Block {
             return true;
         }
         return world instanceof Level level && !level.getBlockState(at).isAir()
-                && level.getCapability(Capabilities.EnergyStorage.BLOCK, at, side.getOpposite()) != null;
+                && Sockets.energy(level, at, side.getOpposite()) != null;
     }
 
     @Override

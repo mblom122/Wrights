@@ -1,5 +1,6 @@
 package com.wrights.power;
 
+import com.wrights.platform.Sockets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -7,7 +8,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /**
@@ -53,7 +53,7 @@ public final class PowerShare {
                 }
                 continue;
             }
-            IEnergyStorage taker = level.getCapability(Capabilities.EnergyStorage.BLOCK, at, side.getOpposite());
+            IEnergyStorage taker = Sockets.energy(level, at, side.getOpposite());
             if (taker != null && taker.canReceive()) {
                 takers.add(taker);
             }

@@ -5,6 +5,7 @@ import java.util.List;
 import com.wrights.block.RoleChestBlockEntity;
 import com.wrights.job.JobSaves;
 import com.wrights.menu.ChestSlots;
+import com.wrights.platform.Sockets;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -15,7 +16,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
@@ -45,7 +45,7 @@ public abstract class ItemAccess {
             // The mod's own chest, whose slots can hold more than a stack. What it shows other mods gives the same.
             return new Chest(own);
         }
-        IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, state, entity, null);
+        IItemHandler handler = Sockets.items(level, pos, state, entity, null);
         if (handler instanceof InvWrapper wrapper) {
             // NeoForge wraps vanilla containers. Using the container itself keeps slot rules as they were.
             return new Slots(wrapper.getInv());

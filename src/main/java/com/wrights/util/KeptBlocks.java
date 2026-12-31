@@ -29,7 +29,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -37,6 +36,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Sockets;
 
 /** The blocks a job leaves standing, whatever its options say. */
 public final class KeptBlocks {
@@ -236,19 +236,19 @@ public final class KeptBlocks {
     }
 
     private static boolean filled(Level level, BlockPos pos, BlockState state, BlockEntity entity, @Nullable Direction side) {
-        IItemHandler items = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, state, entity, side);
+        IItemHandler items = Sockets.items(level, pos, state, entity, side);
         for (int i = 0; items != null && i < items.getSlots(); i++) {
             if (!items.getStackInSlot(i).isEmpty()) {
                 return true;
             }
         }
-        IFluidHandler fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, state, entity, side);
+        IFluidHandler fluids = Sockets.fluids(level, pos, state, entity, side);
         for (int i = 0; fluids != null && i < fluids.getTanks(); i++) {
             if (!fluids.getFluidInTank(i).isEmpty()) {
                 return true;
             }
         }
-        IEnergyStorage energy = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, state, entity, side);
+        IEnergyStorage energy = Sockets.energy(level, pos, state, entity, side);
         return energy != null && energy.getEnergyStored() > 0;
     }
 }

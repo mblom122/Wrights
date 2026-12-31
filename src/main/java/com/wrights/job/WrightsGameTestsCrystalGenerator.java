@@ -19,7 +19,6 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -39,6 +38,7 @@ import com.wrights.power.CrystalLevels;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Sockets;
 
 /**
  * The Crystal Generator: its three fuels and what each gives, the three levels of Resonance Overdrive and the Overdrive Core, its two
@@ -632,9 +632,9 @@ public final class WrightsGameTestsCrystalGenerator {
     public static void otherModsMayTakeItsPowerFromEitherBlockButPutNoneIn(GameTestHelper helper) {
         var generator = generator(helper, AT);
         generator.buffer().set(900);
-        helper.assertTrue(helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(AT.above()), Direction.NORTH) == null, "There is a socket in the air beside its ring");
+        helper.assertTrue(Sockets.energy(helper.getLevel(), helper.absolutePos(AT.above()), Direction.NORTH) == null, "There is a socket in the air beside its ring");
         for (BlockPos at : new BlockPos[] {AT, AT.above()}) {
-            var storage = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(at), at.equals(AT) ? Direction.NORTH : Direction.UP);
+            var storage = Sockets.energy(helper.getLevel(), helper.absolutePos(at), at.equals(AT) ? Direction.NORTH : Direction.UP);
             helper.assertTrue(storage != null && storage.receiveEnergy(50, false) == 0 && storage.extractEnergy(100, false) == 100, "No power to take at " + at);
         }
         helper.assertTrue(stored(generator) == 700, "After taking 200 it holds " + stored(generator));
@@ -644,8 +644,8 @@ public final class WrightsGameTestsCrystalGenerator {
     @GameTest(template = "test_empty")
     public static void pipesPutInAmethystFromEitherBlockAndTakeNothingOut(GameTestHelper helper) {
         var generator = generator(helper, AT);
-        var low = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), Direction.WEST);
-        var high = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT.above()), Direction.UP);
+        var low = Sockets.items(helper.getLevel(), helper.absolutePos(AT), Direction.WEST);
+        var high = Sockets.items(helper.getLevel(), helper.absolutePos(AT.above()), Direction.UP);
         helper.assertTrue(low != null && high != null, "No slot for pipes");
         helper.assertTrue(low.insertItem(0, new ItemStack(Items.AMETHYST_SHARD, 10), false).isEmpty() && high.insertItem(0, new ItemStack(Items.AMETHYST_SHARD, 6), false).isEmpty(),
                 "Shards do not go in");
