@@ -7,7 +7,6 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -18,15 +17,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 
 import com.wrights.menu.CrystalGrowerMenu;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.SavedBlockEntity;
 
 /** A Crystal Grower: one {@link CrystalGrowth}, and the player whose research it works with. */
-public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvider {
+public class CrystalGrowerBlockEntity extends SavedBlockEntity implements MenuProvider {
     /** The top of the pad the crystal stands on, in model pixels. */
     public static final float PAD = 5.3F;
     private static final String OWNER = "Owner";
@@ -134,10 +133,8 @@ public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvide
     }
 
     @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
-        if (packet.getTag() != null) {
-            handleUpdateTag(packet.getTag(), registries);
-        }
+    protected void received(CompoundTag tag, HolderLookup.Provider registries) {
+        handleUpdateTag(tag, registries);
     }
 
     @Override

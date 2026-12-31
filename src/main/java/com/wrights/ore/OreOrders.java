@@ -21,7 +21,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -53,6 +52,7 @@ import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.platform.SavedBook;
 
 /**
  * The standing orders, one for each port at most, kept with the world. Under its number a port sends out a survey or
@@ -60,9 +60,9 @@ import com.wrights.schematic.SchematicLibrary;
  * and each port pays for its own wrights. It works while the port's chunk is loaded and, like every job, while its owner is in the game.
  */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
-public final class OreOrders extends SavedData {
+public final class OreOrders extends SavedBook {
     public static final String DATA_ID = "wrights_orders";
-    public static final SavedData.Factory<OreOrders> FACTORY = new SavedData.Factory<>(OreOrders::new, OreOrders::load, null);
+    public static final SavedBook.Kind<OreOrders> KIND = new SavedBook.Kind<>(DATA_ID, OreOrders::new, OreOrders::load);
     private static final int EVERY_TICKS = 20;
     /** How long a kind that gave no job is left alone. */
     private static final int REST_TICKS = 600;
@@ -76,7 +76,7 @@ public final class OreOrders extends SavedData {
     private final Map<GlobalPos, OreOrder> orders = new LinkedHashMap<>();
 
     public static OreOrders get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     @Nullable

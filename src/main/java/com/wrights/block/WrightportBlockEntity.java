@@ -7,7 +7,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -22,7 +21,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
@@ -38,8 +36,9 @@ import com.wrights.menu.WrightportMenu;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.platform.SavedBlockEntity;
 
-public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
+public class WrightportBlockEntity extends SavedBlockEntity implements MenuProvider {
     /** Written on every save since ports took upgrades. A save without it is from when ports had tiers. */
     private static final int UPGRADE_LAYOUT = 2;
     private final SimpleContainer items = new SimpleContainer(1);
@@ -617,11 +616,8 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
-        CompoundTag tag = packet.getTag();
-        if (tag != null) {
-            handleUpdateTag(tag, registries);
-        }
+    protected void received(CompoundTag tag, HolderLookup.Provider registries) {
+        handleUpdateTag(tag, registries);
         if (this.level != null) {
             this.level.sendBlockUpdated(this.worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }

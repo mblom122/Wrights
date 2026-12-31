@@ -19,7 +19,6 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -33,13 +32,14 @@ import com.wrights.platform.Nbt;
 import com.wrights.platform.Stacks;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.SavedBlockEntity;
 
 /**
  * A Crystal Generator: one slot of amethyst or Resonance Crystals, the piece that burns now, what it holds, a slot for
  * the Overdrive Core that may be fitted to it, a slot to charge an item in, and the player whose Resonance Overdrive research it burns with ({@link CrystalLevels}). It lives in
  * the lower of its two blocks.
  */
-public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProvider, PowerSource {
+public class CrystalGeneratorBlockEntity extends SavedBlockEntity implements MenuProvider, PowerSource {
     /** What it does, for its window. */
     public enum State {
         BURNING, NO_FUEL, FULL, OFF

@@ -23,7 +23,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -35,18 +34,16 @@ import com.wrights.item.WrightportBlockItem;
 import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.SavedBook;
 
 /**
  * Wrights a player has stored. Personal ports are counted from what they carry.
  * Placed ports are remembered here so a port in an unloaded chunk still counts.
  */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
-public final class WrightLedger extends SavedData {
+public final class WrightLedger extends SavedBook {
     public static final String DATA_ID = "wrights_ports";
-    public static final SavedData.Factory<WrightLedger> FACTORY = new SavedData.Factory<>(
-            WrightLedger::new,
-            WrightLedger::load,
-            null);
+    public static final SavedBook.Kind<WrightLedger> KIND = new SavedBook.Kind<>(DATA_ID, WrightLedger::new, WrightLedger::load);
 
     // Reconcile only the chunk that loaded, regardless of how many ports exist elsewhere.
     private final Map<PortChunk, Map<Long, Port>> ports = new HashMap<>();
@@ -148,7 +145,7 @@ public final class WrightLedger extends SavedData {
     }
 
     public static WrightLedger get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     public static WrightLedger load(CompoundTag tag, HolderLookup.Provider registries) {

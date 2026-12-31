@@ -189,7 +189,7 @@ public final class WrightsGameTestsCarryMarks {
         up(helper, player, AT);
         MinecraftServer server = server(helper);
         CarryLedger read = WrightsGameTestsCarryLedger.throughDisk(helper, ledger(helper));
-        server.overworld().getDataStorage().set(CarryLedger.DATA_ID, read);
+        CarryLedger.KIND.set(server, read);
         CarrySaves.onStarted(new ServerStartedEvent(server));
         helper.assertTrue(ledger(helper) == read, "the read list is used");
         none(helper, AT);

@@ -46,6 +46,7 @@ import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.network.StoragePayloads;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.DiskQueue;
 
 /**
  * A chest's label and rules are not lost: through the file the storage list is kept in, through being carried by a
@@ -98,7 +99,7 @@ public final class WrightsGameTestsLabelsKept {
             JobSaves.onTick(null);
         }
         java.util.concurrent.CompletableFuture<Void> done = new java.util.concurrent.CompletableFuture<>();
-        net.neoforged.neoforge.common.IOUtilities.withIOWorker(() -> done.complete(null));
+        DiskQueue.add(() -> done.complete(null));
         done.orTimeout(30, java.util.concurrent.TimeUnit.SECONDS).join();
     }
 

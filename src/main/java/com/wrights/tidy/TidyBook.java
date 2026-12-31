@@ -2,6 +2,7 @@ package com.wrights.tidy;
 
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Players;
+import com.wrights.platform.SavedBook;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -14,17 +15,16 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.saveddata.SavedData;
 
 /** How each player wants their inventory kept. It is kept with the world, so it is still there after death and a restart. */
-public final class TidyBook extends SavedData {
+public final class TidyBook extends SavedBook {
     public static final String DATA_ID = "wrights_tidy";
-    public static final SavedData.Factory<TidyBook> FACTORY = new SavedData.Factory<>(TidyBook::new, TidyBook::load, null);
+    public static final SavedBook.Kind<TidyBook> KIND = new SavedBook.Kind<>(DATA_ID, TidyBook::new, TidyBook::load);
 
     private final Map<UUID, TidyRules> rules = new HashMap<>();
 
     public static TidyBook get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     /** What that player has chosen, or null when they have never opened the page. */

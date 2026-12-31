@@ -177,7 +177,7 @@ public final class WrightsGameTestsTidyRush {
         var registries = player.registryAccess();
         TidyTrips back = TidyTrips.load(TidyTrips.get(player.level().getServer()).save(new CompoundTag(), registries), registries);
         back.setDirty();
-        player.level().getServer().overworld().getDataStorage().set(TidyTrips.DATA_ID, back);
+        TidyTrips.KIND.set(player.level().getServer(), back);
     }
 
     /** What happens to this player's flights when the server is stopped. */

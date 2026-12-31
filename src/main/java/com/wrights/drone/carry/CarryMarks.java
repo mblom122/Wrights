@@ -11,7 +11,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.storage.LevelResource;
 
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.carry.CarryLedger.Change;
@@ -141,7 +140,7 @@ final class CarryMarks {
 
     /** Saves the storage list, without waiting for it to be written. */
     private static void write(MinecraftServer server) {
-        StorageLedger.get(server).save(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(StorageLedger.DATA_ID + ".dat").toFile(),
+        StorageLedger.get(server).save(StorageLedger.KIND.file(server).toFile(),
                 server.registryAccess());
     }
 

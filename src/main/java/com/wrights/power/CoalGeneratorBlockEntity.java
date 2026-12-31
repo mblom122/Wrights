@@ -18,7 +18,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -28,9 +27,10 @@ import com.wrights.block.ModBlockEntities;
 import com.wrights.item.PortItems;
 import com.wrights.menu.CoalGeneratorMenu;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.SavedBlockEntity;
 
 /** A Coal Generator: one fuel slot, the fuel that burns now, a slot to charge an item in, what it holds, and the player whose research it burns with. */
-public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvider, PowerSource {
+public class CoalGeneratorBlockEntity extends SavedBlockEntity implements MenuProvider, PowerSource {
     /** What it does, for its window. */
     public enum State {
         BURNING, NO_FUEL, FULL, OFF

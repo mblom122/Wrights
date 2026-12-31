@@ -14,7 +14,6 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -29,7 +28,6 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -50,13 +48,14 @@ import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.research.ResearchProgress;
 import com.wrights.research.ResearchSet;
+import com.wrights.platform.SavedBlockEntity;
 
 /**
  * A Research Lab or a Basic Research Lab, which differ only in the last age they can do projects of. It works for the player who placed it: it takes one Research Sample at a
  * time from its slots, spends a while on it, and counts it towards the project its owner picked. That project and the
  * queue after it are the player's and not the lab's ({@link ResearchProgress#line}), so all their labs work together.
  */
-public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider {
+public class ResearchLabBlockEntity extends SavedBlockEntity implements MenuProvider {
     /**
      * Numbers the open screen is sent: the work all the owner's labs have done on the samples they are on, the project,
      * and the owner's research. Each one travels as a short, so the work is sent as parts of a sample and seconds.
@@ -552,11 +551,8 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     }
 
     @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
-        CompoundTag tag = packet.getTag();
-        if (tag != null) {
-            handleUpdateTag(tag, registries);
-        }
+    protected void received(CompoundTag tag, HolderLookup.Provider registries) {
+        handleUpdateTag(tag, registries);
     }
 
     private void work(ServerLevel server) {

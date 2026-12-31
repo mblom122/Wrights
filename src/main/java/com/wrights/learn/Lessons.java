@@ -13,7 +13,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -23,17 +22,18 @@ import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.network.LearnPayloads;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.SavedBook;
 
 /** Every player's lessons, kept with the world. Only what really happens here ends a lesson. */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
-public final class Lessons extends SavedData {
+public final class Lessons extends SavedBook {
     public static final String DATA_ID = "wrights_lessons";
-    public static final SavedData.Factory<Lessons> FACTORY = new SavedData.Factory<>(Lessons::new, Lessons::load, null);
+    public static final SavedBook.Kind<Lessons> KIND = new SavedBook.Kind<>(DATA_ID, Lessons::new, Lessons::load);
 
     private final Map<UUID, LearnProgress> players = new HashMap<>();
 
     public static Lessons get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     public static Lessons load(CompoundTag tag, HolderLookup.Provider registries) {

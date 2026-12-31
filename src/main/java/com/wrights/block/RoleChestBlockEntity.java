@@ -17,6 +17,7 @@ import com.wrights.menu.RoleChestMenu;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Stacks;
 import com.wrights.research.Research;
+import com.wrights.platform.SavedBlockEntity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -52,7 +53,7 @@ import net.neoforged.neoforge.items.IItemHandler;
  * <p>
  * A chest saved before there were upgrades, with three rows or six, loads as it was.
  */
-public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, Nameable, net.minecraft.world.Clearable {
+public class RoleChestBlockEntity extends SavedBlockEntity implements MenuProvider, Nameable, net.minecraft.world.Clearable {
     public static final int SLOTS = ChestSpace.SLOTS;
     public static final String PLACER = "placer";
     /** What chests wrote before Stack Upgrades: the game's own list of stacks. Still read. */

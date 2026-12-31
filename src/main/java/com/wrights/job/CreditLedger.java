@@ -1,6 +1,7 @@
 package com.wrights.job;
 
 import com.wrights.platform.Nbt;
+import com.wrights.platform.SavedBook;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -10,18 +11,14 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.saveddata.SavedData;
 
 /**
  * Every player's job credits, kept with the world. A pool is refilled when it is looked at, for
  * the server time that has passed since, so it also refills while its owner is offline.
  */
-public final class CreditLedger extends SavedData {
+public final class CreditLedger extends SavedBook {
     public static final String DATA_ID = "wrights_credits";
-    public static final SavedData.Factory<CreditLedger> FACTORY = new SavedData.Factory<>(
-            CreditLedger::new,
-            CreditLedger::load,
-            null);
+    public static final SavedBook.Kind<CreditLedger> KIND = new SavedBook.Kind<>(DATA_ID, CreditLedger::new, CreditLedger::load);
 
     /** One pool, in hundredths of a credit, and the server time it was last refilled at. */
     private static final class Account {
@@ -33,7 +30,7 @@ public final class CreditLedger extends SavedData {
     private final Map<UUID, Account> accounts = new HashMap<>();
 
     public static CreditLedger get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     public static CreditLedger load(CompoundTag tag, HolderLookup.Provider registries) {

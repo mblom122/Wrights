@@ -222,7 +222,7 @@ public final class WrightsGameTestsHeld {
         var server = level.getServer();
         var registries = level.registryAccess();
         StorageLedger read = StorageLedger.load(StorageLedger.get(server).save(new CompoundTag(), registries), registries);
-        server.overworld().getDataStorage().set(StorageLedger.DATA_ID, read);
+        StorageLedger.KIND.set(server, read);
         BlockPos home = helper.absolutePos(PORT);
         for (var flyer : level.getEntitiesOfClass(com.wrights.entity.DroneEntity.class, new AABB(home).inflate(24.0D))) {
             flyer.discard();

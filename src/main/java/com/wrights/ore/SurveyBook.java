@@ -1,6 +1,7 @@
 package com.wrights.ore;
 
 import com.wrights.platform.Nbt;
+import com.wrights.platform.SavedBook;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -14,17 +15,16 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.saveddata.SavedData;
 
 /** The surveys that are not done yet, one for each port at most. Kept with the world. */
-public final class SurveyBook extends SavedData {
+public final class SurveyBook extends SavedBook {
     public static final String DATA_ID = "wrights_surveys";
-    public static final SavedData.Factory<SurveyBook> FACTORY = new SavedData.Factory<>(SurveyBook::new, SurveyBook::load, null);
+    public static final SavedBook.Kind<SurveyBook> KIND = new SavedBook.Kind<>(DATA_ID, SurveyBook::new, SurveyBook::load);
 
     private final Map<GlobalPos, SurveyJob> jobs = new LinkedHashMap<>();
 
     public static SurveyBook get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     public Collection<SurveyJob> jobs() {

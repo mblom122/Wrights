@@ -1,6 +1,7 @@
 package com.wrights.research;
 
 import com.wrights.platform.Nbt;
+import com.wrights.platform.SavedBook;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -11,23 +12,19 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.saveddata.SavedData;
 
 /**
  * Every player's research, kept with the world. It is stored here and not on the player, so a
  * lab keeps working for its owner while the owner is offline.
  */
-public final class ResearchLedger extends SavedData {
+public final class ResearchLedger extends SavedBook {
     public static final String DATA_ID = "wrights_research";
-    public static final SavedData.Factory<ResearchLedger> FACTORY = new SavedData.Factory<>(
-            ResearchLedger::new,
-            ResearchLedger::load,
-            null);
+    public static final SavedBook.Kind<ResearchLedger> KIND = new SavedBook.Kind<>(DATA_ID, ResearchLedger::new, ResearchLedger::load);
 
     private final Map<UUID, ResearchProgress> players = new HashMap<>();
 
     public static ResearchLedger get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     public static ResearchLedger load(CompoundTag tag, HolderLookup.Provider registries) {

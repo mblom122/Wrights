@@ -2,6 +2,7 @@ package com.wrights.tidy;
 
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Stacks;
+import com.wrights.platform.SavedBook;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -15,18 +16,17 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.saveddata.SavedData;
 
 /** The wrights that are out to tidy, with what they hold, and what waits for room in a player's inventory. Kept with the world. */
-final class TidyTrips extends SavedData {
+final class TidyTrips extends SavedBook {
     static final String DATA_ID = "wrights_tidy_trips";
-    static final SavedData.Factory<TidyTrips> FACTORY = new SavedData.Factory<>(TidyTrips::new, TidyTrips::load, null);
+    static final SavedBook.Kind<TidyTrips> KIND = new SavedBook.Kind<>(DATA_ID, TidyTrips::new, TidyTrips::load);
 
     private final List<TidyTrip> trips = new ArrayList<>();
     private final Map<UUID, List<ItemStack>> piles = new HashMap<>();
 
     static TidyTrips get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     /** Never change this list. */

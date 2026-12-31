@@ -32,8 +32,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.common.IOUtilities;
 
 import com.wrights.WrightsMod;
@@ -43,6 +41,7 @@ import com.wrights.drone.carry.CarryTrail.Spot;
 import com.wrights.platform.Chunks;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.SavedBook;
 
 /**
  * Every block that is lifted, and those set down whose chunk is not known to be on the disk. This owns the block;
@@ -54,9 +53,9 @@ import com.wrights.platform.Nbt;
  * <li>when the list without it is on the disk too, the number leaves the chunk ({@link #wash}).
  * </ol>
  */
-public final class CarryLedger extends SavedData {
+public final class CarryLedger extends SavedBook {
     public static final String DATA_ID = "wrights_carry";
-    private static final Factory<CarryLedger> FACTORY = new Factory<>(CarryLedger::new, CarryLedger::load, null);
+    static final SavedBook.Kind<CarryLedger> KIND = new SavedBook.Kind<>(DATA_ID, CarryLedger::new, CarryLedger::load);
 
     /** In the order they were lifted; the first held one of a player is the one a wright shows, the others wait. */
     private final Map<UUID, CarryEntry> entries = new LinkedHashMap<>();
@@ -74,7 +73,7 @@ public final class CarryLedger extends SavedData {
     }
 
     public static CarryLedger get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     public static Spot spot(Level level, BlockPos pos) {
@@ -307,12 +306,12 @@ public final class CarryLedger extends SavedData {
      * touched after the list is safe, so this one writes at once.
      */
     public boolean write(MinecraftServer server) {
-        return store(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(DATA_ID + ".dat"), server.registryAccess());
+        return store(KIND.file(server), server.registryAccess());
     }
 
     @Override
     public void save(File file, HolderLookup.Provider registries) {
-        if (isDirty()) {
+        if (unsaved()) {
             store(file.toPath(), registries);
         }
     }

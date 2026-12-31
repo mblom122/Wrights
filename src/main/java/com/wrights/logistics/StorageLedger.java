@@ -2,6 +2,7 @@ package com.wrights.logistics;
 
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Stacks;
+import com.wrights.platform.SavedBook;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -23,18 +24,14 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.saveddata.SavedData;
 
 /**
  * Every chest tag in the world. Tags are kept here and not in the chest, so a chest from any mod can have
  * one, and a tag survives while its chunk is not loaded.
  */
-public final class StorageLedger extends SavedData {
+public final class StorageLedger extends SavedBook {
     public static final String DATA_ID = "wrights_storage";
-    public static final SavedData.Factory<StorageLedger> FACTORY = new SavedData.Factory<>(
-            StorageLedger::new,
-            StorageLedger::load,
-            null);
+    public static final SavedBook.Kind<StorageLedger> KIND = new SavedBook.Kind<>(DATA_ID, StorageLedger::new, StorageLedger::load);
 
     private final Map<GlobalPos, ChestTag> tags = new LinkedHashMap<>();
     /** Ports and players whose old bound chest has been turned into a tag. Done once each. */
@@ -72,7 +69,7 @@ public final class StorageLedger extends SavedData {
     private int version;
 
     public static StorageLedger get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     public static StorageLedger load(CompoundTag tag, HolderLookup.Provider registries) {

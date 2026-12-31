@@ -11,16 +11,16 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.block.ModBlockEntities;
 import com.wrights.menu.SolarPanelMenu;
 import com.wrights.platform.Nbt;
 import com.wrights.power.SolarMath.Sun;
+import com.wrights.platform.SavedBlockEntity;
 
 /** A Solar Panel: what the sky gives it now, a slot to charge an item in, and the little power it holds until a neighbour takes it. */
-public class SolarPanelBlockEntity extends BlockEntity implements MenuProvider, PowerSource {
+public class SolarPanelBlockEntity extends SavedBlockEntity implements MenuProvider, PowerSource {
     public static final int DATA_ENERGY_LOW = 0;
     public static final int DATA_ENERGY_HIGH = 1;
     public static final int DATA_TIER = 2;

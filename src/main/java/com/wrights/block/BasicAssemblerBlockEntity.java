@@ -18,7 +18,6 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -36,6 +35,7 @@ import com.wrights.platform.Stacks;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchCrafting;
+import com.wrights.platform.SavedBlockEntity;
 
 /**
  * A Basic Assembler. A player puts in wrights, or the parts of new ones, and starts it once; it then works on its own,
@@ -43,7 +43,7 @@ import com.wrights.research.ResearchCrafting;
  * out before that stops the work and costs nothing. With no room for what comes out, it waits before the next wright.
  * Instead of a wright it can make parts and materials the same way, see {@link BenchMaking}; it does one or the other.
  */
-public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvider {
+public class BasicAssemblerBlockEntity extends SavedBlockEntity implements MenuProvider {
     /** The wrights to upgrade, one at a time; empty to build a new one. */
     public static final int WRIGHT = 0;
     /** First of the part slots, in {@link PartSlot} order. */

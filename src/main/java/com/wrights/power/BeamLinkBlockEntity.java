@@ -25,7 +25,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -37,6 +36,7 @@ import com.wrights.platform.Chunks;
 import com.wrights.platform.Nbt;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.SavedBlockEntity;
 
 /**
  * A Beam Link. A Send link takes power from the block it sits on, and a Receive link gives power to the block it sits on. A Send
@@ -47,7 +47,7 @@ import com.wrights.research.ResearchNode;
  * own but {@link #carry()}: what a cable or a generator pushed into a Send link since the last tick, what a block took less of than
  * it said it would, and what a link of its network held that was broken. That is saved, so none is made and none is lost.
  */
-public class BeamLinkBlockEntity extends BlockEntity {
+public class BeamLinkBlockEntity extends SavedBlockEntity {
     /** Ticks its tip and its beams stay lit after the last power went through. */
     public static final int GLOW = 40;
     /** Ticks between two looks at its owner's research. */

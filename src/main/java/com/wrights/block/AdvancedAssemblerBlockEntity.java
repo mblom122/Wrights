@@ -42,7 +42,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.EnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -75,13 +74,14 @@ import com.wrights.storage.DigitalAccess;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
+import com.wrights.platform.SavedBlockEntity;
 
 /**
  * An Advanced Assembler. It keeps a stock of parts, and works through a queue of wrights to build or upgrade, one at a
  * time. The parts and the energy for a wright are taken when it is begun; until it is done they and the old wright belong
  * to the job, so that at any moment each thing is in one place only.
  */
-public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuProvider {
+public class AdvancedAssemblerBlockEntity extends SavedBlockEntity implements MenuProvider {
     /** Ticks a wright takes to come down out of the teleport, and to leave through it. */
     public static final int MOVE_TICKS = 30;
     /** All of a job is this many times as fast when it makes a material. */

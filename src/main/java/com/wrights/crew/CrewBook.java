@@ -18,7 +18,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -31,12 +30,13 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
 import com.wrights.network.CrewPayloads;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.SavedBook;
 
 /** Who each player sends to which kind of job, and what their wrights are called. Kept with the world. */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
-public final class CrewBook extends SavedData {
+public final class CrewBook extends SavedBook {
     public static final String DATA_ID = "wrights_crews";
-    public static final SavedData.Factory<CrewBook> FACTORY = new SavedData.Factory<>(CrewBook::new, CrewBook::load, null);
+    public static final SavedBook.Kind<CrewBook> KIND = new SavedBook.Kind<>(DATA_ID, CrewBook::new, CrewBook::load);
     /** How often a player's wrights nearby are looked over for ones without a name. */
     private static final int LOOK_TICKS = 40;
     /** Names of wrights that are long gone make room for new ones past this. */
@@ -62,7 +62,7 @@ public final class CrewBook extends SavedData {
     private final Map<UUID, Answer> answers = new HashMap<>();
 
     public static CrewBook get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     public static CrewBook load(CompoundTag tag, HolderLookup.Provider registries) {

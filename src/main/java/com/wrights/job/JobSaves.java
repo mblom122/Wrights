@@ -18,6 +18,8 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import com.wrights.WrightsMod;
 import com.wrights.platform.Chunks;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.SavedBook;
+import com.wrights.platform.DiskQueue;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -30,7 +32,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.minecraft.world.level.chunk.storage.IOWorker;
-import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.IOUtilities;
@@ -142,13 +143,13 @@ public final class JobSaves {
     // ------------------------------------------------------------------ saving
 
     /**
-     * Saves a list as {@link SavedData#save(File, HolderLookup.Provider)} does, but after the chunks it tells about.
+     * Saves a list as {@link SavedBook#save(File, HolderLookup.Provider)} does, but after the chunks it tells about.
      *
      * @param save puts the list into a tag. What it gives back puts the rest into a copy of that tag, on another thread:
      *             only for what never changes, as it takes no time from the server
      */
-    public static void write(SavedData list, File file, Function<CompoundTag, Consumer<CompoundTag>> save) {
-        if (!list.isDirty()) {
+    public static void write(SavedBook list, File file, Function<CompoundTag, Consumer<CompoundTag>> save) {
+        if (!list.unsaved()) {
             return;
         }
         CompoundTag tag = new CompoundTag();
@@ -254,7 +255,7 @@ public final class JobSaves {
         List<CompletableFuture<Void>> tell = List.copyOf(TELL);
         CompletableFuture<Void> chunks = wait ? CompletableFuture.allOf(before.toArray(CompletableFuture[]::new)) : CompletableFuture.completedFuture(null);
         // The game waits for this thread when the server stops or everything must be on the disk.
-        IOUtilities.withIOWorker(() -> {
+        DiskQueue.add(() -> {
             try {
                 chunks.get(LONGEST, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
@@ -287,7 +288,7 @@ public final class JobSaves {
     public static CompletableFuture<Void> onDisk() {
         CompletableFuture<Void> done = new CompletableFuture<>();
         if (LISTS.isEmpty()) {
-            IOUtilities.withIOWorker(() -> done.complete(null));
+            DiskQueue.add(() -> done.complete(null));
         } else {
             TELL.add(done);
         }
@@ -308,8 +309,8 @@ public final class JobSaves {
         if (!LISTS.isEmpty()) {
             // The last save of the game should have handed them over. The chunks are closed by now.
             hand(false);
-            IOUtilities.waitUntilIOWorkerComplete();
         }
+        DiskQueue.await();
         CHANGED.clear();
         NEEDED.clear();
     }

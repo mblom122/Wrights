@@ -1,6 +1,7 @@
 package com.wrights.ore;
 
 import com.wrights.platform.Nbt;
+import com.wrights.platform.SavedBook;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -19,16 +20,15 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.saveddata.SavedData;
 
 /**
  * What each player looks for among the ores and the chunks surveyed for them, kept with the world. The kinds in it are
  * the real ones, also those the player cannot tell apart yet, so a new lens names them without a new survey.
  */
-public final class OreLedger extends SavedData {
+public final class OreLedger extends SavedBook {
     public static final String DATA_ID = "wrights_ores";
-    public static final SavedData.Factory<OreLedger> FACTORY = new SavedData.Factory<>(
-            OreLedger::new, (tag, registries) -> load(tag, OreKinds::exists), null);
+    public static final SavedBook.Kind<OreLedger> KIND = new SavedBook.Kind<>(
+            DATA_ID, OreLedger::new, (tag, registries) -> load(tag, OreKinds::exists));
 
     private static final class Prospect {
         private List<String> picks = List.of();
@@ -45,7 +45,7 @@ public final class OreLedger extends SavedData {
     private final Set<OrePlace> stale = new HashSet<>();
 
     public static OreLedger get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     // ------------------------------------------------------------------ the filter

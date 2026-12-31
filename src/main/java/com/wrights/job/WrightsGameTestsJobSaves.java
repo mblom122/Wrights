@@ -14,6 +14,7 @@ import com.wrights.job.WrightsGameTestsDryPort.Yard;
 import com.wrights.platform.Chunks;
 import com.wrights.platform.Nbt;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.platform.DiskQueue;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -30,8 +31,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.PalettedContainer;
-import net.minecraft.world.level.storage.LevelResource;
-import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -112,7 +111,7 @@ public final class WrightsGameTestsJobSaves {
             } else if (now == 3) {
                 helper.assertTrue(JobSaves.waiting() && !supplyOnDisk(1), "all chunks were saved in three ticks");
             } else if (now == 20) {
-                IOUtilities.waitUntilIOWorkerComplete();
+                DiskQueue.await();
                 helper.assertTrue(!JobSaves.waiting() && JobSaves.lastCost().chunks() >= spots.size(), "waiting " + JobSaves.waiting() + ", " + JobSaves.lastCost());
                 helper.assertTrue(supplyOnDisk(1) && spots.stream().allMatch(pos -> onDisk(level, pos).is(Blocks.GOLD_BLOCK)), "something is not on the disk");
                 // Nothing has changed since, so no chunk is saved again.
@@ -147,11 +146,11 @@ public final class WrightsGameTestsJobSaves {
     /** As the game saves by itself every five minutes, or in full as when it stops. */
     private static void save(ServerLevel level, boolean full) {
         level.getServer().saveAllChunks(true, full, false);
-        IOUtilities.waitUntilIOWorkerComplete();
+        DiskQueue.await();
     }
 
     private static CompoundTag list(ServerLevel level) {
-        Path file = level.getServer().getWorldPath(LevelResource.ROOT).resolve("data").resolve(SchematicLibrary.DATA_ID + ".dat");
+        Path file = SchematicLibrary.KIND.file(level.getServer());
         try {
             return Files.exists(file) ? Nbt.getCompound(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()), "data") : new CompoundTag();
         } catch (IOException e) {

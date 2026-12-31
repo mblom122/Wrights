@@ -24,20 +24,17 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.saveddata.SavedData;
 
 import com.wrights.WrightsConfig;
 import com.wrights.job.BuildJob;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
 import com.wrights.storage.DigitalLink;
+import com.wrights.platform.SavedBook;
 
-public final class SchematicLibrary extends SavedData {
+public final class SchematicLibrary extends SavedBook {
     public static final String DATA_ID = "wrights";
-    public static final SavedData.Factory<SchematicLibrary> FACTORY = new SavedData.Factory<>(
-            SchematicLibrary::new,
-            SchematicLibrary::load,
-            null);
+    public static final SavedBook.Kind<SchematicLibrary> KIND = new SavedBook.Kind<>(DATA_ID, SchematicLibrary::new, SchematicLibrary::load);
 
     private final Map<UUID, Schematic> schematics = new HashMap<>();
     private final BlueprintShelf shelf = new BlueprintShelf();
@@ -57,7 +54,7 @@ public final class SchematicLibrary extends SavedData {
     private int lampCrewTick = -1;
 
     public static SchematicLibrary get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
+        return KIND.get(server);
     }
 
     public static SchematicLibrary load(CompoundTag tag, HolderLookup.Provider registries) {

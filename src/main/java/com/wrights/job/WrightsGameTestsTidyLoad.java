@@ -50,6 +50,7 @@ import com.wrights.tidy.TidyRules.Place;
 import com.wrights.tidy.TidyRules.Switch;
 import com.wrights.tidy.TidyWait;
 import com.wrights.tidy.WrightsGameTestsTidyRush;
+import com.wrights.platform.DiskQueue;
 
 /** Tidying against a game that sends nonsense, storage that goes away as a whole, and what it costs the server to tidy by itself. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -372,7 +373,7 @@ public final class WrightsGameTestsTidyLoad {
             StorageLedger.get(server).setDirty(false);
             SchematicLibrary.get(server).setDirty(false);
             server.saveAllChunks(true, false, false);
-            net.neoforged.neoforge.common.IOUtilities.waitUntilIOWorkerComplete();
+            DiskQueue.await();
             var saved = level.getChunkSource().chunkMap.read(Chunks.at(at)).join().orElseThrow();
             String there = Nbt.getList(saved, "block_entities", 10).stream().map(net.minecraft.nbt.CompoundTag.class::cast)
                     .filter(tag -> Nbt.getInt(tag, "x") == at.getX() && Nbt.getInt(tag, "y") == at.getY() && Nbt.getInt(tag, "z") == at.getZ()).map(tag -> Nbt.getList(tag, "Items", 10).toString()).findFirst().orElse("no chest");
