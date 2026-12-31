@@ -26,8 +26,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import com.wrights.block.ModBlockEntities;
@@ -38,6 +36,7 @@ import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.platform.SavedBlockEntity;
 import com.wrights.platform.Sockets;
+import com.wrights.platform.Rollback;
 
 /**
  * A Beam Link. A Send link takes power from the block it sits on, and a Receive link gives power to the block it sits on. A Send
@@ -113,7 +112,7 @@ public class BeamLinkBlockEntity extends SavedBlockEntity {
     boolean registered;
     /** The socket of the block it sits on, kept by the game until that block changes. */
     @Nullable
-    private BlockCapabilityCache<IEnergyStorage, Direction> hostCache;
+    private java.util.function.Supplier<IEnergyStorage> hostCache;
 
     public BeamLinkBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.BEAM_LINK.get(), pos, state);
@@ -565,9 +564,9 @@ public class BeamLinkBlockEntity extends SavedBlockEntity {
             if (!(level instanceof ServerLevel world)) {
                 return null;
             }
-            hostCache = BlockCapabilityCache.create(Capabilities.EnergyStorage.BLOCK, world, hostPos(), facing());
+            hostCache = Sockets.energyCache(world, hostPos(), facing());
         }
-        return hostCache.getCapability();
+        return hostCache.get();
     }
 
     /** The block it sits on is another one now, and may have been swapped for one without a word to the game's own cache. */
@@ -620,6 +619,15 @@ public class BeamLinkBlockEntity extends SavedBlockEntity {
         onInSecond += on;
     }
 
+    /** What a socket changes. All sides share it. */
+    private record Waiting(int carry, boolean hostGives) {
+    }
+
+    private final Rollback<Waiting> rollback = new Rollback<>(() -> new Waiting(carry, hostGives), before -> {
+        carry = before.carry();
+        hostGives = before.hostGives();
+    });
+
     /**
      * What a generator or a cable beside a Send link pushes in. It waits in the link and goes out with the network's next go, in
      * this tick or the next. The link takes no more than its beams carry in a tick, and nothing while no Receive link it reaches
@@ -648,6 +656,7 @@ public class BeamLinkBlockEntity extends SavedBlockEntity {
                 return 0;
             }
             if (!simulate) {
+                rollback.before();
                 carry += amount;
                 hostGives |= side == facing().getOpposite();
                 BeamNet.saveLater((ServerLevel) level, Chunks.key(worldPosition));

@@ -36,6 +36,7 @@ import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.platform.SavedBlockEntity;
+import com.wrights.platform.KeptItems;
 
 /**
  * A Basic Assembler. A player puts in wrights, or the parts of new ones, and starts it once; it then works on its own,
@@ -67,7 +68,7 @@ public class BasicAssemblerBlockEntity extends SavedBlockEntity implements MenuP
     public static final int ROOM_MADE = 3;
 
     /** The bench's slots. The finished wright and the old parts can only be taken out. */
-    public static class Items extends ItemStackHandler {
+    public static class Items extends KeptItems {
         public Items() {
             super(SLOTS);
         }

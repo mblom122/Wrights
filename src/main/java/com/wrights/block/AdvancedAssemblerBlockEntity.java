@@ -76,6 +76,8 @@ import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
 import com.wrights.platform.SavedBlockEntity;
 import com.wrights.platform.Levels;
+import com.wrights.platform.KeptItems;
+import com.wrights.platform.Rollback;
 
 /**
  * An Advanced Assembler. It keeps a stock of parts, and works through a queue of wrights to build or upgrade, one at a
@@ -133,7 +135,7 @@ public class AdvancedAssemblerBlockEntity extends SavedBlockEntity implements Me
     }
 
     /** Only the part that belongs in it goes into a slot of the stock. */
-    public static class Stock extends ItemStackHandler {
+    public static class Stock extends KeptItems {
         public Stock() {
             super(STOCK);
         }
@@ -145,7 +147,7 @@ public class AdvancedAssemblerBlockEntity extends SavedBlockEntity implements Me
     }
 
     /** The materials for components, each in a slot of its own, so that no pipe can fill them all with one thing. */
-    public static class Supplies extends ItemStackHandler {
+    public static class Supplies extends KeptItems {
         private final Supplier<Level> level;
         /** The recipes that {@link #items} was read from. Pipes ask for it all the time. */
         private List<RecipeHolder<AssemblerRecipe>> read = List.of();
@@ -196,7 +198,7 @@ public class AdvancedAssemblerBlockEntity extends SavedBlockEntity implements Me
     }
 
     /** The wrights to upgrade by hand, the finished ones, and other finished things. Those can only be taken out. */
-    public static class Wrights extends ItemStackHandler {
+    public static class Wrights extends KeptItems {
         public Wrights() {
             super(WRIGHT_SLOTS);
         }
@@ -249,6 +251,8 @@ public class AdvancedAssemblerBlockEntity extends SavedBlockEntity implements Me
 
     /** The charge. Its size follows the server's config. */
     private final class Energy extends EnergyStorage {
+        private final Rollback<Integer> rollback = new Rollback<>(() -> energy, before -> energy = before);
+
         private Energy() {
             super(1, Integer.MAX_VALUE, 0, 0);
         }
@@ -256,6 +260,9 @@ public class AdvancedAssemblerBlockEntity extends SavedBlockEntity implements Me
         @Override
         public int receiveEnergy(int amount, boolean simulate) {
             capacity = Math.max(energy, WrightsConfig.assemblerEnergyStore());
+            if (!simulate) {
+                rollback.before();
+            }
             int got = super.receiveEnergy(Math.max(0, amount), simulate);
             if (got > 0 && !simulate) {
                 setChanged();
@@ -567,7 +574,7 @@ public class AdvancedAssemblerBlockEntity extends SavedBlockEntity implements Me
 
     /** Whether all that goes into those slots of the finished things. */
     private boolean room(int from, int to, List<ItemStack> out) {
-        ItemStackHandler room = new ItemStackHandler(to - from);
+        ItemStackHandler room = new KeptItems(to - from);
         for (int i = 0; i < room.getSlots(); i++) {
             room.setStackInSlot(i, wrights.getStackInSlot(from + i).copy());
         }

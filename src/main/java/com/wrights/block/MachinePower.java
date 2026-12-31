@@ -1,6 +1,7 @@
 package com.wrights.block;
 
 import com.wrights.power.PowerBuffer;
+import com.wrights.platform.Rollback;
 
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -12,6 +13,14 @@ public abstract class MachinePower implements IEnergyStorage {
     /** The game tick something last came in, and how much came in that tick. */
     private long tick = Long.MIN_VALUE;
     private int taken;
+    private final Rollback<Held> rollback = new Rollback<>(() -> new Held(stored, tick, taken), before -> {
+        stored = before.stored();
+        tick = before.tick();
+        taken = before.taken();
+    });
+
+    private record Held(int stored, long tick, int taken) {
+    }
 
     MachinePower(BlockEntity block) {
         this.block = block;
@@ -56,6 +65,7 @@ public abstract class MachinePower implements IEnergyStorage {
         int before = now == tick ? taken : 0;
         int in = Math.max(0, Math.min(toReceive, Math.min(input() - before, getMaxEnergyStored() - stored)));
         if (!simulate && in > 0) {
+            rollback.before();
             tick = now;
             taken = before + in;
             // Never over what it can store: that was looked at above.

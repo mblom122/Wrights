@@ -27,6 +27,7 @@ import com.wrights.research.LabTeam;
 import com.wrights.research.ResearchNode;
 import com.wrights.sound.ModSounds;
 import com.wrights.sound.WrightSounds;
+import com.wrights.platform.KeptItems;
 
 /** The screen of a Research Lab or a Basic Research Lab: one sample slot, the lab's progress, and its owner's research tree. */
 public class ResearchLabMenu extends AbstractContainerMenu {
@@ -65,7 +66,7 @@ public class ResearchLabMenu extends AbstractContainerMenu {
 
     /** The client's stand-in for the lab's slots. They take what the real ones take, so a click looks right at once. */
     private static ItemStackHandler clientSamples(int labAge) {
-        return new ItemStackHandler(labAge) {
+        return new KeptItems(labAge) {
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
                 return ResearchLabBlockEntity.goesIn(slot, stack);

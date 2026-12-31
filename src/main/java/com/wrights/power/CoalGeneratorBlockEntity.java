@@ -28,6 +28,7 @@ import com.wrights.item.PortItems;
 import com.wrights.menu.CoalGeneratorMenu;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.SavedBlockEntity;
+import com.wrights.platform.KeptItems;
 
 /** A Coal Generator: one fuel slot, the fuel that burns now, a slot to charge an item in, what it holds, and the player whose research it burns with. */
 public class CoalGeneratorBlockEntity extends SavedBlockEntity implements MenuProvider, PowerSource {
@@ -54,7 +55,7 @@ public class CoalGeneratorBlockEntity extends SavedBlockEntity implements MenuPr
     @Nullable
     private UUID owner;
     private final PowerBuffer buffer = new PowerBuffer(this, WrightsConfig::coalGeneratorCapacity);
-    private final ItemStackHandler fuel = new ItemStackHandler(1) {
+    private final ItemStackHandler fuel = new KeptItems(1) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return PortItems.isFuel(stack);

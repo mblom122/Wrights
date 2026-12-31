@@ -18,6 +18,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import com.wrights.WrightsConfig;
 import com.wrights.platform.Sockets;
+import com.wrights.platform.Rollback;
 
 /**
  * One run of Energy Cables and Resonance Cables that touch. It carries each tick what its weakest cable carries: a run of only
@@ -52,6 +53,14 @@ public final class CableNet {
     private boolean busy;
     private boolean dead;
     private int turn;
+    private final Rollback<Flow> rollback = new Rollback<>(() -> new Flow(lastFlow, moved, turn), before -> {
+        lastFlow = before.last();
+        moved = before.moved();
+        turn = before.turn();
+    });
+
+    private record Flow(long last, int moved, int turn) {
+    }
 
     CableNet(ServerLevel level, BlockPos start) {
         built = level.getGameTime();
@@ -164,11 +173,12 @@ public final class CableNet {
             }
             int given = budget - left;
             if (!simulate && given > 0) {
+                rollback.before();
                 moved = before + given;
                 lastFlow = now;
                 turn = (turn + 1) % ends.size();
                 if (!lit) {
-                    light(level);
+                    rollback.after(() -> light(level));
                 }
             }
             return given;

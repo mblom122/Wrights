@@ -19,7 +19,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -226,16 +225,16 @@ public final class WrightsGameTestsNetworkOrders {
         var level = helper.getLevel();
         var assembler = assembler(helper, null);
         BlockPos pos = assembler.getBlockPos();
-        var west = net.neoforged.neoforge.capabilities.BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, level, pos, Direction.WEST);
-        helper.assertTrue(west.getCapability() != null, "No slots to begin with");
+        var west = Sockets.itemsCache(level, pos, Direction.WEST);
+        helper.assertTrue(west.get() != null, "No slots to begin with");
         for (String id : List.of("refinedstorage:autocrafter", "refinedstorage:red_autocrafter")) {
             place(helper, pos.west(), id);
-            helper.assertTrue(west.getCapability() == null && Sockets.items(level, pos, Direction.EAST) != null, "Slots beside " + id);
+            helper.assertTrue(west.get() == null && Sockets.items(level, pos, Direction.EAST) != null, "Slots beside " + id);
             level.setBlockAndUpdate(pos.west(), Blocks.AIR.defaultBlockState());
-            helper.assertTrue(west.getCapability() != null, "The slots did not come back after " + id);
+            helper.assertTrue(west.get() != null, "The slots did not come back after " + id);
         }
         place(helper, pos.west(), "refinedstorage:autocrafter_manager");
-        helper.assertTrue(west.getCapability() != null, "No slots beside another block of that mod");
+        helper.assertTrue(west.get() != null, "No slots beside another block of that mod");
         helper.succeed();
     }
 }

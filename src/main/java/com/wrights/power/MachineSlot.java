@@ -2,15 +2,15 @@ package com.wrights.power;
 
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Stacks;
+import com.wrights.platform.KeptItems;
 import java.util.function.Predicate;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.ItemStackHandler;
 
 /** A place for one single item in a machine, such as a part or an item that is charged. Only players reach it, no hopper or pipe. */
-public class MachineSlot extends ItemStackHandler {
+public class MachineSlot extends KeptItems {
     private final Predicate<ItemStack> takes;
     private final Runnable changed;
 

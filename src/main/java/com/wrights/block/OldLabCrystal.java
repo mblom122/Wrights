@@ -1,6 +1,7 @@
 package com.wrights.block;
 
 import com.wrights.platform.Nbt;
+import com.wrights.platform.KeptItems;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,12 +17,12 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 final class OldLabCrystal {
     private static final String TAG = "Crystal";
 
-    private ItemStackHandler items = new ItemStackHandler();
+    private ItemStackHandler items = new KeptItems();
 
     /** Hands everything over. After this it has nothing, so nobody can get it twice. */
     List<ItemStack> take() {
         List<ItemStack> things = things();
-        items = new ItemStackHandler();
+        items = new KeptItems();
         return things;
     }
 
@@ -36,7 +37,7 @@ final class OldLabCrystal {
     }
 
     void load(CompoundTag tag, HolderLookup.Provider registries) {
-        items = new ItemStackHandler();
+        items = new KeptItems();
         items.deserializeNBT(registries, Nbt.getCompound(Nbt.getCompound(tag, TAG), "Items"));
     }
 

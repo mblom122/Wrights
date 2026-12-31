@@ -33,6 +33,7 @@ import com.wrights.platform.Stacks;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.platform.SavedBlockEntity;
+import com.wrights.platform.KeptItems;
 
 /**
  * A Crystal Generator: one slot of amethyst or Resonance Crystals, the piece that burns now, what it holds, a slot for
@@ -103,7 +104,7 @@ public class CrystalGeneratorBlockEntity extends SavedBlockEntity implements Men
     @Nullable
     private UUID owner;
     private final PowerBuffer buffer = new PowerBuffer(this, () -> CrystalLevels.capacity(level()));
-    private final ItemStackHandler fuel = new ItemStackHandler(1) {
+    private final ItemStackHandler fuel = new KeptItems(1) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return CrystalFuel.is(stack);

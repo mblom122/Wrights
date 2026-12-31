@@ -8,13 +8,13 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
 import com.wrights.power.ChargeSlot;
 import com.wrights.power.CrystalFuel;
 import com.wrights.power.CrystalGeneratorBlockEntity;
 import com.wrights.power.MachineSlot;
+import com.wrights.platform.KeptItems;
 
 /**
  * The window of a Crystal Generator: a slot for amethyst or Resonance Crystals, one for its Overdrive Core and one to charge an
@@ -28,7 +28,7 @@ public class CrystalGeneratorMenu extends GeneratorMenu {
 
     /** Client side: it is known only by what the server sends. */
     public CrystalGeneratorMenu(int id, Inventory inventory) {
-        this(id, inventory, new ItemStackHandler(1) {
+        this(id, inventory, new KeptItems(1) {
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
                 return CrystalFuel.is(stack);

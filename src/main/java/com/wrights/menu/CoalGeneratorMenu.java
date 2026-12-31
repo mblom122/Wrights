@@ -8,13 +8,13 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
 import com.wrights.item.PortItems;
 import com.wrights.power.ChargeSlot;
 import com.wrights.power.CoalBurn;
 import com.wrights.power.CoalGeneratorBlockEntity;
+import com.wrights.platform.KeptItems;
 
 /** The window of a Coal Generator: one slot for fuel and one to charge an item in. */
 public class CoalGeneratorMenu extends GeneratorMenu {
@@ -32,7 +32,7 @@ public class CoalGeneratorMenu extends GeneratorMenu {
 
     /** Client side: it is known only by what the server sends. */
     public CoalGeneratorMenu(int id, Inventory inventory) {
-        this(id, inventory, new ItemStackHandler(1) {
+        this(id, inventory, new KeptItems(1) {
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
                 return PortItems.isFuel(stack);

@@ -49,6 +49,7 @@ import com.wrights.research.ResearchNode;
 import com.wrights.research.ResearchProgress;
 import com.wrights.research.ResearchSet;
 import com.wrights.platform.SavedBlockEntity;
+import com.wrights.platform.KeptItems;
 
 /**
  * A Research Lab or a Basic Research Lab, which differ only in the last age they can do projects of. It works for the player who placed it: it takes one Research Sample at a
@@ -114,7 +115,7 @@ public class ResearchLabBlockEntity extends SavedBlockEntity implements MenuProv
         }
     };
 
-    private final class Slots extends ItemStackHandler {
+    private final class Slots extends KeptItems {
         private Slots(int count) {
             super(count);
         }
@@ -658,7 +659,7 @@ public class ResearchLabBlockEntity extends SavedBlockEntity implements MenuProv
         for (Tag stack : Nbt.getList(tag, "NoSlot", Tag.TAG_COMPOUND)) {
             noSlot.add(Stacks.parseOptional(registries, (CompoundTag) stack));
         }
-        ItemStackHandler saved = new ItemStackHandler();
+        ItemStackHandler saved = new KeptItems();
         saved.deserializeNBT(registries, Nbt.getCompound(tag, "Samples"));
         for (int slot = 0; slot < samples.getSlots(); slot++) {
             samples.setStackInSlot(slot, ItemStack.EMPTY);

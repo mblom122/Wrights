@@ -9,11 +9,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Sockets;
+import com.wrights.platform.KeptItems;
 
 /**
  * A storage block as other mods make them: no vanilla container, only the item capability.
@@ -29,8 +30,7 @@ public final class WrightsGameTestsCrate {
 
     @SubscribeEvent
     public static void register(RegisterCapabilitiesEvent event) {
-        event.registerBlock(
-                Capabilities.ItemHandler.BLOCK,
+        Sockets.offerItems(event,
                 (level, pos, state, entity, side) -> level instanceof ServerLevel server
                         ? CRATES.get(GlobalPos.of(server.dimension(), pos)) : null,
                 Blocks.REINFORCED_DEEPSLATE);
@@ -42,7 +42,7 @@ public final class WrightsGameTestsCrate {
 
     /** A crate whose slots hold no more than {@code limit} of anything, as some mods' storage does. */
     static ItemStackHandler place(ServerLevel level, BlockPos pos, int slots, int limit) {
-        ItemStackHandler items = new ItemStackHandler(slots) {
+        ItemStackHandler items = new KeptItems(slots) {
             @Override
             public int getSlotLimit(int slot) {
                 return limit;

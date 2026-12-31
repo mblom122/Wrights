@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 
 import com.wrights.logistics.ChestSpace;
 import com.wrights.logistics.StackUpgrades;
+import com.wrights.platform.Rollback;
 
 /**
  * The slots of one of the mod's own chests, as its menu sees them. A slot can hold more than one stack of its item
@@ -23,6 +24,7 @@ import com.wrights.logistics.StackUpgrades;
  */
 public final class ChestSlots implements Container {
     private final NonNullList<ItemStack> items = NonNullList.withSize(ChestSpace.SLOTS, ItemStack.EMPTY);
+    private final Rollback<java.util.List<ItemStack>> rollback = new Rollback<>(this::copies, this::putBack);
     private final IntSupplier stacks;
     private final IntPredicate open;
     private final Runnable changed;
@@ -39,6 +41,17 @@ public final class ChestSlots implements Container {
         this.open = open;
         this.changed = changed;
         this.valid = valid;
+    }
+
+    private java.util.List<ItemStack> copies() {
+        return items.stream().map(ItemStack::copy).toList();
+    }
+
+    private void putBack(java.util.List<ItemStack> before) {
+        for (int slot = 0; slot < items.size(); slot++) {
+            items.set(slot, before.get(slot));
+        }
+        setChanged();
     }
 
     /** How many stacks every slot holds: 1, or what the Stack Upgrade in the chest gives. */
@@ -84,6 +97,7 @@ public final class ChestSlots implements Container {
             return 0;
         }
         if (really) {
+            rollback.before();
             if (held.isEmpty()) {
                 items.set(slot, stack.copyWithCount(move));
             } else {
@@ -122,6 +136,7 @@ public final class ChestSlots implements Container {
         int move = Math.min(Math.min(count, held.getCount()), held.getMaxStackSize());
         ItemStack out = held.copyWithCount(move);
         if (really) {
+            rollback.before();
             held.shrink(move);
             if (held.isEmpty()) {
                 items.set(slot, ItemStack.EMPTY);

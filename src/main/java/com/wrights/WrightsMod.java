@@ -23,10 +23,10 @@ import com.wrights.network.BlueprintNetwork;
 import com.wrights.platform.Game;
 import com.wrights.recipe.ModRecipes;
 import com.wrights.sound.ModSounds;
+import com.wrights.platform.Sockets;
 
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 
 import top.theillusivec4.curios.api.CuriosApi;
@@ -63,8 +63,7 @@ public class WrightsMod {
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
         // Block-level so Jade / pipes see energy on the upper half too (BE lives on the lower half only).
-        event.registerBlock(
-                Capabilities.EnergyStorage.BLOCK,
+        Sockets.offerEnergy(event,
                 (level, pos, state, be, side) -> {
                     if (state == null || !(state.getBlock() instanceof WrightportBlock) || !com.wrights.power.PowerFaces.open(state, side)) {
                         return null;
@@ -75,85 +74,67 @@ public class WrightsMod {
                 },
                 ModBlocks.WRIGHTPORT.get());
         // Hoppers and pipes reach the mod's own chests from any side, as they do a vanilla chest.
-        event.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK,
+        Sockets.offerItems(event,
                 ModBlockEntities.ROLE_CHEST.get(),
                 (chest, side) -> chest.pipes());
         // Hoppers and pipes can feed a lab from any side.
-        event.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK,
+        Sockets.offerItems(event,
                 ModBlockEntities.RESEARCH_LAB.get(),
                 (lab, side) -> lab.pipes());
-        event.registerBlockEntity(
-                Capabilities.EnergyStorage.BLOCK,
+        Sockets.offerEnergy(event,
                 ModBlockEntities.RESEARCH_LAB.get(),
                 (lab, side) -> lab.power());
-        event.registerBlockEntity(
-                Capabilities.EnergyStorage.BLOCK,
+        Sockets.offerEnergy(event,
                 ModBlockEntities.BASIC_RESEARCH_LAB.get(),
                 (lab, side) -> lab.power());
         // New parts go in and finished wrights come out, by pipe or hopper.
-        event.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK,
+        Sockets.offerItems(event,
                 ModBlockEntities.ADVANCED_ASSEMBLER.get(),
                 com.wrights.block.AdvancedAssemblerBlock::pipes);
-        event.registerBlockEntity(
-                Capabilities.EnergyStorage.BLOCK,
+        Sockets.offerEnergy(event,
                 ModBlockEntities.ADVANCED_ASSEMBLER.get(),
                 (assembler, side) -> assembler.energy());
-        event.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK,
+        Sockets.offerItems(event,
                 ModBlockEntities.BASIC_RESEARCH_LAB.get(),
                 (lab, side) -> lab.pipes());
         // All that goes into a Crystal Grower or comes out of it goes through its bottom: things and power.
-        event.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK,
+        Sockets.offerItems(event,
                 ModBlockEntities.CRYSTAL_GROWER.get(),
                 (grower, side) -> com.wrights.power.PowerFaces.open(grower.getBlockState(), side) ? grower.pipes() : null);
-        event.registerBlockEntity(
-                Capabilities.EnergyStorage.BLOCK,
+        Sockets.offerEnergy(event,
                 ModBlockEntities.CRYSTAL_GROWER.get(),
                 (grower, side) -> com.wrights.power.PowerFaces.open(grower.getBlockState(), side) ? grower.power() : null);
         // A power source hands its power on by itself. Cables of other mods may also take it.
-        event.registerBlockEntity(
-                Capabilities.EnergyStorage.BLOCK,
+        Sockets.offerEnergy(event,
                 ModBlockEntities.COAL_GENERATOR.get(),
                 (generator, side) -> generator.buffer());
-        event.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK,
+        Sockets.offerItems(event,
                 ModBlockEntities.COAL_GENERATOR.get(),
                 (generator, side) -> generator.pipes());
         // A Crystal Generator is two blocks; both stand for the one generator.
-        event.registerBlock(
-                Capabilities.EnergyStorage.BLOCK,
+        Sockets.offerEnergy(event,
                 (level, pos, state, be, side) -> {
                     var generator = com.wrights.power.CrystalGeneratorBlock.at(level, pos, state);
                     return generator == null || !com.wrights.power.PowerFaces.open(state, side) ? null : generator.buffer();
                 },
                 ModBlocks.CRYSTAL_GENERATOR.get());
-        event.registerBlock(
-                Capabilities.ItemHandler.BLOCK,
+        Sockets.offerItems(event,
                 (level, pos, state, be, side) -> {
                     var generator = com.wrights.power.CrystalGeneratorBlock.at(level, pos, state);
                     return generator == null ? null : generator.pipes();
                 },
                 ModBlocks.CRYSTAL_GENERATOR.get());
         // A Send link takes what is pushed into it and beams it on. A Receive link takes nothing, but a cable still joins it.
-        event.registerBlockEntity(
-                Capabilities.EnergyStorage.BLOCK,
+        Sockets.offerEnergy(event,
                 ModBlockEntities.BEAM_LINK.get(),
                 (link, side) -> link.socket(side));
-        event.registerBlockEntity(
-                Capabilities.EnergyStorage.BLOCK,
+        Sockets.offerEnergy(event,
                 ModBlockEntities.SOLAR_PANEL.get(),
                 (panel, side) -> panel.buffer());
-        event.registerBlock(
-                Capabilities.EnergyStorage.BLOCK,
+        Sockets.offerEnergy(event,
                 (level, pos, state, be, side) -> com.wrights.power.EnergyCableBlock.socket(level, pos, side),
                 ModBlocks.ENERGY_CABLE.get(), ModBlocks.RESONANCE_CABLE.get());
-        event.registerItem(
-                Capabilities.EnergyStorage.ITEM,
-                (stack, context) -> com.wrights.energy.PortEnergy.itemStorage(stack),
+        Sockets.offerItemEnergy(event, com.wrights.energy.PortEnergy::itemStorage,
                 ModItems.PERSONAL_WRIGHTPORT.get(),
                 ModBlocks.WRIGHTPORT_ITEM.get());
         if (net.neoforged.fml.ModList.get().isLoaded("ae2")) {

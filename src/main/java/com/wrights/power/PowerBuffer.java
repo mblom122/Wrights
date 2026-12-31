@@ -1,6 +1,7 @@
 package com.wrights.power;
 
 import com.wrights.platform.Chunks;
+import com.wrights.platform.Rollback;
 import java.util.function.IntSupplier;
 
 import net.minecraft.server.level.ServerLevel;
@@ -13,6 +14,7 @@ public final class PowerBuffer implements IEnergyStorage {
     private final BlockEntity block;
     private final IntSupplier capacity;
     private int stored;
+    private final Rollback<Integer> rollback = new Rollback<>(() -> stored, before -> stored = before);
 
     public PowerBuffer(BlockEntity block, IntSupplier capacity) {
         this.block = block;
@@ -27,6 +29,7 @@ public final class PowerBuffer implements IEnergyStorage {
     public int add(int energy) {
         int in = Math.clamp(energy, 0, room());
         if (in > 0) {
+            rollback.before();
             stored += in;
             markChanged(block);
         }
@@ -37,6 +40,7 @@ public final class PowerBuffer implements IEnergyStorage {
     public int take(int energy) {
         int out = Math.clamp(energy, 0, stored);
         if (out > 0) {
+            rollback.before();
             stored -= out;
             markChanged(block);
         }

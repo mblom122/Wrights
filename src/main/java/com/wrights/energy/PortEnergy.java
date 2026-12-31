@@ -23,6 +23,7 @@ import com.wrights.item.ModItems;
 import com.wrights.job.BuildJob;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Sockets;
+import com.wrights.platform.Rollback;
 
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
@@ -234,6 +235,7 @@ public final class PortEnergy {
         private final Runnable changed;
         /** Told when wrights are paid from it or give back, instead of {@link #changed}. */
         private final Runnable paid;
+        private final Rollback<Integer> rollback = new Rollback<>(() -> energy, before -> energy = before);
 
         /** Sets the Energy Upgrades the port has; charge over the new size is lost. */
         public void setUpgrades(int upgrades) {
@@ -257,6 +259,9 @@ public final class PortEnergy {
         @Override
         public int receiveEnergy(int amount, boolean simulate) {
             refresh();
+            if (!simulate) {
+                rollback.before();
+            }
             int received = super.receiveEnergy(Math.max(0, amount), simulate);
             if (!simulate && received > 0) {
                 changed.run();
@@ -267,6 +272,9 @@ public final class PortEnergy {
         @Override
         public int extractEnergy(int amount, boolean simulate) {
             refresh();
+            if (!simulate) {
+                rollback.before();
+            }
             int extracted = super.extractEnergy(Math.max(0, amount), simulate);
             if (!simulate && extracted > 0) {
                 changed.run();

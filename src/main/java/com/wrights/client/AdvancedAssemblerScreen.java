@@ -29,6 +29,7 @@ import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.storage.DigitalLink;
+import com.wrights.platform.KeptItems;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LightTexture;
@@ -189,7 +190,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
 
     /** What the assembler will do with the order, found in the same way: each wright is chosen anew, and old parts are used in later steps. */
     private Way way(int wanted) {
-        ItemStackHandler wrights = new ItemStackHandler(AdvancedAssemblerBlockEntity.WRIGHT_SLOTS);
+        ItemStackHandler wrights = new KeptItems(AdvancedAssemblerBlockEntity.WRIGHT_SLOTS);
         for (int slot = 0; slot < AdvancedAssemblerBlockEntity.WRIGHT_SLOTS; slot++) {
             wrights.setStackInSlot(slot, menu.wrights().getStackInSlot(slot).copy());
         }

@@ -23,6 +23,7 @@ import com.wrights.block.BasicAssemblerBlockEntity;
 import com.wrights.block.BenchMaking;
 import com.wrights.block.ModBlocks;
 import com.wrights.recipe.AssemblerRecipe;
+import com.wrights.platform.KeptItems;
 
 /**
  * The Basic Assembler screen, of two pages: a wright, its new parts, the finished wright and the old parts; and the parts and
@@ -101,7 +102,7 @@ public class BasicAssemblerMenu extends AbstractContainerMenu {
         this.level = inventory.player.level();
         this.recipes = AssemblerRecipe.basic(level);
         this.makes = bench == null ? new SimpleContainerData(DATA_FINISHED + recipes.size()) : makes(bench.make());
-        this.boxes = bench != null ? bench.make().boxes() : new ItemStackHandler(AssemblerRecipe.MOST) {
+        this.boxes = bench != null ? bench.make().boxes() : new KeptItems(AssemblerRecipe.MOST) {
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
                 return BenchMaking.belongs(chosen(), slot, stack);

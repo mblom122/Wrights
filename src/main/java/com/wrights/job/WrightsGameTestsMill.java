@@ -12,13 +12,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.wrapper.CombinedInvWrapper;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Sockets;
+import com.wrights.platform.KeptItems;
 
 /**
  * A stand-in for another mod's machine in the game tests: a block with no block entity that lets items in through
@@ -42,7 +43,7 @@ public final class WrightsGameTestsMill {
         private final IItemHandler whole;
 
         Mill(int slots, int limit, Predicate<ItemStack> takes) {
-            in = new ItemStackHandler(slots) {
+            in = new KeptItems(slots) {
                 @Override
                 public int getSlotLimit(int slot) {
                     return limit;
@@ -53,7 +54,7 @@ public final class WrightsGameTestsMill {
                     return !closed && takes.test(stack);
                 }
             };
-            out = new ItemStackHandler(2);
+            out = new KeptItems(2);
             top = new IItemHandler() {
                 @Override
                 public int getSlots() {
@@ -126,7 +127,7 @@ public final class WrightsGameTestsMill {
 
         /** A side with a slot of its own that takes only this, and gives nothing back. */
         ItemStackHandler side(Direction side, int limit, Predicate<ItemStack> takes) {
-            ItemStackHandler slot = new ItemStackHandler(1) {
+            ItemStackHandler slot = new KeptItems(1) {
                 @Override
                 public int getSlotLimit(int slot) {
                     return limit;
@@ -174,7 +175,7 @@ public final class WrightsGameTestsMill {
         // The mills are machines the tests know: the released mod knows furnaces and the blocks on its list only.
         com.wrights.logistics.MachineAccess.alsoKnown = (level, pos) -> level instanceof ServerLevel server && level.getBlockState(pos).is(Blocks.CRYING_OBSIDIAN)
                 && MILLS.containsKey(GlobalPos.of(server.dimension(), pos));
-        event.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) -> {
+        Sockets.offerItems(event, (level, pos, state, entity, side) -> {
             Mill mill = level instanceof ServerLevel server ? MILLS.get(GlobalPos.of(server.dimension(), pos)) : null;
             return mill == null ? null : side != null && mill.sides.containsKey(side) ? mill.sides.get(side) : side == Direction.UP ? mill.top : side == Direction.DOWN ? mill.bottom : side == null ? mill.whole : null;
         }, Blocks.CRYING_OBSIDIAN, Blocks.ENCHANTING_TABLE);
