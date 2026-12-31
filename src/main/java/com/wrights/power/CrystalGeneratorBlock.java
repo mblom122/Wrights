@@ -16,7 +16,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
@@ -42,6 +42,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import com.wrights.block.ModBlockEntities;
 import com.wrights.platform.Levels;
+import com.wrights.platform.OurBlock;
 import com.wrights.platform.Players;
 import com.wrights.platform.Results;
 
@@ -50,7 +51,7 @@ import com.wrights.platform.Results;
  * Resonance Crystals into Forge Energy. Its fuel stands in the middle of the ring. Four claws stand still round the ring, reach in over the crystal and hold the plate on top. The lower block holds everything and draws all of it; the upper block keeps the room and passes clicks, pipes and
  * power on to the lower one.
  */
-public class CrystalGeneratorBlock extends BaseEntityBlock {
+public class CrystalGeneratorBlock extends OurBlock {
     public static final MapCodec<CrystalGeneratorBlock> CODEC = simpleCodec(CrystalGeneratorBlock::new);
     /** The side it was placed to face. It looks the same from all four. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -134,14 +135,14 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
 
     /** The top goes with the bottom. A bottom that lost its top, as to an explosion, gets it back when there is room. */
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    protected BlockState shaped(BlockState state, Direction direction, BlockState neighbor, LevelReader level, BlockPos pos) {
         if (isUpper(state) && direction == Direction.DOWN && !(neighbor.is(this) && !isUpper(neighbor))) {
             return Blocks.AIR.defaultBlockState();
         }
-        if (!isUpper(state) && direction == Direction.UP && !neighbor.is(this) && neighbor.canBeReplaced() && !level.isClientSide()) {
-            level.setBlock(neighborPos, state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
+        if (!isUpper(state) && direction == Direction.UP && !neighbor.is(this) && neighbor.canBeReplaced() && !level.isClientSide() && level instanceof LevelAccessor world) {
+            world.setBlock(pos.above(), state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
         }
-        return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
+        return state;
     }
 
     /** Breaking the top breaks the generator below it, with the same drops as breaking the generator. */
@@ -178,7 +179,7 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+    protected boolean letsSkylightDown() {
         return true;
     }
 
@@ -271,7 +272,7 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
 
     /** How full its fuel slot is, as a furnace's. */
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int signal(BlockState state, Level level, BlockPos pos) {
         CrystalGeneratorBlockEntity generator = at(level, pos, state);
         if (generator == null) {
             return 0;
@@ -281,15 +282,14 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && !isUpper(state)) {
-            if (level.getBlockEntity(pos) instanceof CrystalGeneratorBlockEntity generator) {
+    protected void gone(BlockState state, Level level, BlockPos pos, @Nullable BlockEntity entity) {
+        if (!isUpper(state)) {
+            if (entity instanceof CrystalGeneratorBlockEntity generator) {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.fuel().getStackInSlot(0));
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.coreSlot().item());
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.charging().item());
             }
             level.updateNeighbourForOutputSignal(pos, this);
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }

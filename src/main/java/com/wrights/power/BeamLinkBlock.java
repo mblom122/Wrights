@@ -18,9 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
@@ -44,6 +42,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import com.wrights.block.ModBlockEntities;
+import com.wrights.platform.OurBlock;
 import com.wrights.platform.Results;
 
 /**
@@ -54,7 +53,7 @@ import com.wrights.platform.Results;
  * Sneak and right-click with empty hands changes Send to Receive and back. A right-click picks a link, and a right-click on
  * another link then joins the two, or parts them when they were joined: see {@link BeamLinking}.
  */
-public class BeamLinkBlock extends BaseEntityBlock {
+public class BeamLinkBlock extends OurBlock {
     public static final MapCodec<BeamLinkBlock> CODEC = simpleCodec(BeamLinkBlock::new);
     /** The way its tip points: away from the block it sits on. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
@@ -113,26 +112,25 @@ public class BeamLinkBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    protected BlockState shaped(BlockState state, Direction direction, BlockState neighbor, LevelReader level, BlockPos pos) {
         if (direction == state.getValue(FACING).getOpposite()) {
             if (!canSurvive(state, level, pos)) {
                 return Blocks.AIR.defaultBlockState();
             }
             hostChanged(level, pos);
         }
-        return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
+        return state;
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
-        if (neighborPos.equals(host(state, pos))) {
+    protected void besideChanged(BlockState state, Level level, BlockPos pos, Block changed, @Nullable BlockPos beside) {
+        if (beside == null || beside.equals(host(state, pos))) {
             hostChanged(level, pos);
         }
-        super.neighborChanged(state, level, pos, neighborBlock, neighborPos, movedByPiston);
     }
 
     /** The game keeps the power socket of a block until its block entity goes. A cable has none, so the link is told itself. */
-    private static void hostChanged(LevelAccessor level, BlockPos pos) {
+    private static void hostChanged(LevelReader level, BlockPos pos) {
         if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof BeamLinkBlockEntity link) {
             link.hostChanged();
         }
@@ -140,11 +138,10 @@ public class BeamLinkBlock extends BaseEntityBlock {
 
     /** The power that waits in a link that is taken away goes to its network first: see {@link BeamLinkBlockEntity#letGoOfPower()}. */
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof BeamLinkBlockEntity link) {
+    protected void gone(BlockState state, Level level, BlockPos pos, @Nullable BlockEntity entity) {
+        if (entity instanceof BeamLinkBlockEntity link) {
             link.letGoOfPower();
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override
@@ -187,7 +184,7 @@ public class BeamLinkBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+    protected boolean letsSkylightDown() {
         return true;
     }
 

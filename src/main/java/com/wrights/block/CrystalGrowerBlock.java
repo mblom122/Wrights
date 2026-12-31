@@ -1,5 +1,6 @@
 package com.wrights.block;
 
+import com.wrights.platform.OurBlock;
 import com.wrights.platform.Results;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import org.jetbrains.annotations.Nullable;
@@ -21,7 +22,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -45,7 +45,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * Grows Resonance Crystals. A click puts in what is in the hand, takes a finished crystal or opens the window. What
  * moves on it is drawn by CrystalGrowerRenderer.
  */
-public class CrystalGrowerBlock extends BaseEntityBlock {
+public class CrystalGrowerBlock extends OurBlock {
     public static final MapCodec<CrystalGrowerBlock> CODEC = simpleCodec(CrystalGrowerBlock::new);
     /** The side with the lamps. The model is built with it to the south. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -184,20 +184,17 @@ public class CrystalGrowerBlock extends BaseEntityBlock {
 
     /** 0 when empty, then more for each stage, and 15 with a finished crystal. */
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int signal(BlockState state, Level level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof CrystalGrowerBlockEntity grower ? CrystalDisplay.signal(grower.crystal().stage()) : 0;
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock())) {
-            if (level.getBlockEntity(pos) instanceof CrystalGrowerBlockEntity grower) {
-                for (int slot = 0; slot < CrystalGrowth.SLOTS; slot++) {
-                    Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), grower.crystal().items().getStackInSlot(slot));
-                }
+    protected void gone(BlockState state, Level level, BlockPos pos, @Nullable BlockEntity entity) {
+        if (entity instanceof CrystalGrowerBlockEntity grower) {
+            for (int slot = 0; slot < CrystalGrowth.SLOTS; slot++) {
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), grower.crystal().items().getStackInSlot(slot));
             }
-            level.updateNeighbourForOutputSignal(pos, this);
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        level.updateNeighbourForOutputSignal(pos, this);
     }
 }

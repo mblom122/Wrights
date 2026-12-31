@@ -18,8 +18,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
@@ -44,6 +43,7 @@ import net.minecraft.world.level.BlockGetter;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightLedger;
 import com.wrights.platform.Levels;
+import com.wrights.platform.OurBlock;
 import com.wrights.platform.Players;
 import com.wrights.platform.Results;
 
@@ -51,7 +51,7 @@ import com.wrights.platform.Results;
  * The lower half owns the block entity and draws the whole dock (about 1.2 blocks with the antennas);
  * the upper half holds the top of it and keeps the space above the iris free.
  */
-public class WrightportBlock extends BaseEntityBlock {
+public class WrightportBlock extends OurBlock {
     public static final MapCodec<WrightportBlock> CODEC = simpleCodec(WrightportBlock::new);
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     /** Height of the dock in pixels, antennas included. */
@@ -150,11 +150,11 @@ public class WrightportBlock extends BaseEntityBlock {
 
     /** An upper half with no port under it goes away. A lower half stays even without its top, so wrights are never lost. */
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    protected BlockState shaped(BlockState state, Direction direction, BlockState neighbor, LevelReader level, BlockPos pos) {
         if (isUpper(state) && direction == Direction.DOWN && !(neighbor.is(this) && !isUpper(neighbor))) {
             return Blocks.AIR.defaultBlockState();
         }
-        return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
+        return state;
     }
 
     /** Breaking the top breaks the port below it, with the same drops as breaking the port. */
@@ -236,8 +236,8 @@ public class WrightportBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!isUpper(state) && !state.is(newState.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server) {
+    protected void gone(BlockState state, Level level, BlockPos pos, @Nullable BlockEntity entity) {
+        if (!isUpper(state) && level instanceof net.minecraft.server.level.ServerLevel server) {
             com.wrights.drone.MoveLog.leaving(server, pos);
             com.wrights.job.DroneFleet.strandFromDock(server, pos);
             WrightLedger.get(server.getServer()).forget(server.dimension(), pos);
@@ -245,7 +245,6 @@ public class WrightportBlock extends BaseEntityBlock {
             com.wrights.logistics.HeldCargo.spill(server, pos);
             com.wrights.logistics.StorageNets.portGone(server, pos);
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override
@@ -272,8 +271,7 @@ public class WrightportBlock extends BaseEntityBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target,
-            net.minecraft.world.level.LevelReader level, BlockPos pos, Player player) {
+    protected ItemStack picked(BlockState state, LevelReader level, BlockPos pos) {
         ItemStack stack = new ItemStack(ModBlocks.WRIGHTPORT_ITEM.get());
         if (level.getBlockEntity(base(state, pos)) instanceof WrightportBlockEntity port) {
             Swarm swarm = port.swarm();

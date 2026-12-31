@@ -1,5 +1,6 @@
 package com.wrights.block;
 
+import com.wrights.platform.OurBlock;
 import com.wrights.platform.Results;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import javax.annotation.Nullable;
@@ -16,7 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -39,7 +39,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * The Advanced Assembler: four arms under a teleport ring that build and upgrade wrights of every tier. It reaches half
  * a block into the space above, which must be free when it is placed. AdvancedAssemblerRenderer draws all of it.
  */
-public class AdvancedAssemblerBlock extends BaseEntityBlock {
+public class AdvancedAssemblerBlock extends OurBlock {
     public static final MapCodec<AdvancedAssemblerBlock> CODEC = simpleCodec(AdvancedAssemblerBlock::new);
     /** The side with the console. The model is built with it to the south. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -131,7 +131,7 @@ public class AdvancedAssemblerBlock extends BaseEntityBlock {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.ENTITYBLOCK_ANIMATED;
+        return DRAWN;
     }
 
     @Override
@@ -171,19 +171,30 @@ public class AdvancedAssemblerBlock extends BaseEntityBlock {
         return id.getNamespace().equals("refinedstorage") && id.getPath().endsWith("autocrafter");
     }
 
+    /** One stands at {@code beside}, or on any side when it is not known which side changed. */
+    private static boolean autocrafter(Level level, BlockPos pos, @Nullable BlockPos beside) {
+        if (beside != null) {
+            return autocrafter(level.getBlockState(beside).getBlock());
+        }
+        for (Direction side : Direction.values()) {
+            if (autocrafter(level.getBlockState(pos.relative(side)).getBlock())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block before, BlockPos beside, boolean movedByPiston) {
-        super.neighborChanged(state, level, pos, before, beside, movedByPiston);
-        if (autocrafter(before) || autocrafter(level.getBlockState(beside).getBlock())) {
+    protected void besideChanged(BlockState state, Level level, BlockPos pos, Block before, @Nullable BlockPos beside) {
+        if (autocrafter(before) || autocrafter(level, pos, beside)) {
             level.invalidateCapabilities(pos);
         }
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof AdvancedAssemblerBlockEntity assembler) {
+    protected void gone(BlockState state, Level level, BlockPos pos, @Nullable BlockEntity entity) {
+        if (entity instanceof AdvancedAssemblerBlockEntity assembler) {
             assembler.empty();
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }

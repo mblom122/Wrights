@@ -12,7 +12,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,13 +27,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import com.wrights.WrightsConfig;
+import com.wrights.platform.OurPlainBlock;
 import com.wrights.platform.Sockets;
 
 /**
  * Carries Forge Energy. It joins other cables and every block beside it that has a socket for power. A cable holds nothing itself:
  * see {@link CableNet}. Its line is lit while power goes through the run it is in.
  */
-public class EnergyCableBlock extends Block {
+public class EnergyCableBlock extends OurPlainBlock {
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     private static final Direction[] SIDES = Direction.values();
     public static final Map<Direction, BooleanProperty> ARMS = new EnumMap<>(Map.of(
@@ -112,7 +113,7 @@ public class EnergyCableBlock extends Block {
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, Direction side, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    protected BlockState shaped(BlockState state, Direction side, BlockState neighbor, LevelReader level, BlockPos pos) {
         return state.setValue(ARMS.get(side), joins(level, pos, side));
     }
 
@@ -133,7 +134,7 @@ public class EnergyCableBlock extends Block {
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+    protected boolean letsSkylightDown() {
         return true;
     }
 
@@ -156,16 +157,13 @@ public class EnergyCableBlock extends Block {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!newState.is(state.getBlock())) {
-            forget(level, pos);
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+    protected void gone(BlockState state, Level level, BlockPos pos) {
+        forget(level, pos);
     }
 
     /** A machine was put down or taken away beside it. */
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
+    protected void besideChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, @Nullable BlockPos beside) {
         if (!level.isClientSide() && !(neighborBlock instanceof EnergyCableBlock)) {
             CableNets.changed(level, pos);
         }

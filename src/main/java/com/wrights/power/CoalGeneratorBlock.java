@@ -19,7 +19,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -41,6 +40,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import com.wrights.block.ModBlockEntities;
+import com.wrights.platform.OurBlock;
 import com.wrights.platform.Results;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 
@@ -48,7 +48,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
  * Burns furnace fuel into Forge Energy and hands it to the blocks that touch it. While it burns its fire glows, smoke rises from the
  * chimney and it gives light. The three lamps over the fire show its owner's Hotter Burn research.
  */
-public class CoalGeneratorBlock extends BaseEntityBlock {
+public class CoalGeneratorBlock extends OurBlock {
     public static final MapCodec<CoalGeneratorBlock> CODEC = simpleCodec(CoalGeneratorBlock::new);
     /** The side with the fire. The model is built with it to the south. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -184,7 +184,7 @@ public class CoalGeneratorBlock extends BaseEntityBlock {
 
     /** How full its fuel slot is, as a furnace's. */
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int signal(BlockState state, Level level, BlockPos pos) {
         if (!(level.getBlockEntity(pos) instanceof CoalGeneratorBlockEntity generator)) {
             return 0;
         }
@@ -193,14 +193,11 @@ public class CoalGeneratorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock())) {
-            if (level.getBlockEntity(pos) instanceof CoalGeneratorBlockEntity generator) {
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.fuel().getStackInSlot(0));
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.charging().item());
-            }
-            level.updateNeighbourForOutputSignal(pos, this);
+    protected void gone(BlockState state, Level level, BlockPos pos, @Nullable BlockEntity entity) {
+        if (entity instanceof CoalGeneratorBlockEntity generator) {
+            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.fuel().getStackInSlot(0));
+            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.charging().item());
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        level.updateNeighbourForOutputSignal(pos, this);
     }
 }

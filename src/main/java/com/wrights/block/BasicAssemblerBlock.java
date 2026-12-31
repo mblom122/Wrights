@@ -1,5 +1,6 @@
 package com.wrights.block;
 
+import com.wrights.platform.OurBlock;
 import com.wrights.platform.Results;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import javax.annotation.Nullable;
@@ -16,7 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -39,7 +39,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * The Basic Assembler: a bench whose arm builds wrights and upgrades them, up to Vector. Its front faces the player who
  * placed it. BasicAssemblerRenderer draws all of it.
  */
-public class BasicAssemblerBlock extends BaseEntityBlock {
+public class BasicAssemblerBlock extends OurBlock {
     public static final MapCodec<BasicAssemblerBlock> CODEC = simpleCodec(BasicAssemblerBlock::new);
     /** The side with the drawers. The model is built with it to the south. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -119,7 +119,7 @@ public class BasicAssemblerBlock extends BaseEntityBlock {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.ENTITYBLOCK_ANIMATED;
+        return DRAWN;
     }
 
     @Override
@@ -143,8 +143,8 @@ public class BasicAssemblerBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof BasicAssemblerBlockEntity bench) {
+    protected void gone(BlockState state, Level level, BlockPos pos, @Nullable BlockEntity entity) {
+        if (entity instanceof BasicAssemblerBlockEntity bench) {
             for (int slot = 0; slot < bench.items().getSlots(); slot++) {
                 ItemStack stack = bench.items().getStackInSlot(slot);
                 bench.items().setStackInSlot(slot, ItemStack.EMPTY);
@@ -154,6 +154,5 @@ public class BasicAssemblerBlock extends BaseEntityBlock {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
             }
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }

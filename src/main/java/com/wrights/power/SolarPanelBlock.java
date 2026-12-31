@@ -16,7 +16,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -37,6 +36,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import com.wrights.block.ModBlockEntities;
+import com.wrights.platform.OurBlock;
 import com.wrights.platform.Results;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 
@@ -44,7 +44,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
  * A Solar Panel of one of the five ages. In daylight under open sky it makes Forge Energy and hands it to the blocks that touch
  * it; rain halves it. The seams between its cells glow while the sky gives it something.
  */
-public class SolarPanelBlock extends BaseEntityBlock {
+public class SolarPanelBlock extends OurBlock {
     /** The side its low edge is on. The model is built with it to the south. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     /** What a panel does now, for its window and for Jade. */
@@ -100,7 +100,7 @@ public class SolarPanelBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+    protected boolean letsSkylightDown() {
         return true;
     }
 
@@ -172,10 +172,9 @@ public class SolarPanelBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof SolarPanelBlockEntity panel) {
+    protected void gone(BlockState state, Level level, BlockPos pos, @Nullable BlockEntity entity) {
+        if (entity instanceof SolarPanelBlockEntity panel) {
             Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), panel.charging().item());
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }

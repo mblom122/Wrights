@@ -58,6 +58,14 @@ public abstract class SavedBlockEntity extends BlockEntity {
     @Override
     public final void onDataPacket(Connection net, ValueInput input) { received(tag(input), input.lookup()); }
 
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level != null && state.getBlock() instanceof OurBlock block) {
+            block.gone(state, level, pos, this);
+        }
+    }
+
     private static CompoundTag tag(ValueInput input) { return input.read(WHOLE).orElseGet(CompoundTag::new); }
 
     private HolderLookup.Provider registries() {

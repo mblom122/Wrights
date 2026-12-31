@@ -17,7 +17,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -44,6 +43,7 @@ import com.wrights.logistics.StorageEdits;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageSync;
+import com.wrights.platform.OurBlock;
 import com.wrights.platform.Players;
 import com.wrights.platform.Results;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
@@ -53,7 +53,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
  * for the player who placed it, and breaking it takes the tag away. It holds 27 stacks, like a single chest, and
  * up to 54 with research; it never joins a neighbour into a double chest.
  */
-public class RoleChestBlock extends BaseEntityBlock {
+public class RoleChestBlock extends OurBlock {
     /** The side with the latch. The model is built with it to the south. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape SHAPE = Shapes.or(Block.box(1, 0, 1, 15, 14, 15), Block.box(0.75, 9.5, 0.75, 15.25, 10.5, 15.25)).optimize();
@@ -171,43 +171,40 @@ public class RoleChestBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock())) {
-            com.wrights.logistics.ChestTag gone = null;
-            if (level instanceof ServerLevel server) {
-                GlobalPos at = GlobalPos.of(server.dimension(), pos.immutable());
-                gone = StorageLedger.get(server.getServer()).remove(at);
-                if (gone != null) {
-                    HaulFleet.endAt(server.getServer(), at);
-                    ServerPlayer owner = server.getServer().getPlayerList().getPlayer(gone.owner());
-                    if (owner != null) {
-                        StorageSync.push(owner);
-                    }
+    protected void gone(BlockState state, Level level, BlockPos pos, @Nullable BlockEntity entity) {
+        com.wrights.logistics.ChestTag gone = null;
+        if (level instanceof ServerLevel server) {
+            GlobalPos at = GlobalPos.of(server.dimension(), pos.immutable());
+            gone = StorageLedger.get(server.getServer()).remove(at);
+            if (gone != null) {
+                HaulFleet.endAt(server.getServer(), at);
+                ServerPlayer owner = server.getServer().getPlayerList().getPlayer(gone.owner());
+                if (owner != null) {
+                    StorageSync.push(owner);
                 }
-            }
-            if (level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest && !chest.given() && (chest.holdsAnything() || RoleChestItem.setUp(gone))) {
-                // The chest goes as one item with everything in it, and how it was set up. Only a chest that holds too
-                // much for one item spills: each slot in ordinary stacks, and the upgrade.
-                ItemStack whole = RoleChestItem.pack(chest, gone, level.registryAccess());
-                List<ItemStack> drops = List.of(whole);
-                if (RoleChestItem.tooHeavy(whole, level.registryAccess())) {
-                    drops = new java.util.ArrayList<>(chest.empty());
-                    if (chest.holdsAnything() || RoleChestItem.setUp(gone)) {
-                        // What could not be read cannot lie on the ground as a stack: it stays in the chest's item, with the set-up.
-                        drops.add(RoleChestItem.pack(chest, gone, level.registryAccess()));
-                    }
-                }
-                chest.give();
-                for (ItemStack dropped : drops) {
-                    ItemEntity item = new ItemEntity(level, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, dropped,
-                            level.getRandom().triangle(0.0D, 0.08D), level.getRandom().triangle(0.2D, 0.08D), level.getRandom().triangle(0.0D, 0.08D));
-                    item.setDefaultPickUpDelay();
-                    level.addFreshEntity(item);
-                }
-                level.updateNeighbourForOutputSignal(pos, this);
             }
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        if (entity instanceof RoleChestBlockEntity chest && !chest.given() && (chest.holdsAnything() || RoleChestItem.setUp(gone))) {
+            // The chest goes as one item with everything in it, and how it was set up. Only a chest that holds too
+            // much for one item spills: each slot in ordinary stacks, and the upgrade.
+            ItemStack whole = RoleChestItem.pack(chest, gone, level.registryAccess());
+            List<ItemStack> drops = List.of(whole);
+            if (RoleChestItem.tooHeavy(whole, level.registryAccess())) {
+                drops = new java.util.ArrayList<>(chest.empty());
+                if (chest.holdsAnything() || RoleChestItem.setUp(gone)) {
+                    // What could not be read cannot lie on the ground as a stack: it stays in the chest's item, with the set-up.
+                    drops.add(RoleChestItem.pack(chest, gone, level.registryAccess()));
+                }
+            }
+            chest.give();
+            for (ItemStack dropped : drops) {
+                ItemEntity item = new ItemEntity(level, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, dropped,
+                        level.getRandom().triangle(0.0D, 0.08D), level.getRandom().triangle(0.2D, 0.08D), level.getRandom().triangle(0.0D, 0.08D));
+                item.setDefaultPickUpDelay();
+                level.addFreshEntity(item);
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
     }
 
     /**
@@ -251,7 +248,7 @@ public class RoleChestBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int signal(BlockState state, Level level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest ? chest.signal() : 0;
     }
 }

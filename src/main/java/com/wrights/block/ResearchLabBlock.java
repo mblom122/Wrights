@@ -1,5 +1,6 @@
 package com.wrights.block;
 
+import com.wrights.platform.OurBlock;
 import com.wrights.platform.Players;
 import com.wrights.platform.Results;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
@@ -22,7 +23,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -46,7 +46,7 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
  * Right-click opens the research map of the player who placed it. Its front faces the player who placed it; the
  * samples, the hologram and the chalk are drawn by ResearchLabRenderer and BasicLabRenderer, where the block's {@link LabLook} says.
  */
-public class ResearchLabBlock extends BaseEntityBlock {
+public class ResearchLabBlock extends OurBlock {
     /** The front: the side with the Analysis Bay, or the open side of the desk. The models are built with it to the south. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
@@ -137,7 +137,7 @@ public class ResearchLabBlock extends BaseEntityBlock {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return look.baked() ? RenderShape.MODEL : RenderShape.ENTITYBLOCK_ANIMATED;
+        return look.baked() ? RenderShape.MODEL : DRAWN;
     }
 
     @Override
@@ -186,8 +186,8 @@ public class ResearchLabBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+    protected void gone(BlockState state, Level level, BlockPos pos, @Nullable BlockEntity entity) {
+        if (entity instanceof ResearchLabBlockEntity lab) {
             for (ItemStack stack : lab.takeSamples()) {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
             }
@@ -195,6 +195,5 @@ public class ResearchLabBlock extends BaseEntityBlock {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
             }
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }
