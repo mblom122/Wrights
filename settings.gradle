@@ -19,6 +19,10 @@ stonecutter {
     centralScript = 'build.gradle'
     create(rootProject) {
         versions '1.21.1'
+        // Not finished. -Pwrights26 adds it, so ordinary builds and releases leave it out.
+        if (providers.gradleProperty('wrights26').isPresent()) {
+            versions '26.1.2'
+        }
         vcsVersion = '1.21.1'
     }
 }

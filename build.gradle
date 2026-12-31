@@ -247,6 +247,33 @@ publishing {
     }
 }
 
+// Classes that only changed name or package. src/ uses the 1.21.1 names.
+// Anything that works differently belongs in com.wrights.platform instead.
+def modern = stonecutter.eval(stonecutter.current.version, '>=26.1')
+stonecutter {
+    replacements {
+        [
+                ['net.minecraft.Util', 'net.minecraft.util.Util'],
+                ['net.minecraft.client.renderer.RenderType', 'net.minecraft.client.renderer.rendertype.RenderType'],
+                ['net.minecraft.client.renderer.LightTexture', 'net.minecraft.util.LightCoordsUtil'],
+                ['net.minecraft.world.level.BlockAndTintGetter', 'net.minecraft.client.renderer.block.BlockAndTintGetter'],
+                ['net.minecraft.client.ParticleStatus', 'net.minecraft.server.level.ParticleStatus'],
+                ['ResourceLocation', 'Identifier'],
+                ['GuiGraphics', 'GuiGraphicsExtractor'],
+                ['ClickType', 'ContainerInput'],
+                ['LightTexture', 'LightCoordsUtil'],
+                ['DimensionTransition', 'TeleportTransition']
+        ].each { names ->
+            def older = '\\b' + names[0].replace('.', '\\.') + '\\b'
+            def newer = '\\b' + names[1].replace('.', '\\.') + '\\b'
+            regex {
+                direction = modern
+                replace older, names[1], newer, names[0]
+            }
+        }
+    }
+}
+
 // Stonecutter writes the source for this version before anything reads it.
 tasks.named('createMinecraftArtifacts') {
     dependsOn 'stonecutterGenerate'
