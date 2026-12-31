@@ -490,6 +490,9 @@ public final class WrightsGameTestsSharedStorage {
         Container[] chests = new Container[2];
         boolean[] portal = new boolean[1];
         helper.onEachTick(() -> {
+            if (chests[0] == null) {
+                WrightsGameTestsLand.awaken(camp.level, awake);
+            }
             if (chests[0] == null && awake.getAsBoolean()) {
                 var home = camp.port(0, 0, 1);
                 camp.port(90, 0, 0);

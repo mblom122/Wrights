@@ -90,6 +90,9 @@ public final class WrightsGameTestsJobSaves {
         }
         int[] tick = {0};
         helper.onEachTick(() -> {
+            if (tick[0] == 0) {
+                WrightsGameTestsLand.awaken(level, () -> spots.stream().allMatch(level::isPositionEntityTicking));
+            }
             if (tick[0] > 40 || tick[0] == 0 && !spots.stream().allMatch(level::isPositionEntityTicking)) {
                 return;
             }

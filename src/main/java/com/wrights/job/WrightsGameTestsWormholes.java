@@ -112,6 +112,9 @@ public final class WrightsGameTestsWormholes {
         void go(Runnable test) {
             boolean[] ran = {false};
             helper.onEachTick(() -> {
+                if (!ran[0]) {
+                    WrightsGameTestsLand.awaken(level, this::awake);
+                }
                 if (ran[0] || !awake()) {
                     return;
                 }
@@ -773,6 +776,8 @@ public final class WrightsGameTestsWormholes {
         }
         helper.onEachTick(() -> {
             if (now[0] == 0) {
+                WrightsGameTestsLand.awaken(level, () -> java.util.Arrays.stream(ports).allMatch(port -> java.util.stream.IntStream.range(0, 4)
+                        .allMatch(x -> level.isPositionEntityTicking(new BlockPos((7300 + x) * 16 + 8, 150, port.getZ())))));
                 for (BlockPos port : ports) {
                     for (int x = 0; x < 4; x++) {
                         if (!level.isPositionEntityTicking(new BlockPos((7300 + x) * 16 + 8, 150, port.getZ()))) {

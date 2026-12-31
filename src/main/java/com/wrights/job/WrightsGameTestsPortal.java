@@ -511,6 +511,7 @@ public final class WrightsGameTestsPortal {
         }
         helper.onEachTick(() -> {
             if (!begun[0]) {
+                WrightsGameTestsLand.awaken(level, () -> java.util.Arrays.stream(ports).allMatch(level::isPositionEntityTicking));
                 for (BlockPos port : ports) {
                     if (!level.isPositionEntityTicking(port)) {
                         return;

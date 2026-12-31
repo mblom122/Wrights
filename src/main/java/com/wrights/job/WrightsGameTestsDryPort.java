@@ -99,6 +99,8 @@ public final class WrightsGameTestsDryPort {
         }
 
         void ready() {
+            // The world stays from one test run to the next, and a run that was cut short leaves everything behind.
+            clear();
             player.moveTo(corner.getX() + 8, corner.getY(), corner.getZ() + 5);
             player.getInventory().items.set(player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
             level.setBlockAndUpdate(box(), Blocks.CHEST.defaultBlockState());
@@ -245,14 +247,20 @@ public final class WrightsGameTestsDryPort {
                 library.removeJob(one);
             }
             level.getEntitiesOfClass(DroneEntity.class, area().inflate(40), drone -> player.getUUID().equals(drone.ownerId())).forEach(DroneEntity::discard);
-            chest().clearContent();
+            clear();
+            level.setChunkForced(corner.getX() >> 4, corner.getZ() >> 4, false);
+        }
+
+        private void clear() {
             for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(15, 5, 15))) {
+                if (level.getBlockEntity(pos) instanceof net.minecraft.world.Container container) {
+                    container.clearContent();
+                }
                 if (!level.getBlockState(pos).isAir()) {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS | Block.UPDATE_KNOWN_SHAPE);
                 }
             }
             level.getEntitiesOfClass(ItemEntity.class, area()).forEach(ItemEntity::discard);
-            level.setChunkForced(corner.getX() >> 4, corner.getZ() >> 4, false);
         }
     }
 
@@ -265,6 +273,9 @@ public final class WrightsGameTestsDryPort {
     static void run(GameTestHelper helper, List<Yard> yards, int ticks, int crew, BiConsumer<Yard, Integer> begin, BiConsumer<Yard, Integer> steps, Check check) {
         int[] tick = {0};
         helper.onEachTick(() -> {
+            if (tick[0] == 0) {
+                WrightsGameTestsLand.awaken(helper.getLevel(), () -> yards.stream().allMatch(Yard::awake));
+            }
             if (tick[0] > ticks || tick[0] == 0 && !yards.stream().allMatch(Yard::awake)) {
                 return;
             }

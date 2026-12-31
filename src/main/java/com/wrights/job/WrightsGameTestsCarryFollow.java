@@ -275,6 +275,7 @@ public final class WrightsGameTestsCarryFollow {
         // As a real player does. A wright counts as shown once the place is loaded.
         var chunk = player.chunkPosition();
         helper.getLevel().setChunkForced(chunk.x, chunk.z, true);
+        WrightsGameTestsLand.awaken(helper.getLevel(), () -> helper.getLevel().isPositionEntityTicking(player.blockPosition()));
         helper.onEachTick(() -> {
             if (ledger(helper).of(player.getUUID()).isPresent()) {
                 CarryFollow.tick(player);

@@ -434,7 +434,10 @@ public final class WrightsGameTestsHomes {
         port.setSupplyChest(at.above(3));
         // Enough that its wright is still building when it is cut off.
         yard.level.setBlockAndUpdate(at.above(3), Blocks.CHEST.defaultBlockState());
-        ((net.minecraft.world.level.block.entity.ChestBlockEntity) yard.level.getBlockEntity(at.above(3))).setItem(0, new ItemStack(net.minecraft.world.item.Items.STONE, 64));
+        var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) yard.level.getBlockEntity(at.above(3));
+        // The world stays from one test run to the next, and with it what was dug into the chest.
+        chest.clearContent();
+        chest.setItem(0, new ItemStack(net.minecraft.world.item.Items.STONE, 64));
         yard.otherChests.put(at.above(3), 64);
         return port;
     }

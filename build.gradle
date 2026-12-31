@@ -290,6 +290,9 @@ tasks.matching { it.name in ['runGameTestServer', 'runBuildMeasure'] }.configure
     def report = new File(testDir, 'logs/latest.log')
     long previous = 0L
     doFirst {
+        // Always a new world, as on GitHub. The ports, chests and jobs of earlier runs would stay in its lists, and tests that
+        // count things or wait for their turn would fail after a few runs.
+        ['world', 'appdata'].each { new File(testDir, it).deleteDir() }
         testDir.mkdirs()
         new File(testDir, 'server.properties').createNewFile()
         previous = report.lastModified()

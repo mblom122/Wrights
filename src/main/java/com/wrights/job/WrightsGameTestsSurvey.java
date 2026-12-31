@@ -111,20 +111,7 @@ public final class WrightsGameTestsSurvey {
             around(1).forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, on));
             if (on) {
                 around(1).forEach(chunk -> level.getChunk(chunk.x, chunk.z));
-                awaken();
-            }
-        }
-
-        /**
-         * Waits until things run in all the chunks held. The land round them is made beside the game, and tests go through their ticks
-         * so fast that a slow machine could use up all the ticks of a test before that.
-         */
-        private void awaken() {
-            long end = System.nanoTime() + 60_000_000_000L;
-            while (!around(1).stream().allMatch(chunk -> level.isPositionEntityTicking(chunk.getWorldPosition())) && System.nanoTime() < end) {
-                if (!level.getChunkSource().pollTask()) {
-                    java.util.concurrent.locks.LockSupport.parkNanos(100_000L);
-                }
+                WrightsGameTestsLand.awaken(level, () -> around(1).stream().allMatch(chunk -> level.isPositionEntityTicking(chunk.getWorldPosition())));
             }
         }
 
