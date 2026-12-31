@@ -184,7 +184,7 @@ public final class GlobalBlueprintStore {
         try {
             CompoundTag tag = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
             if (!(tag.get("schematics") instanceof ListTag schematics)
-                    || (!schematics.isEmpty() && schematics.getElementType() != Tag.TAG_COMPOUND)) {
+                    || (!schematics.isEmpty() && Nbt.elementType(schematics) != Tag.TAG_COMPOUND)) {
                 throw new IOException("Missing or invalid blueprint list");
             }
             if (tag.contains("shelf") && !Nbt.contains(tag, "shelf", Tag.TAG_COMPOUND)) {
@@ -200,7 +200,7 @@ public final class GlobalBlueprintStore {
                         continue;
                     }
                     if (!(raw.get("blocks") instanceof ListTag blocks)
-                            || (!blocks.isEmpty() && blocks.getElementType() != Tag.TAG_COMPOUND)) {
+                            || (!blocks.isEmpty() && Nbt.elementType(blocks) != Tag.TAG_COMPOUND)) {
                         throw new IllegalArgumentException("Missing or invalid block list");
                     }
                     Schematic schematic = decode.apply(raw);

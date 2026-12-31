@@ -280,7 +280,7 @@ final class BeamNet {
     static void saveLater(ServerLevel level, long chunk) {
         LevelChunk there = level.getChunkSource().getChunkNow(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
         if (there != null) {
-            there.setUnsaved(true);
+            Chunks.changed(there);
         }
     }
 

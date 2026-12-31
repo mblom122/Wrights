@@ -15,6 +15,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import com.wrights.WrightsMod;
 import com.wrights.platform.Sockets;
+import com.wrights.platform.Ids;
+import com.wrights.platform.Stacks;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
@@ -176,7 +178,7 @@ public final class MachineFeed {
             return null;
         }
         for (ChestFilter.Rule rule : machine.filter().rules()) {
-            Item item = rule.take() && !rule.tag() ? BuiltInRegistries.ITEM.get(rule.id()) : Items.AIR;
+            Item item = rule.take() && !rule.tag() ? Ids.item(rule.id()) : Items.AIR;
             ItemStack stack = new ItemStack(item);
             if (item != Items.AIR && (fuel(machine, item) || machine.filter().matches(stack))
                     && !(names(level, machine, sides, stack) && (fuel(machine, item) || sides.into(stack).takesKind(stack)))) {
@@ -197,7 +199,7 @@ public final class MachineFeed {
      * chest whatever the rules say: the machine could empty it, and the bucket would be gone with it.
      */
     public static boolean safe(ItemStack stack) {
-        return !stack.isEmpty() && !stack.hasCraftingRemainingItem() && !stack.has(net.minecraft.core.component.DataComponents.POTION_CONTENTS)
+        return !stack.isEmpty() && Stacks.leftover(stack).isEmpty() && !stack.has(net.minecraft.core.component.DataComponents.POTION_CONTENTS)
                 && !Sockets.holdsFluid(stack);
     }
 
@@ -409,7 +411,7 @@ public final class MachineFeed {
     @Nullable
     private static HaulPlanner.Move fuel(HaulRound round, Collection<HaulTrip> trips, ChestTag machine, int through, ItemAccess side) {
         for (ResourceLocation id : machine.fuels()) {
-            Item item = BuiltInRegistries.ITEM.get(id);
+            Item item = Ids.item(id);
             ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
             if (item == Items.AIR || !burns(stack)) {
                 continue;
@@ -418,7 +420,7 @@ public final class MachineFeed {
             int incoming = 0;
             for (ResourceLocation other : machine.fuels()) {
                 // Whatever fuel is on its way counts: two wrights never bring a stack each.
-                incoming += round.book.incoming(machine.pos(), BuiltInRegistries.ITEM.get(other));
+                incoming += round.book.incoming(machine.pos(), Ids.item(other));
             }
             Fill fill = Fill.of(machine, stack);
             int room = Math.min(fill.limit() - held, MachineAccess.takes(side, stack)) - incoming;
@@ -439,7 +441,7 @@ public final class MachineFeed {
      * of lava, and never a tool or anything else that wears.
      */
     public static boolean burns(ItemStack stack) {
-        return !stack.isEmpty() && stack.getBurnTime(null) > 0 && !stack.hasCraftingRemainingItem() && !stack.isDamageableItem() && stack.getMaxStackSize() > 1;
+        return !stack.isEmpty() && Stacks.burnTime(stack, null) > 0 && Stacks.leftover(stack).isEmpty() && !stack.isDamageableItem() && stack.getMaxStackSize() > 1;
     }
 
     /** An item a chest of the net holds and may give a machine, with how many are not spoken for. */

@@ -8,7 +8,6 @@ import java.util.List;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.ItemStackHandler;
 
 /**
  * What was in the crystal slots of a Research Lab from when labs still grew crystals. The lab keeps it, as it was saved,
@@ -17,7 +16,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 final class OldLabCrystal {
     private static final String TAG = "Crystal";
 
-    private ItemStackHandler items = new KeptItems();
+    private KeptItems items = new KeptItems();
 
     /** Hands everything over. After this it has nothing, so nobody can get it twice. */
     List<ItemStack> take() {

@@ -35,6 +35,7 @@ import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.ResearchNode;
 import com.wrights.storage.DigitalAccess;
 import com.wrights.storage.DigitalLink;
+import com.wrights.platform.Players;
 
 /**
  * The Advanced Assembler's screen: its stock of parts, the wrights to upgrade and the finished ones. The queue and the
@@ -449,7 +450,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     @Nullable
     public static BlockPos lab(Player player) {
         for (BlockPos at : BlockPos.withinManhattan(player.blockPosition(), LAB_REACH, LAB_REACH, LAB_REACH)) {
-            if (player.level().getBlockState(at).getBlock() instanceof com.wrights.block.ResearchLabBlock && player.canInteractWithBlock(at, 4.0)) {
+            if (player.level().getBlockState(at).getBlock() instanceof com.wrights.block.ResearchLabBlock && Players.reaches(player, at, 4.0)) {
                 return at.immutable();
             }
         }

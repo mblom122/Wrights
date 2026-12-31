@@ -46,6 +46,7 @@ import com.wrights.network.StoragePayloads.TakingEdit;
 import com.wrights.platform.Players;
 import com.wrights.platform.client.Draw;
 import com.wrights.platform.client.ToServer;
+import com.wrights.platform.Ids;
 
 /**
  * The settings of a tagged block. To the left the block itself, folded out, with its tags under it: a click on a side gives
@@ -121,7 +122,7 @@ final class TagPage implements MenuPage {
 
         /** How many of it are a full stack. */
         default int stack(ResourceLocation item) {
-            return BuiltInRegistries.ITEM.get(item).getDefaultMaxStackSize();
+            return Ids.item(item).getDefaultMaxStackSize();
         }
 
         void send(CustomPacketPayload payload);
@@ -228,7 +229,7 @@ final class TagPage implements MenuPage {
 
             @Override
             public boolean lets(Direction side, ResourceLocation item) {
-                return MachineAccess.lets(game.level, pos, side, new ItemStack(BuiltInRegistries.ITEM.get(item)));
+                return MachineAccess.lets(game.level, pos, side, new ItemStack(Ids.item(item)));
             }
 
             @Override

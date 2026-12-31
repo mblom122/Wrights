@@ -1,5 +1,8 @@
 package com.wrights.platform;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandSourceStack;
 //? if >=26.1 {
 /*import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
@@ -48,6 +51,9 @@ public final class Players {
             player.level().playLocalSound(player.getX(), player.getY(), player.getZ(), sound, source, volume, pitch, false);
         }
     }
+
+    public static boolean reaches(Player player, BlockPos pos, double more) { return player.isWithinBlockInteractionRange(pos, more); }
+    public static boolean mayCommand(CommandSourceStack source) { return Commands.<CommandSourceStack>hasPermission(Commands.LEVEL_GAMEMASTERS).test(source); }
     *///?} else {
     public static ServerLevel level(ServerPlayer player) { return player.serverLevel(); }
 
@@ -72,5 +78,10 @@ public final class Players {
     public static void hear(Player player, SoundEvent sound, SoundSource source, float volume, float pitch) {
         player.playNotifySound(sound, source, volume, pitch);
     }
+
+    /** Whether the block is within the player's reach and that many blocks more. */
+    public static boolean reaches(Player player, BlockPos pos, double more) { return player.canInteractWithBlock(pos, more); }
+    /** Whether they may use commands that change the world. */
+    public static boolean mayCommand(CommandSourceStack source) { return source.hasPermission(2); }
     //?}
 }

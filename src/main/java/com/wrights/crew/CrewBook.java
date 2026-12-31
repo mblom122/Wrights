@@ -93,7 +93,7 @@ public final class CrewBook extends SavedBook {
             for (Tag wright : Nbt.getList(entry, "works", Tag.TAG_COMPOUND)) {
                 CompoundTag one = (CompoundTag) wright;
                 Set<String> kinds = new java.util.LinkedHashSet<>();
-                Nbt.getList(one, "kinds", Tag.TAG_STRING).forEach(kind -> kinds.add(kind.getAsString()));
+                Nbt.getList(one, "kinds", Tag.TAG_STRING).forEach(kind -> kinds.add(Nbt.text(kind)));
                 if (Nbt.hasUUID(one, "id") && !kinds.isEmpty()) {
                     page.works.put(Nbt.getUUID(one, "id"), kinds);
                 }

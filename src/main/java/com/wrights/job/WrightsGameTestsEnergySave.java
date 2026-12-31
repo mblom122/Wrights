@@ -3,6 +3,7 @@ package com.wrights.job;
 import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.power.CoalGeneratorBlockEntity;
+import com.wrights.platform.Chunks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -25,14 +26,14 @@ public final class WrightsGameTestsEnergySave {
         var chunk = helper.getLevel().getChunkAt(generator.getBlockPos());
         try {
             // A snapshot just cleared the flag. A second save may happen before the next tick.
-            chunk.setUnsaved(false);
+            Chunks.saved(chunk);
             helper.assertTrue(power.add(100) == 100 && chunk.isUnsaved(), "Generation left a clean chunk");
-            chunk.setUnsaved(false);
+            Chunks.saved(chunk);
             helper.assertTrue(power.extractEnergy(40, true) == 40 && !chunk.isUnsaved(), "Simulation wrote energy");
             helper.assertTrue(power.extractEnergy(40, false) == 40 && chunk.isUnsaved(), "Extraction left a clean chunk");
             helper.assertTrue(power.getEnergyStored() == 60, "Wrong generator balance");
         } finally {
-            chunk.setUnsaved(true);
+            Chunks.changed(chunk);
         }
         helper.succeed();
     }
@@ -44,15 +45,15 @@ public final class WrightsGameTestsEnergySave {
         var power = lab.power();
         var chunk = helper.getLevel().getChunkAt(lab.getBlockPos());
         try {
-            chunk.setUnsaved(false);
+            Chunks.saved(chunk);
             int offered = power.receiveEnergy(100, true);
             helper.assertTrue(offered > 0 && !chunk.isUnsaved(), "Unexpected simulated input");
             helper.assertTrue(power.receiveEnergy(100, false) == offered && chunk.isUnsaved(), "Lab input left a clean chunk");
-            chunk.setUnsaved(false);
+            Chunks.saved(chunk);
             power.set(0);
             helper.assertTrue(chunk.isUnsaved(), "Lab consumption left a clean chunk");
         } finally {
-            chunk.setUnsaved(true);
+            Chunks.changed(chunk);
         }
         helper.succeed();
     }

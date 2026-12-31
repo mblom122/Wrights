@@ -225,14 +225,14 @@ public final class JobSaves {
     private static void save(ServerLevel level, LevelChunk chunk) {
         try {
             level.getPoiManager().flush(chunk.getPos());
-            chunk.setUnsaved(false);
+            Chunks.saved(chunk);
             CompoundTag tag = ChunkSerializer.write(level, chunk);
             NeoForge.EVENT_BUS.post(new ChunkDataEvent.Save(chunk, level, tag));
             WRITES.add(level.getChunkSource().chunkMap.write(chunk.getPos(), tag));
             saved++;
         } catch (RuntimeException e) {
             // The game tries again, and says so if it cannot either.
-            chunk.setUnsaved(true);
+            Chunks.changed(chunk);
             WrightsMod.LOGGER.warn("Could not save chunk {} together with the jobs", chunk.getPos(), e);
         }
     }

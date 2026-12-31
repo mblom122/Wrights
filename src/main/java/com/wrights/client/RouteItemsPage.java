@@ -5,7 +5,6 @@ import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -14,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.TagChoices;
+import com.wrights.platform.Ids;
 
 /** Fills a list, such as what a route carries: items and item tags are picked in the grid, those the player has the most of first, and what is picked stands beside it. */
 final class RouteItemsPage implements MenuPage {
@@ -105,7 +105,7 @@ final class RouteItemsPage implements MenuPage {
         parts.add("item/" + item, cell, (draw, at, hover) -> {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ITEM_ON_TOP : HoloStyle.ITEM_TOP, on ? HoloStyle.ITEM_ON_BOTTOM : HoloStyle.ITEM_BOTTOM,
                     on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
-            draw.item(new ItemStack(BuiltInRegistries.ITEM.get(item)), at.x() + at.w() / 2F, at.y() + (count > 0 ? 8 : 10), 13);
+            draw.item(new ItemStack(Ids.item(item)), at.x() + at.w() / 2F, at.y() + (count > 0 ? 8 : 10), 13);
             if (count > 0) {
                 Component many = Component.literal(StoragePage.shortCount(count));
                 MenuParts.overItems(draw, () -> {

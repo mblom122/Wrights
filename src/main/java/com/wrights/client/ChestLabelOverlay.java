@@ -29,6 +29,7 @@ import com.wrights.logistics.ChestTag;
 import com.wrights.network.StoragePayloads;
 import com.wrights.platform.client.Draw;
 import com.wrights.platform.client.ToServer;
+import com.wrights.platform.Ids;
 
 /**
  * Lays the label bar over the open screen of one of the player's tagged chests, whatever mod the chest is from.
@@ -300,7 +301,7 @@ public final class ChestLabelOverlay {
             Draw.outline(graphics, bar.iconX(), bar.y(), ChestLabelBar.HEIGHT, ChestLabelBar.HEIGHT, hover.part() == Part.ICON ? 0xFFFFFFFF : 0xFF3A4656);
             ResourceLocation shown = label.icon().or(label::proposed).orElse(null);
             if (shown != null) {
-                graphics.renderItem(new ItemStack(BuiltInRegistries.ITEM.get(shown)), bar.iconX() + 1, bar.y() + 1);
+                graphics.renderItem(new ItemStack(Ids.item(shown)), bar.iconX() + 1, bar.y() + 1);
                 if (label.icon().isEmpty()) {
                     Draw.push(graphics);
                     Draw.move(graphics, 0.0F, 0.0F, 200.0F);

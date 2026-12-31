@@ -30,6 +30,8 @@ import com.wrights.item.PortModuleItem;
 import com.wrights.item.PortUpgrades;
 import com.wrights.platform.Players;
 import com.wrights.research.Research;
+import com.wrights.platform.Levels;
+import com.wrights.platform.Stacks;
 
 /**
  * Runs the generator modules of every personal wrightport a player carries or wears. Each port
@@ -140,7 +142,7 @@ public final class PortGenerators {
             return 0;
         }
         BlockPos eyes = BlockPos.containing(player.getEyePosition());
-        return GeneratorMath.solar(WrightsConfig.solarEnergy(), WINDOW, level.isDay(), level.canSeeSky(eyes), level.isRaining(), room);
+        return GeneratorMath.solar(WrightsConfig.solarEnergy(), WINDOW, Levels.isDay(level), level.canSeeSky(eyes), level.isRaining(), room);
     }
 
     /** Burns for one run, lighting more fuel from the slot as needed. Returns the Forge Energy made. */
@@ -150,11 +152,11 @@ public final class PortGenerators {
         ItemStack fuel = items.get(PortItems.FUEL);
         boolean usable = PortItems.isFuel(fuel);
         int level = com.wrights.power.HotterBurn.level(player);
-        int burnTime = usable ? com.wrights.power.HotterBurn.moduleBurnTime(fuel.getBurnTime(RecipeType.SMELTING), level) : 0;
+        int burnTime = usable ? com.wrights.power.HotterBurn.moduleBurnTime(Stacks.burnTime(fuel, RecipeType.SMELTING), level) : 0;
         GeneratorMath.Burned burned = GeneratorMath.burn(
                 burn.left(), usable ? fuel.getCount() : 0, burnTime, com.wrights.power.HotterBurn.moduleRate(level), WINDOW, room);
         if (burned.lit() > 0) {
-            ItemStack left = fuel.hasCraftingRemainingItem() ? fuel.getCraftingRemainingItem() : ItemStack.EMPTY;
+            ItemStack left = Stacks.leftover(fuel);
             fuel.shrink(burned.lit());
             if (fuel.isEmpty()) {
                 // A lava bucket leaves its bucket in the slot, to be taken out like fuel.

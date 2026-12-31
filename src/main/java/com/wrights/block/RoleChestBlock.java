@@ -200,7 +200,7 @@ public class RoleChestBlock extends BaseEntityBlock {
                 chest.give();
                 for (ItemStack dropped : drops) {
                     ItemEntity item = new ItemEntity(level, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, dropped,
-                            level.random.triangle(0.0D, 0.08D), level.random.triangle(0.2D, 0.08D), level.random.triangle(0.0D, 0.08D));
+                            level.getRandom().triangle(0.0D, 0.08D), level.getRandom().triangle(0.2D, 0.08D), level.getRandom().triangle(0.0D, 0.08D));
                     item.setDefaultPickUpDelay();
                     level.addFreshEntity(item);
                 }

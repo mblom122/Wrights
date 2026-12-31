@@ -1,5 +1,6 @@
 package com.wrights.logistics;
 
+import com.wrights.platform.Ids;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,7 +60,7 @@ final class SideWork {
         /** What a wright may bring for it: the item, or what is in the item tag, what lies there already first. */
         List<Item> items(@Nullable ItemAccess access) {
             if (!tag) {
-                Item item = BuiltInRegistries.ITEM.get(id);
+                Item item = Ids.item(id);
                 return item == Items.AIR ? List.of() : List.of(item);
             }
             java.util.Set<Item> items = new java.util.LinkedHashSet<>();

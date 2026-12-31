@@ -16,7 +16,6 @@ import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -34,6 +33,7 @@ import com.wrights.item.ControllerItem;
 import com.wrights.network.LogisticsPayloads;
 import com.wrights.network.LogisticsPayloads.RoutesControl;
 import com.wrights.platform.Players;
+import com.wrights.platform.Ids;
 
 /** What the Logistics page shows a player, and what they change from it. Every change is checked here, whatever the page sent. */
 public final class LogisticsBoard {
@@ -392,7 +392,7 @@ public final class LogisticsBoard {
             }
         }
         for (ChestFilter.Rule rule : asked.what()) {
-            if (!rule.take() || (rule.tag() ? !StorageEdits.knownTags(List.of(rule.id())) : BuiltInRegistries.ITEM.get(rule.id()) == Items.AIR)) {
+            if (!rule.take() || (rule.tag() ? !StorageEdits.knownTags(List.of(rule.id())) : Ids.item(rule.id()) == Items.AIR)) {
                 return Saved.UNKNOWN;
             }
         }

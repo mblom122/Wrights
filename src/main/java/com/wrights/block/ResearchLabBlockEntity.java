@@ -642,7 +642,7 @@ public class ResearchLabBlockEntity extends SavedBlockEntity implements MenuProv
         oldQueue.clear();
         addOld(Nbt.getString(tag, "Target"));
         for (Tag node : Nbt.getList(tag, "Queue", Tag.TAG_STRING)) {
-            addOld(node.getAsString());
+            addOld(Nbt.text(node));
         }
     }
 
@@ -659,7 +659,7 @@ public class ResearchLabBlockEntity extends SavedBlockEntity implements MenuProv
         for (Tag stack : Nbt.getList(tag, "NoSlot", Tag.TAG_COMPOUND)) {
             noSlot.add(Stacks.parseOptional(registries, (CompoundTag) stack));
         }
-        ItemStackHandler saved = new KeptItems();
+        KeptItems saved = new KeptItems();
         saved.deserializeNBT(registries, Nbt.getCompound(tag, "Samples"));
         for (int slot = 0; slot < samples.getSlots(); slot++) {
             samples.setStackInSlot(slot, ItemStack.EMPTY);

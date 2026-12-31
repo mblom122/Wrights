@@ -23,6 +23,7 @@ import com.wrights.block.WrightportBlockEntity;
 import com.wrights.crew.CrewChoice;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
+import com.wrights.platform.Ids;
 
 /**
  * Chests that have work waiting and nobody doing it, and why. Worked out when the index looks at a chest, which it
@@ -162,7 +163,7 @@ public final class StorageWaits {
     private static List<Item> shortOf(StorageLedger ledger, ChestTag chest, StorageIndex.Entry entry) {
         List<Item> lacking = new ArrayList<>();
         for (Map.Entry<ResourceLocation, Integer> line : chest.filter().wanted().entrySet()) {
-            Item item = BuiltInRegistries.ITEM.get(line.getKey());
+            Item item = Ids.item(line.getKey());
             if (line.getValue() - entry.count(item) - Reservation.incoming(ledger.trips(), chest.pos(), item) > 0) {
                 lacking.add(item);
             }

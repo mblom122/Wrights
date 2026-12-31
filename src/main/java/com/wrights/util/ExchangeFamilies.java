@@ -1,5 +1,6 @@
 package com.wrights.util;
 
+import com.wrights.platform.Ids;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -101,7 +102,7 @@ public final class ExchangeFamilies {
             if (!holder.is(tag)) {
                 continue;
             }
-            BuiltInRegistries.ITEM.getTag(tag).ifPresent(set -> {
+            Ids.tagged(tag).ifPresent(set -> {
                 for (Holder<Item> entry : set) {
                     Item item = entry.value();
                     if (item instanceof BlockItem) {

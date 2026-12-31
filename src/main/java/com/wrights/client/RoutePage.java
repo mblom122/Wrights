@@ -6,7 +6,6 @@ import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -17,6 +16,7 @@ import com.wrights.logistics.HaulRoute;
 import com.wrights.logistics.HaulRoute.Much;
 import com.wrights.network.LogisticsPayloads;
 import com.wrights.network.LogisticsPayloads.RoutesControl;
+import com.wrights.platform.Ids;
 
 /**
  * One route: from where, what, to where, how much, who and its name. For a new one and to change one. Nothing is sent before
@@ -241,7 +241,7 @@ final class RoutePage implements MenuPage {
             return ItemStack.EMPTY;
         }
         LogisticsPayloads.Chest chest = LogisticsPage.chest(at);
-        ItemStack stack = chest == null ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.BLOCK.get(chest.block()));
+        ItemStack stack = chest == null ? ItemStack.EMPTY : new ItemStack(Ids.block(chest.block()));
         return stack.isEmpty() ? new ItemStack(Items.CHEST) : stack;
     }
 

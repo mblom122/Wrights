@@ -1,5 +1,11 @@
 package com.wrights.platform;
 
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.item.Item;
+import net.minecraft.tags.TagKey;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.HolderSet;
+import java.util.Optional;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
@@ -14,6 +20,10 @@ public final class Ids {
 
     public static ResourceLocation read(FriendlyByteBuf buf) { return buf.readIdentifier(); }
     public static void write(FriendlyByteBuf buf, ResourceLocation id) { buf.writeIdentifier(id); }
+
+    public static Item item(ResourceLocation id) { return BuiltInRegistries.ITEM.getValue(id); }
+    public static Block block(ResourceLocation id) { return BuiltInRegistries.BLOCK.getValue(id); }
+    public static Optional<HolderSet.Named<Item>> tagged(TagKey<Item> tag) { return BuiltInRegistries.ITEM.get(tag); }
     *///?} else {
     /** The id of a registry entry or dimension, such as {@code minecraft:overworld}. */
     public static ResourceLocation of(ResourceKey<?> key) { return key.location(); }
@@ -22,5 +32,11 @@ public final class Ids {
 
     public static ResourceLocation read(FriendlyByteBuf buf) { return buf.readResourceLocation(); }
     public static void write(FriendlyByteBuf buf, ResourceLocation id) { buf.writeResourceLocation(id); }
+
+    /** Air when there is no such item. */
+    public static Item item(ResourceLocation id) { return BuiltInRegistries.ITEM.get(id); }
+    /** Air when there is no such block. */
+    public static Block block(ResourceLocation id) { return BuiltInRegistries.BLOCK.get(id); }
+    public static Optional<HolderSet.Named<Item>> tagged(TagKey<Item> tag) { return BuiltInRegistries.ITEM.getTag(tag); }
     //?}
 }

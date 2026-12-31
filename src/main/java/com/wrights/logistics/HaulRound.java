@@ -26,6 +26,7 @@ import com.wrights.block.WrightportBlockEntity;
 import com.wrights.drone.PortWake;
 import com.wrights.crew.CrewChoice;
 import com.wrights.drone.WrightLedger;
+import com.wrights.platform.Ids;
 
 /**
  * One look at what there is to carry in a net. What has been found out about a chest or an item is kept for the rest of
@@ -240,7 +241,7 @@ final class HaulRound {
             }
             StorageIndex.Entry held = StorageIndex.of(request.pos());
             for (Map.Entry<ResourceLocation, Integer> line : request.filter().wanted().entrySet()) {
-                Item item = BuiltInRegistries.ITEM.get(line.getKey());
+                Item item = Ids.item(line.getKey());
                 if (item == Items.AIR || waiting.contains(item)) {
                     continue;
                 }
@@ -436,7 +437,7 @@ final class HaulRound {
                     continue;
                 }
                 if (chest.role() == ChestRole.REQUEST) {
-                    chest.filter().wanted().keySet().forEach(id -> asking.computeIfAbsent(BuiltInRegistries.ITEM.get(id), kind -> new ArrayList<>()).add(shelf));
+                    chest.filter().wanted().keySet().forEach(id -> asking.computeIfAbsent(Ids.item(id), kind -> new ArrayList<>()).add(shelf));
                 } else if (chest.role() == ChestRole.STORAGE && shelf.held().emptySlots() > 0) {
                     open.add(shelf);
                 } else if (chest.role() == ChestRole.STORAGE) {

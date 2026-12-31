@@ -26,6 +26,7 @@ import net.minecraft.world.item.Items;
 
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.crew.CrewBook;
+import com.wrights.platform.Ids;
 
 /**
  * Finds out what there is to carry for the player's own routes, and when there is nothing, why.
@@ -267,7 +268,7 @@ public final class HaulRoutes {
         for (ChestFilter.Rule rule : route.what()) {
             boolean lacks = route.much() != HaulRoute.Much.KEEP || route.count() - lies(round, into(round, route, to, rule), to, line(rule)) - incoming(round, to, line(rule)) > 0;
             enough &= !lacks;
-            named = named == null && lacks && !rule.tag() ? BuiltInRegistries.ITEM.get(rule.id()) : named;
+            named = named == null && lacks && !rule.tag() ? Ids.item(rule.id()) : named;
         }
         return enough ? Look.of(State.ENOUGH) : Look.of(State.NOTHING, named);
     }
@@ -275,7 +276,7 @@ public final class HaulRoutes {
     /** {@link #into} for a line of the route: for an item tag as for the first thing in it that no tag of the block takes. */
     private static int into(HaulRound round, HaulRoute route, ChestTag to, ChestFilter.Rule rule) {
         if (!rule.tag()) {
-            return into(round.level, route, to, BuiltInRegistries.ITEM.get(rule.id()));
+            return into(round.level, route, to, Ids.item(rule.id()));
         }
         for (var item : BuiltInRegistries.ITEM.getTagOrEmpty(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, rule.id()))) {
             int sides = into(round.level, route, to, item.value());
@@ -301,7 +302,7 @@ public final class HaulRoutes {
         if (!route.everything() && route.what().stream().noneMatch(ChestFilter.Rule::tag)) {
             // Asked for by name, in the order the player wrote them. The chests are asked for each.
             for (ChestFilter.Rule rule : route.what()) {
-                Item item = BuiltInRegistries.ITEM.get(rule.id());
+                Item item = Ids.item(rule.id());
                 if (item != Items.AIR) {
                     kinds.add(item);
                 }

@@ -88,7 +88,7 @@ public final class BlockEntityNbt {
                 if (list.isEmpty()) {
                     continue;
                 }
-                byte type = list.getElementType();
+                byte type = Nbt.elementType(list);
                 if (type == Tag.TAG_COMPOUND) {
                     for (int i = list.size() - 1; i >= 0; i--) {
                         CompoundTag child = Nbt.getCompound(list, i);

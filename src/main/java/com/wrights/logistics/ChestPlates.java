@@ -25,6 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import com.wrights.WrightsConfig;
 import com.wrights.network.StoragePayloads;
 import com.wrights.platform.Players;
+import com.wrights.platform.Ids;
 
 /**
  * The plate on the front of a named chest, and the label bar over an open chest. Every player near a named chest
@@ -136,7 +137,7 @@ public final class ChestPlates {
     @Nullable
     public static ResourceLocation icon(ChestTag chest, StorageIndex.Entry seen) {
         ResourceLocation picked = chest.label().icon();
-        return picked != null && BuiltInRegistries.ITEM.get(picked) != Items.AIR ? picked : proposed(chest.filter(), seen.counts());
+        return picked != null && Ids.item(picked) != Items.AIR ? picked : proposed(chest.filter(), seen.counts());
     }
 
     /** The picture a chest proposes for itself, from its filter and what the index last counted in it. */
@@ -144,7 +145,7 @@ public final class ChestPlates {
     public static ResourceLocation proposed(ChestFilter filter, Map<Item, Integer> held) {
         Map<ResourceLocation, Integer> byName = new HashMap<>();
         held.forEach((item, count) -> byName.put(BuiltInRegistries.ITEM.getKey(item), count));
-        return choose(filter, byName, tag -> BuiltInRegistries.ITEM.getTag(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag))
+        return choose(filter, byName, tag -> Ids.tagged(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag))
                 .flatMap(named -> named.stream().findFirst()).map(holder -> BuiltInRegistries.ITEM.getKey(holder.value())).orElse(null));
     }
 

@@ -7,7 +7,7 @@ import com.wrights.schematic.Schematic;
 import com.wrights.util.BlockCost;
 import com.wrights.util.BlockEntityNbt;
 import com.wrights.util.BlockFilters;
-import net.minecraft.core.registries.BuiltInRegistries;
+import com.wrights.platform.Ids;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -82,7 +82,7 @@ public final class WrightsGameTestsCopycats {
         }
         var rig = new Rig(helper);
         for (String id : List.of("create:copycat_panel", "copycats:copycat_block", "copycats:copycat_slab", "copycats:copycat_byte", "copycats:copycat_board")) {
-            BlockState state = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id)).defaultBlockState();
+            BlockState state = Ids.block(ResourceLocation.parse(id)).defaultBlockState();
             for (var property : state.getProperties()) {
                 if (property instanceof BooleanProperty flag && !flag.getName().equals("waterlogged")) {
                     state = state.setValue(flag, true);

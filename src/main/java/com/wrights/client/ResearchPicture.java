@@ -1,11 +1,11 @@
 package com.wrights.client;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.WrightsMod;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Ids;
 
 /**
  * What a research project looks like, on the lab's map and as the hologram over the lab. This is the only
@@ -72,7 +72,7 @@ record ResearchPicture(String tool, String item) {
 
     ItemStack stack() {
         return item == null ? ItemStack.EMPTY
-                : new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, item)));
+                : new ItemStack(Ids.item(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, item)));
     }
 
     /** Name of the Blockbench mesh the item is drawn from, null for a tool. */

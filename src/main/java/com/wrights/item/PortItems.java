@@ -16,6 +16,7 @@ import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.research.Research;
 import com.wrights.util.Messages;
 import com.wrights.platform.Players;
+import com.wrights.platform.Stacks;
 
 /**
  * What a wrightport holds besides wrights: three module slots, one fuel slot, and one
@@ -83,7 +84,7 @@ public final class PortItems {
     public static boolean isFuel(ItemStack stack) {
         return stack != null && !stack.isEmpty()
                 && !(stack.getItem() instanceof PortModuleItem)
-                && stack.getBurnTime(RecipeType.SMELTING) > 0;
+                && Stacks.burnTime(stack, RecipeType.SMELTING) > 0;
     }
 
     /** The upgrade slot a slot index is, or null for a module or fuel slot. */

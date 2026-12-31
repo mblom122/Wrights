@@ -34,6 +34,7 @@ import com.wrights.platform.Entities;
 import com.wrights.platform.Levels;
 import com.wrights.platform.Stacks;
 import com.wrights.platform.KeptItems;
+import com.wrights.platform.Ids;
 
 /**
  * Sorting and hauling never lose, double or change an item, whatever the storage is like: one that holds less in a
@@ -223,7 +224,7 @@ public final class WrightsGameTestsSortSafe {
     /** Slots of different sizes in one storage: every stack is planned for the smallest of them. */
     @GameTest(template = "test_empty")
     public static void aStorageWhoseSlotsDifferInSizeKeepsEverything(GameTestHelper helper) {
-        ItemStackHandler handler = new KeptItems(9) {
+        KeptItems handler = new KeptItems(9) {
             @Override
             public int getSlotLimit(int slot) {
                 return slot % 2 == 0 ? 8 : 64;
@@ -240,7 +241,7 @@ public final class WrightsGameTestsSortSafe {
     @GameTest(template = "test_empty")
     public static void aStorageThatTakesOnlyAPartOfAStackIsLeftAsItWas(GameTestHelper helper) {
         boolean[] strict = {false};
-        ItemStackHandler handler = new KeptItems(9) {
+        KeptItems handler = new KeptItems(9) {
             @Override
             public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
                 if (!strict[0] || simulate || stack.getCount() < 2 || !getStackInSlot(slot).isEmpty()) {
@@ -271,7 +272,7 @@ public final class WrightsGameTestsSortSafe {
     @GameTest(template = "test_empty")
     public static void aSortThatFailsHalfwayPutsEverySlotBackExactly(GameTestHelper helper) {
         int[] puts = {-1};
-        ItemStackHandler handler = new KeptItems(12) {
+        KeptItems handler = new KeptItems(12) {
             @Override
             public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
                 if (simulate || puts[0] < 0) {
@@ -302,7 +303,7 @@ public final class WrightsGameTestsSortSafe {
         // Slot 4 shows nine and gives three of them at each asking, three times, and at the fourth nothing: six in all
         // would be a storage that gives a stack in parts, which is fine, so this one stops short of what it shows.
         int[] asked = {0};
-        ItemStackHandler handler = new KeptItems(9) {
+        KeptItems handler = new KeptItems(9) {
             @Override
             public ItemStack extractItem(int slot, int amount, boolean simulate) {
                 if (!strict[0] || simulate || slot != 4) {
@@ -373,7 +374,7 @@ public final class WrightsGameTestsSortSafe {
         helper.assertTrue(taken[0] == 0, "Items were taken out of a container that the sort may not empty: " + taken[0] + " times");
 
         int[] pulled = {0};
-        ItemStackHandler handler = new KeptItems(9) {
+        KeptItems handler = new KeptItems(9) {
             @Override
             public ItemStack extractItem(int slot, int amount, boolean simulate) {
                 if (!simulate) {
@@ -455,7 +456,7 @@ public final class WrightsGameTestsSortSafe {
             var read = StorageLedger.load(ledger.save(new CompoundTag(), level.registryAccess()), level.registryAccess()).tag(pos).filter();
             helper.assertTrue(read.rules().equals(picked.rules()), "The saved filter has " + read.rules().size() + " rules");
             for (var kind : kinds) {
-                helper.assertTrue(read.match(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(kind))) == ChestFilter.Match.EXACT, kind + " is no longer taken");
+                helper.assertTrue(read.match(new ItemStack(Ids.item(kind))) == ChestFilter.Match.EXACT, kind + " is no longer taken");
             }
         }
         helper.succeed();

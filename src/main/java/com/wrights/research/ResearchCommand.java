@@ -22,6 +22,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Players;
 
 /**
  * {@code /wrights research grant|revoke <players> <project|all>} and
@@ -52,7 +53,7 @@ public final class ResearchCommand {
     @SubscribeEvent
     public static void onRegister(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("wrights")
-                .requires(source -> source.hasPermission(2))
+                .requires(Players::mayCommand)
                 .then(Commands.literal("research")
                         .then(Commands.literal("grant")
                                 .then(Commands.argument("players", EntityArgument.players())

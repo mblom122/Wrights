@@ -16,6 +16,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.util.BlockFilters;
+import com.wrights.platform.Ids;
 
 /**
  * Shape material palette with Random (weighted), Priority (use until stock runs out),
@@ -70,7 +71,7 @@ public final class ShapeMaterials {
                 if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) {
                     continue;
                 }
-                Item item = BuiltInRegistries.ITEM.get(id);
+                Item item = Ids.item(id);
                 if (!(item instanceof BlockItem blockItem) || !BlockFilters.canShapeMaterial(blockItem.getBlock().defaultBlockState())) {
                     continue;
                 }

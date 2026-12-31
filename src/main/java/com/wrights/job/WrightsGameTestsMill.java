@@ -127,7 +127,7 @@ public final class WrightsGameTestsMill {
 
         /** A side with a slot of its own that takes only this, and gives nothing back. */
         ItemStackHandler side(Direction side, int limit, Predicate<ItemStack> takes) {
-            ItemStackHandler slot = new KeptItems(1) {
+            KeptItems slot = new KeptItems(1) {
                 @Override
                 public int getSlotLimit(int slot) {
                     return limit;

@@ -81,7 +81,7 @@ public final class ResearchLedger extends SavedBook {
             }
             progress.fitLens(Math.min(Nbt.getInt(entry, "lens"), com.wrights.ore.OreLens.values().length));
             progress.restoreBuilt(Nbt.getInt(entry, "built"), Nbt.getBoolean(entry, "flown"));
-            progress.line().restore(Nbt.getString(entry, "target"), Nbt.getList(entry, "queue", Tag.TAG_STRING).stream().map(Tag::getAsString).toList(), progress.mask());
+            progress.line().restore(Nbt.getString(entry, "target"), Nbt.getList(entry, "queue", Tag.TAG_STRING).stream().map(Nbt::text).toList(), progress.mask());
             if (before) {
                 progress.line().putBefore(ResearchNode.ORE_PING, ResearchNode.SCANNING);
             }

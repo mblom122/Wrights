@@ -5,7 +5,6 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -20,6 +19,7 @@ import com.wrights.network.StoragePayloads;
 import com.wrights.platform.Players;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
+import com.wrights.platform.Ids;
 
 /**
  * What a player does to chest tags with the controller in hand. The client only asks; everything is
@@ -293,7 +293,7 @@ public final class StorageEdits {
     /** Whether every one of these is an item tag the game has, with something in it. */
     public static boolean knownTags(List<ResourceLocation> tags) {
         for (ResourceLocation tag : tags) {
-            if (BuiltInRegistries.ITEM.getTag(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag)).isEmpty()) {
+            if (Ids.tagged(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag)).isEmpty()) {
                 return false;
             }
         }
@@ -304,7 +304,7 @@ public final class StorageEdits {
     private static List<ResourceLocation> known(List<ResourceLocation> items) {
         List<ResourceLocation> known = new ArrayList<>();
         for (ResourceLocation item : items) {
-            if (BuiltInRegistries.ITEM.get(item) != Items.AIR) {
+            if (Ids.item(item) != Items.AIR) {
                 known.add(item);
             }
         }

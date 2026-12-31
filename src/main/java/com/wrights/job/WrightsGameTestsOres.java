@@ -46,6 +46,7 @@ import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.platform.Levels;
 import com.wrights.platform.Entities;
+import com.wrights.platform.Ids;
 
 /** Finding ores: what a kind is, the lenses, the ping and the scanner, the filter and the map. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -138,7 +139,7 @@ public final class WrightsGameTestsOres {
         }
         if (ModList.get().isLoaded("mekanism")) {
             for (String id : List.of("tin_ore", "deepslate_tin_ore", "lead_ore", "osmium_ore")) {
-                Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("mekanism", id));
+                Block block = Ids.block(ResourceLocation.fromNamespaceAndPath("mekanism", id));
                 helper.assertTrue(OreKinds.lens(OreKinds.of(block.defaultBlockState())) == OreLens.METALS, id + " is no metal");
             }
         }

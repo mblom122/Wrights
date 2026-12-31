@@ -42,7 +42,7 @@ public final class WrightsGameTestsCrate {
 
     /** A crate whose slots hold no more than {@code limit} of anything, as some mods' storage does. */
     static ItemStackHandler place(ServerLevel level, BlockPos pos, int slots, int limit) {
-        ItemStackHandler items = new KeptItems(slots) {
+        KeptItems items = new KeptItems(slots) {
             @Override
             public int getSlotLimit(int slot) {
                 return limit;

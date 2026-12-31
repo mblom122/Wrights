@@ -14,6 +14,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import com.wrights.WrightsMod;
+import com.wrights.platform.Chunks;
 
 /** The numbers of lifts and drops, stored in the chunk they changed and written to the disk together with that change. */
 public final class CarryStamps {
@@ -45,6 +46,6 @@ public final class CarryStamps {
         } else {
             chunk.setData(MOVES, List.copyOf(numbers));
         }
-        chunk.setUnsaved(true);
+        Chunks.changed(chunk);
     }
 }

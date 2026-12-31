@@ -104,7 +104,7 @@ public class CrystalGeneratorBlockEntity extends SavedBlockEntity implements Men
     @Nullable
     private UUID owner;
     private final PowerBuffer buffer = new PowerBuffer(this, () -> CrystalLevels.capacity(level()));
-    private final ItemStackHandler fuel = new KeptItems(1) {
+    private final KeptItems fuel = new KeptItems(1) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return CrystalFuel.is(stack);
@@ -368,7 +368,7 @@ public class CrystalGeneratorBlockEntity extends SavedBlockEntity implements Men
                     over ? HUM_VOLUME * 1.5F : HUM_VOLUME, over ? 1.05F : 0.75F, false);
         }
         if (now % (over ? SPARK_EVERY / 2 : SPARK_EVERY) == 0) {
-            var random = world.random;
+            var random = world.getRandom();
             double x = pos.getX() + 0.5 + (random.nextDouble() - 0.5) * 0.5;
             double y = pos.getY() + CRYSTAL_HEIGHT + (random.nextDouble() - 0.5) * 0.5;
             double z = pos.getZ() + 0.5 + (random.nextDouble() - 0.5) * 0.3;
@@ -385,7 +385,7 @@ public class CrystalGeneratorBlockEntity extends SavedBlockEntity implements Men
             halo -= 360.0F;
             haloBefore -= 360.0F;
         }
-        var random = world.random;
+        var random = world.getRandom();
         if (lit && random.nextInt(4) == 0) {
             double angle = random.nextDouble() * Math.PI * 2.0;
             world.addParticle(random.nextBoolean() ? OVERDRIVE_SPARK : ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5 + Math.cos(angle) * HALO_RADIUS, pos.getY() + HALO_HEIGHT,
@@ -398,7 +398,7 @@ public class CrystalGeneratorBlockEntity extends SavedBlockEntity implements Men
      * More under Resonance Overdrive.
      */
     private void splinter(Level world, BlockPos pos, boolean over) {
-        var random = world.random;
+        var random = world.getRandom();
         if (shown == null || random.nextFloat() >= (over ? SPLINTERS_OVERDRIVE : SPLINTERS)) {
             return;
         }

@@ -32,6 +32,7 @@ import com.wrights.logistics.StorageNets.Result;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.StoragePayloads;
 import com.wrights.storage.DigitalLink;
+import com.wrights.platform.Ids;
 
 /**
  * The server's side of the Storage page: what one net looks like to the player who owns it, and the changes
@@ -356,7 +357,7 @@ public final class StorageBoards {
             case StoragePayloads.LabelSet.COLOR -> next = old.withColor(ask.value());
             case StoragePayloads.LabelSet.ICON -> {
                 // Only the kind of item is kept. The item itself is never asked for or taken.
-                if (ask.item().isPresent() && BuiltInRegistries.ITEM.get(ask.item().get()) == Items.AIR) {
+                if (ask.item().isPresent() && Ids.item(ask.item().get()) == Items.AIR) {
                     return done(player, Result.of(Outcome.NO_TAG));
                 }
                 next = old.withIcon(ask.item().orElse(null));
@@ -566,7 +567,7 @@ public final class StorageBoards {
             return done(player, found);
         }
         ChestTag tag = one(found.tag(), ask.part());
-        if (tag == null || !ruled(tag) || tag.filter().mode() != ChestFilter.Mode.PICK || BuiltInRegistries.ITEM.get(ask.item()) == Items.AIR) {
+        if (tag == null || !ruled(tag) || tag.filter().mode() != ChestFilter.Mode.PICK || Ids.item(ask.item()) == Items.AIR) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
         // A rule for the item, whichever way it decides, is taken away; without one a "Take" rule goes to the bottom.
@@ -598,7 +599,7 @@ public final class StorageBoards {
         List<ResourceLocation> fuels = new ArrayList<>(tag.fuels());
         ResourceLocation item = ask.item().orElse(null);
         if (ask.action() == StoragePayloads.FuelEdit.ADD && item != null && !fuels.contains(item)
-                && !MachineFeed.burns(new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(item)))) {
+                && !MachineFeed.burns(new net.minecraft.world.item.ItemStack(Ids.item(item)))) {
             return done(player, Result.of(Outcome.NOT_FUEL));
         }
         boolean changed = switch (ask.action()) {
@@ -626,7 +627,7 @@ public final class StorageBoards {
         ChestTag tag = one(found.tag(), ask.part());
         ChestFilter filter = tag == null ? null : tag.filter();
         boolean request = tag != null && tag.role() == ChestRole.REQUEST;
-        boolean known = ask.tag() ? StorageEdits.knownTags(List.of(ask.id())) : BuiltInRegistries.ITEM.get(ask.id()) != Items.AIR;
+        boolean known = ask.tag() ? StorageEdits.knownTags(List.of(ask.id())) : Ids.item(ask.id()) != Items.AIR;
         // A whole chest asks for items by name only: its lines are counted in the chest index, by kind.
         boolean fits = tag == null ? false : request ? (!ask.tag() || ask.part() != 0) && (ask.count() == 0 || known && (filter.wanted(ask.id()) > 0 && !ask.tag()
                 || filter.amount(ask.tag(), ask.id()) > 0 || filter.wanted().size() + filter.amounts().size() < StoragePayloads.MAX_NAMES))
@@ -652,8 +653,8 @@ public final class StorageBoards {
         List<ChestFilter.Rule> rules = tag.filter().rules();
         ChestFilter.Rule rule = ask.rule().orElse(null);
         // An item that is not in the game, or a tag with nothing in it, is not made a rule of.
-        boolean known = rule != null && (rule.tag() ? BuiltInRegistries.ITEM.getTag(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, rule.id())).isPresent()
-                : BuiltInRegistries.ITEM.get(rule.id()) != Items.AIR);
+        boolean known = rule != null && (rule.tag() ? Ids.tagged(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, rule.id())).isPresent()
+                : Ids.item(rule.id()) != Items.AIR);
         List<ChestFilter.Rule> next = switch (ask.action()) {
             case StoragePayloads.RuleEdit.ADD -> known ? FilterRules.add(rules, rule) : rules;
             case StoragePayloads.RuleEdit.NOT_THIS -> known ? FilterRules.notThis(rules, new ChestFilter.Rule(false, rule.tag(), rule.id())) : rules;
@@ -740,7 +741,7 @@ public final class StorageBoards {
         ChestTag tag = found.tag();
         var wanted = tag.filter().wanted();
         boolean full = ask.count() > 0 && !wanted.containsKey(ask.item()) && wanted.size() >= StoragePayloads.MAX_NAMES;
-        if (tag.role() != ChestRole.REQUEST || BuiltInRegistries.ITEM.get(ask.item()) == Items.AIR || full) {
+        if (tag.role() != ChestRole.REQUEST || Ids.item(ask.item()) == Items.AIR || full) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
         return done(player, put(player, tag.withFilter(tag.filter().want(ask.item(), ask.count()))));

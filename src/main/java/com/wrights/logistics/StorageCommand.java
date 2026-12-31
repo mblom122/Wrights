@@ -54,7 +54,7 @@ public final class StorageCommand {
     public static void onRegister(RegisterCommandsEvent event) {
         CommandBuildContext items = event.getBuildContext();
         event.getDispatcher().register(Commands.literal("wrights")
-                .requires(source -> source.hasPermission(2))
+                .requires(Players::mayCommand)
                 .then(Commands.literal("storage")
                         .then(Commands.literal("tag")
                                 .then(Commands.argument("pos", BlockPosArgument.blockPos())

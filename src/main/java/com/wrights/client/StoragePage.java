@@ -13,7 +13,6 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -29,6 +28,7 @@ import com.wrights.logistics.FilterRules;
 import com.wrights.logistics.FilterSummary;
 import com.wrights.logistics.StorageBoard;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Ids;
 
 /**
  * Setting up chests: the tagged chests of one storage net with the one that is picked beside them, everything in them
@@ -950,7 +950,7 @@ final class StoragePage implements MenuPage {
             // As light as in the other lists, or coal is not seen.
             draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ITEM_ON_TOP : HoloStyle.ITEM_TOP, on ? HoloStyle.ITEM_ON_BOTTOM : HoloStyle.ITEM_BOTTOM,
                     on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
-            draw.item(new ItemStack(BuiltInRegistries.ITEM.get(item.item())), at.x() + at.w() / 2F, at.y() + 7, 12);
+            draw.item(new ItemStack(Ids.item(item.item())), at.x() + at.w() / 2F, at.y() + 7, 12);
             Component short_ = Component.literal(shortCount(many));
             MenuParts.overItems(draw, () -> {
                 float wide = Math.min(at.w() - 2, draw.font.width(short_) * 0.6F);
@@ -1050,7 +1050,7 @@ final class StoragePage implements MenuPage {
             if (row.icon() == null) {
                 draw.centered(Component.literal("?"), at.x() + at.w() / 2F, at.y() + 3, at.w(), 1F, HoloStyle.MUTED);
             } else {
-                draw.item(new ItemStack(BuiltInRegistries.ITEM.get(row.icon())), at.x() + at.w() / 2F, at.y() + 7, 11);
+                draw.item(new ItemStack(Ids.item(row.icon())), at.x() + at.w() / 2F, at.y() + 7, 11);
             }
         }).click(() -> pick(Pick.ICON)).tip(Component.translatable("menu.wrights.storage_icon_tip"));
         colors(parts, row, x);
@@ -1172,7 +1172,7 @@ final class StoragePage implements MenuPage {
             int y = LINES.y() + i * LINE_STEP - lineScroll;
             String itemName = world.itemName(item);
             parts.add("want/" + item, new Area(LINES.x(), y, LINES.w() - 66, LINE_STEP - 1), (draw, at, hover) -> {
-                draw.item(new ItemStack(BuiltInRegistries.ITEM.get(item)), at.x() + 6, at.y() + 6, 10);
+                draw.item(new ItemStack(Ids.item(item)), at.x() + 6, at.y() + 6, 10);
                 draw.text(draw.cut(itemName, at.w() - 14, 0.8F), at.x() + 14, at.y() + 3, at.w() - 14, 0.8F, HoloStyle.TEXT);
             }).tip(Component.translatable("menu.wrights.storage_want_tip", itemName, WrightsUi.count(count)));
             parts.button("fewer/" + item, new Area(LINES.x() + LINES.w() - 64, y, 14, LINE_STEP - 1), Component.literal("-"), false,
@@ -1346,7 +1346,7 @@ final class StoragePage implements MenuPage {
 
         @Override
         public String blockName(ResourceLocation block) {
-            var found = BuiltInRegistries.BLOCK.get(block);
+            var found = Ids.block(block);
             return found == Blocks.AIR ? Component.translatable("menu.wrights.storage_chest").getString() : found.getName().getString();
         }
 

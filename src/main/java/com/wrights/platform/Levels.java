@@ -24,6 +24,8 @@ public final class Levels {
     public static void setTime(ServerLevel level, long time) {
         level.dimensionType().defaultClock().ifPresent(clock -> level.clockManager().setTotalTicks(clock, time));
     }
+
+    public static boolean isDay(Level level) { return level.isBrightOutside(); }
     *///?} else {
     /** The lowest height with blocks. */
     public static int bottom(LevelHeightAccessor level) { return level.getMinBuildHeight(); }
@@ -37,5 +39,7 @@ public final class Levels {
     /** Ticks of day and night since the world began. */
     public static long time(Level level) { return level.getDayTime(); }
     public static void setTime(ServerLevel level, long time) { level.setDayTime(time); }
+
+    public static boolean isDay(Level level) { return level.isDay(); }
     //?}
 }

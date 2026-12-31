@@ -7,7 +7,6 @@ import javax.annotation.Nullable;
 import net.minecraft.Util;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
@@ -32,6 +31,7 @@ import com.wrights.network.TidyPayloads;
 import com.wrights.platform.Players;
 import com.wrights.platform.client.ToServer;
 import com.wrights.tidy.TidyRules;
+import com.wrights.platform.Ids;
 
 /** The screen of the Personal Wrightport. What is on it is listed by {@link PersonalView}; this tells it what there is, and does what is clicked. */
 public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
@@ -205,7 +205,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
         if (now != found) {
             found = now;
             offers = now.stream().map(item -> {
-                ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(item));
+                ItemStack stack = new ItemStack(Ids.item(item));
                 return new TidyView.Offer(stack, stack.getHoverName(), items.owned(item));
             }).toList();
         }

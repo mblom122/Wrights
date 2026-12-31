@@ -10,6 +10,8 @@ import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.PortItems;
 import com.wrights.item.PortModuleItem;
 import com.wrights.research.Research;
+import com.wrights.platform.Levels;
+import com.wrights.platform.Stacks;
 
 /**
  * The generator modules of a Wrightport block: solar under open sky, and fuel from its fuel slot.
@@ -40,7 +42,7 @@ public final class BlockPortGenerators {
         int made = 0;
         if (solar && level.dimensionType().hasSkyLight()) {
             BlockPos top = port.getBlockPos().above(2);
-            made += GeneratorMath.solar(WrightsConfig.solarEnergy(), ticks, level.isDay(), level.canSeeSky(top), level.isRaining(),
+            made += GeneratorMath.solar(WrightsConfig.solarEnergy(), ticks, Levels.isDay(level), level.canSeeSky(top), level.isRaining(),
                     capacity - stored);
         }
         if (fuel) {
@@ -55,11 +57,11 @@ public final class BlockPortGenerators {
     private static int burn(WrightportBlockEntity port, int ticks, int room, int level) {
         ItemStack stack = port.modules().getItem(PortItems.FUEL);
         boolean usable = PortItems.isFuel(stack);
-        int burnTime = usable ? com.wrights.power.HotterBurn.moduleBurnTime(stack.getBurnTime(RecipeType.SMELTING), level) : 0;
+        int burnTime = usable ? com.wrights.power.HotterBurn.moduleBurnTime(Stacks.burnTime(stack, RecipeType.SMELTING), level) : 0;
         GeneratorMath.Burned burned = GeneratorMath.burn(port.burnLeft(), usable ? stack.getCount() : 0, burnTime,
                 com.wrights.power.HotterBurn.moduleRate(level), ticks, Math.max(0, room));
         if (burned.lit() > 0) {
-            ItemStack left = stack.hasCraftingRemainingItem() ? stack.getCraftingRemainingItem() : ItemStack.EMPTY;
+            ItemStack left = Stacks.leftover(stack);
             ItemStack next = stack.copy();
             next.shrink(burned.lit());
             // A lava bucket leaves its bucket in the slot, to be taken out like fuel.

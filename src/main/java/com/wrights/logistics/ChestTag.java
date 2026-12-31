@@ -328,7 +328,7 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         }
         java.util.List<ResourceLocation> fuel = new java.util.ArrayList<>();
         for (net.minecraft.nbt.Tag entry : Nbt.getList(tag, "fuel", net.minecraft.nbt.Tag.TAG_STRING)) {
-            ResourceLocation id = ResourceLocation.tryParse(entry.getAsString());
+            ResourceLocation id = ResourceLocation.tryParse(Nbt.text(entry));
             if (id != null && !fuel.contains(id)) {
                 fuel.add(id);
             }

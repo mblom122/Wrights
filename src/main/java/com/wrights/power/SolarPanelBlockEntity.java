@@ -18,6 +18,7 @@ import com.wrights.menu.SolarPanelMenu;
 import com.wrights.platform.Nbt;
 import com.wrights.power.SolarMath.Sun;
 import com.wrights.platform.SavedBlockEntity;
+import com.wrights.platform.Levels;
 
 /** A Solar Panel: what the sky gives it now, a slot to charge an item in, and the little power it holds until a neighbour takes it. */
 public class SolarPanelBlockEntity extends SavedBlockEntity implements MenuProvider, PowerSource {
@@ -67,7 +68,7 @@ public class SolarPanelBlockEntity extends SavedBlockEntity implements MenuProvi
 
     /** What the sky gives a panel at {@code pos} right now. */
     public static Sun look(Level level, BlockPos pos) {
-        return SolarMath.sun(level.dimensionType().hasSkyLight(), level.isDay(), level.canSeeSky(pos.above()), level.isRaining());
+        return SolarMath.sun(level.dimensionType().hasSkyLight(), Levels.isDay(level), level.canSeeSky(pos.above()), level.isRaining());
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, SolarPanelBlockEntity panel) {
@@ -123,7 +124,7 @@ public class SolarPanelBlockEntity extends SavedBlockEntity implements MenuProvi
                     case DATA_ENERGY_LOW -> buffer.getEnergyStored() & 0x7FFF;
                     case DATA_ENERGY_HIGH -> buffer.getEnergyStored() >> 15;
                     case DATA_TIER -> tier().ordinal();
-                    case DATA_STATE -> level == null ? 0 : SolarPanelBlock.state(level, worldPosition, tier(), level.isDay()).ordinal();
+                    case DATA_STATE -> level == null ? 0 : SolarPanelBlock.state(level, worldPosition, tier(), Levels.isDay(level)).ordinal();
                     default -> 0;
                 };
             }

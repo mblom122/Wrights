@@ -64,7 +64,7 @@ public final class Nbt {
 
     public static boolean contains(CompoundTag tag, String key, int type) {
         Tag there = tag.get(key);
-        return there != null && (there.getId() == type || type == Tag.TAG_ANY_NUMERIC && there instanceof NumericTag);
+        return there != null && (there.getId() == type || type == 99 && there instanceof NumericTag); // 99: any number
     }
 
     public static UUID getUUID(CompoundTag tag, String key) { return loadUUID(tag.get(key)); }
@@ -83,6 +83,12 @@ public final class Nbt {
         return three.length == 3 ? Optional.of(new BlockPos(three[0], three[1], three[2])) : Optional.empty();
     }
     public static Tag writeBlockPos(BlockPos pos) { return new IntArrayTag(new int[] {pos.getX(), pos.getY(), pos.getZ()}); }
+
+    public static String text(Tag tag) { return tag.asString().orElseGet(tag::toString); }
+    public static byte elementType(ListTag list) {
+        byte type = list.isEmpty() ? Tag.TAG_END : list.get(0).getId();
+        return list.stream().allMatch(each -> each.getId() == type) ? type : Tag.TAG_END;
+    }
     *///?} else {
     public static int getInt(CompoundTag tag, String key) { return tag.getInt(key); }
     public static long getLong(CompoundTag tag, String key) { return tag.getLong(key); }
@@ -126,5 +132,10 @@ public final class Nbt {
     /** Positions are saved as three ints. */
     public static Optional<BlockPos> readBlockPos(CompoundTag tag, String key) { return NbtUtils.readBlockPos(tag, key); }
     public static Tag writeBlockPos(BlockPos pos) { return NbtUtils.writeBlockPos(pos); }
+
+    /** The words in a tag of its own, as in a list. */
+    public static String text(Tag tag) { return tag.getAsString(); }
+    /** What all in the list are, or {@link Tag#TAG_END} when it is empty or they are not alike. */
+    public static byte elementType(ListTag list) { return list.getElementType(); }
     //?}
 }

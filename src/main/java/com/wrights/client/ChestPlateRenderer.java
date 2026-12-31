@@ -19,7 +19,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,6 +27,7 @@ import net.minecraft.world.phys.Vec3;
 
 import com.wrights.logistics.ChestLabel;
 import com.wrights.network.StoragePayloads;
+import com.wrights.platform.Ids;
 
 /**
  * The plate on the front of every named chest near the player: a small dark plate with an edge in the colour of the
@@ -137,7 +137,7 @@ public final class ChestPlateRenderer {
 
     private static void plate(PoseStack pose, MultiBufferSource buffers, Minecraft minecraft, StoragePayloads.PlateView plate, boolean pair, int light) {
         Font font = minecraft.font;
-        ItemStack icon = plate.icon().map(id -> new ItemStack(BuiltInRegistries.ITEM.get(id))).orElse(ItemStack.EMPTY);
+        ItemStack icon = plate.icon().map(id -> new ItemStack(Ids.item(id))).orElse(ItemStack.EMPTY);
         PlateLayout layout = PlateLayout.of(font.width(plate.name()), !icon.isEmpty(), pair);
         float w = layout.width() / 2.0F;
         float h = layout.height() / 2.0F;

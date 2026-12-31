@@ -106,7 +106,7 @@ final class RouteChestPage implements MenuPage {
         parts.add("chest/" + spot, new Area(VIEW.x(), y, VIEW.w() - (end == null ? 2 : 26), ROW - 2), (draw, box, hover) -> {
             draw.button(box.x(), box.y(), box.w(), box.h(), end != null, hover);
             draw.rect(box.x() + 2, box.y() + 3, 3, box.h() - 6, StorageTool.color(chest.role()));
-            draw.item(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(chest.block())), box.x() + 16, box.y() + 12, 16);
+            draw.item(new net.minecraft.world.item.ItemStack(Ids.block(chest.block())), box.x() + 16, box.y() + 12, 16);
             draw.text(draw.cut(name.getString(), 130, 1F), box.x() + 28, box.y() + 4, 130, 1F, HoloStyle.TEXT);
             draw.text(role, box.x() + 164, box.y() + 4, box.w() - 168, 0.9F, StorageTool.color(chest.role()));
             draw.text(under, box.x() + 28, box.y() + 15, sides == null ? box.w() - 34 : 130, 0.8F, HoloStyle.LIGHT_CYAN);

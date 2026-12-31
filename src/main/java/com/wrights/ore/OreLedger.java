@@ -151,7 +151,7 @@ public final class OreLedger extends SavedBook {
     }
 
     private static List<String> strings(CompoundTag tag, String key) {
-        return Nbt.getList(tag, key, Tag.TAG_STRING).stream().map(Tag::getAsString).toList();
+        return Nbt.getList(tag, key, Tag.TAG_STRING).stream().map(Nbt::text).toList();
     }
 
     @Override

@@ -2,6 +2,7 @@ package com.wrights.logistics;
 
 import com.wrights.platform.Nbt;
 import com.wrights.platform.Stacks;
+import com.wrights.platform.Ids;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -204,7 +205,7 @@ public final class HaulTrip {
             return null;
         }
         HaulTrip trip = new HaulTrip(Nbt.getUUID(tag, "id"), port, Nbt.getUUID(tag, "unit"), source, target,
-                BuiltInRegistries.ITEM.get(itemId), Nbt.getInt(tag, "count"), Nbt.getLong(tag, "started"), Nbt.hasUUID(tag, "route") ? Nbt.getUUID(tag, "route") : null);
+                Ids.item(itemId), Nbt.getInt(tag, "count"), Nbt.getLong(tag, "started"), Nbt.hasUUID(tag, "route") ? Nbt.getUUID(tag, "route") : null);
         try {
             trip.phase = Phase.valueOf(Nbt.getString(tag, "phase"));
         } catch (IllegalArgumentException unknown) {

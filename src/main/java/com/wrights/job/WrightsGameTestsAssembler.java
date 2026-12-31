@@ -72,7 +72,7 @@ public final class WrightsGameTestsAssembler {
     }
 
     static Item item(String id) {
-        return BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
+        return Ids.item(ResourceLocation.parse(id));
     }
 
     static void place(GameTestHelper helper, BlockPos pos, String id) {
@@ -80,7 +80,7 @@ public final class WrightsGameTestsAssembler {
     }
 
     static void place(net.minecraft.server.level.ServerLevel level, BlockPos pos, String id) {
-        var block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
+        var block = Ids.block(ResourceLocation.parse(id));
         if (block == Blocks.AIR) {
             throw WrightsGameTestsHelp.wrong("Missing block " + id);
         }

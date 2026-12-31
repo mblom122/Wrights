@@ -29,6 +29,7 @@ import com.wrights.menu.CoalGeneratorMenu;
 import com.wrights.platform.Nbt;
 import com.wrights.platform.SavedBlockEntity;
 import com.wrights.platform.KeptItems;
+import com.wrights.platform.Stacks;
 
 /** A Coal Generator: one fuel slot, the fuel that burns now, a slot to charge an item in, what it holds, and the player whose research it burns with. */
 public class CoalGeneratorBlockEntity extends SavedBlockEntity implements MenuProvider, PowerSource {
@@ -55,7 +56,7 @@ public class CoalGeneratorBlockEntity extends SavedBlockEntity implements MenuPr
     @Nullable
     private UUID owner;
     private final PowerBuffer buffer = new PowerBuffer(this, WrightsConfig::coalGeneratorCapacity);
-    private final ItemStackHandler fuel = new KeptItems(1) {
+    private final KeptItems fuel = new KeptItems(1) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return PortItems.isFuel(stack);
@@ -140,7 +141,7 @@ public class CoalGeneratorBlockEntity extends SavedBlockEntity implements MenuPr
         int perTick = WrightsConfig.coalGeneratorPerTick(level);
         ItemStack stack = fuel.getStackInSlot(0);
         boolean usable = PortItems.isFuel(stack);
-        int fuelEnergy = usable ? CoalBurn.fuelEnergy(stack.getBurnTime(RecipeType.SMELTING), WrightsConfig.coalGeneratorPerCoal(level)) : 0;
+        int fuelEnergy = usable ? CoalBurn.fuelEnergy(Stacks.burnTime(stack, RecipeType.SMELTING), WrightsConfig.coalGeneratorPerCoal(level)) : 0;
         CoalBurn.Step step = CoalBurn.tick(burnLeft, usable ? stack.getCount() : 0, fuelEnergy, perTick, buffer.room());
         if (step.lit()) {
             light(world, pos, stack);
@@ -165,7 +166,7 @@ public class CoalGeneratorBlockEntity extends SavedBlockEntity implements MenuPr
 
     /** Takes one fuel item out of the slot. What it leaves, as a lava bucket its bucket, stays in the slot or drops beside a full one. */
     private void light(Level world, BlockPos pos, ItemStack stack) {
-        ItemStack left = stack.hasCraftingRemainingItem() ? stack.getCraftingRemainingItem() : ItemStack.EMPTY;
+        ItemStack left = Stacks.leftover(stack);
         ItemStack next = stack.copy();
         next.shrink(1);
         if (next.isEmpty()) {

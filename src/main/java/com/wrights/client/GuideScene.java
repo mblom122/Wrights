@@ -5,11 +5,11 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.learn.Lesson;
+import com.wrights.platform.Ids;
 
 /** Client-only storyboards. Each stop has a model, a short instruction and a seek point. */
 record GuideScene(String id, String first, String middle, String last, String cargo, String group, Motion motion, int tier) {
@@ -100,6 +100,6 @@ record GuideScene(String id, String first, String middle, String last, String ca
     static ItemStack model(String name) {
         ResourceLocation key = name.contains(":") ? ResourceLocation.parse(name)
                 : ResourceLocation.fromNamespaceAndPath("wrights", name);
-        return new ItemStack(BuiltInRegistries.ITEM.get(key));
+        return new ItemStack(Ids.item(key));
     }
 }

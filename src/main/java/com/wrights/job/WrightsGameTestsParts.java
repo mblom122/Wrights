@@ -51,6 +51,7 @@ import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.platform.Levels;
+import com.wrights.platform.Ids;
 
 /** Platings and the other part materials: what they are made of, and what opens them. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -65,7 +66,7 @@ public final class WrightsGameTestsParts {
     }
 
     private static Item item(String id) {
-        return BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, id));
+        return Ids.item(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, id));
     }
 
     private static ItemStack craft(GameTestHelper helper, int width, List<Item> cells) {

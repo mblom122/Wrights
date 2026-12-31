@@ -129,7 +129,7 @@ public final class CopycatExtras {
         if (id == null) {
             return null;
         }
-        Item item = BuiltInRegistries.ITEM.get(id);
+        Item item = Ids.item(id);
         return item == null || item == Items.AIR ? null : item;
     }
 }

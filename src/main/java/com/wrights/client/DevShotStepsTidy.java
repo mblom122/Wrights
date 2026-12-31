@@ -16,6 +16,7 @@ import com.wrights.client.DevShotSteps.Step;
 import com.wrights.client.DevShotWalk.Move;
 import com.wrights.platform.Players;
 import com.wrights.platform.Levels;
+import com.wrights.platform.Ids;
 
 /** An item picked for a slot on the Tidy page in each way there is: from the inventory, searched for, and dragged from JEI. */
 final class DevShotStepsTidy {
@@ -230,7 +231,7 @@ final class DevShotStepsTidy {
                     for (int x = window.getGuiScaledWidth() / 2; x < window.getGuiScaledWidth(); x += 8) {
                         DevShotWalk.point(x, y);
                         ItemStack there = runtime.getIngredientListOverlay().getIngredientUnderMouse(mezz.jei.api.constants.VanillaTypes.ITEM_STACK);
-                        if (there != null && there.is(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(item)))) {
+                        if (there != null && there.is(Ids.item(net.minecraft.resources.ResourceLocation.withDefaultNamespace(item)))) {
                             return new double[] {x, y};
                         }
                     }

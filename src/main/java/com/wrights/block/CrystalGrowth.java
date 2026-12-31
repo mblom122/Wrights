@@ -278,7 +278,7 @@ public final class CrystalGrowth {
             return;
         }
         CompoundTag own = Nbt.getCompound(tag, TAG);
-        ItemStackHandler saved = new KeptItems();
+        KeptItems saved = new KeptItems();
         saved.deserializeNBT(registries, Nbt.getCompound(own, "Items"));
         items.deserializeNBT(registries, sorted(saved).serializeNBT(registries));
         grown = stocked() ? Math.clamp(Nbt.getInt(own, "Grown"), 0, WrightsConfig.crystalGrowTicks() - 1) : 0;

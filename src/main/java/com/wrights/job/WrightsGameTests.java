@@ -142,7 +142,7 @@ public final class WrightsGameTests {
         // The drive faces north by default. Its front panel cannot join an AE2 grid.
         placeStorageBlock(helper, ae.east(), "ae2:drive");
         var drive = Sockets.items(level, ae.east(), Direction.UP);
-        var cell = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:item_storage_cell_1k")));
+        var cell = new ItemStack(Ids.item(ResourceLocation.parse("ae2:item_storage_cell_1k")));
         helper.assertTrue(drive != null && !cell.isEmpty() && drive.insertItem(0, cell, false).isEmpty(),
                 "Could not install an AE2 storage cell");
     }
@@ -154,7 +154,7 @@ public final class WrightsGameTests {
     }
 
     private static void placeStorageBlock(GameTestHelper helper, BlockPos pos, String id) {
-        var block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
+        var block = Ids.block(ResourceLocation.parse(id));
         helper.assertTrue(block != Blocks.AIR, "Missing block " + id);
         helper.getLevel().setBlockAndUpdate(pos, block.defaultBlockState());
     }

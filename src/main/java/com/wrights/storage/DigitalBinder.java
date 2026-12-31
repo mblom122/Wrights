@@ -16,6 +16,7 @@ import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamLinking;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.Messages;
+import com.wrights.platform.Players;
 
 /** Server-side bind / unbind for the per-player digital storage link. */
 public final class DigitalBinder {
@@ -29,7 +30,7 @@ public final class DigitalBinder {
         }
         // A Beam Link is picked, joined or parted, as with empty hands and from no further away.
         if (!clear && pos != null && player.level().isLoaded(pos) && player.level().getBlockEntity(pos) instanceof BeamLinkBlockEntity beam) {
-            if (player.level().mayInteract(player, pos) && player.canInteractWithBlock(pos, 1.0)) {
+            if (player.level().mayInteract(player, pos) && Players.reaches(player, pos, 1.0)) {
                 beam.claim(player);
                 BeamLinking.click(player, beam);
             } else {
@@ -92,7 +93,7 @@ public final class DigitalBinder {
         }
         BeamLinkBlockEntity beam = level.getBlockEntity(pos) instanceof BeamLinkBlockEntity link ? link : null;
         double range = WrightsConfig.MAX_RANGE.getAsInt();
-        if (!level.mayInteract(player, pos) || (beam != null ? !player.canInteractWithBlock(pos, 1.0) : player.distanceToSqr(Vec3.atCenterOf(pos)) > range * range)) {
+        if (!level.mayInteract(player, pos) || (beam != null ? !Players.reaches(player, pos, 1.0) : player.distanceToSqr(Vec3.atCenterOf(pos)) > range * range)) {
             Messages.actionBar(player, "message.wrights.out_of_range");
             return;
         }

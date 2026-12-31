@@ -39,7 +39,6 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.ItemStackHandler;
 
 /**
  * The Advanced Assembler's screen. On the Build tab one grid has all that it builds, with what is chosen beside it. The Storage tab
@@ -190,7 +189,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
 
     /** What the assembler will do with the order, found in the same way: each wright is chosen anew, and old parts are used in later steps. */
     private Way way(int wanted) {
-        ItemStackHandler wrights = new KeptItems(AdvancedAssemblerBlockEntity.WRIGHT_SLOTS);
+        KeptItems wrights = new KeptItems(AdvancedAssemblerBlockEntity.WRIGHT_SLOTS);
         for (int slot = 0; slot < AdvancedAssemblerBlockEntity.WRIGHT_SLOTS; slot++) {
             wrights.setStackInSlot(slot, menu.wrights().getStackInSlot(slot).copy());
         }

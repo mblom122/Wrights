@@ -42,6 +42,7 @@ import com.wrights.platform.Players;
 import com.wrights.platform.client.ToServer;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.platform.Ids;
 
 /**
  * Wrights sorting chests, as a row of pictures and a line in the log for each. Development only, see {@link DevShots}.
@@ -657,7 +658,7 @@ final class DevShotStepsChests {
         String[] ids = {"ae2:controller", "ae2:creative_energy_cell", "ae2:drive"};
         BlockPos[] at = {core, core.above(), core.east()};
         for (int i = 0; i < ids.length; i++) {
-            var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(ResourceLocation.parse(ids[i]));
+            var block = Ids.block(ResourceLocation.parse(ids[i]));
             level.setBlockAndUpdate(at[i], block.defaultBlockState());
         }
         com.wrights.schematic.SchematicLibrary.get(player.level().getServer()).setDigital(player.getUUID(),

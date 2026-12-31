@@ -34,6 +34,7 @@ import com.wrights.tidy.TidyWait;
 import com.wrights.tidy.TidyRules.Mode;
 import com.wrights.tidy.TidyRules.Place;
 import com.wrights.tidy.TidyRules.Switch;
+import com.wrights.platform.Ids;
 
 /** The Tidy page of the Personal Wrightport: the player's places at the left, and what the picked one is for at the right. */
 final class TidyView {
@@ -625,7 +626,7 @@ final class TidyView {
         }
         Function<Offer, ResourceLocation> id = one -> BuiltInRegistries.ITEM.getKey(one.item().getItem());
         List<ResourceLocation> sorted = order.of(kinds.stream().map(id).toList(), "",
-                item -> BuiltInRegistries.ITEM.get(item).getDescription().getString());
+                item -> Ids.item(item).getDescription().getString());
         kinds.sort(Comparator.comparingInt(one -> sorted.indexOf(id.apply(one))));
         kinds.replaceAll(one -> new Offer(one.item(), one.name(), order.amount(id.apply(one))));
         return kinds;

@@ -21,6 +21,7 @@ import com.wrights.platform.Players;
 import com.wrights.platform.client.ToServer;
 import com.wrights.sound.ModSounds;
 import com.wrights.platform.Sockets;
+import com.wrights.platform.Ids;
 
 /**
  * The Storage task of the controller: look at a chest, scroll to a role and click to tag it. Also keeps the
@@ -603,7 +604,7 @@ public final class StorageTool {
     }
 
     static String itemName(ResourceLocation id) {
-        return BuiltInRegistries.ITEM.get(id).getDescription().getString();
+        return Ids.item(id).getDescription().getString();
     }
 
     /** A readable name for an item tag, in small letters: "ingots", "iron ingots". The game's own name for it when it has one. */
@@ -623,7 +624,7 @@ public final class StorageTool {
     /** The items in an item tag, by id. Empty for a tag the game does not know. */
     static java.util.Set<ResourceLocation> tagItems(ResourceLocation tag) {
         java.util.Set<ResourceLocation> items = new java.util.LinkedHashSet<>();
-        BuiltInRegistries.ITEM.getTag(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag))
+        Ids.tagged(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag))
                 .ifPresent(named -> named.forEach(holder -> items.add(BuiltInRegistries.ITEM.getKey(holder.value()))));
         return items;
     }
@@ -631,7 +632,7 @@ public final class StorageTool {
     /** The item tags to offer for an item, the most useful first. */
     static List<com.wrights.logistics.TagChoices.Choice> tagsOf(ResourceLocation item) {
         List<com.wrights.logistics.TagChoices.Choice> tags = new java.util.ArrayList<>();
-        BuiltInRegistries.ITEM.get(item).builtInRegistryHolder().tags()
+        Ids.item(item).builtInRegistryHolder().tags()
                 .forEach(tag -> tags.add(new com.wrights.logistics.TagChoices.Choice(tag.location(), tagItems(tag.location()).size())));
         return com.wrights.logistics.TagChoices.offer(tags);
     }
@@ -639,10 +640,10 @@ public final class StorageTool {
     /** The picture of a rule: its item, or the first item of its tag. Empty for a tag with nothing in it. */
     static net.minecraft.world.item.ItemStack ruleIcon(com.wrights.logistics.ChestFilter.Rule rule) {
         if (!rule.tag()) {
-            return new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(rule.id()));
+            return new net.minecraft.world.item.ItemStack(Ids.item(rule.id()));
         }
         for (ResourceLocation item : tagItems(rule.id())) {
-            return new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(item));
+            return new net.minecraft.world.item.ItemStack(Ids.item(item));
         }
         return net.minecraft.world.item.ItemStack.EMPTY;
     }

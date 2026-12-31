@@ -16,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 
 import com.wrights.WrightsMod;
 import com.wrights.drone.Swarm;
+import com.wrights.platform.Buffers;
 
 public final class BlueprintPayloads {
     private BlueprintPayloads() {
@@ -1248,9 +1249,9 @@ public final class BlueprintPayloads {
                     buf.writeVarInt(value.seconds);
                 },
                 buf -> new JobDone(
-                        buf.readJsonWithCodec(ComponentSerialization.CODEC),
-                        buf.readJsonWithCodec(ComponentSerialization.CODEC),
-                        buf.readJsonWithCodec(ComponentSerialization.CODEC),
+                        Buffers.component(buf),
+                        Buffers.component(buf),
+                        Buffers.component(buf),
                         buf.readVarInt()));
 
         @Override
@@ -2185,7 +2186,7 @@ public final class BlueprintPayloads {
                     buf.writeBoolean(value.center);
                     buf.writeInt(value.color);
                 },
-                buf -> new Notice(buf.readJsonWithCodec(ComponentSerialization.CODEC), buf.readBoolean(), buf.readInt()));
+                buf -> new Notice(Buffers.component(buf), buf.readBoolean(), buf.readInt()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -2414,7 +2415,7 @@ public final class BlueprintPayloads {
         }
 
         public static MineOres read(RegistryFriendlyByteBuf buf) {
-            return new MineOres(buf.readLongArray(null, OreMarks.MAX), buf.readBoolean(), buf.readEnum(com.wrights.dig.DigMode.class), buf.readVarInt(), buf.readBoolean());
+            return new MineOres(Buffers.longs(buf, OreMarks.MAX), buf.readBoolean(), buf.readEnum(com.wrights.dig.DigMode.class), buf.readVarInt(), buf.readBoolean());
         }
 
         @Override
@@ -2462,7 +2463,7 @@ public final class BlueprintPayloads {
         }
 
         public static OreMarks read(RegistryFriendlyByteBuf buf) {
-            return new OreMarks(buf.readUtf(), buf.readBlockPos(), buf.readVarInt(), buf.readLongArray(null, MAX), OrePayloads.NAMES.decode(buf), buf.readVarIntArray(MAX));
+            return new OreMarks(buf.readUtf(), buf.readBlockPos(), buf.readVarInt(), Buffers.longs(buf, MAX), OrePayloads.NAMES.decode(buf), buf.readVarIntArray(MAX));
         }
 
         @Override

@@ -57,7 +57,7 @@ public final class Ae2CableExtras {
         if (itemId == null) {
             return;
         }
-        Item item = BuiltInRegistries.ITEM.get(itemId);
+        Item item = Ids.item(itemId);
         if (item != null && item != Items.AIR) {
             out.accept(item);
         }

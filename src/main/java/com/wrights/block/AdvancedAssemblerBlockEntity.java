@@ -574,7 +574,7 @@ public class AdvancedAssemblerBlockEntity extends SavedBlockEntity implements Me
 
     /** Whether all that goes into those slots of the finished things. */
     private boolean room(int from, int to, List<ItemStack> out) {
-        ItemStackHandler room = new KeptItems(to - from);
+        KeptItems room = new KeptItems(to - from);
         for (int i = 0; i < room.getSlots(); i++) {
             room.setStackInSlot(i, wrights.getStackInSlot(from + i).copy());
         }

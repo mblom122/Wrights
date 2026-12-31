@@ -20,6 +20,7 @@ import com.wrights.platform.Players;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.platform.Sockets;
+import com.wrights.platform.Ids;
 
 /** Every look of Storage in one walk, in three sizes: the front page, the Storage page, Logistics and the Shift menu. */
 final class DevShotStepsStorage {
@@ -121,7 +122,7 @@ final class DevShotStepsStorage {
         DevShotStepsChests.smelter(player);
         var drive = Sockets.items(level, link.pos().pos().east(), net.minecraft.core.Direction.UP);
         for (int slot = 0; drive != null && slot < 5; slot++) {
-            drive.insertItem(slot, new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:item_storage_cell_16k"))), false);
+            drive.insertItem(slot, new ItemStack(Ids.item(ResourceLocation.parse("ae2:item_storage_cell_16k"))), false);
         }
         player.getInventory().add(new ItemStack(Items.OAK_LOG, 5));
     }
