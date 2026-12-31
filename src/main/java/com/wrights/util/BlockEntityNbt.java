@@ -46,6 +46,9 @@ public final class BlockEntityNbt {
             "upgrades", "gases", "gas", "infuse_types", "pigments", "slurries",
             "drive_contents", "module_container", "gas_tanks");
 
+    /** What a player put on a copycat for its looks. It comes back when the block is broken. */
+    private static final Set<String> SKIN_ITEMS = Set.of("Item", "item", "consumedItem");
+
     private BlockEntityNbt() {
     }
 
@@ -66,6 +69,9 @@ public final class BlockEntityNbt {
             String key = keys.next();
             // Keep decorative skins (Framed camo, AE2 facades, Create copycat Material/Item).
             if (keepSkin(tag, key)) {
+                if (SKIN_ITEMS.contains(key) && tag.get(key) instanceof CompoundTag) {
+                    onlyTheItem(tag, key);
+                }
                 continue;
             }
             if (shouldDrop(key)) {
@@ -116,9 +122,22 @@ public final class BlockEntityNbt {
         if (key.startsWith("facade") && key.length() > "facade".length()) {
             return true;
         }
-        // Create copycat consumed item sits beside Material.
-        return ("Item".equals(key) || "item".equals(key))
+        // Create copycat consumed item sits beside Material, and in Copycats+ blocks of several parts beside each material.
+        return SKIN_ITEMS.contains(key)
                 && (parent.contains("Material") || parent.contains("material"));
+    }
+
+    /** One of it, with nothing in it: that is what the copy is paid for with. Copies saved before may have lost what it was. */
+    private static void onlyTheItem(CompoundTag parent, String key) {
+        CompoundTag item = Nbt.getCompound(parent, key);
+        if (!Nbt.contains(item, "id", Tag.TAG_STRING)) {
+            parent.remove(key);
+            return;
+        }
+        CompoundTag one = new CompoundTag();
+        one.putString("id", Nbt.getString(item, "id"));
+        one.putInt("count", 1);
+        parent.put(key, one);
     }
 
     private static boolean shouldDrop(String key) {

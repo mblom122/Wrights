@@ -430,22 +430,36 @@ public final class CellPlacement {
             // Capture before a clear, including block entity data. Keep the drops pending
             // until placement succeeds so a cancelled swap cannot both restore and pay out.
             BlockSnapshot snapshot = BlockSnapshot.create(level.dimension(), level, pos);
+            // What the new block can't carry goes back after the block, and the nearest first.
+            List<BlockPos> loose = clearFirst ? KeptBlocks.attachedTo(level, pos, state) : List.of();
+            for (BlockPos each : loose.reversed()) {
+                BlockSnapshot hung = BlockSnapshot.create(level.dimension(), level, each);
+                charge.reserve(() -> restoreSnapshot(level, hung));
+            }
             charge.reserve(() -> restoreSnapshot(level, snapshot));
             restore = job.exchangeJob() && clearFirst ? existing : null;
+            boolean gives = clearFirst && job.exchangeJob() && !job.voidBlocks();
+            boolean claims = gives ? !creative(player) : !loose.isEmpty();
+            BlockEntity stood = clearFirst ? level.getBlockEntity(pos) : null;
+            ItemStack tool = gives && job.exchangeSilk() ? JobManager.silkTouchPick(level.getServer()) : ItemStack.EMPTY;
+            java.util.Set<java.util.UUID> lying = gives || claims ? com.wrights.blueprint.MirrorLaunch.nearbyItems(level, pos) : java.util.Set.of();
+            List<ItemStack> signs = List.of();
             if (clearFirst) {
-                for (BlockPos sign : KeptBlocks.signsOn(level, pos, Blocks.AIR.defaultBlockState())) {
-                    BlockSnapshot hung = BlockSnapshot.create(level.dimension(), level, sign);
-                    charge.reserve(() -> restoreSnapshot(level, hung));
+                if (gives || claims) {
+                    charge.reserve(() -> com.wrights.blueprint.MirrorLaunch.claimDrops(level, pos, lying));
                 }
-                if (job.exchangeJob() && !job.voidBlocks()) {
-                    ItemStack tool = job.exchangeSilk() ? JobManager.silkTouchPick(level.getServer()) : ItemStack.EMPTY;
-                    drops = com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, tool, false);
-                } else {
-                    com.wrights.blueprint.MirrorLaunch.takeSigns(player, level, pos, state, sign -> true, ItemStack.EMPTY, true);
-                    voidCell(level, pos);
+                signs = com.wrights.blueprint.MirrorLaunch.takeSigns(player, level, pos, state, sign -> true, tool, !gives);
+                if (!gives || existing.is(state.getBlock())) {
+                    // The same kind of block would keep what is saved in the old one.
+                    KeptBlocks.forget(level, pos);
+                }
+                if (suspendFall && !loose.isEmpty()) {
+                    // A hung block tells nothing to those beside it.
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | (gives ? 0 : Block.UPDATE_SUPPRESS_DROPS));
                 }
             }
-            writePlaced(level, pos, state, suspendFall);
+            // Straight over the old block, so that what hangs on it stays where the new one can carry it.
+            writePlaced(level, pos, state, suspendFall, clearFirst && !gives);
             after = level.getBlockState(pos);
             if (after.getBlock() != state.getBlock()) {
                 return skipCell(player, job, entry);
@@ -457,6 +471,21 @@ public final class CellPlacement {
             }
             if (suspendFall) {
                 job.noteHungFall(pos.immutable());
+            }
+            // The old block gives its items and experience only now that nobody refuses the new one.
+            if (gives) {
+                level.levelEvent(2001, pos, Block.getId(existing));
+                level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(player, existing));
+                if (!creative(player)) {
+                    Block.dropResources(existing, level, pos, stood, player, tool);
+                }
+            }
+            if (claims) {
+                List<ItemStack> claimed = com.wrights.blueprint.MirrorLaunch.claimDrops(level, pos, lying);
+                if (gives) {
+                    claimed.addAll(signs);
+                    drops = claimed;
+                }
             }
             charge.commit();
         }
@@ -497,10 +526,10 @@ public final class CellPlacement {
      * are notified without neighbour updates, and any fall ticks from later neighbour places
      * during this paste are scrubbed so the sand stays until something updates it after the job.
      */
-    private static void writePlaced(ServerLevel level, BlockPos pos, BlockState state, boolean suspendFall) {
+    private static void writePlaced(ServerLevel level, BlockPos pos, BlockState state, boolean suspendFall, boolean dropsNothing) {
         JobSaves.changed(level, pos);
         if (!suspendFall) {
-            level.setBlock(pos, state, Block.UPDATE_ALL);
+            level.setBlock(pos, state, Block.UPDATE_ALL | (dropsNothing ? Block.UPDATE_SUPPRESS_DROPS : 0));
             // A normal place can schedule fall ticks on already-hung sand beside it — drop those.
             scrubHangAround(level, pos);
             return;
@@ -666,6 +695,9 @@ public final class CellPlacement {
             if (data == null) {
                 return;
             }
+            if (!freePlace(player)) {
+                com.wrights.compat.create.CopycatExtras.notePaid(be.getBlockState(), data);
+            }
         }
         try {
             be.loadWithComponents(data, level.registryAccess());
@@ -682,14 +714,14 @@ public final class CellPlacement {
 
     /**
      * A special block always stays. A chest or machine stays unless replacing those is on and it holds nothing. So does
-     * a block that is to be cleared while a named banner stands on it, or on sand that would fall. Signs never keep it.
+     * a block that is to be swapped for one that can't carry the named banner on it, or the sand under one. Signs never keep it.
      */
     static boolean keptStored(ServerLevel level, BlockPos pos, BuildJob job, BlockState existing, BlockState target) {
         if (existing.equals(target)) {
             return false;
         }
         return KeptBlocks.special(existing) || KeptBlocks.stores(existing) && (!job.voidNbt() || KeptBlocks.holdsData(level, pos, existing))
-                || shouldVoid(job, existing, target) && KeptBlocks.holdsUp(level, pos, Blocks.AIR.defaultBlockState(), target, there -> false);
+                || shouldVoid(job, existing, target) && KeptBlocks.holdsUp(level, pos, target, target, there -> false);
     }
 
     /** Remove a solid block or a fluid that does not match, when that void option is on. */
@@ -724,12 +756,6 @@ public final class CellPlacement {
         } finally {
             level.restoringBlockSnapshots = restoring;
         }
-    }
-
-    private static void voidCell(ServerLevel level, BlockPos pos) {
-        KeptBlocks.forget(level, pos);
-        JobSaves.changed(level, pos);
-        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
     }
 
     public static boolean canBuild(ServerPlayer player, ServerLevel level, BlockPos pos) {

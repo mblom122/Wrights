@@ -55,6 +55,7 @@ import com.wrights.item.WrightItem;
 import com.wrights.storage.DigitalAccess;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.storage.ItemSource;
 
 public final class Ae2DigitalAccess implements DigitalAccess {
     private static final ResourceLocation WAP = ResourceLocation.fromNamespaceAndPath("ae2", "wireless_access_point");
@@ -63,7 +64,8 @@ public final class Ae2DigitalAccess implements DigitalAccess {
     private static final int QUIET_TICKS = 100;
     private static final Map<CraftKey, PendingCraft> PENDING = new HashMap<>();
     private static final Map<CraftKey, Long> QUIET_UNTIL = new HashMap<>();
-    private static final Map<CraftKey, Long> ACCEPTED_UNTIL = new HashMap<>();
+    /** By network, for whoever asks: what it began on may not show there at once. */
+    private static final Map<Made, Long> ACCEPTED_UNTIL = new HashMap<>();
 
     @Override
     public DigitalLink.Kind kind() {
@@ -232,8 +234,7 @@ public final class Ae2DigitalAccess implements DigitalAccess {
     public boolean crafting(ServerLevel level, GlobalPos pos, Item item) {
         IGrid grid = grid(level, pos);
         AEItemKey key = grid == null ? null : craftKey(grid, item);
-        return key != null && (grid.getCraftingService().isRequesting(key)
-                || PENDING.keySet().stream().anyMatch(each -> each.item == item && each.pos.equals(pos)));
+        return key != null && (grid.getCraftingService().isRequesting(key) || planning(grid, item));
     }
 
     @Override
@@ -246,7 +247,8 @@ public final class Ae2DigitalAccess implements DigitalAccess {
         if (key == null) {
             return false;
         }
-        if (grid.getCraftingService().isRequesting(key)) {
+        // One order for the network, through whichever of its blocks and by whichever player.
+        if (grid.getCraftingService().isRequesting(key) || planning(grid, item) || ACCEPTED_UNTIL.containsKey(new Made(grid, item))) {
             return true;
         }
         CraftKey craftKey = new CraftKey(player.getUUID(), pos, item);
@@ -255,10 +257,6 @@ public final class Ae2DigitalAccess implements DigitalAccess {
         if (quiet != null && now < quiet) {
             DigitalNetworks.keepCraftFailure();
             return false;
-        }
-        Long accepted = ACCEPTED_UNTIL.get(craftKey);
-        if ((accepted != null && now < accepted) || PENDING.containsKey(craftKey)) {
-            return true;
         }
         // Patterns are only visited when the request names a machine on the network.
         // A player source has no machine, so the plan used to ignore the pattern provider.
@@ -273,8 +271,18 @@ public final class Ae2DigitalAccess implements DigitalAccess {
                 key,
                 amount,
                 CalculationStrategy.CRAFT_LESS);
-        PENDING.put(craftKey, new PendingCraft(craftKey, key, future, grid, amount));
+        PENDING.put(craftKey, new PendingCraft(craftKey, key, future, grid, amount, ItemSource.linkOf(player)));
         return true;
+    }
+
+    private static boolean planning(IGrid grid, Item item) {
+        return PENDING.values().stream().anyMatch(each -> each.originalGrid == grid && each.key.item == item);
+    }
+
+    /** Whether the player has linked another network, or none, since the plan was asked for. */
+    private static boolean linkedElsewhere(ServerPlayer player, ServerLevel level, PendingCraft craft, IGrid grid) {
+        DigitalLink link = ItemSource.linkOf(player);
+        return !link.equals(craft.link) && (link.kind() != DigitalLink.Kind.AE2 || grid(level, link.pos()) != grid);
     }
 
     @Override
@@ -282,7 +290,6 @@ public final class Ae2DigitalAccess implements DigitalAccess {
         // Only unsubmitted plans are pending. Never cancel an accepted network craft.
         PENDING.keySet().removeIf(key -> key.player.equals(player));
         QUIET_UNTIL.keySet().removeIf(key -> key.player.equals(player));
-        ACCEPTED_UNTIL.keySet().removeIf(key -> key.player.equals(player));
     }
 
     @Override
@@ -355,6 +362,13 @@ public final class Ae2DigitalAccess implements DigitalAccess {
             tell(server, player, craft, "message.wrights.digital_offline");
             return;
         }
+        if (linkedElsewhere(player, level, craft, grid)) {
+            return;
+        }
+        // Somebody may have ordered it at a terminal while this was calculated.
+        if (grid.getCraftingService().isRequesting(craft.output) || ACCEPTED_UNTIL.containsKey(new Made(grid, craft.key.item))) {
+            return;
+        }
         // A simulated plan is AE2 giving up. It is not proof the drives are empty.
         boolean shortStock = ingredientShort(grid, plan, craft.key.item);
         boolean noCpu = !cpuFree(grid.getCraftingService(), plan);
@@ -362,7 +376,7 @@ public final class Ae2DigitalAccess implements DigitalAccess {
         if (!plan.simulation()) {
             result = grid.getCraftingService().submitJob(plan, null, null, false, IActionSource.ofPlayer(player));
             if (result.successful()) {
-                ACCEPTED_UNTIL.put(craft.key, server.getTickCount() + 40L);
+                ACCEPTED_UNTIL.put(new Made(grid, craft.key.item), server.getTickCount() + 40L);
                 long planned = plan.finalOutput() == null ? craft.amount : Math.max(0L, plan.finalOutput().amount());
                 if (planned <= 0L) {
                     planned = craft.amount;
@@ -685,9 +699,12 @@ public final class Ae2DigitalAccess implements DigitalAccess {
     private record CraftKey(UUID player, GlobalPos pos, Item item) {
     }
 
-    /** {@code hangar} is null when the order did not come from a hangar. */
+    private record Made(IGrid grid, Item item) {
+    }
+
+    /** {@code link} is what the player had linked when they asked. */
     private record PendingCraft(CraftKey key, AEItemKey output, Future<ICraftingPlan> future,
-            IGrid originalGrid, long amount) {
+            IGrid originalGrid, long amount, DigitalLink link) {
     }
 
     /**

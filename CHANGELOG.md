@@ -15,6 +15,14 @@
 - Blocks can no longer be duplicated by building them. A double slab now costs two slabs, and candles, sea pickles, pink petals and snow layers cost as many as the block holds. The material list, swaps, undo and refunds count the same way. Blocks from other mods that hold several of an item, such as Copycats+ boards, follow what they drop.
 - Copied crops are planted young. Cauldrons, composters, respawn anchors and beehives are placed empty. Creative building still copies them exactly.
 - Undo leaves a block standing if somebody added to it or took from it, such as another slab or candle.
+- Swapping a block leaves torches, levers, signs and redstone on it in place when the new block can hold them. What it cannot hold comes back with the old block, or is thrown away with it when Void is on.
+- If another mod refuses the new block, a swap changes nothing. The old block, everything on it and its experience stay as they were.
+- Every skin on a copied Copycats+ block with several parts, such as a slab, byte or board, now costs its item. Breaking the copy gives the items back.
+
+### Digital storage
+
+- Applied Energistics 2 no longer crafts the same order twice when two players need it, or when you link another block of the same network while it is planning.
+- If you link another network before a craft has started, the first network drops the order. A craft that has started is finished.
 
 ### JEI
 

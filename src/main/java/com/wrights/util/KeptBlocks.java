@@ -19,9 +19,11 @@ import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DirtPathBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -99,14 +101,19 @@ public final class KeptBlocks {
         return walk(level, pos, now, after, goesToo, new ArrayList<>());
     }
 
-    /** The signs that fall off when this block goes: those on it, and those on what falls or breaks with it. */
+    /** The signs that fall off when {@code after} stands here: those on this block, and those on what falls or breaks with it. */
     public static List<BlockPos> signsOn(Level level, BlockPos pos, BlockState after) {
-        List<BlockPos> signs = new ArrayList<>();
-        walk(level, pos, AIR, after, there -> true, signs);
-        return signs;
+        return attachedTo(level, pos, after).stream().filter(there -> sign(level.getBlockState(there))).toList();
     }
 
-    private static boolean walk(Level level, BlockPos pos, BlockState now, BlockState after, Predicate<BlockPos> goesToo, List<BlockPos> signs) {
+    /** Everything that breaks when {@code after} stands here, such as a torch when it is leaves. The nearest comes first. */
+    public static List<BlockPos> attachedTo(Level level, BlockPos pos, BlockState after) {
+        List<BlockPos> broken = new ArrayList<>();
+        walk(level, pos, after, after, there -> true, broken);
+        return broken;
+    }
+
+    private static boolean walk(Level level, BlockPos pos, BlockState now, BlockState after, Predicate<BlockPos> goesToo, List<BlockPos> broken) {
         Map<BlockPos, BlockState> gone = new HashMap<>();
         Deque<BlockPos> next = new ArrayDeque<>();
         pos = pos.immutable();
@@ -128,9 +135,7 @@ public final class KeptBlocks {
                 if (!goesToo.test(there) && holdsData(level, there, state)) {
                     return true;
                 }
-                if (sign(state)) {
-                    signs.add(there);
-                }
+                broken.add(there);
                 if (++attached > MAX_ATTACHED) {
                     return true;
                 }
@@ -163,6 +168,10 @@ public final class KeptBlocks {
 
     /** Whether a block that stands now would not without the ones that are gone. One that can't tell counts only when it can store something. */
     private static boolean breaks(Level level, WithoutBlock without, BlockPos pos, BlockState state) {
+        if (state.getBlock() instanceof FarmBlock || state.getBlock() instanceof DirtPathBlock) {
+            // Turns into dirt.
+            return false;
+        }
         try {
             return !state.canSurvive(without, pos) && state.canSurvive(level, pos);
         } catch (RuntimeException | LinkageError unreadable) {

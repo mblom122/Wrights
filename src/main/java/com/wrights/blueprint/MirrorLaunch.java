@@ -369,7 +369,7 @@ public final class MirrorLaunch {
             net.minecraft.world.item.Item item = state.getBlock().asItem();
             return item == net.minecraft.world.item.Items.AIR ? List.of() : List.of(new ItemStack(item));
         }
-        List<ItemStack> claimed = claimDrops(player, level, pos, already);
+        List<ItemStack> claimed = claimDrops(level, pos, already);
         signs.forEach(sign -> mergeClaim(claimed, sign));
         return claimed;
     }
@@ -383,14 +383,16 @@ public final class MirrorLaunch {
      */
     public static List<ItemStack> takeSigns(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState after, java.util.function.Predicate<BlockPos> which, ItemStack tool, boolean voiding) {
         List<ItemStack> items = new ArrayList<>();
-        for (BlockPos sign : KeptBlocks.signsOn(level, pos, after)) {
-            if (!which.test(sign)) {
-                continue;
-            }
+        List<BlockPos> signs = KeptBlocks.signsOn(level, pos, after).stream().filter(which).toList();
+        // All are asked before any goes, for one can hang from another.
+        for (BlockPos sign : signs) {
             BlockState state = level.getBlockState(sign);
             if (!voiding && !com.wrights.util.EarlierMode.creative(player)) {
                 items.addAll(net.minecraft.world.level.block.Block.getDrops(state, level, sign, level.getBlockEntity(sign), player, tool == null ? ItemStack.EMPTY : tool));
             }
+        }
+        for (BlockPos sign : signs) {
+            BlockState state = level.getBlockState(sign);
             com.wrights.job.JobSaves.changed(level, sign);
             level.setBlock(sign, state.getFluidState().createLegacyBlock(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_SUPPRESS_DROPS);
         }
@@ -398,7 +400,7 @@ public final class MirrorLaunch {
     }
 
     /** Item entities already sitting on the block, so the new drops can be told apart. */
-    private static Set<UUID> nearbyItems(ServerLevel level, BlockPos pos) {
+    public static Set<UUID> nearbyItems(ServerLevel level, BlockPos pos) {
         Set<UUID> ids = new HashSet<>();
         for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1.0D))) {
             ids.add(entity.getUUID());
@@ -410,7 +412,7 @@ public final class MirrorLaunch {
      * Collects drops from this break. Does not deposit them — callers route to a port chest,
      * digital store, or the player via {@link com.wrights.job.JobSupply#giveReturns}.
      */
-    private static List<ItemStack> claimDrops(ServerPlayer player, ServerLevel level, BlockPos pos, Set<UUID> already) {
+    public static List<ItemStack> claimDrops(ServerLevel level, BlockPos pos, Set<UUID> already) {
         List<ItemStack> claimed = new ArrayList<>();
         for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1.0D))) {
             if (!entity.isAlive() || already.contains(entity.getUUID())) {

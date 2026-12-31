@@ -46,7 +46,7 @@ public final class WrightsGameTestsBlockCost {
     }
 
     /** A Scout's port with a barrel, and one place to work on. */
-    private static final class Rig {
+    static final class Rig {
         final GameTestHelper helper;
         final ServerLevel level;
         final ServerPlayer player;
@@ -84,9 +84,13 @@ public final class WrightsGameTestsBlockCost {
         }
 
         BuildJob job(boolean exchange) {
+            return job(exchange, false);
+        }
+
+        BuildJob job(boolean exchange, boolean voids) {
             var job = BuildJob.shape(player.getUUID(), UUID.randomUUID(), level.dimension(), target, target);
             job.setShapeStream(0, 1, 1, 1, 0, 0, 0, false, target, "", 0, 0, 0L, exchange, "");
-            job.setPasteOptions(false, false, false, false);
+            job.setPasteOptions(false, voids, voids, false);
             job.setSupply(supplies, level.dimension());
             return job;
         }
