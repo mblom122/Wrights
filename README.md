@@ -90,6 +90,8 @@ All Rights Reserved. You can read this source. Republishing the mod or the code 
 
 Use Java 21. On Windows run the Gradle wrapper with `.\gradlew.bat`. On Linux or macOS use `./gradlew`.
 
+The code in `src/` is written for Minecraft 1.21.1. [Stonecutter](https://stonecutter.kikugie.dev) can build the same code for other versions. Settings for each version are in `versions/<version>/gradle.properties`. Do not run Stonecutter's tasks for switching version, because they rewrite `src/`.
+
 | Task | What it checks |
 | --- | --- |
 | `build` | Compiles the mod, runs the JUnit tests and packages the release jar. |

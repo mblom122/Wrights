@@ -70,7 +70,7 @@ Wrights copy a build and place it again. Mark a structure, save a blueprint, and
     # reason="..."
     # The version range of the dependency
     # Any NeoForge 21.1 build, so the jar can load in a bare test instance or a pack on an older 21.1.
-    versionRange="[21.1,)" #mandatory
+    versionRange="${neo_version_range}" #mandatory
     # An ordering relationship for the dependency.
     # BEFORE - This mod is loaded BEFORE the dependency
     # AFTER - This mod is loaded AFTER the dependency
@@ -90,7 +90,7 @@ Wrights copy a build and place it again. Mark a structure, save a blueprint, and
 [[dependencies.${mod_id}]]
     modId="curios"
     type="required"
-    versionRange="[9.2,)"
+    versionRange="${curios_version_range}"
     ordering="AFTER"
     side="BOTH"
 
@@ -98,7 +98,7 @@ Wrights copy a build and place it again. Mark a structure, save a blueprint, and
 [[dependencies.${mod_id}]]
     modId="jei"
     type="optional"
-    versionRange="[19.18,)"
+    versionRange="${jei_version_range}"
     ordering="AFTER"
     side="CLIENT"
 
@@ -106,7 +106,7 @@ Wrights copy a build and place it again. Mark a structure, save a blueprint, and
 [[dependencies.${mod_id}]]
     modId="jade"
     type="optional"
-    versionRange="[15.10,)"
+    versionRange="${jade_version_range}"
     ordering="AFTER"
     side="BOTH"
 
@@ -114,7 +114,7 @@ Wrights copy a build and place it again. Mark a structure, save a blueprint, and
 [[dependencies.${mod_id}]]
     modId="ae2"
     type="optional"
-    versionRange="[19.2,)"
+    versionRange="${ae2_version_range}"
     ordering="AFTER"
     side="BOTH"
 
@@ -122,7 +122,7 @@ Wrights copy a build and place it again. Mark a structure, save a blueprint, and
 [[dependencies.${mod_id}]]
     modId="mekanism"
     type="optional"
-    versionRange="[10.7,)"
+    versionRange="${mekanism_version_range}"
     ordering="AFTER"
     side="BOTH"
 
@@ -130,7 +130,7 @@ Wrights copy a build and place it again. Mark a structure, save a blueprint, and
 [[dependencies.${mod_id}]]
     modId="refinedstorage"
     type="optional"
-    versionRange="[2.0,)"
+    versionRange="${rs_version_range}"
     ordering="AFTER"
     side="BOTH"
 
@@ -138,7 +138,7 @@ Wrights copy a build and place it again. Mark a structure, save a blueprint, and
 [[dependencies.${mod_id}]]
     modId="framedblocks"
     type="optional"
-    versionRange="[10.0,)"
+    versionRange="${framedblocks_version_range}"
     ordering="AFTER"
     side="BOTH"
 
@@ -146,7 +146,7 @@ Wrights copy a build and place it again. Mark a structure, save a blueprint, and
 [[dependencies.${mod_id}]]
     modId="create"
     type="optional"
-    versionRange="[6.0,)"
+    versionRange="${create_version_range}"
     ordering="AFTER"
     side="BOTH"
 
@@ -154,7 +154,7 @@ Wrights copy a build and place it again. Mark a structure, save a blueprint, and
 [[dependencies.${mod_id}]]
     modId="copycats"
     type="optional"
-    versionRange="[3.0,)"
+    versionRange="${copycats_version_range}"
     ordering="AFTER"
     side="BOTH"
 

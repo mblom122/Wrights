@@ -1,0 +1,6 @@
+plugins {
+    id 'dev.kikugie.stonecutter'
+}
+
+// The files in src/ are always written for this version. Do not run the switch tasks: they rewrite src/.
+stonecutter.active '1.21.1'

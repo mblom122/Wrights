@@ -6,4 +6,19 @@ pluginManagement {
 
 plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+    // 0.10 and later need Gradle 9.7 and a Gradle that runs on Java 25.
+    id 'dev.kikugie.stonecutter' version '0.9.8'
+}
+
+rootProject.name = 'wrights'
+
+// One source tree, built once for each Minecraft version. The settings of a version are in
+// versions/<version>/gradle.properties. See WRIGHTS-MULTIVERSION-PLAN.md.
+stonecutter {
+    kotlinController = false
+    centralScript = 'build.gradle'
+    create(rootProject) {
+        versions '1.21.1'
+        vcsVersion = '1.21.1'
+    }
 }

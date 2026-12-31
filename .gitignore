@@ -1,5 +1,6 @@
 ### Gradle ###
 .gradle
+versions/*/build/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/**/build/
