@@ -66,6 +66,8 @@ import static com.wrights.job.WrightsGameTestsOrders.order;
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsPortWake {
     private static final int FULL = 1_000_000;
+    /** A server with little to do runs thousands of ticks in a second, and land takes real time to load. */
+    private static final int LAND = 60_000;
 
     private WrightsGameTestsPortWake() {
     }
@@ -170,7 +172,7 @@ public final class WrightsGameTestsPortWake {
     // ------------------------------------------------------------------ orders over the network
 
     /** The port with the order has no wright and no power. The other port lends one and pays, and all the ore comes to the port with the order. */
-    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = LAND)
     public static void anOrderBorrowsAWrightAndGetsTheOre(GameTestHelper helper) {
         Camp camp = camp(helper, 500, 0);
         Second second = new Second(camp, 1);
@@ -190,7 +192,7 @@ public final class WrightsGameTestsPortWake {
     }
 
     /** The ore lies where only the other port reaches. */
-    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = LAND)
     public static void anOrderDigsInTheWholeNetwork(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 510, 1);
         Second second = new Second(camp, 0);
@@ -216,7 +218,7 @@ public final class WrightsGameTestsPortWake {
     }
 
     /** The crystals grow where only the other port reaches, and that one has no wright. Eight shards come home, and the wright too. */
-    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = LAND)
     public static void aHarvestWorksInTheWholeNetwork(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 515, 1);
         Second second = new Second(camp, 0);
@@ -255,7 +257,7 @@ public final class WrightsGameTestsPortWake {
     }
 
     /** One that stays at its port, or is set to other work, is not lent. */
-    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = LAND)
     public static void whoStaysOrDoesOtherWorkIsNotLent(GameTestHelper helper) {
         Camp camp = camp(helper, 520, 0);
         Second second = new Second(camp, 1);
@@ -301,7 +303,7 @@ public final class WrightsGameTestsPortWake {
                 .thenSucceed();
     }
 
-    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = LAND)
     public static void nothingIsLostWhenThePortThatLendsIsBroken(GameTestHelper helper) {
         inTheMiddle(helper, 530, second -> second.camp.level.destroyBlock(second.at, true), second -> {
             Camp camp = second.camp;
@@ -315,7 +317,7 @@ public final class WrightsGameTestsPortWake {
         });
     }
 
-    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = LAND)
     public static void nothingIsLostWhenTheNetworkIsSplit(GameTestHelper helper) {
         inTheMiddle(helper, 540, second -> second.port().setJoins(false), second -> {
             Camp camp = second.camp;
@@ -325,7 +327,7 @@ public final class WrightsGameTestsPortWake {
     }
 
     /** The order is read back from the disk while a borrowed wright digs for it. */
-    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = LAND)
     public static void anOrderGoesOnAfterItIsReadBack(GameTestHelper helper) {
         Camp camp = camp(helper, 550, 0);
         Second second = new Second(camp, 1);
@@ -349,7 +351,7 @@ public final class WrightsGameTestsPortWake {
     // ------------------------------------------------------------------ surveys over the network
 
     /** The wrights of both ports go, each chunk is looked over once, and each port pays for its own. Read back from the disk on the way. */
-    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake1", timeoutTicks = LAND)
     public static void aSurveyCoversTheNetworkAndEachPortPaysForItsOwn(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 560, 1);
         Second second = new Second(camp, 1);
@@ -384,7 +386,7 @@ public final class WrightsGameTestsPortWake {
     }
 
     /** Nobody is near. The far port is woken by itself for a moment, one wright moves and needs as long as the way takes, and the chunk goes again. */
-    @GameTest(template = "test_empty", batch = "wake2", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake2", timeoutTicks = LAND)
     public static void aWrightIsFetchedFromAPortThatSleeps(GameTestHelper helper) {
         Camp camp = camp(helper, 600, 0);
         Second second = new Second(camp, 2);
@@ -437,7 +439,7 @@ public final class WrightsGameTestsPortWake {
     }
 
     /** With the setting off nothing is woken, and the order says why it waits. On again it goes on. */
-    @GameTest(template = "test_empty", batch = "wake3", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake3", timeoutTicks = LAND)
     public static void withTheSettingOffNothingIsWoken(GameTestHelper helper) {
         WrightsConfig.WAKE_PORTS.set(true);
         Camp camp = camp(helper, 610, 0);
@@ -464,7 +466,7 @@ public final class WrightsGameTestsPortWake {
     }
 
     /** An ordinary dig in the queue gets a wright the same way. The port near the work is broken while the wright is on its way: it falls out with the port. */
-    @GameTest(template = "test_empty", batch = "wake2", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake2", timeoutTicks = LAND)
     public static void aJobGetsAFarWrightAndNoneIsLostWithThePort(GameTestHelper helper) {
         Camp camp = camp(helper, 620, 0);
         Second second = new Second(camp, 1);
@@ -575,12 +577,12 @@ public final class WrightsGameTestsPortWake {
     }
 
     /** The chest with the highest priority sleeps. What is dug goes there all the same, and not in the one that is awake. */
-    @GameTest(template = "test_empty", batch = "wake2", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake2", timeoutTicks = LAND)
     public static void whatIsDugGoesToTheFirstChestAlsoWhenItSleeps(GameTestHelper helper) {
         digs(helper, 630, true);
     }
 
-    @GameTest(template = "test_empty", batch = "wake6", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake6", timeoutTicks = LAND)
     public static void withTheSettingOffTheNextChestIsUsed(GameTestHelper helper) {
         digs(helper, 640, false);
     }
@@ -621,7 +623,7 @@ public final class WrightsGameTestsPortWake {
     }
 
     /** A wright carries to the first chest, though it sleeps, and is away for as long as the way takes. */
-    @GameTest(template = "test_empty", batch = "wake2", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "wake2", timeoutTicks = LAND)
     public static void aWrightCarriesToAChestThatSleeps(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 650, 1);
         Second second = new Second(camp, 0);
