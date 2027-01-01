@@ -49,7 +49,8 @@ public final class WrightsGameTestsCrew {
     /** A port with four wrights, and rows of stone to dig beside it. */
     static final class Site {
         private static final int LONG = 40;
-        private static int sites;
+        private static final int NEAR = 64;
+        private static final List<BlockPos> USED = new ArrayList<>();
         final GameTestHelper helper;
         final ServerLevel level;
         final ServerPlayer player;
@@ -66,8 +67,8 @@ public final class WrightsGameTestsCrew {
             player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Boss"));
             // Each at its own height, as the rows reach into the places of the tests beside it. The harvest tests are at 40, 60, 80
             // and so on, and a row that is never done there would keep a harvest waiting for ever.
-            int site = sites++ % 52;
-            first = helper.absolutePos(new BlockPos(0, 46 + 20 * (site / 4) + 3 * (site % 4), 0));
+            first = free(helper, library);
+            USED.add(first);
             Entities.put(player, first.getX() + 0.5, first.getY(), first.getZ() + 6.5);
             Players.items(player.getInventory()).set(Players.slot(player.getInventory()), new ItemStack(ModItems.CONTROLLER.get()));
             level.setBlockAndUpdate(first.south(8), ModBlocks.WRIGHTPORT.get().defaultBlockState());
@@ -81,6 +82,28 @@ public final class WrightsGameTestsCrew {
                 swarm = swarm.addWright(WrightItem.tierStack(1), null);
             }
             port.setSwarm(swarm);
+        }
+
+        /** The height that no test near here has had and no other job is at, or else the one it is longest since. */
+        private static BlockPos free(GameTestHelper helper, SchematicLibrary library) {
+            BlockPos best = null;
+            int oldest = 0;
+            for (int i = 0; i < 52; i++) {
+                int height = (USED.size() + i) % 52;
+                BlockPos at = helper.absolutePos(new BlockPos(0, 46 + 20 * (height / 4) + 3 * (height % 4), 0));
+                int last = USED.size() - 1;
+                while (last >= 0 && !(USED.get(last).getY() == at.getY() && Math.abs(USED.get(last).getX() - at.getX()) < NEAR && Math.abs(USED.get(last).getZ() - at.getZ()) < NEAR)) {
+                    last--;
+                }
+                if (library.jobsNear(helper.getLevel().dimension(), at.offset(-LONG, -2, -LONG), at.offset(LONG, 2, LONG)).stream().anyMatch(job -> !job.finished())) {
+                    last += USED.size();
+                }
+                if (best == null || last < oldest) {
+                    best = at;
+                    oldest = last;
+                }
+            }
+            return best;
         }
 
         UUID wright(int index) {
