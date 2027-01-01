@@ -271,29 +271,58 @@ public final class RsDigitalAccess implements DigitalAccess {
             return false;
         }
         Actor actor = new PlayerActor(player);
-        AutocraftingNetworkComponent.EnsureResult result;
+        Order result;
         try {
-            result = crafting.ensureTask(key, amount, actor, CancellationToken.NONE);
+            result = order(network, crafting, key, amount, actor);
         } catch (RuntimeException ex) {
             quiet(level, craftKey);
             DigitalNetworks.explainCraftFailure(player, "message.wrights.digital_craft_failed");
             return false;
         }
-        if (result == AutocraftingNetworkComponent.EnsureResult.TASK_ALREADY_RUNNING) {
+        if (result == Order.RUNNING) {
             return true;
         }
-        if (result == AutocraftingNetworkComponent.EnsureResult.TASK_CREATED) {
+        if (result == Order.STARTED) {
             CraftDeliveries.accepted(player, item, amount, amount);
             return true;
         }
         quiet(level, craftKey);
-        if (result == AutocraftingNetworkComponent.EnsureResult.MISSING_RESOURCES) {
+        if (result == Order.MISSING) {
             DigitalNetworks.explainCraftFailure(player, "message.wrights.digital_craft_materials", named.getHoverName());
         } else {
             DigitalNetworks.explainCraftFailure(player, "message.wrights.digital_craft_failed");
         }
         return false;
     }
+
+    private enum Order {
+        RUNNING, STARTED, MISSING
+    }
+
+    /** Starts that much, or as much as there is for, unless it is already being made. */
+    //? if >=26.1 {
+    /*private static Order order(Network network, AutocraftingNetworkComponent crafting, ItemResource key, long amount, Actor actor) {
+        // Refined Storage 3.7 took away the one call for this, so it is put together from what 3.6 has too.
+        long running = crafting.getStatuses().stream().filter(task -> key.equals(task.info().resource())).mapToLong(task -> task.info().amount()).sum();
+        if (running >= amount) {
+            return Order.RUNNING;
+        }
+        if (crafting.startTask(key, amount, actor, false, CancellationToken.NONE).isPresent()) {
+            return Order.STARTED;
+        }
+        CraftingCalculatorImpl calculator = new CraftingCalculatorImpl(new PatternView(crafting), network.getComponent(StorageNetworkComponent.class));
+        long most = Math.min(amount, com.refinedmods.refinedstorage.api.autocrafting.craftability.IsCraftableCraftingCalculatorListener.binarySearchMaxAmount(calculator, key, CancellationToken.NONE));
+        return most > 0 && crafting.startTask(key, most, actor, false, CancellationToken.NONE).isPresent() ? Order.STARTED : Order.MISSING;
+    }
+    *///?} else {
+    private static Order order(Network network, AutocraftingNetworkComponent crafting, ItemResource key, long amount, Actor actor) {
+        return switch (crafting.ensureTask(key, amount, actor, CancellationToken.NONE)) {
+            case TASK_ALREADY_RUNNING -> Order.RUNNING;
+            case TASK_CREATED -> Order.STARTED;
+            case MISSING_RESOURCES -> Order.MISSING;
+        };
+    }
+    //?}
 
     /** An autocrafter holds the pattern. It can take the job only while that block is active. */
     private static boolean crafterActive(AutocraftingNetworkComponent crafting, ResourceKey key) {

@@ -88,6 +88,32 @@ public final class WrightsGameTestsOneOrder {
         twoPlayers(helper, link(helper, DigitalLink.Kind.RS, pos));
     }
 
+    /** There is iron for three. They are made, asking again makes no more, and more than that is refused. */
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void refinedStorageMakesWhatThereIsFor(GameTestHelper helper) {
+        if (!DigitalNetworks.rsLoaded()) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(FIRST);
+        WrightsGameTestsRsNetwork.build(helper, pos, new ItemStack(Items.IRON_INGOT), new ItemStack(Items.GLASS));
+        var link = link(helper, DigitalLink.Kind.RS, pos);
+        var player = login(helper);
+        helper.runAfterDelay(60, () -> into(player, link, new ItemStack(Items.IRON_INGOT, 3)));
+        helper.runAfterDelay(80, () -> helper.assertTrue(DigitalNetworks.requestCraft(player, level, link, Items.GLASS, 5), "Made nothing of the three"));
+        helper.runAfterDelay(160, () -> {
+            helper.assertTrue(sent(helper, link) == 3, "There is iron for 3, it makes " + sent(helper, link));
+            helper.assertTrue(DigitalNetworks.requestCraft(player, level, link, Items.GLASS, 3), "It does not know of the three it makes");
+            helper.assertTrue(!DigitalNetworks.requestCraft(player, level, link, Items.GLASS, 5), "Took an order without iron");
+        });
+        helper.runAfterDelay(220, () -> {
+            logout(player);
+            helper.assertTrue(sent(helper, link) == 3, "There was iron for 3, it makes " + sent(helper, link));
+            helper.succeed();
+        });
+    }
+
     private static void twoPlayers(GameTestHelper helper, DigitalLink link) {
         var level = helper.getLevel();
         var one = login(helper);

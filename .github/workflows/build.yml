@@ -30,7 +30,7 @@ jobs:
       - name: Run dedicated server tests with AE2 and Refined Storage
         run: ./gradlew runGameTestServer -PwrightsRefinedStorage --no-configuration-cache
 
-  # Minecraft 26.1.2 is not released yet. It is tested here so that a change for 1.21.1 does not break it unseen.
+  # The same source for Minecraft 26.1.2.
   newer-minecraft:
     runs-on: ubuntu-latest
     steps:

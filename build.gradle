@@ -83,6 +83,10 @@ neoForge {
             client()
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // -PwrightsGuide shows the visual guide, which is not finished.
+            if (providers.gradleProperty('wrightsGuide').isPresent()) {
+                systemProperty 'wrights.visualGuide', 'true'
+            }
             // -PwrightsWorld=<save folder> opens that world at once.
             if (providers.gradleProperty('wrightsWorld').isPresent()) {
                 programArguments.addAll '--quickPlaySingleplayer', providers.gradleProperty('wrightsWorld').get()
@@ -356,6 +360,8 @@ tasks.matching { it.name in ['runGameTestServer', 'runBuildMeasure'] }.configure
 tasks.named('jar', Jar) {
     exclude 'com/wrights/client/DevShot*.class', 'com/wrights/client/QuietGame*.class'
     exclude 'com/wrights/**/WrightsGameTests*.class', 'com/wrights/gametest/**'
+    // The visual guide is not finished, so it is not shown and its pictures stay out. See HelpPage.GUIDE.
+    exclude 'assets/wrights/textures/gui/guide/**'
     exclude 'data/wrights/structure/test_empty.nbt', 'data/wrights/old_saves/**', 'data/wrights_measure/**'
 }
 

@@ -4,10 +4,10 @@
 
 1. Use the Java, NeoForge and Curios that belong to your Minecraft version. Curios is needed on the server and each client. Each Minecraft version has its own Wrights JAR.
 
-   | | Minecraft 1.21.1 | Minecraft 26.1.2 (not released yet) |
+   | | Minecraft 1.21.1 | Minecraft 26.1.2 |
    | --- | --- | --- |
    | Java | 21 | 25 |
-   | NeoForge | 21.1 or newer for 1.21.1, tested with 21.1.265 | 26.1.2, tested with 26.1.2.130 |
+   | NeoForge | 21.1 or newer for 1.21.1, tested with 21.1.265 | 26.1.2.71 or newer, tested with 26.1.2.130 |
    | Curios API | 9.2 or newer, tested with 9.5.1 | 15.0 or newer, tested with 15.0.1 |
    | Wrights file | `wrights-<version>.jar` | `wrights-mc26.1.2-<version>.jar` |
 
@@ -16,9 +16,9 @@
 4. Put **one** Wrights JAR in each `mods` directory. Use the same file on the server and all clients. Compare SHA-256 hashes if two development builds share a version number. Move older Wrights versions outside `mods` first.
 5. Start with a staging copy. Check the server log for missing dependencies, duplicate mods and data loading errors before inviting players. Run the checks below, save, stop and restart before upgrading the live world.
 
-The `serverBundle` Gradle task produces a ZIP containing `mods/wrights-<version>.jar` and this guide. It does not include Minecraft, NeoForge, Curios, third-party integrations or a world. Copy the JAR out of the archive. The repository's `modpack/mods` is a development folder and can contain multiple versions.
+The `serverBundle` Gradle task produces a ZIP containing the Wrights JAR for Minecraft 1.21.1 and this guide. It does not include Minecraft, NeoForge, Curios, third-party integrations or a world. Copy the JAR out of the archive. The repository's `modpack/mods` is a development folder and can contain multiple versions.
 
-JEI is a client integration. Jade, Applied Energistics 2, Refined Storage, Mekanism, Framed Blocks, Create and Copycats+ are optional. Use matching versions and their required dependencies on the appropriate sides. The AE2 19.2.18 test setup includes GuideME 21.1.22. The storage test also includes Refined Storage 2.0.9. Test the exact pack you intend to deploy.
+JEI is a client integration. Jade, Applied Energistics 2, Refined Storage, Mekanism, Framed Blocks, Create and Copycats+ are optional. Use matching versions and their required dependencies on the appropriate sides. The AE2 19.2.18 test setup includes GuideME 21.1.22. The storage test also includes Refined Storage 2.0.9. Create, Copycats+ and Mekanism are supported on Minecraft 1.21.1 only. Test the exact pack you intend to deploy.
 
 ## Server settings
 

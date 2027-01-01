@@ -15,6 +15,9 @@ import com.wrights.client.QuickEditLayout.Area;
 
 /** Everything about the mod to look up: topics at the left, the text of the chosen one at the right. */
 final class HelpPage implements MenuPage {
+    /** The visual guide is not finished. Released versions do not show it; {@code gradlew runClient -PwrightsGuide} does. */
+    static final boolean GUIDE = Boolean.getBoolean("wrights.visualGuide");
+
     private static final Area SEARCH = new Area(24, 38, 132, 18);
     private static final Area TOPICS = new Area(24, 62, 126, 158);
     private static final Area BODY = new Area(172, 38, 276, 182);
@@ -118,10 +121,12 @@ final class HelpPage implements MenuPage {
             parts.wrapped(new Area(TOPICS.x(), TOPICS.y() + 4, TOPICS.w(), 40), Component.translatable("menu.wrights.help_none"), 0.9F, HoloStyle.MUTED);
             return;
         }
-        parts.bright("watch", MenuLayout.ACTION, Component.translatable("guide.wrights.watch"),
-                () -> frame.open(new GuidePage(GuideScene.get(chosen.id()))));
-        parts.button("examples", MenuLayout.FOOT, Component.translatable("guide.wrights.catalog"), false,
-                () -> frame.open(new GuideIndex()));
+        if (GUIDE) {
+            parts.bright("watch", MenuLayout.ACTION, Component.translatable("guide.wrights.watch"),
+                    () -> frame.open(new GuidePage(GuideScene.get(chosen.id()))));
+            parts.button("examples", MenuLayout.FOOT, Component.translatable("guide.wrights.catalog"), false,
+                    () -> frame.open(new GuideIndex()));
+        }
         bodyScroll = Math.clamp(bodyScroll, 0, Math.max(0, bodyHeight - BODY.h()));
         parts.scroll(BODY, bodyHeight, bodyScroll, 24, next -> bodyScroll = next);
         parts.add("body", BODY, (draw, at, hover) -> bodyHeight = text(draw, chosen, at, at.y() - bodyScroll));

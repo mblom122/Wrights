@@ -121,9 +121,11 @@ final class LearnPage implements MenuPage {
             }).click(() -> chosen = lesson).tip(why);
         }
         panel(parts);
-        parts.button("watch", new Area(116, 228, 110, 22), Component.translatable("guide.wrights.watch"), false,
-                () -> frame.open(new GuidePage(GuideScene.lesson(chosen))));
-        parts.button("look_up", new Area(232, 228, 68, 22), Component.translatable("menu.wrights.learn_look_up"), false, () -> {
+        if (HelpPage.GUIDE) {
+            parts.button("watch", new Area(116, 228, 110, 22), Component.translatable("guide.wrights.watch"), false,
+                    () -> frame.open(new GuidePage(GuideScene.lesson(chosen))));
+        }
+        parts.button("look_up", HelpPage.GUIDE ? new Area(232, 228, 68, 22) : new Area(116, 228, 184, 22), Component.translatable("menu.wrights.learn_look_up"), false, () -> {
             if (frame != null) {
                 frame.open(new HelpPage(key -> Component.translatable(key).getString()));
             }

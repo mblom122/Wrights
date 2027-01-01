@@ -1,6 +1,6 @@
 # Wrights
 
-A NeoForge mod for Minecraft 1.21.1. Wrights copy a build and place it again. Mark a structure, save it as a blueprint, and send a wright to build it from your inventory, a bound chest, or a linked digital network. Mirror can repeat the block in your other hand, or a whole blueprint, around an anchor.
+A NeoForge mod for Minecraft 1.21.1 and 26.1.2. Wrights copy a build and place it again. Mark a structure, save it as a blueprint, and send a wright to build it from your inventory, a bound chest, or a linked digital network. Mirror can repeat the block in your other hand, or a whole blueprint, around an anchor.
 
 ## Your first job in Survival
 
@@ -73,12 +73,16 @@ By default a lift costs 500,000 FE (`carryEnergy`), more than a port holds witho
 
 ## Requirements
 
-- Minecraft 1.21.1
-- NeoForge 21.1 or newer
-- Curios API 9.2 or newer for NeoForge 1.21.1
-- Java 21
+Each Minecraft version has its own Wrights file. Use the one that matches your game.
 
-Optional integrations include Jade, JEI, Applied Energistics 2, Refined Storage, Mekanism, Framed Blocks, Create and Copycats+. AE2 links from a wireless access point. For Refined Storage, choose Link under Wrights and right-click an RS Controller.
+| | Minecraft 1.21.1 | Minecraft 26.1.2 |
+| --- | --- | --- |
+| Wrights file | `wrights-<version>.jar` | `wrights-mc26.1.2-<version>.jar` |
+| NeoForge | 21.1 or newer for 1.21.1 | 26.1.2.71 or newer |
+| Curios API | 9.2 or newer | 15.0 or newer |
+| Java | 21 | 25 |
+
+Optional integrations include Jade, JEI, Applied Energistics 2, Refined Storage, Mekanism, Framed Blocks, Create and Copycats+. Create, Copycats+ and Mekanism are supported on 1.21.1 only. AE2 links from a wireless access point. For Refined Storage, choose Link under Wrights and right-click an RS Controller.
 
 NeoForge 21.1.265 loads `config/wrights-server.toml` by default. A file at `<world>/serverconfig/wrights-server.toml` overrides it for that world. See the [dedicated server guide](SERVER.md) for installation, multiplayer settings, backups and an upgrade test plan.
 
@@ -88,9 +92,9 @@ All Rights Reserved. You can read this source. Republishing the mod or the code 
 
 ## Development
 
-Use Java 21. On Windows run the Gradle wrapper with `.\gradlew.bat`. On Linux or macOS use `./gradlew`.
+Use Java 21. Minecraft 26.1.2 also needs Java 25, which Gradle can download. On Windows run the Gradle wrapper with `.\gradlew.bat`. On Linux or macOS use `./gradlew`.
 
-The code in `src/` is written for Minecraft 1.21.1. [Stonecutter](https://stonecutter.kikugie.dev) can build the same code for other versions. Settings for each version are in `versions/<version>/gradle.properties`. Do not run Stonecutter's tasks for switching version, because they rewrite `src/`.
+The code in `src/` is written for Minecraft 1.21.1. [Stonecutter](https://stonecutter.kikugie.dev) builds the same code for 26.1.2 with `gradlew -Pwrights26 :26.1.2:jar --no-configuration-cache`. Settings for each version are in `versions/<version>/gradle.properties`. Do not run Stonecutter's tasks for switching version, because they rewrite `src/`.
 
 | Task | What it checks |
 | --- | --- |

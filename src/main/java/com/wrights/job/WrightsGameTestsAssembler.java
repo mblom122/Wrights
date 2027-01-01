@@ -943,11 +943,14 @@ public final class WrightsGameTestsAssembler {
             helper.assertTrue(stones == 4, kind + " was asked for " + stones + " rotors");
             // Two of them come, and then the network goes away.
             into(player, link, new ItemStack(PartSlot.ROTOR.item(1), 2));
+        });
+        // From 3.7 Refined Storage keeps what comes until its Autocrafter has its next turn.
+        helper.runAfterDelay(230, () -> {
             run(assembler, 20);
             helper.assertTrue(stock(assembler, PartSlot.ROTOR, 1) == 3 && assembler.job() == null, "Rotors in the stock: " + stock(assembler, PartSlot.ROTOR, 1));
             level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         });
-        helper.runAfterDelay(240, () -> {
+        helper.runAfterDelay(270, () -> {
             helper.assertTrue(!assembler.look().online() && assembler.look().kind() == kind, "The screen is not told that " + kind + " is gone");
             run(assembler, 60);
             helper.assertTrue(assembler.orders().size() == 1 && stock(assembler, PartSlot.ROTOR, 1) == 3 && stock(assembler, PartSlot.CORE, 1) == 1, "Something was lost with " + kind);

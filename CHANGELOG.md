@@ -1,6 +1,12 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0
+
+### Minecraft 26.1.2
+
+- Wrights now also runs on Minecraft 26.1.2, with NeoForge 26.1.2, Java 25 and Curios API 15. Each Minecraft version has its own file: `wrights-1.1.0.jar` is for 1.21.1 and `wrights-mc26.1.2-1.1.0.jar` is for 26.1.2.
+- You can open a 1.21.1 world made with Wrights 1.0.0 or later in 26.1.2. Ports, Wrights, research, energy, blueprints and jobs under way come along. Use a copy of the world, as it cannot go back to 1.21.1. See the [server guide](SERVER.md#moving-a-world-to-a-newer-minecraft).
+- JEI, Jade, Applied Energistics 2, Refined Storage and Framed Blocks work there too. Create, Copycats+ and Mekanism are supported on 1.21.1 only.
 
 ### Recipes
 
@@ -34,21 +40,7 @@
 - Hold Shift with the controller to see which finished build is next and how many you can undo. Tap Z once per build. You can change the shortcut in Controls.
 - Undo now leaves a block another player rebuilt in the same spot, even when they used the same material. Only the original blocks you undo are refunded.
 - If the only Wrights that can take a job are flying home, you are told that they are on their way home instead of that none are available.
-
-### Visual guide
-
-- Follow the gold rings in captured game menus. The view on the right enlarges the target. In **Try it**, click either ring to advance.
-- Learn how to place a lab, insert samples and start Shape research. Use the controller settings to preview and build a 5 × 3 wall. Check the actual slots on assemblers, generators and chests.
-
-- Open **Learn** and choose **Watch setup** to try a short animation for any of the six lessons. Watching leaves your world and lesson progress unchanged.
-- Open **Learn → Guide → Visual guide** to search 166 three-step examples or browse the mod's items. Each of the 81 items opens its own example with a picture and a short tip.
-- Try individual shapes and swaps, ore lenses, deliveries, Tidy, port travel and research queues. Explore each tier of Wright parts, samples, solar panels and stack upgrades.
-- Filter setups by topic or search for a material, machine or action. Use S or the speed button to slow down or speed up a demonstration.
-- Explore amethyst harvesting, wireless power, ore surveys, standing orders, tunneling, stairs, hollow domes and Silk Touch.
-- Click a model or step, drag the progress bar, or use the arrow keys to move around. Space pauses and resumes. Replay starts over.
-- Drag a 3D setup to turn it. Scroll to zoom and press R to reset the view. Choose **Try it** to start each step yourself by selecting the highlighted station.
-- Follow Wrights as they carry crops, feed a furnace and place blocks. In **Try it**, explore how fuel and cables affect machines. Building guides use Replay and show the same stair spacing as the controller.
-- These local simulations shorten production times. They use no items or power from your world.
+- The button that closes a research card in the controller's menu is visible again.
 
 ## 1.0.0
 

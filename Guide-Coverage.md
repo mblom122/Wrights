@@ -1,4 +1,6 @@
-# Wrights 1.1.0 visual guide coverage
+# Visual guide coverage
+
+The visual guide is not finished and is not part of a release yet. `gradlew runClient -PwrightsGuide` shows it.
 
 Open **Learn → Guide → Visual guide**. Choose **Items** for a specific part or machine, then choose **Watch setup**. Choose **Setups** to search by task. Drag to rotate, scroll to zoom, and press **R** to reset the camera. **Try it** lets you work through the steps yourself.
 
