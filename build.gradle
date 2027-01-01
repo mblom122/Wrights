@@ -45,8 +45,8 @@ repositories {
 }
 
 base {
-    // The game version is part of the file name for every version but the main one, until several are released.
-    archivesName = mainVersion ? mod_id : "${mod_id}-mc${project.name}"
+    // The file name always says which game version it is for.
+    archivesName = "${mod_id}-mc${project.name}"
 }
 
 // The Java that Mojang ships with this Minecraft version.
