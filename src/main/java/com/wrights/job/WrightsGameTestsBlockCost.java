@@ -215,6 +215,18 @@ public final class WrightsGameTestsBlockCost {
         helper.succeed();
     }
 
+    /** From 26.1 the game shows nothing that lies in a chunk until it has been there for a tick, but what comes off a block is known. */
+    @GameTest(template = "test_empty")
+    public static void whatComesOffIsFoundInAChunkThatWasJustLoaded(GameTestHelper helper) {
+        var rig = new Rig(helper);
+        BlockPos far = rig.target.offset(5000, 20, 0);
+        rig.level.getChunkAt(far);
+        rig.level.setBlockAndUpdate(far, SLABS);
+        List<ItemStack> got = com.wrights.blueprint.MirrorLaunch.harvest(rig.player, rig.level, far, ItemStack.EMPTY, false, false);
+        rig.check(got.size() == 1 && got.getFirst().is(Items.STONE_BRICK_SLAB) && got.getFirst().getCount() == 2, "It gave " + got);
+        helper.succeed();
+    }
+
     /** With one slab gone the old block cannot be put back, and nothing is lost. */
     @GameTest(template = "test_empty")
     public static void undoOfASwapNeedsBothSlabs(GameTestHelper helper) {

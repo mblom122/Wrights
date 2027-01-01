@@ -1,10 +1,8 @@
 package com.wrights.blueprint;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -16,14 +14,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -360,7 +356,7 @@ public final class MirrorLaunch {
         BlockState state = level.getBlockState(pos);
         BlockEntity entity = level.getBlockEntity(pos);
         ItemStack used = tool == null ? ItemStack.EMPTY : tool;
-        Set<UUID> already = creative ? Set.of() : nearbyItems(level, pos);
+        FallenItems fallen = creative ? null : FallenItems.watch(level, pos);
         if (!creative) {
             net.minecraft.world.level.block.Block.dropResources(state, level, pos, entity, player, used);
         }
@@ -369,7 +365,7 @@ public final class MirrorLaunch {
             net.minecraft.world.item.Item item = state.getBlock().asItem();
             return item == net.minecraft.world.item.Items.AIR ? List.of() : List.of(new ItemStack(item));
         }
-        List<ItemStack> claimed = claimDrops(level, pos, already);
+        List<ItemStack> claimed = fallen.take();
         signs.forEach(sign -> mergeClaim(claimed, sign));
         return claimed;
     }
@@ -399,36 +395,7 @@ public final class MirrorLaunch {
         return items;
     }
 
-    /** Item entities already sitting on the block, so the new drops can be told apart. */
-    public static Set<UUID> nearbyItems(ServerLevel level, BlockPos pos) {
-        Set<UUID> ids = new HashSet<>();
-        for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1.0D))) {
-            ids.add(entity.getUUID());
-        }
-        return ids;
-    }
-
-    /**
-     * Collects drops from this break. Does not deposit them — callers route to a port chest,
-     * digital store, or the player via {@link com.wrights.job.JobSupply#giveReturns}.
-     */
-    public static List<ItemStack> claimDrops(ServerLevel level, BlockPos pos, Set<UUID> already) {
-        List<ItemStack> claimed = new ArrayList<>();
-        for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1.0D))) {
-            if (!entity.isAlive() || already.contains(entity.getUUID())) {
-                continue;
-            }
-            ItemStack stack = entity.getItem().copy();
-            entity.discard();
-            if (stack.isEmpty()) {
-                continue;
-            }
-            mergeClaim(claimed, stack);
-        }
-        return claimed;
-    }
-
-    private static void mergeClaim(List<ItemStack> claimed, ItemStack stack) {
+    static void mergeClaim(List<ItemStack> claimed, ItemStack stack) {
         for (int i = 0; i < claimed.size(); i++) {
             ItemStack existing = claimed.get(i);
             if (ItemStack.isSameItemSameComponents(existing, stack)) {

@@ -443,11 +443,11 @@ public final class CellPlacement {
             boolean claims = gives ? !creative(player) : !loose.isEmpty();
             BlockEntity stood = clearFirst ? level.getBlockEntity(pos) : null;
             ItemStack tool = gives && job.exchangeSilk() ? JobManager.silkTouchPick(level.getServer()) : ItemStack.EMPTY;
-            java.util.Set<java.util.UUID> lying = gives || claims ? com.wrights.blueprint.MirrorLaunch.nearbyItems(level, pos) : java.util.Set.of();
+            com.wrights.blueprint.FallenItems fallen = gives || claims ? com.wrights.blueprint.FallenItems.watch(level, pos) : null;
             List<ItemStack> signs = List.of();
             if (clearFirst) {
                 if (gives || claims) {
-                    charge.reserve(() -> com.wrights.blueprint.MirrorLaunch.claimDrops(level, pos, lying));
+                    charge.reserve(fallen::take);
                 }
                 signs = com.wrights.blueprint.MirrorLaunch.takeSigns(player, level, pos, state, sign -> true, tool, !gives);
                 if (!gives || existing.is(state.getBlock())) {
@@ -482,7 +482,7 @@ public final class CellPlacement {
                 }
             }
             if (claims) {
-                List<ItemStack> claimed = com.wrights.blueprint.MirrorLaunch.claimDrops(level, pos, lying);
+                List<ItemStack> claimed = fallen.take();
                 if (gives) {
                     claimed.addAll(signs);
                     drops = claimed;
