@@ -154,6 +154,7 @@ public final class WrightsGameTestsHelp {
     public static boolean hurt(Entity entity, DamageSource source, float amount) { return entity.hurtServer((ServerLevel) entity.level(), source, amount); }
 
     public static boolean keepsInventory(ServerLevel level) { return level.getGameRules().get(GameRules.KEEP_INVENTORY); }
+    public static void growth(ServerLevel level, int speed) { level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, speed, level.getServer()); }
     public static void keepInventory(ServerLevel level, boolean keep) { level.getGameRules().set(GameRules.KEEP_INVENTORY, keep, level.getServer()); }
 
     public static CompoundTag save(Entity entity) {
@@ -219,6 +220,9 @@ public final class WrightsGameTestsHelp {
     public static void kill(ServerPlayer player) { player.kill(); }
     /** Whether it did any harm. */
     public static boolean hurt(Entity entity, DamageSource source, float amount) { return entity.hurt(source, amount); }
+
+    /** How often plants and crystals get a chance to grow by themselves. 0 is never. */
+    public static void growth(ServerLevel level, int speed) { level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(speed, level.getServer()); }
 
     public static boolean keepsInventory(ServerLevel level) { return level.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY); }
     /** Whether players keep what they carry when they die. */

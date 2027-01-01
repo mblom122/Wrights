@@ -67,6 +67,8 @@ public final class WrightsGameTestsHarvest {
         Site(GameTestHelper helper) {
             this.helper = helper;
             level = helper.getLevel();
+            // Only what a test has grown is there.
+            WrightsGameTestsHelp.growth(level, 0);
             library = SchematicLibrary.get(level.getServer());
             // Everything in the middle of one chunk, which the test keeps awake. Tests beside each other can get the same
             // chunk, so each has a height of its own.
