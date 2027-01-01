@@ -33,6 +33,7 @@
 
 - Hold Shift with the controller to see which finished build is next and how many you can undo. Tap Z once per build. You can change the shortcut in Controls.
 - Undo now leaves a block another player rebuilt in the same spot, even when they used the same material. Only the original blocks you undo are refunded.
+- If the only Wrights that can take a job are flying home, you are told that they are on their way home instead of that none are available.
 
 ### Visual guide
 

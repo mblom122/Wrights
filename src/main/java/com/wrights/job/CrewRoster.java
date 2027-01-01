@@ -1732,6 +1732,11 @@ public final class CrewRoster {
     }
 
     static void tellNoCrew(ServerPlayer player, BuildJob job, boolean paused) {
+        tellNoCrew(player, job, paused, false);
+    }
+
+    /** @param back it is about taking back what the job did */
+    private static void tellNoCrew(ServerPlayer player, BuildJob job, boolean paused, boolean back) {
         Component waiting = waitingText(player, SchematicLibrary.get(player.level().getServer()), job);
         if (waiting != null) {
             Messages.actionBar(player, waiting);
@@ -1740,6 +1745,11 @@ public final class CrewRoster {
         if (crewGap(player, job) == CrewGap.PORT_EMPTY) {
             ServerLevel level = player.level().getServer().getLevel(job.dimension());
             tellEmptyPort(player, level, job.min(), paused);
+            return;
+        }
+        int homeward = paused || crewGap(player, job) != CrewGap.NONE_AVAILABLE ? 0 : homeward(player, job, back);
+        if (homeward > 0) {
+            Messages.actionBar(player, homeward == 1 ? "message.wrights.none_available_homeward_one" : "message.wrights.none_available_homeward");
             return;
         }
         Messages.actionBar(player, noCrewMessage(player, job, paused));
@@ -1784,6 +1794,21 @@ public final class CrewRoster {
             case NO_GEAR -> noGearKey(job);
             case OUT_OF_RANGE -> paused ? "message.wrights.paused_none_in_range" : "message.wrights.none_in_range";
         };
+    }
+
+    /** How many of those that may go on it are flying home with nothing else to do, so that asking again soon helps. */
+    private static int homeward(ServerPlayer player, BuildJob job, boolean back) {
+        ServerLevel level = player.level().getServer().getLevel(job.dimension());
+        if (level == null) {
+            return 0;
+        }
+        SchematicLibrary library = SchematicLibrary.get(player.level().getServer());
+        com.wrights.crew.CrewChoice wish = back ? com.wrights.crew.CrewChoice.EVERYONE : wishFor(player, library, job);
+        com.wrights.crew.CrewChoice choice = wish.without(setToOther(player, library, job, wish));
+        BlockPos[] box = JobManager.jobBox(job);
+        return (int) WrightHomes.freeFor(player, level, box[0], box[1], WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]), false,
+                id -> WrightFlights.isReturning(id) && choice.allows(id) && !atOtherWork(player, id) && !onAnotherJob(player, library, job.id(), id), Integer.MAX_VALUE)
+                .stream().filter(unit -> back || suits(job, unit.unit()) && tooWeak(library, job, unit.unit()) == null).count();
     }
 
     static CrewGap crewGap(ServerPlayer player, BuildJob job) {
@@ -1962,7 +1987,7 @@ public final class CrewRoster {
         List<WrightHomes.FreeWright> units = atHome(player, library, job, all.without(setToOther(player, library, job, all))).stream().limit(wanted).toList();
         if (units.isEmpty()) {
             if (!tellSetToOther(player, job, true)) {
-                tellNoCrew(player, job, false);
+                tellNoCrew(player, job, false, true);
             }
             return false;
         }

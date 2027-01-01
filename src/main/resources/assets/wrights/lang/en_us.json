@@ -428,6 +428,8 @@
   "message.wrights.dock_gone_dock_part": "%s wrights docked in the wrightport at %s, %s, %s.",
   "message.wrights.none_in_range": "No wrights in range",
   "message.wrights.none_available": "No available wrights for this job",
+  "message.wrights.none_available_homeward": "Wrights are on their way home",
+  "message.wrights.none_available_homeward_one": "A wright is on its way home",
   "message.wrights.port_empty": "The wrightport in range has no wrights",
   "message.wrights.port_empty_named": "Wrightport - %s in range has no wrights",
   "message.wrights.paused_none_in_range": "Paused. No wrights in range.",
