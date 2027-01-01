@@ -73,7 +73,6 @@ public final class Stacks {
     //? if >=26.1 {
     /*// Its count is written too. The older versions, which leave it out, are read as one.
     public static final Codec<ItemStack> SINGLE = Older.reading(ItemStack.CODEC, Older::item);
-    public static final Codec<DataComponentPatch> PATCH = Older.reading(DataComponentPatch.CODEC, Older::patch);
 
     private record Slot(int slot, ItemStack item) {
         static final Codec<Slot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -156,8 +155,6 @@ public final class Stacks {
     *///?} else {
     /** One item, whose count is not read. */
     public static final Codec<ItemStack> SINGLE = ItemStack.SINGLE_ITEM_CODEC;
-    /** What an item has besides its kind, for saving apart from the item. */
-    public static final Codec<DataComponentPatch> PATCH = DataComponentPatch.CODEC;
     /** What lies in an item of ours that holds others. */
     public static final Codec<ItemContainerContents> CONTENTS = ItemContainerContents.CODEC;
     /** An item and how many, as a recipe has it. */

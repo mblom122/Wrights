@@ -23,6 +23,8 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 *///?} else {
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -66,6 +68,15 @@ public final class Layers {
     public static final RenderType FLAT = plain("flat", colour().withDepthStencilState(DepthStencilState.DEFAULT));
     public static final RenderType HELD = plain("held_glow", light(BlendFunction.TRANSLUCENT).withCull(false));
 
+    // The layer the game has for eyes covers what is behind it now. This adds to it, and is gone in fog.
+    private static final RenderPipeline ADDED_LIGHT = ours("added_light", RenderPipelines.EYES.toBuilder().withColorTargetState(new ColorTargetState(BlendFunction.ADDITIVE))
+            .withFragmentShader(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "core/added_light")));
+    private static final Map<ResourceLocation, RenderType> ADDED = new ConcurrentHashMap<>();
+
+    private static RenderType ofAdded(ResourceLocation picture) {
+        return RenderType.create("wrights_added_light", RenderSetup.builder(ADDED_LIGHT).withTexture("Sampler0", picture).sortOnUpload().createRenderSetup());
+    }
+
     private static RenderPipeline.Builder colour() { return RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET); }
 
     private static RenderPipeline.Builder light(BlendFunction blend) {
@@ -84,7 +95,7 @@ public final class Layers {
 
     public static RenderType cutout(ResourceLocation picture) { return RenderTypes.entityCutout(picture); }
     public static RenderType clear(ResourceLocation picture) { return RenderTypes.entityTranslucent(picture); }
-    public static RenderType added(ResourceLocation picture) { return RenderTypes.eyes(picture); }
+    public static RenderType added(ResourceLocation picture) { return ADDED.computeIfAbsent(picture, Layers::ofAdded); }
     public static RenderType shining(ResourceLocation picture) { return RenderTypes.entityTranslucentEmissive(picture); }
 
     private static VertexConsumer wide(VertexConsumer out, float width) {

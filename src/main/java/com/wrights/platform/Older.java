@@ -1,11 +1,13 @@
 package com.wrights.platform;
 
+import com.mojang.serialization.Codec;
+
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
 //? if >=26.1 {
 /*import com.mojang.datafixers.DSL;
 import com.mojang.datafixers.util.Pair;
-import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.DynamicOps;
@@ -34,6 +36,8 @@ public final class Older {
     private static final int STATES_KEPT = 4096;
     // The same few blocks come again and again in a blueprint.
     private static final Map<CompoundTag, CompoundTag> STATES = new ConcurrentHashMap<>();
+
+    public static final Codec<DataComponentPatch> PATCH = reading(DataComponentPatch.CODEC, Older::patch);
 
     private static int now() { return SharedConstants.getCurrentVersion().dataVersion().version(); }
 
@@ -80,7 +84,8 @@ public final class Older {
         return (CompoundTag) DataFixers.getDataFixer().update(kind, new Dynamic<>(NbtOps.INSTANCE, tag), version, now()).getValue();
     }
 
-    static Tag item(Tag item) { return item instanceof CompoundTag tag && version(tag) < now() ? item(new Dynamic<>(NbtOps.INSTANCE, item), version(tag)).getValue() : item; }
+    static Tag item(Tag item) { return item instanceof CompoundTag tag ? item(item, version(tag)) : item; }
+    static Tag item(Tag item, int version) { return version < now() ? item(new Dynamic<>(NbtOps.INSTANCE, item), version).getValue() : item; }
     static <T> Dynamic<T> item(Dynamic<T> item, int version) { return DataFixers.getDataFixer().update(References.ITEM_STACK, item, version, now()); }
 
     // What an item has besides its kind, as the game saves it on an item.
@@ -112,6 +117,9 @@ public final class Older {
         <T> Dynamic<T> fix(Dynamic<T> saved, int version);
     }
     *///?} else {
+    /** What an item has besides its kind, for saving apart from the item. */
+    public static final Codec<DataComponentPatch> PATCH = DataComponentPatch.CODEC;
+
     /** Says in the tag which version saved it. */
     public static void stamp(CompoundTag tag) { }
     /** The version that saved the tag, for the methods below. */

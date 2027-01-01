@@ -3,6 +3,7 @@ package com.wrights.item;
 import com.mojang.serialization.Codec;
 import com.wrights.WrightsMod;
 import com.wrights.drone.Loadout;
+import com.wrights.platform.Stacks;
 
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponentType;
@@ -78,7 +79,7 @@ public final class ModDataComponents {
     /** Modules fitted to a controller. Absent while every slot is empty. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> MODULES =
             DATA_COMPONENTS.registerComponentType("controller_modules", builder -> builder
-                    .persistent(com.wrights.platform.Stacks.CONTENTS)
+                    .persistent(Stacks.CONTENTS)
                     .networkSynchronized(ItemContainerContents.STREAM_CODEC));
 
     /**
@@ -93,7 +94,7 @@ public final class ModDataComponents {
     /** What a personal wrightport holds besides wrights: its generator modules, then its fuel. See {@link PortItems}. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> PORT_ITEMS =
             DATA_COMPONENTS.registerComponentType("port_items", builder -> builder
-                    .persistent(com.wrights.platform.Stacks.CONTENTS)
+                    .persistent(Stacks.CONTENTS)
                     .networkSynchronized(ItemContainerContents.STREAM_CODEC));
 
     /** The fuel item a Fuel Generator Module is burning now. Absent while nothing burns. */

@@ -284,7 +284,8 @@ stonecutter {
                 ['net.minecraft.world.level.GameRules', 'net.minecraft.world.level.gamerules.GameRules'],
                 ['net.minecraft.advancements.critereon', 'net.minecraft.advancements.criterion'],
                 ['net.minecraft.client.gui.LayeredDraw.Layer', 'net.neoforged.neoforge.client.gui.GuiLayer'],
-                ['FarmBlock', 'FarmlandBlock']
+                ['FarmBlock', 'FarmlandBlock'],
+                ['textures/entity/experience_orb.png', 'textures/entity/experience/experience_orb.png']
         ].each { names ->
             def older = '\\b' + names[0].replace('.', '\\.') + '\\b'
             def newer = '\\b' + names[1].replace('.', '\\.') + '\\b'
