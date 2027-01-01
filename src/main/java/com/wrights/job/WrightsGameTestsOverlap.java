@@ -36,7 +36,6 @@ import com.wrights.platform.Entities;
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsOverlap {
     private static final int LONG = 6;
-    private static int sites;
 
     private WrightsGameTestsOverlap() {
     }
@@ -64,7 +63,7 @@ public final class WrightsGameTestsOverlap {
     }
 
     private static BlockPos place(GameTestHelper helper) {
-        BlockPos place = helper.absolutePos(new BlockPos(0, 50 + 5 * (sites++ % 20), 0));
+        BlockPos place = helper.absolutePos(new BlockPos(0, 50 + 10 * WrightsGameTestsHelp.height(helper), 0));
         for (int i = 0; i < LONG; i++) {
             helper.getLevel().setBlockAndUpdate(place.east(i), Blocks.STONE.defaultBlockState());
         }

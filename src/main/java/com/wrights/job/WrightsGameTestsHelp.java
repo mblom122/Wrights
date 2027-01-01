@@ -97,6 +97,16 @@ public final class WrightsGameTestsHelp {
         return level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
     }
 
+    /**
+     * A number from 0 to 8 that no other test near this one has, for a height of its own. It follows from where the test stands. A
+     * count of the tests that have begun would not do: from 26.1 each waits for its own chunks, so on a slow machine they begin in any order.
+     */
+    public static int height(GameTestHelper helper) {
+        BlockPos corner = helper.absolutePos(BlockPos.ZERO);
+        // An empty test is 3 wide, with 5 to the next one and 6 to the next row.
+        return Math.floorMod(Math.floorDiv(corner.getX(), 8) + 3 * Math.floorDiv(corner.getZ(), 9), 9);
+    }
+
     /** Moves the border so that nothing near the test may be used. What it gives back puts the border back. */
     public static Runnable shutOut(ServerLevel level, BlockPos pos) {
         WorldBorder border = level.getWorldBorder();

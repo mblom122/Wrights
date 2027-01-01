@@ -62,16 +62,13 @@ public final class WrightsGameTestsKept {
     /** High over the test's floor, with a player whose jobs are done at once. */
     private static final class Site {
         private final GameTestHelper helper;
-        /** Eight tests stand in a row, so the one below or above another in the next row is not at its height either. */
-        private static final int HEIGHTS = 9;
-        private static int sites;
         private final ServerLevel level;
         private final ServerPlayer player;
         private final BlockPos at;
 
         Site(GameTestHelper helper) {
             // The rows are longer than the room between two tests, so a test and those around it each have a height of their own.
-            this(helper, new BlockPos(0, 40 + 30 * (sites++ % HEIGHTS), 0));
+            this(helper, new BlockPos(0, 40 + 30 * WrightsGameTestsHelp.height(helper), 0));
         }
 
         /** For what is as high as the world: between two rows of tests. */
