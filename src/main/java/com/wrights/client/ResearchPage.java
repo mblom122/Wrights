@@ -265,7 +265,10 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
             ResearchLabScreen.foot(draw, foot, x + w / 2F, at.y() + 156, w - 8, look == Look.FOUND ? MenuParts.GOOD : HoloStyle.LIGHT_CYAN);
         })).click(() -> {
         }).onTop();
-        parts.button("close", new Area(CARD.x() + CARD.w() - 18, CARD.y() + 4, 14, 14), Component.literal("x"), false, () -> selected = null).onTop();
+        parts.add("close", new Area(CARD.x() + CARD.w() - 18, CARD.y() + 4, 14, 14), (draw, at, hover) -> over(draw, () -> {
+            draw.button(at.x(), at.y(), at.w(), at.h(), false, hover);
+            draw.centered(Component.literal("x"), at.x() + at.w() / 2F, at.y() + at.h() / 2F - 4, at.w() - 6, 1F, HoloStyle.TEXT);
+        })).click(() -> selected = null).onTop();
     }
 
     /** Over the names on the map, which are over its pictures. */
