@@ -1,6 +1,7 @@
 package com.wrights.schematic;
 
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Older;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -326,6 +327,7 @@ public final class Schematic {
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
+        Older.stamp(tag);
         Nbt.putUUID(tag, "id", id);
         tag.putString("name", name);
         tag.putInt("sx", sizeX);
@@ -358,8 +360,9 @@ public final class Schematic {
         UUID id = Nbt.getUUID(tag, "id");
         List<Entry> entries = new ArrayList<>();
         ListTag list = Nbt.getList(tag, "blocks", Tag.TAG_COMPOUND);
+        int version = Older.version(tag);
         for (int i = 0; i < list.size(); i++) {
-            Entry entry = Entry.load(Nbt.getCompound(list, i), blocks);
+            Entry entry = Entry.load(Nbt.getCompound(list, i), blocks, version);
             if (!entry.state().isAir()) {
                 entries.add(entry);
             }
@@ -434,9 +437,10 @@ public final class Schematic {
             return tag;
         }
 
-        public static Entry load(CompoundTag tag, HolderGetter<Block> blocks) {
-            BlockState state = NbtUtils.readBlockState(blocks, Nbt.getCompound(tag, "state"));
-            CompoundTag data = tag.contains("nbt") ? Nbt.getCompound(tag, "nbt") : null;
+        /** @param version the game version that saved it, see {@link Older} */
+        public static Entry load(CompoundTag tag, HolderGetter<Block> blocks, int version) {
+            BlockState state = NbtUtils.readBlockState(blocks, Older.state(Nbt.getCompound(tag, "state"), version));
+            CompoundTag data = tag.contains("nbt") ? Older.data(Nbt.getCompound(tag, "nbt"), state, version) : null;
             return new Entry(Nbt.getShort(tag, "x"), Nbt.getShort(tag, "y"), Nbt.getShort(tag, "z"), state, Nbt.getBoolean(tag, "s"), data, Nbt.getBoolean(tag, "full"));
         }
     }

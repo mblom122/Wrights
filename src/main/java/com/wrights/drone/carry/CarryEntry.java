@@ -20,6 +20,7 @@ import com.wrights.drone.carry.CarryTrail.Move;
 import com.wrights.drone.carry.CarryTrail.Spot;
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Older;
 
 /**
  * One block a wright lifted.
@@ -73,6 +74,7 @@ public record CarryEntry(UUID id, UUID owner, @Nullable UUID unit, CompoundTag s
 
     CompoundTag save() {
         CompoundTag tag = new CompoundTag();
+        Older.stamp(tag);
         Nbt.putUUID(tag, "id", id);
         Nbt.putUUID(tag, "owner", owner);
         if (unit != null) {
@@ -115,8 +117,14 @@ public record CarryEntry(UUID id, UUID owner, @Nullable UUID unit, CompoundTag s
             }
             moves.add(new Move(Nbt.getLong(move, "number"), Nbt.getBoolean(move, "lift"), new Spot(Nbt.getString(move, "dim"), pos[0], pos[1], pos[2])));
         }
+        int version = Older.version(tag);
+        CompoundTag state = Older.state(Nbt.getCompound(tag, "state"), version);
+        CompoundTag data = Nbt.contains(tag, "data", Tag.TAG_COMPOUND) ? Nbt.getCompound(tag, "data") : null;
+        if (data != null) {
+            data = Older.data(data, NbtUtils.readBlockState(Ids.lookup(BuiltInRegistries.BLOCK), state), version);
+        }
         return new CarryEntry(Nbt.getUUID(tag, "id"), Nbt.getUUID(tag, "owner"), Nbt.hasUUID(tag, "unit") ? Nbt.getUUID(tag, "unit") : null,
-                Nbt.getCompound(tag, "state"), Nbt.contains(tag, "data", Tag.TAG_COMPOUND) ? Nbt.getCompound(tag, "data") : null,
+                state, data,
                 Nbt.contains(tag, "mark", Tag.TAG_COMPOUND) ? Nbt.getCompound(tag, "mark") : null,
                 new CarryTrail(moves, Nbt.getBoolean(tag, "held")));
     }

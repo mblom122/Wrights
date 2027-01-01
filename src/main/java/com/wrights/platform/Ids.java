@@ -22,8 +22,11 @@ public final class Ids {
     public static ResourceLocation read(FriendlyByteBuf buf) { return buf.readIdentifier(); }
     public static void write(FriendlyByteBuf buf, ResourceLocation id) { buf.writeIdentifier(id); }
 
-    public static Item item(ResourceLocation id) { return BuiltInRegistries.ITEM.getValue(id); }
-    public static Block block(ResourceLocation id) { return BuiltInRegistries.BLOCK.getValue(id); }
+    // What lists and rules from older versions call them.
+    private static final java.util.Map<ResourceLocation, ResourceLocation> RENAMED = java.util.Map.of(ResourceLocation.withDefaultNamespace("chain"), ResourceLocation.withDefaultNamespace("iron_chain"));
+
+    public static Item item(ResourceLocation id) { return BuiltInRegistries.ITEM.getValue(RENAMED.getOrDefault(id, id)); }
+    public static Block block(ResourceLocation id) { return BuiltInRegistries.BLOCK.getValue(RENAMED.getOrDefault(id, id)); }
     public static Item asked(ItemInput input) { return input.item().value(); }
     public static Optional<HolderSet.Named<Item>> tagged(TagKey<Item> tag) { return BuiltInRegistries.ITEM.get(tag); }
     public static net.minecraft.network.chat.Component name(Item item) { return net.minecraft.network.chat.Component.translatable(item.getDescriptionId()); }

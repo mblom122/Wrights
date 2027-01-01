@@ -78,7 +78,7 @@ public final class ModDataComponents {
     /** Modules fitted to a controller. Absent while every slot is empty. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> MODULES =
             DATA_COMPONENTS.registerComponentType("controller_modules", builder -> builder
-                    .persistent(ItemContainerContents.CODEC)
+                    .persistent(com.wrights.platform.Stacks.CONTENTS)
                     .networkSynchronized(ItemContainerContents.STREAM_CODEC));
 
     /**
@@ -93,7 +93,7 @@ public final class ModDataComponents {
     /** What a personal wrightport holds besides wrights: its generator modules, then its fuel. See {@link PortItems}. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> PORT_ITEMS =
             DATA_COMPONENTS.registerComponentType("port_items", builder -> builder
-                    .persistent(ItemContainerContents.CODEC)
+                    .persistent(com.wrights.platform.Stacks.CONTENTS)
                     .networkSynchronized(ItemContainerContents.STREAM_CODEC));
 
     /** The fuel item a Fuel Generator Module is burning now. Absent while nothing burns. */

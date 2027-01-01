@@ -2,6 +2,7 @@ package com.wrights.job;
 
 import com.wrights.platform.Ids;
 import com.wrights.platform.Nbt;
+import com.wrights.platform.Older;
 import com.wrights.platform.Stacks;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -1841,6 +1842,7 @@ public final class BuildJob {
 
     public CompoundTag saveWithoutRefunds(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
+        Older.stamp(tag);
         Nbt.putUUID(tag, "id", id);
         Nbt.putUUID(tag, "owner", owner);
         Nbt.putUUID(tag, "controller", controllerId);
@@ -2325,7 +2327,7 @@ public final class BuildJob {
         job.returned = Nbt.getInt(tag, "returned");
         ListTag refundList = Nbt.getList(tag, "refunds", Tag.TAG_COMPOUND);
         for (int i = 0; i < refundList.size(); i++) {
-            job.refunds.add(Refund.load(Nbt.getCompound(refundList, i), blocks));
+            job.refunds.add(Refund.load(Nbt.getCompound(refundList, i), blocks, Older.version(tag)));
         }
         job.syncSettledFromRefunds();
         if (job.kind == Kind.SHAPE && !job.finished && !job.undoing) {
@@ -2347,7 +2349,7 @@ public final class BuildJob {
         }
         ListTag list = Nbt.getList(tag, "partial", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            job.partial.add(Schematic.Entry.load(Nbt.getCompound(list, i), blocks));
+            job.partial.add(Schematic.Entry.load(Nbt.getCompound(list, i), blocks, Older.version(tag)));
         }
         return job;
     }
@@ -2545,11 +2547,11 @@ public final class BuildJob {
             return tag;
         }
 
-        public static Refund load(CompoundTag tag, HolderGetter<Block> blocks) {
-            BlockState state = NbtUtils.readBlockState(blocks, Nbt.getCompound(tag, "state"));
+        public static Refund load(CompoundTag tag, HolderGetter<Block> blocks, int version) {
+            BlockState state = NbtUtils.readBlockState(blocks, Older.state(Nbt.getCompound(tag, "state"), version));
             int[] extras = tag.contains("extras") ? Nbt.getIntArray(tag, "extras") : NO_EXTRAS;
             BlockState restore = tag.contains("restore")
-                    ? NbtUtils.readBlockState(blocks, Nbt.getCompound(tag, "restore"))
+                    ? NbtUtils.readBlockState(blocks, Older.state(Nbt.getCompound(tag, "restore"), version))
                     : null;
             return new Refund(Nbt.getShort(tag, "x"), Nbt.getShort(tag, "y"), Nbt.getShort(tag, "z"), state, Nbt.getBoolean(tag, "paid"), extras, restore,
                     tag.contains("data") ? Nbt.getInt(tag, "data") : null);

@@ -16,7 +16,10 @@ import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.lang.ref.WeakReference;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 *///?}
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -91,7 +94,36 @@ public abstract class SavedBook extends SavedData {
             return book;
         }
 
-        public T get(MinecraftServer server) { return server.overworld().getDataStorage().computeIfAbsent(type); }
+        private WeakReference<MinecraftServer> moved = new WeakReference<>(null);
+
+        public T get(MinecraftServer server) {
+            if (moved.get() != server) {
+                bringOld(server);
+                moved = new WeakReference<>(server);
+            }
+            return server.overworld().getDataStorage().computeIfAbsent(type);
+        }
+
+        // Up to 1.21 it was with the world's own. The game moves only its own files when it brings a world up to date. Ours is
+        // copied, so the old one is still there.
+        private void bringOld(MinecraftServer server) {
+            Path old = server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(id + ".dat");
+            Path file = file(server);
+            if (Files.exists(file) || !Files.exists(old)) {
+                return;
+            }
+            try {
+                Files.createDirectories(file.getParent());
+                Path half = file.resolveSibling(id + ".dat_moving");
+                Files.copy(old, half, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(half, file, StandardCopyOption.REPLACE_EXISTING);
+                WrightsMod.LOGGER.info("Brought {} from the older world", old);
+            } catch (IOException e) {
+                // Going on would save an empty one in its place.
+                throw new UncheckedIOException("Could not bring " + old + " from the older world", e);
+            }
+        }
+
         public void set(MinecraftServer server, T book) { server.overworld().getDataStorage().set(type, mine(book)); }
 
         public Path file(MinecraftServer server) {

@@ -277,7 +277,7 @@ public final class WrightsGameTestsBlockCost {
     public static void oldJobsGetBackWhatTheyPaid(GameTestHelper helper) {
         var rig = new Rig(helper);
         rig.level.setBlockAndUpdate(rig.target, SLABS);
-        var refund = BuildJob.Refund.load(new BuildJob.Refund((short) 0, (short) 0, (short) 0, SLABS, true).save(), rig.level.holderLookup(Registries.BLOCK));
+        var refund = BuildJob.Refund.load(new BuildJob.Refund((short) 0, (short) 0, (short) 0, SLABS, true).save(), rig.level.holderLookup(Registries.BLOCK), Integer.MAX_VALUE);
         rig.chest.clearContent();
         rig.check(JobManager.removeOne(rig.level, rig.player, SchematicLibrary.get(rig.level.getServer()), rig.job(false), rig.hand, rig.target, refund, true)
                 && rig.there().isAir() && rig.chest.countItem(Items.STONE_BRICK_SLAB) == 1, "An old job got more than it paid");

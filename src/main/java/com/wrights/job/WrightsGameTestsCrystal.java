@@ -263,7 +263,10 @@ public final class WrightsGameTestsCrystal {
         var lab = lab(helper, EVERYTHING, owner.getUUID());
         CompoundTag before = saved(EVERYTHING);
         CompoundTag after = save(lab);
-        helper.assertTrue(Nbt.getCompound(Nbt.getCompound(after, "Crystal"), "Items").equals(Nbt.getCompound(Nbt.getCompound(before, "Crystal"), "Items")),
+        // Newer versions of the game say on each item which version saved it.
+        CompoundTag things = Nbt.getCompound(Nbt.getCompound(after, "Crystal"), "Items").copy();
+        Nbt.getList(things, "Items", net.minecraft.nbt.Tag.TAG_COMPOUND).forEach(item -> ((CompoundTag) item).remove("DataVersion"));
+        helper.assertTrue(things.equals(Nbt.getCompound(Nbt.getCompound(before, "Crystal"), "Items")),
                 "The crystal's things are saved as " + Nbt.getCompound(after, "Crystal"));
         open(helper, owner);
         for (int i = 0; i < 2; i++) {

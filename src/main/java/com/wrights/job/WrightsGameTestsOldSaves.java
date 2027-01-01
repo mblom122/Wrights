@@ -175,4 +175,107 @@ public final class WrightsGameTestsOldSaves {
     public static void whatTheStackUpgradeVersionSavedIsReadWithNothingLost(GameTestHelper helper) {
         loads(helper, "9e03d39", false);
     }
+
+    /** A pickaxe with a name and an enchantment, as 1.21.1 saves it. Newer versions of the game save both in another way. */
+    private static final String OLD_PICK = "{id:\"minecraft:diamond_pickaxe\",count:1,components:{\"minecraft:custom_name\":'\"Old pick\"',"
+            + "\"minecraft:enchantments\":{levels:{\"minecraft:efficiency\":3}}}}";
+
+    private static CompoundTag tag(String text) {
+        try {
+            return Nbt.parse(text);
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void isOldPick(GameTestHelper helper, ItemStack pick, String where) {
+        helper.assertTrue(pick.is(Items.DIAMOND_PICKAXE) && pick.getHoverName().getString().equals("Old pick")
+                && !pick.getOrDefault(DataComponents.ENCHANTMENTS, net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY).isEmpty(), where + " is " + pick + " " + pick.getComponentsPatch());
+    }
+
+    /** A blueprint from 1.21.1 has its chain, which has another name now, and a chest with a named pickaxe. So it has when saved again. */
+    @GameTest(template = "test_empty")
+    public static void aBlueprintFrom1211HasAllItsBlocksAndWhatIsInThem(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        CompoundTag old = tag("{id:[I;1,2,3,4],name:\"Old\",sx:2,sy:1,sz:1,blocks:["
+                + "{x:0s,y:0s,z:0s,s:0b,state:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}},"
+                + "{x:1s,y:0s,z:0s,s:0b,state:{Name:\"minecraft:chest\",Properties:{facing:\"east\",type:\"single\",waterlogged:\"false\"}},"
+                + "nbt:{Items:[" + OLD_PICK.replace("{id:", "{Slot:4b,id:") + "]},full:1b}]}");
+        var first = com.wrights.schematic.Schematic.load(old, com.wrights.schematic.Schematic.lookup(registries));
+        for (var blueprint : List.of(first, com.wrights.schematic.Schematic.load(first.save(), com.wrights.schematic.Schematic.lookup(registries)))) {
+            helper.assertTrue(blueprint.entries().size() == 2, "It has " + blueprint.entries());
+            var chain = blueprint.entries().get(0).state();
+            helper.assertTrue(chain.is(com.wrights.platform.Ids.block(ResourceLocation.parse("minecraft:chain")))
+                    && chain.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS) == net.minecraft.core.Direction.Axis.X, "The chain is " + chain);
+            var chest = blueprint.entries().get(1);
+            CompoundTag data = chest.nbt().copy();
+            data.putString("id", "minecraft:chest");
+            BlockPos at = helper.absolutePos(BlockPos.ZERO);
+            data.putInt("x", at.getX());
+            data.putInt("y", at.getY());
+            data.putInt("z", at.getZ());
+            BlockEntity loaded = BlockEntity.loadStatic(at, chest.state(), data, registries);
+            helper.assertTrue(loaded instanceof net.minecraft.world.Container, "The chest was read as " + loaded);
+            isOldPick(helper, ((net.minecraft.world.Container) loaded).getItem(4), "What is in the chest");
+        }
+        helper.succeed();
+    }
+
+    /** A crew from 1.21.1 keeps what its wrights were given: the lore on one, and the named pickaxe in its module slot. */
+    @GameTest(template = "test_empty")
+    public static void aCrewFrom1211KeepsWhatItsWrightsHave(GameTestHelper helper) {
+        var ops = helper.getLevel().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        CompoundTag old = tag("{units:[{id:[I;1,2,3,4],name:\"Pip\",extra:{\"minecraft:lore\":['\"Old lore\"'],\"wrights:wright_modules\":{tool:" + OLD_PICK.replace("count:1,", "") + "}}}]}");
+        var first = com.wrights.drone.Swarm.CODEC.parse(ops, old).getOrThrow();
+        for (var crew : List.of(first, com.wrights.drone.Swarm.CODEC.parse(ops, com.wrights.drone.Swarm.CODEC.encodeStart(ops, first).getOrThrow()).getOrThrow())) {
+            var wright = crew.units().get(0);
+            var lore = Stacks.changed(wright.extra(), DataComponents.LORE);
+            helper.assertTrue(lore.isPresent() && lore.get().lines().get(0).getString().equals("Old lore"), "Its lore is " + lore);
+            isOldPick(helper, com.wrights.drone.WrightModules.of(wright).tool(), "Its tool");
+        }
+        helper.succeed();
+    }
+
+    /** What lies in a controller or a personal wrightport from 1.21.1 is there, in its own slot. */
+    @GameTest(template = "test_empty")
+    public static void whatLiesInAnItemFrom1211IsStillThere(GameTestHelper helper) {
+        var ops = helper.getLevel().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        CompoundTag old = tag("{all:[{slot:2,item:" + OLD_PICK + "},{slot:5,item:{id:\"minecraft:dirt\",count:7}}]}");
+        var first = Stacks.CONTENTS.parse(ops, old.get("all")).getOrThrow();
+        for (var contents : List.of(first, Stacks.CONTENTS.parse(ops, Stacks.CONTENTS.encodeStart(ops, first).getOrThrow()).getOrThrow())) {
+            var slots = net.minecraft.core.NonNullList.withSize(8, ItemStack.EMPTY);
+            contents.copyInto(slots);
+            isOldPick(helper, slots.get(2), "Slot 2");
+            helper.assertTrue(slots.get(5).is(Items.DIRT) && slots.get(5).getCount() == 7 && slots.stream().filter(stack -> !stack.isEmpty()).count() == 2, "The slots are " + slots);
+        }
+        helper.succeed();
+    }
+
+    /** Only for the test below. */
+    private static final class Page extends com.wrights.platform.SavedBook {
+        static final Kind<Page> KIND = new Kind<>("wrights_test_old_place", Page::new, (tag, registries) -> {
+            Page page = new Page();
+            page.mark = Nbt.getInt(tag, "mark");
+            return page;
+        });
+        int mark;
+
+        @Override
+        public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+            tag.putInt("mark", mark);
+            return tag;
+        }
+    }
+
+    /** A list of ours in a world from 1.21.1 is found, although newer versions of the game keep such files elsewhere. */
+    @GameTest(template = "test_empty")
+    public static void aListFromA1211WorldIsFound(GameTestHelper helper) throws IOException {
+        var server = helper.getLevel().getServer();
+        var old = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("data").resolve("wrights_test_old_place.dat");
+        java.nio.file.Files.deleteIfExists(Page.KIND.file(server));
+        java.nio.file.Files.createDirectories(old.getParent());
+        NbtIo.writeCompressed(tag("{data:{mark:7},DataVersion:3955}"), old);
+        helper.assertTrue(Page.KIND.get(server).mark == 7, "It was not found: " + Page.KIND.get(server).mark);
+        helper.succeed();
+    }
 }

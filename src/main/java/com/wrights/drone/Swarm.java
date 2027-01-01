@@ -24,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 
 import com.wrights.WrightsConfig;
 import com.wrights.item.ModDataComponents;
+import com.wrights.platform.Stacks;
 import com.wrights.item.WrightItem;
 
 /**
@@ -126,7 +127,7 @@ public record Swarm(List<Unit> units, int assign, int bays) {
             Codec.INT.optionalFieldOf("speed").forGetter(unit -> Optional.empty()),
             Codec.INT.optionalFieldOf("power").forGetter(unit -> Optional.empty()),
             Codec.STRING.optionalFieldOf("name", "").forGetter(Unit::name),
-            DataComponentPatch.CODEC.lenientOptionalFieldOf("extra", DataComponentPatch.EMPTY).forGetter(Unit::extra)
+            Stacks.PATCH.lenientOptionalFieldOf("extra", DataComponentPatch.EMPTY).forGetter(Unit::extra)
     ).apply(instance, (id, parts, speed, power, name, extra) -> new Unit(id,
             parts.orElseGet(() -> Loadout.legacy(speed.orElse(WrightTier.BASIC), power.orElse(WrightTier.BASIC), WrightTier.BASIC)), name, extra)));
 
@@ -140,12 +141,12 @@ public record Swarm(List<Unit> units, int assign, int bays) {
     /** Saves what a wright carries besides its parts and name, for one that is out when its port goes. Nothing when there is none. */
     public static void writeExtra(CompoundTag tag, String key, DataComponentPatch extra, HolderLookup.Provider registries) {
         if (!extra.isEmpty()) {
-            DataComponentPatch.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), extra).result().ifPresent(saved -> tag.put(key, saved));
+            Stacks.PATCH.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), extra).result().ifPresent(saved -> tag.put(key, saved));
         }
     }
 
     public static DataComponentPatch readExtra(CompoundTag tag, String key, HolderLookup.Provider registries) {
-        return tag.contains(key) ? DataComponentPatch.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag.get(key)).result().orElse(DataComponentPatch.EMPTY)
+        return tag.contains(key) ? Stacks.PATCH.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag.get(key)).result().orElse(DataComponentPatch.EMPTY)
                 : DataComponentPatch.EMPTY;
     }
 

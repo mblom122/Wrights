@@ -12,6 +12,11 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.TypedEntityData;
+
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import java.util.List;
+import java.util.stream.IntStream;
 *///?} else {
 import net.minecraft.world.level.block.entity.BlockEntity;
 
@@ -67,7 +72,26 @@ public final class Stacks {
 
     //? if >=26.1 {
     /*// Its count is written too. The older versions, which leave it out, are read as one.
-    public static final Codec<ItemStack> SINGLE = ItemStack.CODEC;
+    public static final Codec<ItemStack> SINGLE = Older.reading(ItemStack.CODEC, Older::item);
+    public static final Codec<DataComponentPatch> PATCH = Older.reading(DataComponentPatch.CODEC, Older::patch);
+
+    private record Slot(int slot, ItemStack item) {
+        static final Codec<Slot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.intRange(0, 255).fieldOf("slot").forGetter(Slot::slot), SINGLE.fieldOf("item").forGetter(Slot::item)).apply(instance, Slot::new));
+
+        static List<Slot> of(ItemContainerContents contents) {
+            List<ItemStack> items = contents.allItemsCopyStream().toList();
+            return IntStream.range(0, items.size()).filter(slot -> !items.get(slot).isEmpty()).mapToObj(slot -> new Slot(slot, items.get(slot))).toList();
+        }
+
+        static ItemContainerContents contents(List<Slot> slots) {
+            NonNullList<ItemStack> items = NonNullList.withSize(slots.stream().mapToInt(slot -> slot.slot + 1).max().orElse(0), ItemStack.EMPTY);
+            slots.forEach(slot -> items.set(slot.slot, slot.item));
+            return ItemContainerContents.fromItems(items);
+        }
+    }
+
+    public static final Codec<ItemContainerContents> CONTENTS = Slot.CODEC.sizeLimitedListOf(256).xmap(Slot::contents, Slot::of);
     // An item knows nothing of itself yet when recipes are read, so the stack is made when somebody asks for it.
     public static final Codec<Supplier<ItemStack>> IN_RECIPE = ItemStackTemplate.CODEC.xmap(template -> Suppliers.memoize(template::create), stack -> ItemStackTemplate.fromNonEmptyStack(stack.get()));
 
@@ -103,7 +127,7 @@ public final class Stacks {
     }
 
     public static Optional<ItemStack> parse(HolderLookup.Provider registries, Tag tag) {
-        return ItemStack.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag).resultOrPartial(wrong -> LOGGER.error("Tried to load invalid item: '{}'", wrong));
+        return ItemStack.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), Older.item(tag)).resultOrPartial(wrong -> LOGGER.error("Tried to load invalid item: '{}'", wrong));
     }
 
     public static ItemStack parseOptional(HolderLookup.Provider registries, CompoundTag tag) { return tag.isEmpty() ? ItemStack.EMPTY : parse(registries, tag).orElse(ItemStack.EMPTY); }
@@ -114,7 +138,9 @@ public final class Stacks {
         if (stack.isEmpty()) {
             throw new IllegalStateException("Cannot save an empty stack");
         }
-        return ItemStack.CODEC.encode(stack, registries.createSerializationContext(NbtOps.INSTANCE), into).getOrThrow();
+        Tag saved = ItemStack.CODEC.encode(stack, registries.createSerializationContext(NbtOps.INSTANCE), into).getOrThrow();
+        Older.stamp((CompoundTag) saved);
+        return saved;
     }
 
     public static ItemStack leftover(ItemStack stack) {
@@ -130,6 +156,10 @@ public final class Stacks {
     *///?} else {
     /** One item, whose count is not read. */
     public static final Codec<ItemStack> SINGLE = ItemStack.SINGLE_ITEM_CODEC;
+    /** What an item has besides its kind, for saving apart from the item. */
+    public static final Codec<DataComponentPatch> PATCH = DataComponentPatch.CODEC;
+    /** What lies in an item of ours that holds others. */
+    public static final Codec<ItemContainerContents> CONTENTS = ItemContainerContents.CODEC;
     /** An item and how many, as a recipe has it. */
     public static final Codec<Supplier<ItemStack>> IN_RECIPE = ItemStack.STRICT_CODEC.xmap(stack -> () -> stack, Supplier::get);
 
