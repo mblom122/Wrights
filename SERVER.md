@@ -2,8 +2,16 @@
 
 ## Installation and upgrades
 
-1. Use Java 21, Minecraft 1.21.1 and NeoForge 21.1 for that Minecraft version. The development tests use NeoForge 21.1.265.
-2. Install Curios API for NeoForge 1.21.1 on the server and each client. Wrights requires Curios 9.2 or newer. The test build uses 9.5.1.
+1. Use the Java, NeoForge and Curios that belong to your Minecraft version. Curios is needed on the server and each client. Each Minecraft version has its own Wrights JAR.
+
+   | | Minecraft 1.21.1 | Minecraft 26.1.2 (not released yet) |
+   | --- | --- | --- |
+   | Java | 21 | 25 |
+   | NeoForge | 21.1 or newer for 1.21.1, tested with 21.1.265 | 26.1.2, tested with 26.1.2.130 |
+   | Curios API | 9.2 or newer, tested with 9.5.1 | 15.0 or newer, tested with 15.0.1 |
+   | Wrights file | `wrights-<version>.jar` | `wrights-mc26.1.2-<version>.jar` |
+
+2. To take a world from 1.21.1 to 26.1.2, see [Moving a world to a newer Minecraft](#moving-a-world-to-a-newer-minecraft) first.
 3. Stop the server cleanly. Back up the world, config, server mod set and any Global library. Keep a matching client profile for rollback.
 4. Put **one** Wrights JAR in each `mods` directory. Use the same file on the server and all clients. Compare SHA-256 hashes if two development builds share a version number. Move older Wrights versions outside `mods` first.
 5. Start with a staging copy. Check the server log for missing dependencies, duplicate mods and data loading errors before inviting players. Run the checks below, save, stop and restart before upgrading the live world.
@@ -14,7 +22,7 @@ JEI is a client integration. Jade, Applied Energistics 2, Refined Storage, Mekan
 
 ## Server settings
 
-On the first start, NeoForge 21.1.265 loads `config/wrights-server.toml` from the server instance. If `<world>/serverconfig/wrights-server.toml` exists, it takes precedence for that world. Edit the active file with the server stopped. To give a world its own settings, copy the generated file into its `serverconfig` folder and edit that copy. Back up both locations.
+On the first start, NeoForge loads `config/wrights-server.toml` from the server instance. If `<world>/serverconfig/wrights-server.toml` exists, it takes precedence for that world. Edit the active file with the server stopped. To give a world its own settings, copy the generated file into its `serverconfig` folder and edit that copy. Back up both locations.
 
 The numbers below are starting points for a staging trial. Measure tick times, memory and save duration with several active players before raising them.
 
@@ -56,6 +64,15 @@ The world contains its own blueprint library, progress and port records. Back up
 Save editor changes before disconnecting. On the same server, cancelling a private edit leaves the shared version alone. If another player has saved or deleted the design, reopen the library before trying again. Duplicate a design first to work on independent versions. Two separate server processes can still overwrite edits to the same design.
 
 Building jobs wait while their owner is offline. After reconnecting, check the Jobs screen, remaining materials, range, power and loaded chunks. Check an existing crafting order in the storage network before submitting a replacement.
+
+## Moving a world to a newer Minecraft
+
+A 1.21.1 world made with Wrights 1.0.0 or later can be opened on 26.1.2. It cannot go back to 1.21.1 afterwards.
+
+1. Stop the 1.21.1 server cleanly and keep a full backup of the world and the Global library.
+2. Open a **copy** of the world with the 26.1.2 server, its own Curios and its own Wrights JAR.
+3. Ports, wrights, names, energy, research, blueprints, finished jobs and jobs under way come along, and so does a worn wrightport. Let each player log in once and check theirs before you go on with the copy.
+4. Optional mods that have no version for 26.1.2 yet, such as Create, lose their blocks and items. That is the game's doing, not that of Wrights.
 
 ## Staging checks
 
