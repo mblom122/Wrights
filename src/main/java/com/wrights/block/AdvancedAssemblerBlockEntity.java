@@ -1299,6 +1299,12 @@ public class AdvancedAssemblerBlockEntity extends SavedBlockEntity implements Me
         }
     }
 
+    /** Lays out what a storage network brought that nothing is made of. */
+    public void handBack(Map<Item, Integer> brought) {
+        stacks(brought).forEach(this::sendOut);
+        setChanged();
+    }
+
     /** Puts something out for a storage network. */
     private void sendOut(ItemStack stack) {
         owed.merge(stack.getItem(), stack.getCount(), Integer::sum);

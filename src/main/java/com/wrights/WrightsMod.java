@@ -158,11 +158,15 @@ public class WrightsMod {
                 ResourceLocation.fromNamespaceAndPath(MOD_ID, "wrightport"),
                 result -> result.stack().is(ModItems.PERSONAL_WRIGHTPORT.get())));
         event.enqueueWork(WrightsMod::registerAe2Link);
+        // From 26.1 an Autocrafter only puts items in, so there the assembler takes them: RsAssemblerHatch.
+        //? if <26.1 {
         if (net.neoforged.fml.ModList.get().isLoaded("refinedstorage")) {
             event.enqueueWork(WrightsMod::registerRsSink);
         }
+        //?}
     }
 
+    //? if <26.1 {
     private static void registerRsSink() {
         try {
             Class.forName("com.wrights.compat.rs.RsAssemblerSink").getMethod("register").invoke(null);
@@ -170,6 +174,7 @@ public class WrightsMod {
             LOGGER.warn("Refined Storage is loaded, but cannot start work in the Advanced Assembler", exception);
         }
     }
+    //?}
 
     /** Loaded by name so a pack without AE2 never touches its classes. */
     private static void registerAe2Link() {

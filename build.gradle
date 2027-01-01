@@ -96,6 +96,8 @@ neoForge {
         gameTestServer {
             type = "gameTestServer"
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // Tests of a mod pass when it is not there. One test checks that those this profile is for are.
+            systemProperty 'wrights.expectedMods', minimalRun ? '' : 'jei,jade,ae2' + (withStorage ? ',refinedstorage,framedblocks' : '')
             environment 'APPDATA', new File(gameTestDir, 'appdata').absolutePath
         }
 

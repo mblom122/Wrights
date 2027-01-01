@@ -1,5 +1,7 @@
 package com.wrights.platform;
 
+import com.wrights.compat.rs.RsAssemblerHatch;
+
 import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
 import net.minecraft.world.WorldlyContainer;
@@ -35,7 +37,8 @@ final class Reached {
      * While a transfer is under way it has to go through that all the same, or it could not be called off.
      */
     static @Nullable IItemHandler items(@Nullable ResourceHandler<ItemResource> there, @Nullable BlockEntity entity, @Nullable Direction side) {
-        if (there == null) {
+        // An assembler has no slots beside an Autocrafter. What it has there is for that one only.
+        if (there == null || there instanceof RsAssemblerHatch) {
             return null;
         }
         if (there instanceof OfferedItems own) {

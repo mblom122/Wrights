@@ -44,7 +44,7 @@ final class WrightsGameTestsRsNetwork {
             }
         }
         level.setBlockAndUpdate(pos.above(), state);
-        // Its pattern slots are not open to others, so the pattern goes in as if it was loaded.
+        // On 1.21.1 its pattern slots are not open to others, so the pattern goes in as if it was loaded.
         var crafter = level.getBlockEntity(pos.above());
         CompoundTag tag = crafter.saveWithFullMetadata(level.registryAccess());
         CompoundTag patterns = new CompoundTag();
@@ -55,10 +55,15 @@ final class WrightsGameTestsRsNetwork {
                     in.stream().map(each -> Optional.of(new ProcessingPatternState.ProcessingIngredient(amount(each), List.of()))).toList(), List.of(Optional.of(amount(out)))));
             patterns.put("i" + patterns.size(), Stacks.save(pattern, level.registryAccess()));
         });
+        //? if >=26.1 {
+        /*var slots = ((com.refinedmods.refinedstorage.common.autocrafting.autocrafter.AutocrafterBlockEntity) crafter).getPatternContainer();
+        patterns.forEach((key, each) -> slots.setItem(Integer.parseInt(key.substring(1)), Stacks.parseOptional(level.registryAccess(), (CompoundTag) each)));
+        *///?} else {
         tag.put("patterns", patterns);
         level.removeBlockEntity(pos.above());
         var loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos.above(), state, tag, level.registryAccess());
         level.setBlockEntity(loaded);
+        //?}
     }
 
     @SuppressWarnings("unchecked")
