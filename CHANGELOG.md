@@ -4,7 +4,7 @@
 
 ### Minecraft 26.1.2
 
-- Wrights now also runs on Minecraft 26.1.2, with NeoForge 26.1.2, Java 25 and Curios API 15. Each Minecraft version has its own file: `wrights-1.1.0.jar` is for 1.21.1 and `wrights-mc26.1.2-1.1.0.jar` is for 26.1.2.
+- Wrights now also runs on Minecraft 26.1.2, with NeoForge 26.1.2, Java 25 and Curios API 15. Each Minecraft version has its own file: `wrights-mc1.21.1-1.1.0.jar` is for 1.21.1 and `wrights-mc26.1.2-1.1.0.jar` is for 26.1.2.
 - You can open a 1.21.1 world made with Wrights 1.0.0 or later in 26.1.2. Ports, Wrights, research, energy, blueprints and jobs under way come along. Use a copy of the world, as it cannot go back to 1.21.1. See the [server guide](SERVER.md#moving-a-world-to-a-newer-minecraft).
 - JEI, Jade, Applied Energistics 2, Refined Storage and Framed Blocks work there too. Create, Copycats+ and Mekanism are supported on 1.21.1 only.
 

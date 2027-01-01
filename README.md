@@ -73,7 +73,7 @@ By default a lift costs 500,000 FE (`carryEnergy`), more than a port holds witho
 
 ## Requirements
 
-Each Minecraft version has its own Wrights file, and the file name says which. Files named `wrights-<version>.jar`, up to 1.1.0, are for 1.21.1.
+Each Minecraft version has its own Wrights file, and the file name says which. Files named `wrights-<version>.jar`, up to 1.0.0, are for 1.21.1.
 
 | | Minecraft 1.21.1 | Minecraft 26.1.2 |
 | --- | --- | --- |

@@ -9,7 +9,7 @@
    | Java | 21 | 25 |
    | NeoForge | 21.1 or newer for 1.21.1, tested with 21.1.265 | 26.1.2.71 or newer, tested with 26.1.2.130 |
    | Curios API | 9.2 or newer, tested with 9.5.1 | 15.0 or newer, tested with 15.0.1 |
-   | Wrights file | `wrights-mc1.21.1-<version>.jar`, or `wrights-<version>.jar` up to 1.1.0 | `wrights-mc26.1.2-<version>.jar` |
+   | Wrights file | `wrights-mc1.21.1-<version>.jar`, or `wrights-<version>.jar` up to 1.0.0 | `wrights-mc26.1.2-<version>.jar` |
 
 2. To take a world from 1.21.1 to 26.1.2, see [Moving a world to a newer Minecraft](#moving-a-world-to-a-newer-minecraft) first.
 3. Stop the server cleanly. Back up the world, config, server mod set and any Global library. Keep a matching client profile for rollback.
