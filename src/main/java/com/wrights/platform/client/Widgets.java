@@ -17,6 +17,15 @@ import net.minecraft.client.input.MouseButtonInfo;
 public final class Widgets {
     private Widgets() {}
 
+    /** Presses a button as a click on it would. */
+    public static void press(Button button) {
+        //? if >=26.1 {
+        /*button.onPress(new MouseButtonInfo(0, 0));
+        *///?} else {
+        button.onPress();
+        //?}
+    }
+
     /** A button that does something of its own. */
     public abstract static class Plain extends AbstractButton {
         protected Plain(int x, int y, int width, int height, Component message) {

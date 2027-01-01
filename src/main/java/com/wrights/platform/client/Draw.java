@@ -2,7 +2,9 @@ package com.wrights.platform.client;
 
 //? if >=26.1 {
 /*import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 
 import org.joml.Matrix3x2f;
 import org.joml.Vector2f;
@@ -13,11 +15,11 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.renderer.RenderType;
 
-import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 //?}
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Renderable;
@@ -93,8 +95,32 @@ public final class Draw {
 
     private static int tint(float red, float green, float blue, float seen) { return ARGB.colorFromFloat(Math.min(1F, seen), Math.min(1F, red * light), Math.min(1F, green * light), Math.min(1F, blue * light)); }
 
-    public static void item(GuiGraphics graphics, ItemStack stack, int x, int y, int seed) { graphics.item(stack, x, y, seed); }
-    public static void picture(GuiGraphics graphics, ItemStack stack, int x, int y) { graphics.fakeItem(stack, x, y); }
+    public static void item(GuiGraphics graphics, ItemStack stack, int x, int y, int seed) {
+        if (!large(graphics, stack, x, y, seed)) {
+            graphics.item(stack, x, y, seed);
+        }
+    }
+
+    public static void picture(GuiGraphics graphics, ItemStack stack, int x, int y) {
+        if (!large(graphics, stack, x, y, 0)) {
+            graphics.fakeItem(stack, x, y);
+        }
+    }
+
+    // The game draws an item once, as small as in a slot, and would stretch that. One with depth is drawn anew as large as it is shown.
+    private static boolean large(GuiGraphics graphics, ItemStack stack, int x, int y, int seed) {
+        var level = Minecraft.getInstance().level;
+        if (graphics.pose().m11() <= 1.01F || stack.isEmpty() || !Paint.solid(stack, level)) {
+            return false;
+        }
+        Scene.draw(graphics, x - 4, y - 4, 24, 24, Scene.Light.MODEL, (pose, buffers) -> {
+            pose.translate(x + 8F, y + 8F, 0F);
+            pose.scale(16F, -16F, 16F);
+            Paint.item(stack, ItemDisplayContext.GUI, LightCoordsUtil.FULL_BRIGHT, pose, buffers, level, seed);
+        });
+        return true;
+    }
+
     public static void onItem(GuiGraphics graphics, Font font, ItemStack stack, int x, int y, @Nullable String count) { graphics.itemDecorations(font, stack, x, y, count); }
     public static void widget(GuiGraphics graphics, Renderable widget, int mouseX, int mouseY, float partialTick) { widget.extractRenderState(graphics, mouseX, mouseY, partialTick); }
 

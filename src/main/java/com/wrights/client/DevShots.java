@@ -5,9 +5,14 @@ import java.util.Deque;
 import java.util.function.BiConsumer;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.BackupConfirmScreen;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,6 +27,7 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 
 import com.wrights.WrightsMod;
 import com.wrights.platform.Players;
+import com.wrights.platform.client.Widgets;
 
 /**
  * Development only, and off unless the environment variable {@code WRIGHTS_QA} is set: opens the
@@ -35,6 +41,10 @@ import com.wrights.platform.Players;
 public final class DevShots {
     private static final String STEPS = System.getenv("WRIGHTS_QA");
     private static boolean opened;
+    private static boolean worldOpened;
+    /** The question last answered on the way into the world. */
+    @org.jetbrains.annotations.Nullable
+    private static Screen answered;
     private static int tick;
     private static Deque<String> todo;
     private static String current;
@@ -56,6 +66,9 @@ public final class DevShots {
 
     @SubscribeEvent
     public static void onScreen(ScreenEvent.Opening event) {
+        if (on() && todo == null) {
+            WrightsMod.LOGGER.info("QA: on the way in: {}", event.getNewScreen() == null ? "the world" : event.getNewScreen().getClass().getSimpleName() + ", " + event.getNewScreen().getTitle().getString());
+        }
         if (!on() || opened || !(event.getNewScreen() instanceof TitleScreen)) {
             return;
         }
@@ -71,9 +84,11 @@ public final class DevShots {
         mc.options.guiScale().set(Integer.parseInt(System.getenv().getOrDefault("WRIGHTS_QA_SCALE", "3")));
         mc.options.hideGui = false;
         DevShotHands.resize();
+    }
+
+    private static void openWorld(Minecraft minecraft) {
         String world = System.getenv().getOrDefault("WRIGHTS_QA_WORLD", "WrightsQA");
-        Minecraft minecraft = Minecraft.getInstance();
-        minecraft.execute(() -> minecraft.createWorldOpenFlows().openWorld(world, () -> WrightsMod.LOGGER.error("QA: no world {}", world)));
+        minecraft.createWorldOpenFlows().openWorld(world, () -> WrightsMod.LOGGER.error("QA: no world {}", world));
     }
 
     @SubscribeEvent
@@ -81,6 +96,12 @@ public final class DevShots {
         Minecraft minecraft = Minecraft.getInstance();
         if (on() && opened) {
             QuietGame.tick(minecraft);
+            // Not while the title screen opens: it would end up on top of what the world asks.
+            if (!worldOpened && minecraft.screen instanceof TitleScreen) {
+                worldOpened = true;
+                openWorld(minecraft);
+            }
+            upgrade(minecraft);
         }
         if (!on() || minecraft.player == null || minecraft.level == null || minecraft.getSingleplayerServer() == null) {
             return;
@@ -145,6 +166,28 @@ public final class DevShots {
             DevShotHands.picture(name,
                     message -> WrightsMod.LOGGER.info("QA: {}", message.getString()));
             current = null;
+        }
+    }
+
+    /**
+     * A world from an older version asks whether to keep a copy first, and newer versions ask whether to go in once it is
+     * brought up to date. The world for pictures is a copy already.
+     */
+    private static void upgrade(Minecraft minecraft) {
+        if (minecraft.player != null || minecraft.screen == answered) {
+            return;
+        }
+        String answer = minecraft.screen instanceof BackupConfirmScreen ? "selectWorld.backupJoinSkipButton" : minecraft.screen instanceof ConfirmScreen ? "gui.yes" : null;
+        if (answer == null) {
+            return;
+        }
+        for (var child : java.util.List.copyOf(minecraft.screen.children())) {
+            if (child instanceof Button button && button.getMessage().getContents() instanceof TranslatableContents label && label.getKey().equals(answer)) {
+                answered = minecraft.screen;
+                WrightsMod.LOGGER.info("QA: answers {}", answer);
+                Widgets.press(button);
+                return;
+            }
         }
     }
 

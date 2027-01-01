@@ -39,6 +39,32 @@ ext.toNewerResources = { File root ->
         write(new File(assets, "items/${name}.json"), [model: shown])
     }
 
+    // What glows in a model is one number now, for the light of the sky and that of lamps.
+    def glowing
+    glowing = { part ->
+        boolean any = false
+        if (part instanceof Map) {
+            def more = part.neoforge_data
+            if (more instanceof Map && more.containsKey('block_light')) {
+                more.light_emission = more.remove('block_light')
+                more.remove('sky_light')
+                any = true
+            }
+            part.values().each { any |= glowing(it) }
+        } else if (part instanceof List) {
+            part.each { any |= glowing(it) }
+        }
+        return any
+    }
+    new File(assets, 'models').eachFileRecurse(groovy.io.FileType.FILES) { File file ->
+        if (file.name.endsWith('.json')) {
+            def model = read(file)
+            if (glowing(model)) {
+                write(file, model)
+            }
+        }
+    }
+
     // Pictures of items are no longer among those of blocks. Ours that are drawn on blocks have to be in both.
     def used = new TreeSet<String>()
     ['block', 'part'].each { kind ->
