@@ -29,3 +29,34 @@ jobs:
 
       - name: Run dedicated server tests with AE2 and Refined Storage
         run: ./gradlew runGameTestServer -PwrightsRefinedStorage --no-configuration-cache
+
+  # Minecraft 26.1.2 is not released yet. It is tested here so that a change for 1.21.1 does not break it unseen.
+  newer-minecraft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      # Gradle runs on the last one, and the game on the one it needs.
+      - name: Setup JDK 25 and 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: |
+            25
+            21
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the jar
+        run: ./gradlew -Pwrights26 :26.1.2:jar --no-configuration-cache
+
+      - name: Run dedicated server tests with required mods only
+        run: ./gradlew -Pwrights26 :26.1.2:runGameTestServer -PwrightsMinimal --no-configuration-cache
+
+      - name: Run dedicated server tests with AE2 and Refined Storage
+        run: ./gradlew -Pwrights26 :26.1.2:runGameTestServer -PwrightsRefinedStorage --no-configuration-cache

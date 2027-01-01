@@ -55,7 +55,10 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
 // -PwrightsMinimal runs the mod with Curios and no optional integrations.
 def minimalRun = providers.gradleProperty('wrightsMinimal').isPresent()
 def withStorage = !minimalRun && providers.gradleProperty('wrightsRefinedStorage').isPresent()
-def testProfile = minimalRun ? 'minimal' : (withStorage ? 'storage' : 'integrations')
+// -PwrightsMods=jade,ae2 runs it with just those, to see that none of them needs another.
+def chosenMods = providers.gradleProperty('wrightsMods').map { it.split(',') as List }.orNull
+def optionalMods = chosenMods != null ? chosenMods : minimalRun ? [] : ['jei', 'jade', 'ae2'] + (withStorage ? ['refinedstorage', 'framedblocks'] : [])
+def testProfile = chosenMods != null ? 'only-' + chosenMods.join('-') : minimalRun ? 'minimal' : (withStorage ? 'storage' : 'integrations')
 def gameTestDir = new File(localDev, "build" + suffix + "/gametest-" + testProfile)
 
 neoForge {
@@ -97,7 +100,7 @@ neoForge {
             type = "gameTestServer"
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             // Tests of a mod pass when it is not there. One test checks that those this profile is for are.
-            systemProperty 'wrights.expectedMods', minimalRun ? '' : 'jei,jade,ae2' + (withStorage ? ',refinedstorage,framedblocks' : '')
+            systemProperty 'wrights.expectedMods', optionalMods.join(',')
             environment 'APPDATA', new File(gameTestDir, 'appdata').absolutePath
         }
 
@@ -174,15 +177,17 @@ dependencies {
     compileOnly "maven.modrinth:framedblocks:${framedblocks_version}"
     compileOnly "maven.modrinth:refined-storage:${rs_version}"
 
-    if (!minimalRun) {
-        localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
-        localRuntime "maven.modrinth:jade:${jade_version}"
-        localRuntime "maven.modrinth:ae2:${ae2_version}"
-        localRuntime "maven.modrinth:guideme:${guideme_version}"
-        if (withStorage) {
-            localRuntime "maven.modrinth:refined-storage:${rs_version}"
-            localRuntime "maven.modrinth:framedblocks:${framedblocks_version}"
+    def optionalFiles = [
+            jei           : ["mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"],
+            jade          : ["maven.modrinth:jade:${jade_version}"],
+            ae2           : ["maven.modrinth:ae2:${ae2_version}", "maven.modrinth:guideme:${guideme_version}"],
+            refinedstorage: ["maven.modrinth:refined-storage:${rs_version}"],
+            framedblocks  : ["maven.modrinth:framedblocks:${framedblocks_version}"]]
+    optionalMods.each { mod ->
+        if (!optionalFiles.containsKey(mod)) {
+            throw new GradleException("No such optional mod: ${mod}. There are ${optionalFiles.keySet()}")
         }
+        optionalFiles[mod].each { file -> localRuntime file }
     }
 
     compileOnly 'org.apiguardian:apiguardian-api:1.1.2'
