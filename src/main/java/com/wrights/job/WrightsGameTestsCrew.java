@@ -49,6 +49,8 @@ public final class WrightsGameTestsCrew {
     /** A port with four wrights, and rows of stone to dig beside it. */
     static final class Site {
         private static final int LONG = 40;
+        /** As high as the boxes that are dug, which reach past the next height. */
+        private static final int HIGH = 5;
         private static final int NEAR = 64;
         private static final List<BlockPos> USED = new ArrayList<>();
         final GameTestHelper helper;
@@ -95,7 +97,7 @@ public final class WrightsGameTestsCrew {
                 while (last >= 0 && !(USED.get(last).getY() == at.getY() && Math.abs(USED.get(last).getX() - at.getX()) < NEAR && Math.abs(USED.get(last).getZ() - at.getZ()) < NEAR)) {
                     last--;
                 }
-                if (library.jobsNear(helper.getLevel().dimension(), at.offset(-LONG, -2, -LONG), at.offset(LONG, 2, LONG)).stream().anyMatch(job -> !job.finished())) {
+                if (library.jobsNear(helper.getLevel().dimension(), at.offset(-LONG, -2, -LONG), at.offset(LONG, HIGH, LONG)).stream().anyMatch(job -> !job.finished())) {
                     last += USED.size();
                 }
                 if (best == null || last < oldest) {
@@ -981,7 +983,7 @@ public final class WrightsGameTestsCrew {
         site.choose(JobType.QUARRY, Mode.FIRST, site.wright(0), site.wright(1));
         site.check(sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 1, 1, 1).equals(List.of("Ranger")), "The best of the chosen is not first: " + sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 1, 1, 1));
         List<String> big = sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 6, 4, 6);
-        site.check(big.size() > 2 && big.subList(0, 3).equals(List.of("Ranger", "Scout", "Apex")), "Big job: " + big);
+        site.check(big.size() > 2 && big.subList(0, 3).equals(List.of("Ranger", "Scout", "Apex")), "Big job: " + big + ", " + site.library.jobsNear(site.level.dimension(), site.first, site.first.offset(6, 4, 6)).size() + " jobs there");
         site.choose(JobType.QUARRY, Mode.ONLY, site.wright(1));
         site.check(sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 5, 2, 5).equals(List.of("Ranger")), "Others went too");
         helper.succeed();

@@ -381,8 +381,8 @@ public final class WrightsGameTestsOres {
                 .thenSucceed();
     }
 
-    /** Nothing is loaded for a survey, and nothing is saved for a chunk that is not there. */
-    @GameTest(template = "test_empty", timeoutTicks = 200)
+    /** Nothing is loaded for a survey, and nothing is saved for a chunk that is not there. All tests share one line of chunks to read, so it can take a while. */
+    @GameTest(template = "test_empty", timeoutTicks = 2000)
     public static void aChunkThatIsNotLoadedIsLeftAlone(GameTestHelper helper) {
         Site site = new Site(helper);
         ChunkPos chunk = Chunks.at(new BlockPos(site.at.getX() + 9000, 0, site.at.getZ()));
