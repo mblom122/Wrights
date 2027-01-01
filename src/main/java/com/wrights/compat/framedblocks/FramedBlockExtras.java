@@ -13,11 +13,14 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 
 //? if >=26.1 {
-/*import io.github.xfacthd.framedblocks.api.camo.CamoContainer;
+/*import io.github.xfacthd.framedblocks.api.block.blockentity.FrameModifier;
+import io.github.xfacthd.framedblocks.api.camo.CamoContainer;
 import io.github.xfacthd.framedblocks.api.camo.CamoContainerHelper;
-import io.github.xfacthd.framedblocks.common.FBContent;
+import io.github.xfacthd.framedblocks.api.util.FramedConstants;
 
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.ResourceKey;
+import net.neoforged.neoforge.common.CommonHooks;
 *///?} else {
 import xfacthd.framedblocks.api.camo.CamoContainer;
 import xfacthd.framedblocks.api.camo.CamoContainerHelper;
@@ -42,30 +45,38 @@ public final class FramedBlockExtras {
         }
         addCamo(nbt, "camo", out);
         addCamo(nbt, "camo_two", out);
+        put(nbt, out);
+    }
+
+    //? if >=26.1 {
+    /*private static void put(CompoundTag nbt, Consumer<Item> out) {
+        for (FrameModifier put : FrameModifier.values()) {
+            if (Nbt.getBoolean(nbt, put.getSerializedName())) {
+                out.accept(put.getDefaultStack().getItem());
+            }
+        }
+        // What lies over the block, such as a carpet or moss. Each is made with an item of its own.
+        ResourceLocation overlay = ResourceLocation.tryParse(Nbt.getString(nbt, "overlay"));
+        var overlays = CommonHooks.resolveLookup(FramedConstants.Registries.BLOCK_OVERLAY_REGISTRY_KEY);
+        if (overlay != null && overlays != null) {
+            overlays.get(ResourceKey.create(FramedConstants.Registries.BLOCK_OVERLAY_REGISTRY_KEY, overlay)).ifPresent(found -> out.accept(found.value().sourceItem().value()));
+        }
+    }
+
+    private static CamoContainer<?, ?> camo(CompoundTag tag) { return CamoContainerHelper.CODEC.parse(NbtOps.INSTANCE, tag).result().orElse(null); }
+    *///?} else {
+    private static void put(CompoundTag nbt, Consumer<Item> out) {
         if (Nbt.getBoolean(nbt, "glowing")) {
             out.accept(Items.GLOWSTONE_DUST);
         }
         if (Nbt.getBoolean(nbt, "intangible")) {
-            Item paste = phantomPaste();
-            if (paste != null && paste != Items.AIR) {
-                out.accept(paste);
-            }
+            out.accept(Utils.PHANTOM_PASTE.value());
         }
         if (Nbt.getBoolean(nbt, "reinforced")) {
-            Item reinforcement = reinforcement();
-            if (reinforcement != null && reinforcement != Items.AIR) {
-                out.accept(reinforcement);
-            }
+            out.accept(Utils.FRAMED_REINFORCEMENT.value());
         }
     }
 
-    //? if >=26.1 {
-    /*private static Item phantomPaste() { return FBContent.ITEM_PHANTOM_PASTE.value(); }
-    private static Item reinforcement() { return FBContent.ITEM_FRAMED_REINFORCEMENT.value(); }
-    private static CamoContainer<?, ?> camo(CompoundTag tag) { return CamoContainerHelper.CODEC.parse(NbtOps.INSTANCE, tag).result().orElse(null); }
-    *///?} else {
-    private static Item phantomPaste() { return Utils.PHANTOM_PASTE.value(); }
-    private static Item reinforcement() { return Utils.FRAMED_REINFORCEMENT.value(); }
     private static CamoContainer<?, ?> camo(CompoundTag tag) { return CamoContainerHelper.readFromDisk(tag); }
     //?}
 

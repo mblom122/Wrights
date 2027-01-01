@@ -167,7 +167,7 @@ dependencies {
     compileOnly "maven.modrinth:jade:${jade_version}"
 
     // AE2 is in the dev client so interaction can be tested. compileOnly keeps it out of the published jar.
-    // GuideME is required by AE2. Refined Storage is opt-in for local runs. Framed Blocks is only compiled against.
+    // GuideME is required by AE2. Refined Storage and Framed Blocks are opt-in for local runs.
     compileOnly "maven.modrinth:ae2:${ae2_version}"
     compileOnly "maven.modrinth:framedblocks:${framedblocks_version}"
     compileOnly "maven.modrinth:refined-storage:${rs_version}"
@@ -179,6 +179,7 @@ dependencies {
         localRuntime "maven.modrinth:guideme:${guideme_version}"
         if (withStorage) {
             localRuntime "maven.modrinth:refined-storage:${rs_version}"
+            localRuntime "maven.modrinth:framedblocks:${framedblocks_version}"
         }
     }
 
